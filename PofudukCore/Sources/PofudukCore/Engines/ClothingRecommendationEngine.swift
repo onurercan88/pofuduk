@@ -192,7 +192,7 @@ public struct ClothingRecommendationEngine: Sendable {
         layers ? "\(label) katmanlı giyinmek iyi olur; \(coreAdvice(coldFL))." : "\(label) \(coreAdvice(coldFL))."
     }
 
-    private func coreAdvice(_ coldFL: Double) -> String {
+    func coreAdvice(_ coldFL: Double) -> String {
         let core: String
         switch coldFL {
         case ..<rules.cold: core = "kalın bir mont, atkı, eldiven ve bere iyi olur"

@@ -4,7 +4,8 @@ import XCTest
 private typealias F = LongRangeFixtures
 
 final class EnsembleAnalysisTests: XCTestCase {
-    private let now = F.utc(2026, 11, 30, 8)
+    /// Before the first window ends, so today is a whole day.
+    private let now = F.utc(2026, 11, 30, 2)
 
     private func report(days: Int = 4, members: Int = 31, now: Date? = nil, zone: TimeZone = F.istanbulZone,
                         settings: EnsembleAnalysisSettings = .init(),
@@ -143,7 +144,7 @@ final class EnsembleAnalysisTests: XCTestCase {
         let istanbul = report(mild())
         XCTAssertEqual(istanbul.days[0].date, F.utc(2026, 11, 29, 21))
         XCTAssertEqual(istanbul.days[0].windowCount, 4)
-        let newYork = report(zone: TimeZone(identifier: "America/New_York")!, mild())
+        let newYork = report(now: F.utc(2026, 11, 30, 8), zone: TimeZone(identifier: "America/New_York")!, mild())
         // The run's first window starts at 19.00 on 29 November there, which is already past.
         XCTAssertEqual(newYork.days[0].date, F.utc(2026, 11, 30, 5))
         XCTAssertEqual(newYork.days.last?.windowCount, 3)

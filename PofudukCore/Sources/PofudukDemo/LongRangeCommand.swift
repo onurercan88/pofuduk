@@ -5,7 +5,9 @@ import PofudukCore
 // small file per member and 6-hour step (31 × 64 for 16 days) at 60 requests/minute. With `published` it reads
 // the precomputed files (two requests). Both are cached.
 
-func runLongRange(_ place: Place, days: Int, published: URL?) async -> Int32 {
+func runLongRange(_ place: Place, options: Options) async -> Int32 {
+    let days = options.longRangeDays
+    let published = options.longRangeSource
     let cache = FileManager.default.temporaryDirectory
         .appendingPathComponent(published == nil ? "pofuduk-longrange" : "pofuduk-longrange-published", isDirectory: true)
     let provider: EnsembleForecastProvider
@@ -23,8 +25,14 @@ func runLongRange(_ place: Place, days: Int, published: URL?) async -> Int32 {
     do {
         let forecast = try await repository.ensembleForecast(for: place.coordinate, horizonHours: days * 24, now: now)
         let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: Date())
-        print("")
-        EnsembleReportFormatter().text(report, placeName: place.name).forEach { print($0) }
+        for part in LongRangeWeatherSummaryEngine().summarize(report, placeName: place.name).sections {
+            section(part.title)
+            say(part.sentences, enabled: options.speak)
+        }
+        if options.technical {
+            section("Teknik rapor")
+            EnsembleReportFormatter().text(report, placeName: place.name).forEach { print($0) }
+        }
         return 0
     } catch LongRangeError.noCompleteRun(let checked) {
         print("Tam bir model çalıştırması bulunamadı:")

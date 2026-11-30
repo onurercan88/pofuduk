@@ -176,9 +176,12 @@ public struct EnsembleAnalysisEngine: Sendable {
         let members = Array(0..<forecast.expectedMembers)
 
         // Windowed values belong to the day their window starts; instantaneous ones to their own day.
+        // What has already ended isn't a forecast any more, so today then counts as a partial day.
         var byDay: [ForecastVariable: [Date: [EnsembleStep]]] = [:]
         for (variable, steps) in forecast.series {
-            byDay[variable] = Dictionary(grouping: steps) { calendar.startOfDay(for: $0.windowStart ?? $0.validTime) }
+            byDay[variable] = Dictionary(grouping: steps.filter { $0.validTime > now }) {
+                calendar.startOfDay(for: $0.windowStart ?? $0.validTime)
+            }
         }
         func steps(_ variable: ForecastVariable, _ day: Date) -> [EnsembleStep] {
             (byDay[variable]?[day] ?? []).sorted { $0.validTime < $1.validTime }
@@ -218,7 +221,11 @@ public struct EnsembleAnalysisEngine: Sendable {
                     EnsembleWindow(start: $0.windowStart ?? $0.validTime, end: $0.validTime,
                                    precipitation: EnsemblePrecipitation(totals: Array($0.values.values), settings: settings))
                 },
-                missingMembers: members.filter { totals[$0] == nil || highs[$0] == nil || lows[$0] == nil || upper[$0] == nil },
+                // Late in the day no 850 hPa instant may be left; that is not a member's gap.
+                missingMembers: members.filter {
+                    totals[$0] == nil || highs[$0] == nil || lows[$0] == nil
+                        || (upper[$0] == nil && !steps(.temperature850hPa, date).isEmpty)
+                },
                 scenariosDiverge: diverges)
         }
 

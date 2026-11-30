@@ -67,9 +67,11 @@ Kaynak koşulları **2026-11-30** tarihinde kontrol edildi; yayından önce yeni
 GFSEnsembleRunResolver ─► GFSEnsembleProvider ─► GRIB2Decoder
                                    │  EnsembleForecast (normalize: °C, mm, üye, pencere, ızgara noktası)
                                    ▼
-                          EnsembleAnalysisEngine ─► EnsembleReport (yapılandırılmış) ─► metin raporu
+                          EnsembleAnalysisEngine ─► EnsembleReport (yapılandırılmış) ─► teknik metin raporu
+                                   ├─► MeteorologicalInterpretationEngine ─┐
+                                   └─► ForecastConfidenceEngine ───────────┴─► LongRangeWeatherSummaryEngine
 ForecastModelRegistry + DataLicenseValidator: hangi kaynak kullanılabilir
-(sonraki) MultiModelConsensus → Interpretation → Confidence → Summary → SwiftUI → ses
+(sonraki) yükseklik düzeltmesi, MultiModelConsensus, SwiftUI, ses
 ```
 
 Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (veri + tanım bilgisi), `ForecastRunResolver`, `ForecastRepository` (önbellek, yinelenen isteği birleştirme), `ForecastModelRegistry`, `DataLicenseValidator`. Spec'teki `IMeteorologicalDataProvider` ayrı bir protokol olarak açılmadı: ortak tanım alanları `ForecastProvider.descriptor` içinde.
@@ -91,8 +93,19 @@ Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (v
 - Dönemler: 1–3 gün, 4–7 gün, 8–16 "Uzun Vadeli Hava Eğilimi". Spread bir doğruluk yüzdesi değildir.
 - Senaryo ayrışması (yapılandırılabilir): 2 m en yüksek sıcaklık std ≥ 3 °C veya yağış olasılığı %30–70 aralığında.
 - Eski veri: çalıştırma referans zamanı 18 saatten eskiyse işaretlenir.
-- Izgara: en yakın 0.5° nokta (~55 km) raporda yazılır; mahalle hassasiyeti ima edilmez. Yükseklik düzeltmesi yapılmaz.
+- Bitmiş pencereler analize girmez; bugün o zaman "kısmi gün" olur.
+- Izgara: en yakın 0.5° nokta (~55 km) raporda yazılır; mahalle hassasiyeti ima edilmez. Yükseklik düzeltmesi **henüz yapılmıyor** (§4b).
 - Birim: K → °C, kg/m² → mm. Fiziksel aralık dışı değer reddedilir.
+
+### Yorum, uyum ve özet (eşikler yapılandırılabilir)
+
+- **Yağış sinyali ≥1 mm payından** (0.1 mm payı neredeyse hep %100'e yakın): ≥%60 "bekleniyor", %30–59 "ihtimal", altı "yok"; üyelerin ≥%60'ı yalnız iz gösteriyorsa "hafif çisenti olabilir". Miktar = günlük medyan (<5 az, 5–20 orta, ≥20 mm bol); 6 saatlik veriden **şiddet çıkarılmaz**.
+- Saat: bir pencerede üyelerin ≥%50'si ≥1 mm ise "sabah/öğle/akşam/gece"; yağışlı günde böyle pencere yoksa "saati net değil".
+- Sıcaklık: yalnız tam günler. Eğilim = ilk ve son iki günün ortalama farkı ≥2 °C; ani değişim = art arda iki günde ≥4 °C (1–7. gün); 850 hPa'da 2 günde ≥5 °C = hava kütlesi değişimi (derece söylenmez).
+- 4–7. güne göre "yağış artıyor/azalıyor": pay farkı ≥25 puan ve düşük olan dönem %60'ın altında.
+- Senaryo uyumu (dönem bazında, yüzde yok): günlük en yükseğin ortalama std'si <1.5 uyumlu, <3 kısmi, üstü önemli; yağışta "bölünmüş" (%30–70) gün payı ≤1/3, ≤2/3, üstü. Kötü olan geçerli. 8–16 en iyi "kısmi"; eski/önbellek veri veya üyelerin <%80'i bir kademe düşürür; <10 üye "yetersiz".
+- Modeller arası uyum tek model olduğu sürece "yetersiz veri".
+- Metin: "%" ve "°" kullanılmaz (seslendirmeye hazır); mevsim normali, rüzgâr, nem, basınç, kar türü hakkında iddia yok; 8–16 gün gün gün anlatılmaz. Kıyafet cümlesi mevcut `ClothingRecommendationEngine` kuralından, 2 m en düşük sıcaklıkla.
 
 ## 4. Çalıştırma ve testler
 
@@ -100,7 +113,7 @@ Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (v
 .\scripts\pofuduk.cmd Istanbul --uzun
 ```
 
-`--gun 1…16` ufku kısaltır. İlk indirme 60 istek/dk ile 16 gün için ~35 dk sürer; sonrası önbellekten gelir (`%TEMP%\pofuduk-longrange`). Yarıda kesilen indirme baştan başlar.
+Çıktı sade Türkçe özettir; `--teknik` sayısal raporu da ekler, `--ses` okur. `--gun 1…16` ufku kısaltır. İlk indirme 60 istek/dk ile 16 gün için ~35 dk sürer; sonrası önbellekten gelir (`%TEMP%\pofuduk-longrange`). Yarıda kesilen indirme baştan başlar.
 
 Yayınlanmış veriden (iş bir kez çalıştıktan sonra, 2 istek):
 
@@ -114,7 +127,7 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 
 | Kapsanan | Henüz değil (ilgili aşamada) |
 |---|---|
-| 1 tümü yağışlı · 2 hiçbiri · 3 yüksek ayrışma · 4 sürekli soğuma (değerler; eğilim etiketi Aşama 5) · 7 eksik run · 9 eksik yağış · 10 yanlış birim · 11 850/yüzey · 12 ufuk dışı · 13 ızgara eşleme · 14 zaman dilimi · 15 eski veri · 16/18/19 model erişilemez / ECMWF, ICON yok · 17 az üye · 20 Wetterzentrale izni | 5 GFS–ECMWF farkı ve 6 zamanlama uyuşmazlığı (Aşama 4) · 8 eksik rüzgâr (rüzgâr henüz alınmıyor) |
+| 1 tümü yağışlı · 2 hiçbiri · 3 yüksek ayrışma · 4 sürekli soğuma · 6 yağış zamanında uyuşmazlık (üyeler arası) · 7 eksik run · 8 rüzgâr yok (raporda söylenir) · 9 eksik yağış · 10 yanlış birim · 11 850/yüzey · 12 ufuk dışı · 13 ızgara eşleme · 14 zaman dilimi · 15 eski veri · 16/18/19 model erişilemez / ECMWF, ICON yok · 17 az üye · 20 Wetterzentrale izni | 5 GFS–ECMWF farkı ve 6'nın modeller arası hali (Aşama 4) |
 
 ## 4a. İlk kilometre taşı sonucu (2026-11-30, İstanbul 41.0 K 29.0 D)
 
@@ -125,6 +138,21 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 - GitHub'da ilk yayın (elle başlatma, run 46438780399): Linux derlemesi sorunsuz, 34 dk, 600 hücre, 384 h, 0 başarısız dosya. İstanbul hücresi 16.8 kB (gzip) iniyor; yayından üretilen rapor doğrudan NOAA raporuyla aynı.
 - Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
 
+## 4b. Yükseklik sorunu (2026-11-30) — uygulamaya koymadan önce çözülmeli
+
+Model yüzeyi (GEFS `HGT:surface`) şehirden çok yüksek olabiliyor; sıcaklık belirgin biçimde soğuk çıkıyor.
+
+| Şehir | Şehir / model yüksekliği (m) |
+|---|---|
+| Mersin | 9 / 1062 |
+| Antalya | 55 / 725 |
+| Trabzon | 47 / 571 |
+| Rize | 60 / 436 |
+| Muğla (ters yönde) | 714 / 459 |
+| İstanbul | 36 / 56 |
+
+Antalya'da 30 Kasım–2 Aralık en yüksek: rapor 12/12/7 °C, Open-Meteo 19/17/17 °C (bağımsız model karşılaştırması, gözlem değil). 670 m fark ~4 °C açıklar; kalanı için neden doğrulanmadı. Kıyafet önerisi de bu yüzden yanlış çıkıyor. Aday çözüm: hücre başına model yüksekliğini yayınlamak ve ~6.5 °C/km ile şehir yüksekliğine düzeltmek (şehir yüksekliği kaynağı seçilmeli; düzeltme terselme durumlarında yanılır). Şimdilik rapor yalnız uyarı cümlesi içeriyor.
+
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; çoklu model; yorumlama, güven ve Türkçe özet motorları; rüzgâr/nem/basınç/kar; SwiftUI; ses.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: yükseklik düzeltmesi (§4b); zamanlanmış çalışmaların izlenmesi; çoklu model; rüzgâr/nem/basınç/kar; SwiftUI; ses.
