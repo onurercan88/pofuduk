@@ -71,6 +71,17 @@ final class ConversationFlowTests: XCTestCase {
         XCTAssertTrue(text.contains("saat 14.00 civarında yağmur bekleniyor"), text)
     }
 
+    /// The daily summary says drizzle but no hour backs it up: no "çisentili" + "yağış beklenmiyor".
+    func testUnconfirmedDailyDrizzleDoesNotContradictItself() {
+        var s = snapshot(.sunny)
+        s.daily[1].condition = .drizzle
+        var m = ConversationManager()
+        let text = answers.answer(m.interpret("Yarın hava nasıl?", now: now), snapshot: s, now: now).fullText
+        XCTAssertTrue(text.contains("hava güneşli"), text)
+        XCTAssertTrue(text.contains("er yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor."), text)
+        XCTAssertFalse(text.contains("çisentili"), text)
+    }
+
     /// The wet period includes the current hour and it is raining: no "start time" is announced.
     func testRainingNowAnswersWithNowNotAStartTime() {
         var s = snapshot(.sunny)

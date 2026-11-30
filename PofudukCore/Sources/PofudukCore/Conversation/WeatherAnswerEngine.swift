@@ -153,13 +153,44 @@ public struct WeatherAnswerEngine: Sendable {
             return now + "."
         }
         if let d = c.daily {
-            return "\(c.label) \(c.place) hava \(TurkishFormatting.conditionName(d.condition)); " +
+            let sky = unconfirmedPrecipitation(c) == nil ? d.condition : dominantSky(hours)
+            return "\(c.label) \(c.place) hava \(TurkishFormatting.conditionName(sky)); " +
                 "sıcaklık \(TurkishFormatting.temperature(d.minTemperature).replacingOccurrences(of: " derece", with: "")) ile \(TurkishFormatting.temperature(d.maxTemperature)) arasında olacak."
         }
         if let lo = hours.map(\.temperature).min(), let hi = hours.map(\.temperature).max() {
             return range(prefix: "\(c.label) \(c.place) sıcaklık", lo, hi)
         }
         return nil
+    }
+
+    /// The day's summary says precipitation but neither the hours nor the probability back it up
+    /// (a short, weak shower). Said as such, never "çisentili" followed by "yağış beklenmiyor".
+    private func unconfirmedPrecipitation(_ c: DayContext) -> WeatherCondition? {
+        guard let d = c.daily, d.condition.isPrecipitation, !c.precipitatingNow else { return nil }
+        if c.hours.isEmpty {
+            guard let prob = d.precipitationProbability, prob < thresholds.possiblePrecipitationProbability else { return nil }
+        } else if summary.precipitationOutlook(in: c.hours) != nil {
+            return nil
+        }
+        return d.condition
+    }
+
+    /// The most frequent dry condition of the hours; cloudy when there is none.
+    private func dominantSky(_ hours: [HourlyForecast]) -> WeatherCondition {
+        let dry = hours.map(\.condition).filter { !$0.isPrecipitation }
+        let counts = Dictionary(grouping: dry) { $0 }.mapValues(\.count)
+        return counts.max { ($0.value, $0.key.rawValue) < ($1.value, $1.key.rawValue) }?.key ?? .cloudy
+    }
+
+    private func noPrecipitation(_ c: DayContext, repeatLabel: Bool) -> String {
+        let text: String
+        switch unconfirmedPrecipitation(c) {
+        case .drizzle?: text = "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor."
+        case .some: text = "yağış ihtimali düşük; belirgin bir yağış beklenmiyor."
+        case nil: text = "yağış beklenmiyor."
+        }
+        if repeatLabel { return "\(c.label) \(text)" }
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 
     private func range(prefix: String, _ lo: Double, _ hi: Double) -> String {
@@ -176,7 +207,7 @@ public struct WeatherAnswerEngine: Sendable {
                 if c.precipitatingNow {
                     return ["Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."]
                 }
-                return [repeatLabel ? "\(c.label) yağış beklenmiyor." : "Yağış beklenmiyor."]
+                return [noPrecipitation(c, repeatLabel: repeatLabel)]
             }
             let noun = p.kind == .snow ? "kar" : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : "yağmur")
             let start = TurkishFormatting.clockTime(p.start, timeZone: tz)
@@ -241,7 +272,7 @@ public struct WeatherAnswerEngine: Sendable {
             return out
         }
         if let d = c.daily, let prob = d.precipitationProbability {
-            if prob < thresholds.possiblePrecipitationProbability { return ["\(c.label) yağış beklenmiyor."] }
+            if prob < thresholds.possiblePrecipitationProbability { return [noPrecipitation(c, repeatLabel: repeatLabel)] }
             return ["\(c.label) yağış ihtimali yüzde \(prob). Saatlik ayrıntı henüz yok."]
         }
         return [noData(c)]
