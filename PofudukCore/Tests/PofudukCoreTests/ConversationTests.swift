@@ -71,6 +71,26 @@ final class ConversationFlowTests: XCTestCase {
         XCTAssertTrue(text.contains("saat 14.00 civarında yağmur bekleniyor"), text)
     }
 
+    /// The wet period includes the current hour and it is raining: no "start time" is announced.
+    func testRainingNowAnswersWithNowNotAStartTime() {
+        var s = snapshot(.sunny)
+        s.current.condition = .rain
+        for index in 9...11 {
+            s.hourly[index].condition = .rain
+            s.hourly[index].precipitationProbability = 80
+            s.hourly[index].precipitationMm = 1
+        }
+        var m = ConversationManager()
+        let text = answers.answer(m.interpret("Bugün yağmur var mı?", now: now), snapshot: s, now: now).fullText
+        XCTAssertTrue(text.contains("Şu an yağmur var ve yaklaşık 3 saat daha sürebilir."), text)
+        XCTAssertFalse(text.contains("saat 09.00 civarında"), text)
+
+        for index in 9...11 { s.hourly[index].precipitationProbability = 40 }
+        var m2 = ConversationManager()
+        let unsure = answers.answer(m2.interpret("Bugün yağmur var mı?", now: now), snapshot: s, now: now).fullText
+        XCTAssertTrue(unsure.contains("Şu an yağmur var; sürüp sürmeyeceği kesin değil"), unsure)
+    }
+
     func testRainingNowButDryLaterIsNotTold_NoPrecipitation() {
         var s = snapshot(.sunny)
         s.current.condition = .thunderstorm

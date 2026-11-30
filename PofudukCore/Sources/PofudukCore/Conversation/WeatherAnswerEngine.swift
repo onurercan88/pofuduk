@@ -200,21 +200,33 @@ public struct WeatherAnswerEngine: Sendable {
                     return ["Şu an \(nowNoun) var; ara verip saat \(start) civarında yeniden başlaması bekleniyor."]
                 }
             }
+            // The wet period includes the current hour and it is falling: say so, no "start" time.
+            let fallingNow = c.precipitatingNow && (hours.first.map { p.start <= $0.time } ?? false)
+                ? CharacterPersonalityEngine.precipitationNoun(c.snapshot.current.condition) : nil
             if !p.isLikely {
+                if let fallingNow {
+                    let prob = p.maxProbability.map { ", yağış ihtimali yüzde \($0) civarında" } ?? ""
+                    return ["Şu an \(fallingNow) var; sürüp sürmeyeceği kesin değil\(prob)."]
+                }
                 let prob = p.maxProbability.map { "yüzde \($0) civarında" } ?? "düşük"
                 return ["\(c.label) yağış ihtimali \(prob); kesin değil. En olası zaman saat \(start) civarı."]
             }
-            var isHour = false
-            if case .hour? = c.dayPart { isHour = true }
-            let showStart = (timing || c.dayPart == nil) && !isHour
             var s: String
-            switch (repeatLabel, showStart) {
-            case (true, true): s = "\(c.label) saat \(start) civarında \(noun) bekleniyor."
-            case (true, false): s = "\(c.label) \(noun) bekleniyor."
-            case (false, true): s = "Saat \(start) civarında \(noun) bekleniyor."
-            case (false, false): s = "O saatlerde \(noun) bekleniyor."
+            if let fallingNow {
+                let hoursLeft = max(1, Int((p.end.timeIntervalSince(c.now) / 3600).rounded()))
+                s = "Şu an \(fallingNow) var" + (hoursLeft >= 2 ? " ve yaklaşık \(hoursLeft) saat daha sürebilir." : ".")
+            } else {
+                var isHour = false
+                if case .hour? = c.dayPart { isHour = true }
+                let showStart = (timing || c.dayPart == nil) && !isHour
+                switch (repeatLabel, showStart) {
+                case (true, true): s = "\(c.label) saat \(start) civarında \(noun) bekleniyor."
+                case (true, false): s = "\(c.label) \(noun) bekleniyor."
+                case (false, true): s = "Saat \(start) civarında \(noun) bekleniyor."
+                case (false, false): s = "O saatlerde \(noun) bekleniyor."
+                }
+                if p.durationHours >= 2 && !p.lastsUntilEndOfDay { s.removeLast(); s += ", yaklaşık \(p.durationHours) saat sürebilir." }
             }
-            if p.durationHours >= 2 && !p.lastsUntilEndOfDay { s.removeLast(); s += ", yaklaşık \(p.durationHours) saat sürebilir." }
             var out = [s]
             switch p.intensity {
             case .heavy: out.append("Yer yer kuvvetli olabilir.")
