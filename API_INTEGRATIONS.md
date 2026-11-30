@@ -5,6 +5,8 @@ Terms were checked on 2026-11-14 against the official pages. Check them again be
 ## Provider order (decided 2026-11-19 for the 1.0 release)
 Apple Weather (WeatherKit) → WeatherAPI (only with a key, not shipped) → Open-Meteo (last fallback). WeatherKit removes the Open-Meteo licence blocker: commercial use is allowed and 500,000 calls/month are free.
 
+Precipitation second opinion (2026-11-30): an Apple Weather forecast is also checked against Open-Meteo (~1 km coordinates, cached 15 min, 5 s timeout). Precipitation from either source counts for "now" and the next 24 hours; nothing else is taken. The Open-Meteo free-API terms (non-commercial) now apply to every refresh, not only to the fallback: revisit before adding ads or payments. No radar source is usable for Turkey (Apple next-hour rain not offered; RainViewer free tier is personal use only).
+
 ## WeatherAPI.com — optional (when a key is configured)
 - Free plan: 100,000 calls/month, **3-day forecast**, hourly data included, alerts "Limited". **Commercial use is allowed** on Free ("free for commercial use").
 - Attribution: Free users must credit WeatherAPI.com by name or logo. The app shows a "Powered by WeatherAPI.com" link in the footer.

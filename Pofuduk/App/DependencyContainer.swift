@@ -103,7 +103,9 @@ final class DependencyContainer {
         }
         providers.append(OpenMeteoProvider(http: http))
         let forecast = CachedWeatherRepository(engine: WeatherProviderFallbackEngine(providers: providers), cache: cache)
-        return CrossCheckedWeatherRepository(base: forecast, checker: AppleWeatherConditionsProvider())
+        let checked = CrossCheckedWeatherRepository(base: forecast, checker: AppleWeatherConditionsProvider())
+        // An Apple forecast is checked the other way round: rain Open-Meteo sees but Apple misses is added.
+        return PrecipitationSecondOpinionRepository(base: checked, second: OpenMeteoProvider(http: http))
     }
 
     /// "Verilerimi sil": cached forecasts, location choice and last place, notification + morning settings

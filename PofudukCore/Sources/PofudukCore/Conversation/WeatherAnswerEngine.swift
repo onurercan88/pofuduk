@@ -222,6 +222,10 @@ public struct WeatherAnswerEngine: Sendable {
             case .light: out.append("Hafif bir yağış görünüyor.")
             case .unknown: break
             }
+            if c.isToday, c.dayPart == nil, !c.multiDay, p.kind != .snow,
+               let total = WeatherSummaryEngine.totalSentence(summary.wetTotalMm(hours)) {
+                out.append(total)
+            }
             return out
         }
         if let d = c.daily, let prob = d.precipitationProbability {

@@ -1,0 +1,129 @@
+import Foundation
+
+/// Adds precipitation a second forecast model sees but the primary one misses.
+/// Rule: precipitation reported by either source wins; the second source never removes any, and
+/// temperatures, wind and everything else stay from the primary forecast.
+public enum PrecipitationMerger {
+    /// Hours from the current one that are checked (the rest of today and the coming night).
+    public static let horizon: TimeInterval = 24 * 3600
+
+    public static func merge(_ primary: WeatherSnapshot, with second: WeatherSnapshot, now: Date,
+                             thresholds: WeatherThresholds = .default) -> WeatherSnapshot {
+        let engine = WeatherSummaryEngine(thresholds: thresholds)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = primary.place.timeZone
+        let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        var result = primary
+        var used = false
+
+        let observation = CurrentConditionsObservation(condition: second.current.condition, observedAt: second.current.time)
+        let current = CurrentConditionsReconciler.reconcile(primary.current, with: observation, now: now)
+        if current != primary.current {
+            result.current = current
+            used = true
+        }
+
+        var added: [Date: (mm: Double, probability: Int, condition: WeatherCondition)] = [:]
+        for index in result.hourly.indices {
+            var hour = result.hourly[index]
+            guard hour.time >= hourStart, hour.time < hourStart.addingTimeInterval(horizon),
+                  !engine.isWetCandidate(hour),
+                  let other = second.hourly.first(where: { abs($0.time.timeIntervalSince(hour.time)) < 1 }),
+                  engine.isWetCandidate(other),
+                  other.condition.isPrecipitation || (other.precipitationMm ?? 0) >= thresholds.minimumWetHourMm
+            else { continue }
+            let extra = max(0, (other.precipitationMm ?? 0) - (hour.precipitationMm ?? 0))
+            hour.precipitationProbability = max(hour.precipitationProbability ?? 0, engine.effectiveProbability(other))
+            hour.precipitationMm = max(hour.precipitationMm ?? 0, other.precipitationMm ?? 0)
+            if !hour.condition.isPrecipitation {
+                hour.condition = other.condition.isPrecipitation ? other.condition
+                    : ((other.precipitationMm ?? 0) < 0.5 ? .drizzle : .rain)
+            }
+            result.hourly[index] = hour
+            used = true
+
+            let day = calendar.startOfDay(for: hour.time)
+            let entry = added[day] ?? (0, 0, hour.condition)
+            let heavier = CurrentConditionsReconciler.severity(hour.condition) > CurrentConditionsReconciler.severity(entry.condition)
+            added[day] = (entry.mm + extra, max(entry.probability, hour.precipitationProbability ?? 0),
+                          heavier ? hour.condition : entry.condition)
+        }
+
+        for index in result.daily.indices {
+            guard let extra = added[calendar.startOfDay(for: result.daily[index].date)] else { continue }
+            result.daily[index].precipitationProbability = max(result.daily[index].precipitationProbability ?? 0, extra.probability)
+            result.daily[index].precipitationSumMm = (result.daily[index].precipitationSumMm ?? 0) + extra.mm
+            if !result.daily[index].condition.isPrecipitation { result.daily[index].condition = extra.condition }
+        }
+
+        // Only credited (and attributed in the UI) when its data is actually shown.
+        if used { result.crossCheckSource = second.source }
+        return result
+    }
+}
+
+/// Checks an Apple Weather forecast against a second provider for missed precipitation.
+/// Best effort: failures, timeouts, demo, stale and fallback forecasts leave the snapshot unchanged.
+/// The second forecast is reused for `ttl` per ~1 km cell to limit calls.
+public struct PrecipitationSecondOpinionRepository: WeatherRepository {
+    private let base: WeatherRepository
+    private let second: WeatherProvider
+    private let cache = SecondForecastCache()
+    private let now: @Sendable () -> Date
+    public var timeout: TimeInterval
+    public var ttl: TimeInterval
+
+    public init(base: WeatherRepository, second: WeatherProvider, timeout: TimeInterval = 5,
+                ttl: TimeInterval = 15 * 60, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.base = base
+        self.second = second
+        self.timeout = timeout
+        self.ttl = ttl
+        self.now = now
+    }
+
+    public func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+        let snapshot = try await base.snapshot(for: place, forceRefresh: forceRefresh)
+        let date = now()
+        guard snapshot.source == .appleWeather, !snapshot.isStale(at: date),
+              let other = await secondForecast(for: place, at: date) else { return snapshot }
+        return PrecipitationMerger.merge(snapshot, with: other, now: date)
+    }
+
+    private func secondForecast(for place: Place, at date: Date) async -> WeatherSnapshot? {
+        let key = CachedWeatherRepository.key(for: place)
+        if let cached = await cache.value(for: key, at: date, ttl: ttl) { return cached }
+        // ~1 km is enough for a forecast and shares less location.
+        var coarse = place
+        coarse.coordinate.latitude = (place.coordinate.latitude * 100).rounded() / 100
+        coarse.coordinate.longitude = (place.coordinate.longitude * 100).rounded() / 100
+        let provider = second
+        let request = coarse
+        let timeout = self.timeout
+        let fetched = await withTaskGroup(of: WeatherSnapshot?.self) { group in
+            group.addTask { try? await provider.fetchSnapshot(for: request) }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        if let fetched { await cache.store(fetched, for: key, at: date) }
+        return fetched
+    }
+}
+
+private actor SecondForecastCache {
+    private var entries: [String: (snapshot: WeatherSnapshot, storedAt: Date)] = [:]
+
+    func value(for key: String, at date: Date, ttl: TimeInterval) -> WeatherSnapshot? {
+        guard let entry = entries[key], date.timeIntervalSince(entry.storedAt) < ttl else { return nil }
+        return entry.snapshot
+    }
+
+    func store(_ snapshot: WeatherSnapshot, for key: String, at date: Date) {
+        entries[key] = (snapshot, date)
+    }
+}

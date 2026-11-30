@@ -93,6 +93,17 @@ public enum AppleWeatherSnapshotBuilder {
         Int((min(1, max(0, chance)) * 100).rounded())
     }
 
+    /// Apple names a wet hour "windy"/"breezy" when the wind stands out; that would show a wind icon in
+    /// the rain. With a likely enough chance and a measurable amount, precipitation wins.
+    static func hourCondition(_ hour: Hour) -> WeatherCondition {
+        let mapped = condition(hour.condition)
+        let thresholds = WeatherThresholds.default
+        guard mapped == .windy, percent(hour.precipitationChance) >= thresholds.possiblePrecipitationProbability,
+              hour.precipitationMm >= thresholds.minimumWetHourMm else { return mapped }
+        if hour.temperature <= 1 { return .snow }
+        return hour.precipitationMm < 0.5 ? .drizzle : .rain
+    }
+
     /// Daily rain total, strongest wind and UV come from the hourly values of that local day
     /// (nil for days beyond the hourly range).
     public static func snapshot(place: Place, current: Current, hours: [Hour], days: [Day],
@@ -103,7 +114,7 @@ public enum AppleWeatherSnapshotBuilder {
 
         let hourly = hours.map { h in
             HourlyForecast(time: h.time, temperature: h.temperature, feelsLike: h.feelsLike,
-                           condition: condition(h.condition), precipitationProbability: percent(h.precipitationChance),
+                           condition: hourCondition(h), precipitationProbability: percent(h.precipitationChance),
                            precipitationMm: max(0, h.precipitationMm), windSpeedKmh: h.windKmh,
                            windGustKmh: h.gustKmh, uvIndex: Double(h.uvIndex))
         }

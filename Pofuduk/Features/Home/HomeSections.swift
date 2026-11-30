@@ -401,6 +401,11 @@ struct SourceFooter: View {
                 if snapshot.crossCheckSource == .appleWeather {
                     AppleWeatherAttributionView()
                 }
+                if snapshot.crossCheckSource == .openMeteo, let url = sourceLink(.openMeteo) {
+                    Link(destination: url) {
+                        Text("Yağış kontrolü: Open-Meteo.com (CC BY 4.0)").underline()
+                    }
+                }
                 Text("Güncelleme \(TurkishFormatting.clockTime(snapshot.retrievedAt, timeZone: snapshot.place.timeZone))")
                 if isStale {
                     Label("Veriler güncel olmayabilir", systemImage: "clock.badge.exclamationmark")

@@ -257,6 +257,9 @@ public struct CharacterPersonalityEngine: Sendable {
         case (_, .light): result.append("Hafif bir yağış bekleniyor.")
         case (_, .unknown): break
         }
+        if p.kind != .snow, let total = WeatherSummaryEngine.totalSentence(a.restOfDayPrecipitationMm) {
+            result.append(total)
+        }
         return result
     }
 

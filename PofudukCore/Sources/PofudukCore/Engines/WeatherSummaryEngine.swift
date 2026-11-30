@@ -94,6 +94,8 @@ public struct WeatherAnalysis: Equatable, Sendable {
     public var precipitation: PrecipitationOutlook?
     /// Set when it is precipitating now and `precipitation` starts at a later hour.
     public var laterPrecipitation: LaterPrecipitationRelation?
+    /// Expected amount from the current hour to the end of today (wet hours only); nil without amounts.
+    public var restOfDayPrecipitationMm: Double?
     /// Hourly data covers the rest of today, so "no rain expected" can be stated.
     public var hasHourlyCoverage: Bool
     public var wind: WindOutlook?
@@ -177,6 +179,7 @@ public struct WeatherSummaryEngine: Sendable {
             precipitation: precipitation,
             laterPrecipitation: laterPrecipitationRelation(current: current, outlook: precipitation,
                                                            hours: remaining, hourStart: hourStart),
+            restOfDayPrecipitationMm: wetTotalMm(remaining),
             hasHourlyCoverage: coverage,
             wind: wind,
             uvMax: uvMax,
@@ -227,6 +230,18 @@ public struct WeatherSummaryEngine: Sendable {
 
     func isLikelyWet(_ hour: HourlyForecast) -> Bool {
         isWetCandidate(hour) && effectiveProbability(hour) >= thresholds.likelyPrecipitationProbability
+    }
+
+    /// Sum of the amounts of all wet hours (every period, not only the first one).
+    func wetTotalMm(_ hours: [HourlyForecast]) -> Double? {
+        let amounts = hours.filter(isWetCandidate).compactMap(\.precipitationMm)
+        return amounts.isEmpty ? nil : amounts.reduce(0, +)
+    }
+
+    /// "Gün sonuna kadar toplam yaklaşık 6 milimetre …"; nil below 1 mm.
+    static func totalSentence(_ mm: Double?) -> String? {
+        guard let mm, mm >= 1 else { return nil }
+        return "Gün sonuna kadar toplam yaklaşık \(Int(mm.rounded())) milimetre yağış bekleniyor."
     }
 
     /// First continuous run of hours matching `predicate`.
