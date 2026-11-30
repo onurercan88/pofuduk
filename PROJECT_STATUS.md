@@ -171,7 +171,8 @@ _Last updated: 2026-11-19_
 - [x] GEFS provider: complete-run check, own GRIB2 reader, 31 members (2 m, 850 hPa, precipitation, TMAX/TMIN), cache; ensemble statistics + plain technical report; 225 core tests pass (1 skipped, Windows)
 - [x] First milestone: live Istanbul run (06Z, 31/31 members, 1984/1984 files); mean/spread checked against NCEP `geavg`/`gespr`
 - [x] Publishing code: Turkey region job (`PofudukForecastJob`), `.github/workflows/long-range-data.yml`, `PublishedEnsembleProvider`; checked locally end to end (24 h)
-- [ ] First workflow run on GitHub (Linux build and NOAA access from GitHub runners unverified); watch repo size (~10 MB per publish)
+- [x] Published data live: first manual run 2026-11-30 (34 min, 600 cells, 16 days, 0 failed files; iOS CI green); app-side read = direct NOAA report
+- [ ] Check that scheduled runs fire and publish newer runs; watch repo size (~10 MB per publish)
 - [ ] ECMWF / ICON / GEM, consensus, interpretation, confidence, Turkish summary, wind/pressure/snow, SwiftUI, voice
 
 ## Known limitations

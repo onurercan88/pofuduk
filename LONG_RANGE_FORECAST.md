@@ -80,7 +80,7 @@ Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (v
 - Bölge 35.5–42.5 K, 25.5–45.0 D (600 hücre, 81 ilin tamamı). Bölge isteği tek noktayla aynı istek sayısını tutar. 60 istek/dk; başarısız dosyalar bir kez daha denenir; %1'den fazlası eksikse yayınlanmaz, önceki veri kalır.
 - Çıktı `forecast-data` dalına **tek commit** olarak (her seferinde değiştirilir): `v1/manifest.json`, `v1/cells/<enlem>_<boylam>.json` (°C ve mm × 100 tam sayı, eksik = `null`), atıf notu. `docs/` ve GitHub Pages ayarına dokunulmaz.
 - İstemci `PublishedEnsembleProvider` + `CachedEnsembleForecastRepository`: `manifest.json` ve tek hücre. Yayın kapsamı dışı → "kapsam dışı"; yayın durursa rapor 18 saatten sonra "veri eski" der.
-- Sınırlar: GitHub cron'u gecikebilir; public repoda 60 gün hareketsizlikte zamanlama durur; raw dosya sunumu CDN hizmeti değildir (GitHub aşırı bant genişliğini kısabilir); eski commit'ler GitHub temizleyene kadar sunucuda yer tutar → repo boyutu izlenmeli, büyürse ayrı veri reposuna taşınmalı. NOAA'nın GitHub koşucu IP'lerine izin verdiği **ilk çalıştırmaya kadar doğrulanmamış**.
+- Sınırlar: GitHub cron'u gecikebilir; public repoda 60 gün hareketsizlikte zamanlama durur; raw dosya sunumu CDN hizmeti değildir (GitHub aşırı bant genişliğini kısabilir); eski commit'ler GitHub temizleyene kadar sunucuda yer tutar → repo boyutu izlenmeli, büyürse ayrı veri reposuna taşınmalı. NOAA, GitHub koşucusundan gelen istekleri ilk çalıştırmada kabul etti (2026-11-30); bunun süreceği garanti değil.
 - Gizlilik: GitHub, istenen hücreyi (~55 km) ve IP'yi görür. Modül uygulamaya eklenince PRIVACY.md güncellenecek.
 
 ## 3. Hesap kuralları
@@ -122,8 +122,9 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 - Bağımsız kontrol: NCEP'in `geavg` dosyası, +24/120/240/384 h, 2 m, 850 hPa, yağış. **30 pertürbe üyenin** ortalaması 12 noktanın hepsinde 0.033 (°C/mm) içinde eşleşti. Pofuduk kontrol üyesini de sayar (31 üye); bu yüzden fark 0.21 °C'ye kadar çıkabilir. Yayılım `gespr` ile yakın (0.17 °C içinde).
 - Yayın zinciri yerelde: 24 h Türkiye bölgesi 124 istekle ~2 dk, 600 hücre, hata yok; İstanbul hücresindeki 620 değer doğrudan çalıştırmayla ±0.005 aynı; uygulama tarafı 2 istekle aynı raporu üretti; aynı çalıştırmada ikinci kez yazmadı.
 - Boyut (16 gün, tahmin): hücre ~40 kB (sıkıştırılmış ~17 kB); yayın başına ~24 MB (sıkıştırılmış ~10 MB), günde 4 yayın ~40 MB eski nesne → repo boyutu izlenmeli (azaltma: günde 2 yayın veya ayrı veri reposu).
+- GitHub'da ilk yayın (elle başlatma, run 46438780399): Linux derlemesi sorunsuz, 34 dk, 600 hücre, 384 h, 0 başarısız dosya. İstanbul hücresi 16.8 kB (gzip) iniyor; yayından üretilen rapor doğrudan NOAA raporuyla aynı.
 - Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
 
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: yayın işinin GitHub'da ilk çalıştırması; çoklu model; yorumlama, güven ve Türkçe özet motorları; rüzgâr/nem/basınç/kar; SwiftUI; ses.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; çoklu model; yorumlama, güven ve Türkçe özet motorları; rüzgâr/nem/basınç/kar; SwiftUI; ses.
