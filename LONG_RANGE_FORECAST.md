@@ -136,6 +136,7 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 - Yayın zinciri yerelde: 24 h Türkiye bölgesi 124 istekle ~2 dk, 600 hücre, hata yok; İstanbul hücresindeki 620 değer doğrudan çalıştırmayla ±0.005 aynı; uygulama tarafı 2 istekle aynı raporu üretti; aynı çalıştırmada ikinci kez yazmadı.
 - Boyut (16 gün, tahmin): hücre ~40 kB (sıkıştırılmış ~17 kB); yayın başına ~24 MB (sıkıştırılmış ~10 MB), günde 4 yayın ~40 MB eski nesne → repo boyutu izlenmeli (azaltma: günde 2 yayın veya ayrı veri reposu).
 - GitHub'da ilk yayın (elle başlatma, run 46438780399): Linux derlemesi sorunsuz, 34 dk, 600 hücre, 384 h, 0 başarısız dosya. İstanbul hücresi 16.8 kB (gzip) iniyor; yayından üretilen rapor doğrudan NOAA raporuyla aynı.
+- İkinci elle yayın (2026-11-30, run 46490280081, `9d4ea49`): Linux derlemesi sorunsuz, 34 dk, 12Z, 600 hücre, 0 başarısız dosya; yayından özet raporu üretildi. İlk zamanlanmış çalışma (18:45 UTC) 19:37 UTC itibarıyla **tetiklenmemişti**; iş etkin, cron ayarı doğru. Zamanlama henüz doğrulanmadı.
 - Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
 
 ## 4b. Yükseklik sorunu (2026-11-30) — uygulamaya koymadan önce çözülmeli

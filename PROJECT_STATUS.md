@@ -172,9 +172,9 @@ _Last updated: 2026-11-19_
 - [x] First milestone: live Istanbul run (06Z, 31/31 members, 1984/1984 files); mean/spread checked against NCEP `geavg`/`gespr`
 - [x] Publishing code: Turkey region job (`PofudukForecastJob`), `.github/workflows/long-range-data.yml`, `PublishedEnsembleProvider`; checked locally end to end (24 h)
 - [x] Published data live: first manual run 2026-11-30 (34 min, 600 cells, 16 days, 0 failed files; iOS CI green); app-side read = direct NOAA report
-- [x] Interpretation, scenario-agreement and plain Turkish summary engines (console only); 240 core tests pass (1 skipped, Windows); checked on published data for Istanbul, Erzurum, Antalya
+- [x] Interpretation, scenario-agreement and plain Turkish summary engines (console only); 240 core tests pass (1 skipped, Windows); checked on published data for Istanbul, Erzurum, Antalya; iOS CI green (9d4ea49)
 - [ ] **Before the app shows temperatures:** terrain height correction (Antalya reads several °C too cold; LONG_RANGE_FORECAST.md §4b)
-- [ ] Check that scheduled runs fire and publish newer runs; watch repo size (~10 MB per publish)
+- [ ] Scheduled runs: the first one (2026-11-30 18:45 UTC) had not fired by 19:37 UTC; only manual runs so far (second: 12Z, 34 min, 600 cells, 0 failed). Watch the schedule and repo size (~10 MB per publish)
 - [ ] ECMWF / ICON / GEM, consensus, wind/humidity/pressure/snow, SwiftUI, voice
 
 ## Known limitations
