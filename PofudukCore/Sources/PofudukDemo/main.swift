@@ -3,6 +3,8 @@ import PofudukCore
 
 // Pofuduk console demo: the same engines as the iOS app, with live Open-Meteo data.
 // Usage: PofudukDemo [il] [--stil samimi|sakaci|sakin] [--kisa] [--ses] [--soru "metin"]
+//        PofudukDemo [il] --uzun [--gun 1...16] [--kaynak github|<url>]   (GFS Ensemble long-range analysis;
+//        without --kaynak it downloads from NOAA, slow on the first run)
 
 // MARK: - Options
 
@@ -12,6 +14,9 @@ struct Options {
     var length: BriefingLength = .detailed
     var speak = false
     var question: String?
+    var longRange = false
+    var longRangeDays = 16
+    var longRangeSource: URL?
 }
 
 func parseOptions() -> Options {
@@ -27,6 +32,11 @@ func parseOptions() -> Options {
         case "--kisa": o.length = .short
         case "--ses": o.speak = true
         case "--soru": o.question = args.isEmpty ? nil : args.removeFirst()
+        case "--uzun": o.longRange = true
+        case "--gun": o.longRangeDays = min(16, max(1, args.isEmpty ? 16 : Int(args.removeFirst()) ?? 16))
+        case "--kaynak":
+            let v = args.isEmpty ? "github" : args.removeFirst()
+            o.longRangeSource = v == "github" ? PublishedEnsembleProvider.defaultBaseURL : URL(string: v)
         default: words.append(a)
         }
     }
@@ -69,6 +79,10 @@ let options = parseOptions()
 guard let origin = resolvePlace(options.placeText) else {
     line("'\(options.placeText)' için il bulunamadı. Örnek: Ankara, İzmir, Bursa")
     exit(1)
+}
+
+if options.longRange {
+    exit(await runLongRange(origin, days: options.longRangeDays, published: options.longRangeSource))
 }
 
 let repository = CachedWeatherRepository(

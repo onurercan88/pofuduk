@@ -166,6 +166,14 @@ _Last updated: 2026-11-19_
 - [x] Missed rain (2026-11-30): Open-Meteo second opinion for Apple forecasts, rain shown in wet windy hours, remaining mm told. iOS CI green; tried on TestFlight (user: no problems). Open-Meteo non-commercial confirmation still pending.
 - [ ] New TestFlight build with the above, then re-test on device
 
+## Long range — "Önümüzdeki Günlerde Hava Nasıl?" (2026-11-30; core only, not in the app) — LONG_RANGE_FORECAST.md
+- [x] Stage 1: sources, terms and architecture checked and recorded
+- [x] GEFS provider: complete-run check, own GRIB2 reader, 31 members (2 m, 850 hPa, precipitation, TMAX/TMIN), cache; ensemble statistics + plain technical report; 225 core tests pass (1 skipped, Windows)
+- [x] First milestone: live Istanbul run (06Z, 31/31 members, 1984/1984 files); mean/spread checked against NCEP `geavg`/`gespr`
+- [x] Publishing code: Turkey region job (`PofudukForecastJob`), `.github/workflows/long-range-data.yml`, `PublishedEnsembleProvider`; checked locally end to end (24 h)
+- [ ] First workflow run on GitHub (Linux build and NOAA access from GitHub runners unverified); watch repo size (~10 MB per publish)
+- [ ] ECMWF / ICON / GEM, consensus, interpretation, confidence, Turkish summary, wind/pressure/snow, SwiftUI, voice
+
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
 - Licences: WeatherAPI terms were checked (commercial OK on the free plan). Open-Meteo's free API is non-commercial, so a confirmation email is pending.

@@ -13,6 +13,8 @@ let package = Package(
     targets: [
         .target(name: "PofudukCore"),
         .executableTarget(name: "PofudukDemo", dependencies: ["PofudukCore"]),
+        // Scheduled GitHub Actions job that publishes long-range data (see LONG_RANGE_FORECAST.md).
+        .executableTarget(name: "PofudukForecastJob", dependencies: ["PofudukCore"]),
         .testTarget(name: "PofudukCoreTests", dependencies: ["PofudukCore"])
     ]
 )

@@ -1,0 +1,205 @@
+import XCTest
+@testable import PofudukCore
+
+private typealias F = LongRangeFixtures
+
+final class EnsembleAnalysisTests: XCTestCase {
+    private let now = F.utc(2026, 11, 30, 8)
+
+    private func report(days: Int = 4, members: Int = 31, now: Date? = nil, zone: TimeZone = F.istanbulZone,
+                        settings: EnsembleAnalysisSettings = .init(),
+                        _ value: (ForecastVariable, Int, Int) -> Double?) -> EnsembleReport {
+        EnsembleAnalysisEngine(settings: settings).analyze(
+            F.forecast(days: days, members: members, value: value), timeZone: zone, now: now ?? self.now)
+    }
+
+    /// 10 °C everywhere, `rain` mm per 6-hour window.
+    private func mild(rain: @escaping (Int) -> Double = { _ in 0 }) -> (ForecastVariable, Int, Int) -> Double? {
+        { variable, _, member in variable == .precipitation ? rain(member) : 10 }
+    }
+
+    func testStatisticsAndPercentiles() throws {
+        let statistics = try XCTUnwrap(EnsembleStatistics((0...30).map(Double.init)))
+        XCTAssertEqual(statistics.count, 31)
+        XCTAssertEqual(statistics.mean, 15)
+        XCTAssertEqual(statistics.median, 15)
+        XCTAssertEqual(statistics.standardDeviation, 80.0.squareRoot(), accuracy: 1e-9)
+        XCTAssertEqual(statistics.p10!, 3, accuracy: 1e-9)
+        XCTAssertEqual(statistics.p25!, 7.5, accuracy: 1e-9)
+        XCTAssertEqual(statistics.p75!, 22.5, accuracy: 1e-9)
+        XCTAssertEqual(statistics.p90!, 27, accuracy: 1e-9)
+        XCTAssertNil(EnsembleStatistics((1...15).map(Double.init))?.p90, "too few members for percentiles")
+        XCTAssertNil(EnsembleStatistics((1...9).map(Double.init)), "too few members at all")
+        XCTAssertNil(EnsembleStatistics([]))
+    }
+
+    func testAllMembersWet() {
+        let rain = report(mild(rain: { _ in 2 })).days[0].precipitation
+        XCTAssertEqual(rain?.wetProbability, 100)
+        XCTAssertEqual(rain?.amount.median, 8)
+    }
+
+    func testNoMemberWet() {
+        let day = report(mild()).days[0]
+        XCTAssertEqual(day.precipitation?.wetProbability, 0)
+        XCTAssertFalse(day.scenariosDiverge)
+    }
+
+    /// 3 of 31 members with heavy rain: the mean is high, the chance is not.
+    func testProbabilityIsCountedPerMemberNotFromTheMean() {
+        let rain = report(mild(rain: { $0 < 3 ? 10 : 0 })).days[0].precipitation
+        XCTAssertEqual(rain?.wetProbability, 10)
+        XCTAssertGreaterThan(rain?.amount.mean ?? 0, 3)
+        XCTAssertEqual(rain?.amount.median, 0)
+    }
+
+    /// The day's total counts, and the threshold is configurable.
+    func testThresholdAppliesToTheDailyTotal() {
+        XCTAssertEqual(report(mild(rain: { _ in 0.04 })).days[0].precipitation?.wetProbability, 100)
+        XCTAssertEqual(report(mild(rain: { _ in 0.025 })).days[0].precipitation?.wetProbability, 100)
+        XCTAssertEqual(report(mild(rain: { _ in 0.02 })).days[0].precipitation?.wetProbability, 0)
+        XCTAssertEqual(report(mild(rain: { _ in 0.04 })).days[0].windows[0].precipitation?.wetProbability, 0)
+        var strict = EnsembleAnalysisSettings()
+        strict.wetThresholdMm = 1
+        XCTAssertEqual(report(settings: strict, mild(rain: { _ in 0.2 })).days[0].precipitation?.wetProbability, 0)
+    }
+
+    func testDivergentScenariosAreFlagged() {
+        let day = report { variable, _, member in
+            variable == .precipitation ? 0 : Double(member % 2 == 0 ? 4 : 14)
+        }.days[0]
+        XCTAssertGreaterThan(day.maximumTemperature!.standardDeviation, 4)
+        XCTAssertTrue(day.scenariosDiverge)
+        XCTAssertTrue(report(mild(rain: { $0 < 15 ? 1 : 0 })).days[0].scenariosDiverge)
+    }
+
+    func testSteadyCooling() {
+        let days = report { variable, index, _ in variable == .precipitation ? 0 : 20 - Double(index / 4) * 3 }.days
+        XCTAssertEqual(days.compactMap { $0.maximumTemperature?.median }, [20, 17, 14, 11])
+    }
+
+    func testDailyExtremesUseTheWindowExtremes() {
+        let day = report { variable, index, _ in
+            switch variable {
+            case .temperature2mMax: return [5, 12, 9, 7][index % 4]
+            case .temperature2mMin: return [1, 6, 4, 3][index % 4]
+            case .temperature850hPa: return -5
+            case .precipitation: return 0
+            case .temperature2m: return 8
+            }
+        }.days[0]
+        XCTAssertEqual(day.maximumTemperature?.median, 12)
+        XCTAssertEqual(day.minimumTemperature?.median, 1)
+        // 850 hPa stays its own figure.
+        XCTAssertEqual(day.temperature850?.median, -5)
+    }
+
+    func testMissingPrecipitationAndMembersAreStated() {
+        let result = report { variable, index, member in
+            if variable == .precipitation && index / 4 == 1 { return nil }
+            if member == 4 && index == 0 { return nil }
+            return variable == .precipitation ? 0 : 10
+        }
+        XCTAssertNil(result.days[1].precipitation)
+        XCTAssertNotNil(result.days[1].maximumTemperature)
+        XCTAssertEqual(result.days[0].precipitation?.validMembers, 30)
+        XCTAssertEqual(result.days[0].missingMembers, [4])
+        XCTAssertEqual(result.missingMembers, [])
+        XCTAssertEqual(result.incompleteMembers.count, 31)
+        let text = EnsembleReportFormatter().text(result, placeName: "İstanbul").joined(separator: "\n")
+        XCTAssertTrue(text.contains("yağış verisi yetersiz"))
+    }
+
+    func testMissingLongRangeRainIsNotCalledDry() {
+        let result = report(days: 16) { variable, index, _ in
+            variable == .precipitation ? (index / 4 >= 7 ? nil : 0) : 10
+        }
+        let text = EnsembleReportFormatter().text(result, placeName: "İstanbul").joined(separator: "\n")
+        XCTAssertTrue(text.contains("Yağış sinyali: yağış verisi yetersiz."))
+        XCTAssertFalse(text.contains("yağış göstermiyor"))
+    }
+
+    func testTooFewMembersGivesNoFigures() {
+        let result = report(members: 6, mild(rain: { _ in 3 }))
+        XCTAssertNil(result.days[0].precipitation)
+        XCTAssertNil(result.days[0].maximumTemperature)
+        XCTAssertTrue(EnsembleReportFormatter().text(result, placeName: "İstanbul").contains { $0.hasSuffix("yetersiz veri") })
+    }
+
+    func testPeriodsAndForecastRange() throws {
+        let result = report(days: 16, mild())
+        XCTAssertEqual(result.days(in: .detailed).map(\.dayNumber), [1, 2, 3])
+        XCTAssertEqual(result.days(in: .midRange).map(\.dayNumber), [4, 5, 6, 7])
+        XCTAssertEqual(result.days(in: .longRange).count, 9)
+        XCTAssertEqual(try result.day(containing: F.utc(2026, 12, 2, 12)).dayNumber, 3)
+        XCTAssertThrowsError(try result.day(containing: F.utc(2026, 12, 20))) {
+            XCTAssertEqual($0 as? LongRangeError, .outOfForecastRange)
+        }
+        XCTAssertThrowsError(try result.day(containing: F.utc(2026, 11, 29)))
+    }
+
+    /// Days are cut in the selected place's time zone, and unfinished days are marked.
+    func testTimeZoneDecidesTheDays() {
+        let istanbul = report(mild())
+        XCTAssertEqual(istanbul.days[0].date, F.utc(2026, 11, 29, 21))
+        XCTAssertEqual(istanbul.days[0].windowCount, 4)
+        let newYork = report(zone: TimeZone(identifier: "America/New_York")!, mild())
+        // The run's first window starts at 19.00 on 29 November there, which is already past.
+        XCTAssertEqual(newYork.days[0].date, F.utc(2026, 11, 30, 5))
+        XCTAssertEqual(newYork.days.last?.windowCount, 3)
+        XCTAssertEqual(newYork.days.last?.isPartial, true)
+    }
+
+    func testOldRunIsMarkedStale() {
+        XCTAssertFalse(report(mild()).isStale)
+        let late = report(now: F.utc(2026, 12, 1, 8), mild())
+        XCTAssertTrue(late.isStale)
+        XCTAssertEqual(late.days.first?.dayNumber, 1)
+        XCTAssertEqual(late.days.count, 3, "past days are dropped")
+        XCTAssertTrue(EnsembleReportFormatter().text(late, placeName: "İstanbul").contains { $0.contains("Veri eski") })
+    }
+
+    func testReportTextIsHonest() {
+        var forecast = F.forecast(days: 16, value: mild(rain: { _ in 1 }))
+        forecast.selection.newerIncomplete = [
+            RunCompleteness(run: ForecastRun(referenceTime: F.utc(2026, 11, 30, 6)), availableFiles: 12, expectedFiles: 1984)
+        ]
+        let result = EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: now)
+        let lines = EnsembleReportFormatter().text(result, placeName: "İstanbul")
+        let text = lines.joined(separator: "\n")
+        XCTAssertTrue(text.contains("06Z çalıştırması henüz tamamlanmadı (12/1984 dosya)"))
+        XCTAssertTrue(text.contains("mahalle hassasiyeti değildir"))
+        XCTAssertTrue(text.contains("Uzun Vadeli Hava Eğilimi"))
+        XCTAssertTrue(text.contains("resmî meteorolojik uyarı değildir"))
+        XCTAssertTrue(text.contains("NOAA/NCEP GEFS"))
+        // Days 8–16 are summarised, not listed one by one: 3 + 4 day lines only.
+        XCTAssertEqual(lines.filter { $0.contains("yağış olasılığı %100") }.count, 7)
+    }
+
+    func testReportRoundTripsAsJSON() throws {
+        let result = report(mild(rain: { Double($0) / 10 }))
+        let decoded = try JSONDecoder().decode(EnsembleReport.self, from: JSONEncoder().encode(result))
+        XCTAssertEqual(decoded.days.count, result.days.count)
+        XCTAssertEqual(decoded.days[0].precipitation?.wetProbability, result.days[0].precipitation?.wetProbability)
+    }
+}
+
+final class ForecastSourceTests: XCTestCase {
+    func testOnlyImplementedAndLicensedModelsAreUsable() {
+        let registry = DefaultForecastModelRegistry()
+        XCTAssertEqual(registry.usableModels().map(\.id), [.gfsEnsemble])
+        XCTAssertEqual(registry.models.count, ForecastModelID.allCases.count)
+        // Sources that aren't implemented claim no variables.
+        for model in registry.models where model.status != .available {
+            XCTAssertTrue(model.variables.isEmpty, model.name)
+        }
+    }
+
+    func testUnverifiedPermissionIsRefused() throws {
+        let validator = DefaultDataLicenseValidator()
+        let registry = DefaultForecastModelRegistry()
+        XCTAssertFalse(validator.mayUse(try XCTUnwrap(registry.descriptor(.wetterzentrale))))
+        XCTAssertFalse(validator.mayUse(try XCTUnwrap(registry.descriptor(.gemEnsemble))))
+        XCTAssertTrue(validator.mayUse(try XCTUnwrap(registry.descriptor(.ecmwfEnsemble))))
+    }
+}

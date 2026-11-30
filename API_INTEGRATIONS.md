@@ -54,5 +54,8 @@ Draft request (Turkish):
 > Konu: Pofuduk mobil uygulamasında MGM meteorolojik uyarılarının gösterilmesi için izin talebi
 > Sayın Yetkili, geliştirdiğimiz "Pofuduk" iOS hava durumu uygulamasında, kullanıcının bulunduğu il/ilçe için yayımlanan MGM meteorolojik uyarılarını (seviye, bölge, geçerlilik süresi, açıklama) kaynak göstererek ve resmi sayfanıza bağlantı vererek göstermek istiyoruz. Bu amaçla kullanılabilecek resmi, makine tarafından okunabilir bir veri kaynağı (tercihen CAP formatında) olup olmadığını ve kullanım koşullarını bildirmenizi rica ederiz. Saygılarımızla.
 
+## Long-range models (GEFS, ECMWF, ICON, GEM)
+Access, licences and attribution: LONG_RANGE_FORECAST.md. Only NOAA GEFS is implemented (core library and console demo, not yet in the app).
+
 ## Geocoding
 - Apple `CLGeocoder` / MapKit search (no key) for manual city and destination selection (Phase 4/9).

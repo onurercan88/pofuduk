@@ -1,0 +1,45 @@
+name: Long-range forecast data
+
+# Downloads the newest complete NOAA GEFS run for Turkey and publishes one small file per grid cell to the
+# `forecast-data` branch (a single commit, replaced every time). Details: LONG_RANGE_FORECAST.md.
+on:
+  schedule:
+    # About 6¾ hours after each model cycle (00/06/12/18 UTC), when all 16 days are normally published.
+    - cron: '45 0,6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: long-range-data
+
+jobs:
+  publish:
+    # Forks must not send load to NOAA.
+    if: github.repository == 'onurercan88/pofuduk'
+    # Pinned: this image ships a Swift toolchain.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build -c release --package-path PofudukCore --product PofudukForecastJob
+      - name: Download and process the newest run
+        run: |
+          "$(swift build -c release --package-path PofudukCore --show-bin-path)/PofudukForecastJob" \
+            --out "$RUNNER_TEMP/forecast-data" \
+            --published "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/forecast-data/"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/forecast-data" 2>/dev/null || { echo "Nothing new to publish."; exit 0; }
+          test -f v1/manifest.json
+          du -sh .
+          git init -q -b forecast-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "GEFS data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" forecast-data

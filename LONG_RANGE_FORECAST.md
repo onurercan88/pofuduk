@@ -1,0 +1,129 @@
+# Uzun vadeli analiz — "Önümüzdeki Günlerde Hava Nasıl?"
+
+Mevcut uygulamaya eklenen modül. Mevcut `WeatherRepository` akışına (WeatherKit → Open-Meteo) dokunmaz.
+Kaynak koşulları **2026-11-30** tarihinde kontrol edildi; yayından önce yeniden kontrol edilmeli.
+
+## 1. Kaynak doğrulaması
+
+| Kaynak | Rol | Erişim (gözlenen) | Lisans / ticari kullanım | Durum |
+|---|---|---|---|---|
+| NOAA/NCEP **GEFS** (GFS Ensemble) | Ana uzun vade | NOMADS GRIB filtre + HTTPS dizin; AWS `noaa-gefs-pds` aynası | NWS içeriği kamu malı; onay/ortaklık ima edilemez, değiştirilen veri "resmî NOAA verisi" gibi sunulamaz | ✅ uygulandı |
+| ECMWF Open Data (IFS ENS, AIFS ENS) | Karşılaştırma | `data.ecmwf.int/forecasts`, bulut aynaları | CC BY 4.0 + ECMWF kullanım şartları; ticari kullanım ve yeniden dağıtım atıfla serbest | ⛔ sunucu gerekir |
+| DWD ICON / ICON-EU / EPS | Ek karşılaştırma | `opendata.dwd.de/weather/nwp/` | CC BY 4.0, "Source: Deutscher Wetterdienst" (işlenmişse "Based on data from …") | ⛔ sunucu gerekir |
+| ECCC GEM / GEPS | Ek model | `dd.weather.gc.ca/today/ensemble/geps/` | ECCC Data Services End-use Licence; ticari kullanım serbest, atıf zorunlu | ⛔ sunucu gerekir |
+| Wetterzentrale | Yalnızca yöntem referansı | Web sayfaları | CC BY-NC 4.0; ticari kullanım için başvuru gerekli | 🔒 veri/görsel alınmaz |
+
+### GEFS (NOAA)
+- 31 üye: `gec00` (kontrol) + `gep01…gep30`. Çalıştırmalar 00/06/12/18 UTC.
+- `pgrb2a` 0.5°: 3 saatlik adımlar f000–f240, sonra 6 saatlik f246–f384 (16 gün). 00Z'de f840'a kadar uzantı var; **kullanılmıyor**.
+- `pgrb2s` 0.25° yalnızca f240'a kadar (hamle, çiy noktası vb. için ileride).
+- Alınan değişkenler: `TMP` 2 m, `TMP` 850 hPa, `TMAX`/`TMIN` 2 m, `APCP`. Aynı dosyalarda ayrıca var (henüz alınmıyor): `RH` 2 m, `UGRD`/`VGRD` 10 m, `PRMSL`, `HGT` 500 mb, `CAPE`, `CSNOW`/`CRAIN`.
+- `APCP`, `TMAX`, `TMIN` pencerelidir; pencere 6 saatte bir sıfırlanır. 6'nın katı olan adımlar tam 6 saatlik, birbiriyle çakışmayan pencere verir.
+- Filtre yanıtı GRIB2 **basit paketleme (5.0)**; nokta çevresi için dosya başına ~1 kB.
+- NOMADS OpenDAP kaldırıldı (NOMADS "What's new" sayfası; NWS SCN25-81 özetine göre son tarih 2026-01-20'den 2026-02-23'e ertelenmiş — bildirim metni okunmadı). Kullanılmıyor.
+- İstek sınırı: resmî sayfada sayı bulunamadı. NWS "scn21-32" IP başına sınır uyguladığını söylüyor; üçüncü taraf kaynaklar 120/dk diyor, 60/dk önerisi de gündeme gelmiş. Varsayılan **60/dk**, sınır yanıtında hemen durulur.
+- Atıf metni: "Veri: NOAA/NCEP GEFS. NOAA bu uygulamayı onaylamaz; değerler Pofuduk tarafından işlenmiştir."
+
+### ECMWF
+- IFS ENS `enfo`: 50 pertürbe üye, 0.25° (2026-10-20'den beri ayrıca 0.1°). 00/12Z: 0–144 h 3 saatlik, 150–360 h 6 saatlik (00Z f360 mevcut). 06/18Z yalnız 144 h. AIFS ENS: 360 h, 6 saatlik.
+- `2t`, `t` 850 hPa, `tp` açık veride var (indeks dosyasında doğrulandı).
+- GRIB2 **CCSDS** sıkıştırma; nokta/alan kesme servisi yok: yalnız HTTP Range ile **küresel** alan (~320–390 kB / alan / üye). 50 üye × 3 değişken × 61 adım ≈ 3 GB → telefonda imkânsız.
+- Saklama süresi kısa (resmî sayfalar çelişkili: ~2–3 gün / ~4 gün). Eşzamanlı bağlantı sınırı 500–2000 (tüm kullanıcılar).
+- Atıf: "© [yıl] European Centre for Medium-Range Weather Forecasts (ECMWF)", www.ecmwf.int, CC BY 4.0 bağlantısı, sorumluluk reddi, değişiklik belirtimi.
+
+### DWD ICON
+- ICON-EU: 25.45°W–63.98°E, 24.86°N–71.64°N → **Türkiye kapsam içinde** (sınırlardan çıkarım). Düzenli ızgara 0.0625°, 00/06/12/18Z +120 h. Deterministik.
+- ICON global: ikosahedral ızgara, 13 km, 00/12Z +180 h.
+- ICON-EPS (sunucuda +180 h) ve ICON-EU-EPS (+120 h): ikosahedral, dosya ~14–58 MB (bz2). Üye sayıları **doğrulanmadı**.
+- Dosyalar bz2 + (EPS için) ızgara tanım dosyası gerektirir → sunucu tarafı. 8–16 gün için ICON verisi **yoktur**.
+
+### ECCC GEM
+- GEPS: 20 pertürbe + 1 kontrol, 0.5°, 00/12Z, 16 gün (pazartesi/perşembe 00Z 39 gün). Dosya/değişken/adım başına ~3.5 MB (küresel, tüm üyeler) → sunucu tarafı.
+- GDPS: deterministik, 0.15°, 10 gün.
+- MSC kullanım politikası sayfası okunmadı; lisans sürümü sayfada 2.1 / 2.1.1 olarak tutarsız. Üretime almadan önce okunacak.
+- Atıf: "Data Source: Environment and Climate Change Canada" + lisans bağlantısı.
+
+### Wetterzentrale
+- İletişim sayfası: grafik ve veriler **ticari olmayan** projelerde "www.wetterzentrale.de" kaynağıyla ücretsiz; ticari projeler için başvuru; CC BY-NC 4.0.
+- Yazılı izin yok → görsel kopyalama, kazıma, gizli endpoint, OCR, veri dağıtımı **yapılmaz**. Uygulamaya bağlantı eklemek de ayrıca değerlendirilecek (Pofuduk ücretsiz ve reklamsız olsa da).
+- Yöntem (yardım sayfası): `AVG` ensemble ortalaması · `SPR` üyelerin standart sapması · `SPAG` tüm üyelerin çizgileri · `Pxx` tek pertürbe üye · `C00` kontrol · `OP` yüksek çözünürlüklü ana tahmin. Yeni çalıştırmanın başında yalnız birkaç adım vardır; tam olanı beklemek ya da öncekini kullanmak gerekir.
+- URL parametreleri (örnekten yorum): `geoid` konum kimliği, `model` model, `var` grafik değişkeni (2 = 850 hPa sıcaklığı), `run` çalıştırma saati, `lid` görünüm (`ENS`), `bw` arka plan. Konum için **kullanılmaz** (koordinat bazlı çalışıyoruz).
+
+## 2. Mimari kararlar
+
+1. **Kod `PofudukCore/LongRange/` içinde** — saf Foundation, Windows'ta test edilir. Yeni bağımlılık yok.
+2. **GRIB2 çözümü kendi küçük çözücümüzle**: yalnız gereken şablonlar (ızgara 3.0, ürün 4.1/4.11, paketleme 5.0, bitmap). Tanınmayan şablon hata verir; tahmin yürütülmez. Üye kimliği ve pencere mesajın içinden okunur, dosya adına güvenilmez. Eccodes/wgrib2 bağımlılığı alınmadı (iOS ve Windows).
+3. **Değişken kimliği tam eşleşmeli** (disiplin, kategori, numara, seviye türü, seviye): 850 hPa asla 2 m yerine geçemez.
+4. **Tamamlanma denetimi**: dizin listesinde 31 üyenin istenen tüm adımlarının `.idx` dosyası olmalı. Eksikse bir önceki çalıştırmaya düşülür ve rapor bunu söyler.
+5. **Üretim: önceden işlenmiş veri, GitHub Actions** (karar 2026-11-30) — telefondan doğrudan çekmek uygun değil: 31 üye × 64 adım ≈ 2000 istek (60/dk ile ~33 dk) ve her kullanıcı aynı yükü NOAA'ya bindirirdi. Bkz. §2a.
+   - Kurulmadı: ASP.NET Core Minimal API (barındırma maliyeti/işletimi). Open-Meteo ensemble API (ücretsiz katman yalnız ticari olmayan kullanım, onay e-postası bekliyor; resmî kaynak değil).
+   - ECMWF/ICON/GEM (Aşama 4) aynı işe eklenebilir; CCSDS/ikosahedral/bz2 çözümü orada gerekecek.
+6. **LLM yok**; hesaplar deterministik. Önce yapılandırılmış sonuç, sonra metin.
+7. **MGM uyarıları bu modülden ayrı**; model verisinden uyarı üretilmez.
+
+### Katmanlar
+
+```
+GFSEnsembleRunResolver ─► GFSEnsembleProvider ─► GRIB2Decoder
+                                   │  EnsembleForecast (normalize: °C, mm, üye, pencere, ızgara noktası)
+                                   ▼
+                          EnsembleAnalysisEngine ─► EnsembleReport (yapılandırılmış) ─► metin raporu
+ForecastModelRegistry + DataLicenseValidator: hangi kaynak kullanılabilir
+(sonraki) MultiModelConsensus → Interpretation → Confidence → Summary → SwiftUI → ses
+```
+
+Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (veri + tanım bilgisi), `ForecastRunResolver`, `ForecastRepository` (önbellek, yinelenen isteği birleştirme), `ForecastModelRegistry`, `DataLicenseValidator`. Spec'teki `IMeteorologicalDataProvider` ayrı bir protokol olarak açılmadı: ortak tanım alanları `ForecastProvider.descriptor` içinde.
+
+## 2a. Veri yayını (`.github/workflows/long-range-data.yml`)
+
+- Günde 4 kez (her çalıştırmadan ~6¾ saat sonra) + elle başlatma. `PofudukForecastJob` en yeni tam çalıştırmayı bulur; yayındaki aynıysa hiçbir şey yapmaz.
+- Bölge 35.5–42.5 K, 25.5–45.0 D (600 hücre, 81 ilin tamamı). Bölge isteği tek noktayla aynı istek sayısını tutar. 60 istek/dk; başarısız dosyalar bir kez daha denenir; %1'den fazlası eksikse yayınlanmaz, önceki veri kalır.
+- Çıktı `forecast-data` dalına **tek commit** olarak (her seferinde değiştirilir): `v1/manifest.json`, `v1/cells/<enlem>_<boylam>.json` (°C ve mm × 100 tam sayı, eksik = `null`), atıf notu. `docs/` ve GitHub Pages ayarına dokunulmaz.
+- İstemci `PublishedEnsembleProvider` + `CachedEnsembleForecastRepository`: `manifest.json` ve tek hücre. Yayın kapsamı dışı → "kapsam dışı"; yayın durursa rapor 18 saatten sonra "veri eski" der.
+- Sınırlar: GitHub cron'u gecikebilir; public repoda 60 gün hareketsizlikte zamanlama durur; raw dosya sunumu CDN hizmeti değildir (GitHub aşırı bant genişliğini kısabilir); eski commit'ler GitHub temizleyene kadar sunucuda yer tutar → repo boyutu izlenmeli, büyürse ayrı veri reposuna taşınmalı. NOAA'nın GitHub koşucu IP'lerine izin verdiği **ilk çalıştırmaya kadar doğrulanmamış**.
+- Gizlilik: GitHub, istenen hücreyi (~55 km) ve IP'yi görür. Modül uygulamaya eklenince PRIVACY.md güncellenecek.
+
+## 3. Hesap kuralları
+
+- İstatistikler yalnız geçerli üyelerden: ortalama, medyan, standart sapma (n'e bölünür), min–max, P10/25/50/75/90 (doğrusal ara değer; en az **20** geçerli üye), en az **10** üye yoksa "yetersiz veri".
+- **Yağış olasılığı** = günlük toplamı eşiği (varsayılan 0.1 mm; ayrıca 1 mm) geçen üye / geçerli üye × 100. Ortalamadan türetilmez.
+- Gün penceresi: başlangıcı o yerel güne düşen 6 saatlik pencereler (İstanbul'da 03:00 → ertesi gün 03:00). 850 hPa: o yerel güne düşen anlık değerlerin ortalaması. Bir üyenin günde 4 penceresi yoksa o üye o gün için geçersiz; günün tamamı eksikse "kısmi gün" yazılır.
+- Dönemler: 1–3 gün, 4–7 gün, 8–16 "Uzun Vadeli Hava Eğilimi". Spread bir doğruluk yüzdesi değildir.
+- Senaryo ayrışması (yapılandırılabilir): 2 m en yüksek sıcaklık std ≥ 3 °C veya yağış olasılığı %30–70 aralığında.
+- Eski veri: çalıştırma referans zamanı 18 saatten eskiyse işaretlenir.
+- Izgara: en yakın 0.5° nokta (~55 km) raporda yazılır; mahalle hassasiyeti ima edilmez. Yükseklik düzeltmesi yapılmaz.
+- Birim: K → °C, kg/m² → mm. Fiziksel aralık dışı değer reddedilir.
+
+## 4. Çalıştırma ve testler
+
+```powershell
+.\scripts\pofuduk.cmd Istanbul --uzun
+```
+
+`--gun 1…16` ufku kısaltır. İlk indirme 60 istek/dk ile 16 gün için ~35 dk sürer; sonrası önbellekten gelir (`%TEMP%\pofuduk-longrange`). Yarıda kesilen indirme baştan başlar.
+
+Yayınlanmış veriden (iş bir kez çalıştıktan sonra, 2 istek):
+
+```powershell
+.\scripts\pofuduk.cmd Istanbul --uzun --kaynak github
+```
+
+Doğrudan modda NOAA'ya yalnız 0.5° ızgara noktası çevresi gönderilir (kullanıcının tam konumu değil).
+
+Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + sentetik mesaj üreticisi (`LongRangeFixtures`). Şartname senaryoları:
+
+| Kapsanan | Henüz değil (ilgili aşamada) |
+|---|---|
+| 1 tümü yağışlı · 2 hiçbiri · 3 yüksek ayrışma · 4 sürekli soğuma (değerler; eğilim etiketi Aşama 5) · 7 eksik run · 9 eksik yağış · 10 yanlış birim · 11 850/yüzey · 12 ufuk dışı · 13 ızgara eşleme · 14 zaman dilimi · 15 eski veri · 16/18/19 model erişilemez / ECMWF, ICON yok · 17 az üye · 20 Wetterzentrale izni | 5 GFS–ECMWF farkı ve 6 zamanlama uyuşmazlığı (Aşama 4) · 8 eksik rüzgâr (rüzgâr henüz alınmıyor) |
+
+## 4a. İlk kilometre taşı sonucu (2026-11-30, İstanbul 41.0 K 29.0 D)
+
+- 06Z çalıştırması: 31/31 üye, 1984/1984 dosya, hatasız (~33 dk). 12Z henüz yayımlanmamıştı ve raporda belirtildi.
+- Bağımsız kontrol: NCEP'in `geavg` dosyası, +24/120/240/384 h, 2 m, 850 hPa, yağış. **30 pertürbe üyenin** ortalaması 12 noktanın hepsinde 0.033 (°C/mm) içinde eşleşti. Pofuduk kontrol üyesini de sayar (31 üye); bu yüzden fark 0.21 °C'ye kadar çıkabilir. Yayılım `gespr` ile yakın (0.17 °C içinde).
+- Yayın zinciri yerelde: 24 h Türkiye bölgesi 124 istekle ~2 dk, 600 hücre, hata yok; İstanbul hücresindeki 620 değer doğrudan çalıştırmayla ±0.005 aynı; uygulama tarafı 2 istekle aynı raporu üretti; aynı çalıştırmada ikinci kez yazmadı.
+- Boyut (16 gün, tahmin): hücre ~40 kB (sıkıştırılmış ~17 kB); yayın başına ~24 MB (sıkıştırılmış ~10 MB), günde 4 yayın ~40 MB eski nesne → repo boyutu izlenmeli (azaltma: günde 2 yayın veya ayrı veri reposu).
+- Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
+
+## 5. Aşama durumu
+
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: yayın işinin GitHub'da ilk çalıştırması; çoklu model; yorumlama, güven ve Türkçe özet motorları; rüzgâr/nem/basınç/kar; SwiftUI; ses.

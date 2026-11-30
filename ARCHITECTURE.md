@@ -9,6 +9,7 @@ PofudukCore/          Swift Package: pure Foundation. Builds and tests on macOS,
   Speech/             Sentence segmentation + subtitle state machine (no AVFoundation)
   DateTime/           Turkish time/date formatting, forecast date resolution
   Mock/               Deterministic sample data — previews, tests, labelled demo mode only
+  LongRange/          Ensemble long-range analysis (GRIB2, NOAA GEFS) — see LONG_RANGE_FORECAST.md
 Pofuduk/              iOS app (SwiftUI, MVVM), generated Xcode project via XcodeGen (project.yml)
   App/                PofudukApp, AppCoordinator, DependencyContainer
   Core/Speech/        AVSpeechSynthesizer adapter (SpeechService)
