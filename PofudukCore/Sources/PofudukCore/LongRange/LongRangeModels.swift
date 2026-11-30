@@ -111,6 +111,8 @@ public struct EnsembleForecast: Codable, Equatable, Sendable {
     public var series: [ForecastVariable: [EnsembleStep]]
     public var retrievedAt: Date
     public var failedRequests: Int
+    /// Height (m) of the model's smoothed surface at the grid point; nil when it couldn't be read.
+    public var modelElevation: Double?
     /// True when a newer fetch failed and this is the last successful copy.
     public var isCachedFallback = false
 
@@ -118,7 +120,8 @@ public struct EnsembleForecast: Codable, Equatable, Sendable {
 
     public init(model: ForecastModelID, selection: RunSelection, requested: Coordinate, gridPoint: Coordinate,
                 gridSpacingDegrees: Double, expectedMembers: Int, horizonHours: Int,
-                series: [ForecastVariable: [EnsembleStep]], retrievedAt: Date, failedRequests: Int = 0) {
+                series: [ForecastVariable: [EnsembleStep]], retrievedAt: Date, failedRequests: Int = 0,
+                modelElevation: Double? = nil) {
         self.model = model
         self.selection = selection
         self.requested = requested
@@ -129,6 +132,7 @@ public struct EnsembleForecast: Codable, Equatable, Sendable {
         self.series = series
         self.retrievedAt = retrievedAt
         self.failedRequests = failedRequests
+        self.modelElevation = modelElevation
     }
 }
 

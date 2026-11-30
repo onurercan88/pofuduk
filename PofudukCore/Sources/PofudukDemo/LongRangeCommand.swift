@@ -24,7 +24,11 @@ func runLongRange(_ place: Place, options: Options) async -> Int32 {
     let now = Date()
     do {
         let forecast = try await repository.ensembleForecast(for: place.coordinate, horizonHours: days * 24, now: now)
-        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: Date())
+        let elevations = CachedElevationProvider(
+            base: OpenMeteoElevationProvider(http: URLSessionHTTPClient(timeout: 10)), directory: cache)
+        let elevation = try? await elevations.elevation(at: place.coordinate)
+        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: Date(),
+                                                      placeElevation: elevation)
         for part in LongRangeWeatherSummaryEngine().summarize(report, placeName: place.name).sections {
             section(part.title)
             say(part.sentences, enabled: options.speak)

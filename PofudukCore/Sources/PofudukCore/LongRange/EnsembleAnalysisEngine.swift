@@ -147,6 +147,8 @@ public struct EnsembleReport: Codable, Equatable, Sendable {
     public var isCachedFallback: Bool
     public var days: [EnsembleDay]
     public var attribution: String
+    /// Set when the 2 m temperatures were moved to the place's height.
+    public var elevationCorrection: ElevationCorrection?
 
     public var timeZone: TimeZone { TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)! }
 
@@ -169,7 +171,11 @@ public struct EnsembleAnalysisEngine: Sendable {
     public var settings: EnsembleAnalysisSettings
     public init(settings: EnsembleAnalysisSettings = .init()) { self.settings = settings }
 
-    public func analyze(_ forecast: EnsembleForecast, timeZone: TimeZone, now: Date) -> EnsembleReport {
+    /// - Parameter placeElevation: the requested place's height; without it temperatures stay at model height.
+    public func analyze(_ forecast: EnsembleForecast, timeZone: TimeZone, now: Date,
+                        placeElevation: PlaceElevation? = nil) -> EnsembleReport {
+        let correction = ElevationCorrection(modelElevation: forecast.modelElevation, place: placeElevation)
+        let forecast = correction?.applied(to: forecast) ?? forecast
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let today = calendar.startOfDay(for: now)
@@ -242,6 +248,7 @@ public struct EnsembleAnalysisEngine: Sendable {
             missingMembers: missing, incompleteMembers: incomplete, failedRequests: forecast.failedRequests,
             isStale: now.timeIntervalSince(forecast.run.referenceTime) > settings.staleRunAge,
             isCachedFallback: forecast.isCachedFallback, days: days,
-            attribution: DefaultForecastModelRegistry().descriptor(forecast.model)?.license.attribution ?? "")
+            attribution: DefaultForecastModelRegistry().descriptor(forecast.model)?.license.attribution ?? "",
+            elevationCorrection: correction)
     }
 }

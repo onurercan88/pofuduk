@@ -17,6 +17,9 @@ enum LongRangeFixtures {
     /// Control, run 06Z, f024: TMP 850 hPa, TMP/TMAX/TMIN 2 m, APCP 18–24 h.
     static let controlHour24 = Data(base64Encoded: "R1JJQgAAAAIAAAAAAAAAvAAAABUBAAcAAgIBAQfqCx4GAAAAAwAAAEgDAAAAAAkAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAMAAAADAAAAAP////8CafsgAbLgIDACeT1gAcIiYAAHoSAAB6EgQAAAACUEAAAAAQAABABrAAAAAQAAABhkAAABTAj/AAAAAAABAB4AAAAVBQAAAAkAAEUmN7oAAAABBQAAAAAGBv8AAAALB4zmhTBjADc3NzdHUklCAAAAAgAAAAAAAADBAAAAFQEABwACAgEBB+oLHgYAAAADAAAASAMAAAAACQAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAMAAAAA/////wJp+yABsuAgMAJ5PWABwiJgAAehIAAHoSBAAAAAJQQAAAABAAAEAGsAAAABAAAAGGcAAAAAAv8AAAAAAAEAHgAAABUFAAAACQAARteswwAAAAIJAAAAAAYG/wAAABAH9S2AFxyLsrXQ8IA3Nzc3R1JJQgAAAAIAAAAAAAAA2QAAABUBAAcAAgIBAQfqCx4GAAAAAwAAAEgDAAAAAAkAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAMAAAADAAAAAP////8CafsgAbLgIDACeT1gAcIiYAAHoSAAB6EgQAAAAD0EAAAACwAEBABrAAAAAQAAABJnAAAAAAL/AAAAAAABAB4H6gwBBgAAAQAAAAACAgEAAAAG/wAAAAAAAAAVBQAAAAkAAEbX+w8AAAACCQAAAAAGBv8AAAAQB+4sABUb20Zzr+qANzc3N0dSSUIAAAACAAAAAAAAANkAAAAVAQAHAAICAQEH6gseBgAAAAMAAABIAwAAAAAJAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAADAAAAAwAAAAD/////Amn7IAGy4CAwAnk9YAHCImAAB6EgAAehIEAAAAA9BAAAAAsABQQAawAAAAEAAAASZwAAAAAC/wAAAAAAAQAeB+oMAQYAAAEAAAAAAwIBAAAABv8AAAAAAAAAFQUAAAAJAABG14IFAAAAAgkAAAAABgb/AAAAEAf5rsAXXQPSs836ADc3NzdHUklCAAAAAgAAAAAAAADWAAAAFQEABwACAgEBB+oLHgYAAAADAAAASAMAAAAACQAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAMAAAAA/////wJp+yABsuAgMAJ5PWABwiJgAAehIAAHoSBAAAAAPQQAAAALAQgEAGsAAAABAAAAEgEAAAAAAP8AAAAAAAEAHgfqDAEGAAABAAAAAAECAQAAAAb/AAAAAAAAABUFAAAACQAAQoX//wAAAAIHAAAAAAYG/wAAAA0HPlSiQAdo0Bg3Nzc3")!
 
+    /// Real response: gec00, run 2026-11-30 12Z, f000, surface height at 37.0 N, 30.0 / 30.5 / 31.0 E.
+    static let surfaceHeightSample = Data(base64Encoded: "R1JJQgAAAAIAAAAAAAAAuwAAABUBAAcAAgIBAQfqCx4MAAAAAwAAAEgDAAAAAAMAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAMAAAABAAAAAP////8CNJNAAcnDgDACNJNAAdkFwAAHoSAAB6EgQAAAACUEAAAAAQMFBABrAAAAAQAAAAABAAAAAAD/AAAAAAABAB4AAAAVBQAAAAMAAEavV1cABAACDQAAAAAGBv8AAAAKB/izDkAANzc3Nw==")!
+
     // MARK: - Synthetic GRIB2
 
     struct Quantity {
@@ -27,6 +30,7 @@ enum LongRangeFixtures {
         /// nil = instantaneous (4.1); otherwise 4.11 with this statistic.
         var statistic: Int?
 
+        static let surfaceHeight = Quantity(category: 3, number: 5, surfaceType: 1, surfaceValue: 0)
         static let temperature2m = Quantity(category: 0, number: 0, surfaceType: 103, surfaceValue: 2)
         static let temperature850 = Quantity(category: 0, number: 0, surfaceType: 100, surfaceValue: 85_000)
         static let skinTemperature = Quantity(category: 0, number: 0, surfaceType: 1, surfaceValue: 0)
@@ -93,6 +97,11 @@ enum LongRangeFixtures {
         return row(.temperature850, kelvin - 12, step: 1) + row(.temperature2m, kelvin, step: 1)
             + row(.maximum2m, kelvin + 1, step: 1) + row(.minimum2m, kelvin - 1, step: 1)
             + row(.precipitation, precipitation, step: 0)
+    }
+
+    /// The surface-height file of a run. Heights must lie within 655 m of each other (16-bit test packing).
+    static func terrain(run: Date, heights: [Double]) -> HTTPResponse {
+        HTTPResponse(data: message(.surfaceHeight, run: run, member: 0, hour: 0, values: heights), statusCode: 200)
     }
 
     // MARK: - Normalised forecasts

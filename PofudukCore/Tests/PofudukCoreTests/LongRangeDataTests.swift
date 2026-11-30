@@ -144,6 +144,7 @@ final class GFSEnsembleProviderTests: XCTestCase {
                 return url.path.contains("20261130/00") ? listing(url, horizon: horizon)
                     : HTTPResponse(data: Data(), statusCode: 403)
             }
+            if text.contains("var_HGT") { return F.terrain(run: run, heights: [100, 200, 300]) }
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
             let file = items.first { $0.name == "file" }!.value!
             let member = file.hasPrefix("gec") ? 0 : Int(file.dropFirst(3).prefix(2))!
@@ -192,7 +193,7 @@ final class GFSEnsembleProviderTests: XCTestCase {
 
         let first = try await repository.ensembleForecast(for: F.istanbul, horizonHours: 24, now: now)
         let downloads = http.requests.filter { $0.absoluteString.contains("filter_gefs") }.count
-        XCTAssertEqual(downloads, 31 * 4)
+        XCTAssertEqual(downloads, 31 * 4 + 1, "every member and step, plus the surface height")
         // A nearby point in the same grid cell reuses the data: only the run check goes out.
         let nearby = Coordinate(latitude: 41.1, longitude: 29.1)
         let second = try await repository.ensembleForecast(for: nearby, horizonHours: 24, now: now)

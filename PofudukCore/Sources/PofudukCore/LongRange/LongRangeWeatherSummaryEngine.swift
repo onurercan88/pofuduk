@@ -314,12 +314,30 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
     private func sources(_ report: EnsembleReport) -> [String] {
         let zone = report.timeZone
         let kilometres = Int((report.gridSpacingDegrees * 111).rounded())
-        return [
+        return ([
             report.attribution,
             "Model çalıştırması: \(TurkishFormatting.longDate(report.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(report.run.referenceTime, timeZone: zone)).",
-            "Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için. Dağlık yerlerde ve arkası dağ olan kıyılarda sıcaklık birkaç derece farklı olabilir.",
+            "Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için; mahalle hassasiyetinde değil.",
+        ] + height(report.elevationCorrection) + [
             "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.",
-        ].filter { !$0.isEmpty }
+        ]).filter { !$0.isEmpty }
+    }
+
+    /// What was done about the difference between the model's terrain and the real one.
+    private func height(_ correction: ElevationCorrection?) -> [String] {
+        guard let correction else {
+            return ["Yükseklik düzeltmesi yapılamadı. Dağlık yerlerde ve arkası dağ olan kıyılarda sıcaklık birkaç derece farklı olabilir."]
+        }
+        var lines: [String] = []
+        let offset = correction.temperatureOffset
+        if abs(offset) >= 0.5 {
+            let metres = Int((abs(correction.modelElevation - correction.place.metres) / 10).rounded()) * 10
+            lines.append("Modelin kullandığı yükseklik burada gerçeğinden yaklaşık \(metres) metre \(offset > 0 ? "fazla" : "az"); "
+                + "sıcaklıkları yaklaşık \(max(1, Int(abs(offset).rounded()))) derece \(offset > 0 ? "yukarı" : "aşağı") düzelttim.")
+        }
+        lines.append("Sıcaklık yine de dağlık yerlerde ve kıyılarda birkaç derece sapabilir.")
+        lines.append(correction.place.attribution)
+        return lines
     }
 
     // MARK: - Words

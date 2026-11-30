@@ -71,7 +71,8 @@ GFSEnsembleRunResolver ─► GFSEnsembleProvider ─► GRIB2Decoder
                                    ├─► MeteorologicalInterpretationEngine ─┐
                                    └─► ForecastConfidenceEngine ───────────┴─► LongRangeWeatherSummaryEngine
 ForecastModelRegistry + DataLicenseValidator: hangi kaynak kullanılabilir
-(sonraki) yükseklik düzeltmesi, MultiModelConsensus, SwiftUI, ses
+OpenMeteoElevationProvider ─► ElevationCorrection (analizden önce, yalnız 2 m sıcaklıklar)
+(sonraki) MultiModelConsensus, SwiftUI, ses
 ```
 
 Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (veri + tanım bilgisi), `ForecastRunResolver`, `ForecastRepository` (önbellek, yinelenen isteği birleştirme), `ForecastModelRegistry`, `DataLicenseValidator`. Spec'teki `IMeteorologicalDataProvider` ayrı bir protokol olarak açılmadı: ortak tanım alanları `ForecastProvider.descriptor` içinde.
@@ -80,7 +81,7 @@ Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (v
 
 - Günde 4 kez (her çalıştırmadan ~6¾ saat sonra) + elle başlatma. `PofudukForecastJob` en yeni tam çalıştırmayı bulur; yayındaki aynıysa hiçbir şey yapmaz.
 - Bölge 35.5–42.5 K, 25.5–45.0 D (600 hücre, 81 ilin tamamı). Bölge isteği tek noktayla aynı istek sayısını tutar. 60 istek/dk; başarısız dosyalar bir kez daha denenir; %1'den fazlası eksikse yayınlanmaz, önceki veri kalır.
-- Çıktı `forecast-data` dalına **tek commit** olarak (her seferinde değiştirilir): `v1/manifest.json`, `v1/cells/<enlem>_<boylam>.json` (°C ve mm × 100 tam sayı, eksik = `null`), atıf notu. `docs/` ve GitHub Pages ayarına dokunulmaz.
+- Çıktı `forecast-data` dalına **tek commit** olarak (her seferinde değiştirilir): `v1/manifest.json`, `v1/cells/<enlem>_<boylam>.json` (°C ve mm × 100 tam sayı, eksik = `null`; `modelElevation` = model yüzeyi, m, isteğe bağlı alan), atıf notu. Yayındaki sıcaklıklar **düzeltilmemiş**tir. `docs/` ve GitHub Pages ayarına dokunulmaz.
 - İstemci `PublishedEnsembleProvider` + `CachedEnsembleForecastRepository`: `manifest.json` ve tek hücre. Yayın kapsamı dışı → "kapsam dışı"; yayın durursa rapor 18 saatten sonra "veri eski" der.
 - Sınırlar: GitHub cron'u gecikebilir; public repoda 60 gün hareketsizlikte zamanlama durur; raw dosya sunumu CDN hizmeti değildir (GitHub aşırı bant genişliğini kısabilir); eski commit'ler GitHub temizleyene kadar sunucuda yer tutar → repo boyutu izlenmeli, büyürse ayrı veri reposuna taşınmalı. NOAA, GitHub koşucusundan gelen istekleri ilk çalıştırmada kabul etti (2026-11-30); bunun süreceği garanti değil.
 - Gizlilik: GitHub, istenen hücreyi (~55 km) ve IP'yi görür. Modül uygulamaya eklenince PRIVACY.md güncellenecek.
@@ -94,8 +95,9 @@ Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (v
 - Senaryo ayrışması (yapılandırılabilir): 2 m en yüksek sıcaklık std ≥ 3 °C veya yağış olasılığı %30–70 aralığında.
 - Eski veri: çalıştırma referans zamanı 18 saatten eskiyse işaretlenir.
 - Bitmiş pencereler analize girmez; bugün o zaman "kısmi gün" olur.
-- Izgara: en yakın 0.5° nokta (~55 km) raporda yazılır; mahalle hassasiyeti ima edilmez. Yükseklik düzeltmesi **henüz yapılmıyor** (§4b).
+- Izgara: en yakın 0.5° nokta (~55 km) raporda yazılır; mahalle hassasiyeti ima edilmez. Yükseklik farkı ayrıca düzeltilir (aşağıda).
 - Birim: K → °C, kg/m² → mm. Fiziksel aralık dışı değer reddedilir.
+- **Yükseklik düzeltmesi:** her üyenin 2 m sıcaklığına (anlık, en yüksek, en düşük) (model yüzeyi − konum yüksekliği) × 6,5 °C/km eklenir. Model yüzeyi GEFS `HGT:surface` (çalıştırma başına tek ek dosya, kontrol üyesi f000); konum yüksekliği Open-Meteo/Copernicus DEM. 850 hPa ve yağışa dokunulmaz. İkisinden biri yoksa düzeltme yapılmaz ve rapor bunu söyler. Terselme, deniz ve vadi etkilerini yakalamaz.
 
 ### Yorum, uyum ve özet (eşikler yapılandırılabilir)
 
@@ -121,7 +123,7 @@ Yayınlanmış veriden (iş bir kez çalıştıktan sonra, 2 istek):
 .\scripts\pofuduk.cmd Istanbul --uzun --kaynak github
 ```
 
-Doğrudan modda NOAA'ya yalnız 0.5° ızgara noktası çevresi gönderilir (kullanıcının tam konumu değil).
+Doğrudan modda NOAA'ya yalnız 0.5° ızgara noktası çevresi gönderilir (kullanıcının tam konumu değil). Yükseklik için Open-Meteo'ya ~1 km'ye yuvarlanmış koordinat gider.
 
 Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + sentetik mesaj üreticisi (`LongRangeFixtures`). Şartname senaryoları:
 
@@ -139,21 +141,22 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 - İkinci elle yayın (2026-11-30, run 46490280081, `9d4ea49`): Linux derlemesi sorunsuz, 34 dk, 12Z, 600 hücre, 0 başarısız dosya; yayından özet raporu üretildi. İlk zamanlanmış çalışma (18:45 UTC) 19:37 UTC itibarıyla **tetiklenmemişti**; iş etkin, cron ayarı doğru. Zamanlama henüz doğrulanmadı.
 - Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
 
-## 4b. Yükseklik sorunu (2026-11-30) — uygulamaya koymadan önce çözülmeli
+## 4b. Yükseklik düzeltmesi (2026-11-30)
 
-Model yüzeyi (GEFS `HGT:surface`) şehirden çok yüksek olabiliyor; sıcaklık belirgin biçimde soğuk çıkıyor.
+Sorun: model yüzeyi (GEFS `HGT:surface`) şehirden çok farklı olabiliyor (şehir / model, m: Mersin 9/1062, Antalya 55/725, Trabzon 47/571, Rize 60/436, Muğla 714/459, İstanbul 36/56). Kural §3'te.
 
-| Şehir | Şehir / model yüksekliği (m) |
-|---|---|
-| Mersin | 9 / 1062 |
-| Antalya | 55 / 725 |
-| Trabzon | 47 / 571 |
-| Rize | 60 / 436 |
-| Muğla (ters yönde) | 714 / 459 |
-| İstanbul | 36 / 56 |
+Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hücre, 0 hata); konsol akışı Antalya ve Muğla için uçtan uca çalıştı.
 
-Antalya'da 30 Kasım–2 Aralık en yüksek: rapor 12/12/7 °C, Open-Meteo 19/17/17 °C (bağımsız model karşılaştırması, gözlem değil). 670 m fark ~4 °C açıklar; kalanı için neden doğrulanmadı. Kıyafet önerisi de bu yüzden yanlış çıkıyor. Aday çözüm: hücre başına model yüksekliğini yayınlamak ve ~6.5 °C/km ile şehir yüksekliğine düzeltmek (şehir yüksekliği kaynağı seçilmeli; düzeltme terselme durumlarında yanılır). Şimdilik rapor yalnız uyarı cümlesi içeriyor.
+| Karşılaştırma | Düzeltmesiz | Düzeltmeli |
+|---|---|---|
+| Open-Meteo tahmininden ortalama mutlak fark (14 şehir, 1–2 Aralık en yüksek/en düşük, 56 değer) | 2.90 °C | 1.44 °C |
+| Havaalanı ölçümleri (METAR, yalnız 18Z, 18 ölçüm): ortalama mutlak hata / sapma | 1.45 / −1.06 | 1.05 / −0.07 |
+
+- Open-Meteo farkı şehir bazında: Mersin 7.3→0.5, Antalya 8.2→3.8, Trabzon 4.4→1.2, Erzurum 4.4→3.1; **kötüleşen:** Muğla 0.9→1.8, Kars 0.8→1.1.
+- Sınır: tek çalıştırma, tek akşam; Open-Meteo gözlem değil, başka bir tahmin.
+- Antalya'da kalan fark: en yakın ızgara noktası dağda. "Yüksekliği en yakın komşuyu seç" denendi: Antalya 0.6'ya iniyor ama Muğla 4.1'e, Mersin 1.8'e çıkıyor; genel ortalama 1.44→1.35. Uygulanmadı.
+- Yayındaki veri henüz `modelElevation` içermiyor: kod push edilip yeni bir yayın yapılana kadar rapor "düzeltme yapılamadı" der.
 
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: yükseklik düzeltmesi (§4b); zamanlanmış çalışmaların izlenmesi; çoklu model; rüzgâr/nem/basınç/kar; SwiftUI; ses.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: yükseklik içeren ilk yayın; zamanlanmış çalışmaların izlenmesi; çoklu model; rüzgâr/nem/basınç/kar; SwiftUI; ses.

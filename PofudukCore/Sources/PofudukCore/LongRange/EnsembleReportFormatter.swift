@@ -23,6 +23,14 @@ public struct EnsembleReportFormatter: Sendable {
                             report.gridPoint.latitude, report.gridPoint.longitude,
                             Int(distanceKm(report.requested, report.gridPoint).rounded()),
                             Int((report.gridSpacingDegrees * 111).rounded())))
+        if let correction = report.elevationCorrection {
+            let offset = correction.temperatureOffset
+            lines.append("Yükseklik düzeltmesi: model \(Int(correction.modelElevation.rounded())) m, "
+                + "konum \(Int(correction.place.metres.rounded())) m; "
+                + "2 m sıcaklıklara \(offset < 0 ? "-" : "+")\(decimal(abs(offset))) °C (6,5 °C/km).")
+        } else {
+            lines.append("⚠ Yükseklik düzeltmesi yapılamadı; 2 m sıcaklıklar model yüksekliğine göredir.")
+        }
         if report.isCachedFallback { lines.append("⚠ Yeni veri alınamadı; son başarılı veri gösteriliyor.") }
         if report.isStale { lines.append("⚠ Veri eski: bu çalıştırma güncel olmayabilir.") }
         if report.failedRequests > 0 { lines.append("⚠ \(report.failedRequests) dosya indirilemedi.") }
@@ -45,6 +53,7 @@ public struct EnsembleReportFormatter: Sendable {
         lines.append("Yağış olasılığı: eşiği geçen üye / geçerli üye. Aralıklar üyelerin %80'ini kapsar (P10–P90); bir doğruluk yüzdesi değildir.")
         lines.append("Bu bir model tahminidir; resmî meteorolojik uyarı değildir.")
         lines.append(report.attribution)
+        if let correction = report.elevationCorrection { lines.append(correction.place.attribution) }
         return lines
     }
 

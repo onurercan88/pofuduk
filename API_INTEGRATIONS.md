@@ -57,5 +57,7 @@ Draft request (Turkish):
 ## Long-range models (GEFS, ECMWF, ICON, GEM)
 Access, licences and attribution: LONG_RANGE_FORECAST.md. Only NOAA GEFS is implemented (core library and console demo, not yet in the app).
 
+Place height for the temperature correction: Open-Meteo elevation API (`/v1/elevation`, coordinates rounded to ~1 km, answer cached on device). Data: Copernicus DEM GLO-90. Checked 2026-11-30 on open-meteo.com (docs, terms, licence): attribution to **both** Copernicus and Open-Meteo is required, with a link wherever the data are shown (CC BY 4.0); the free API is non-commercial only, same limits as above; the pages state no caching restriction. The Copernicus licence PDF itself was not read: do that before release. Before the app uses it: link in the long-range screen, PRIVACY.md, and "Delete my data" clears the stored heights.
+
 ## Geocoding
 - Apple `CLGeocoder` / MapKit search (no key) for manual city and destination selection (Phase 4/9).

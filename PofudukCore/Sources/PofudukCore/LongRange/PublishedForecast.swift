@@ -28,6 +28,8 @@ public struct PublishedCell: Codable, Equatable, Sendable {
     public var horizonHours: Int
     /// Variable name → step → member, in hundredths of °C or mm; null = missing.
     public var values: [String: [[Int?]]]
+    /// Model surface height in whole metres.
+    public var modelElevation: Double?
 }
 
 public enum PublishedForecast {
@@ -76,7 +78,8 @@ public enum PublishedForecast {
         return PublishedCell(schema: schema, model: forecast.model, run: forecast.run.identifier,
                              latitude: forecast.gridPoint.latitude, longitude: forecast.gridPoint.longitude,
                              gridSpacingDegrees: forecast.gridSpacingDegrees, members: forecast.expectedMembers,
-                             horizonHours: forecast.horizonHours, values: values)
+                             horizonHours: forecast.horizonHours, values: values,
+                             modelElevation: forecast.modelElevation?.rounded())
     }
 
     /// Writes the manifest, one file per cell and a notice with the data's origin.
@@ -99,7 +102,8 @@ public enum PublishedForecast {
         # Pofuduk long-range data
 
         Generated automatically; replaced on every update. NOAA/NCEP GEFS model output for a few variables
-        on a 0.5° grid, converted to °C and mm. Not an official forecast or warning.
+        on a 0.5° grid, converted to °C and mm, plus the model's surface height (m). Temperatures are not
+        corrected for height here. Not an official forecast or warning.
 
         \(attribution)
 
@@ -136,10 +140,14 @@ public enum PublishedForecast {
                 return EnsembleStep(validTime: valid, windowStart: start, values: values)
             }
         }
+        if let height = cell.modelElevation, !ElevationCorrection.plausibleMetres.contains(height) {
+            throw LongRangeError.invalidData("height out of range")
+        }
         let point = Coordinate(latitude: cell.latitude, longitude: cell.longitude)
         return EnsembleForecast(model: cell.model, selection: RunSelection(run: run), requested: point, gridPoint: point,
                                 gridSpacingDegrees: cell.gridSpacingDegrees, expectedMembers: cell.members,
-                                horizonHours: hours.last!, series: series, retrievedAt: retrievedAt)
+                                horizonHours: hours.last!, series: series, retrievedAt: retrievedAt,
+                                modelElevation: cell.modelElevation)
     }
 }
 

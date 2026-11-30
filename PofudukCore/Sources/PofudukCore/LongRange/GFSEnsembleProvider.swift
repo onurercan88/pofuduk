@@ -45,6 +45,13 @@ public enum GEFS {
         return URL(string: "https://nomads.ncep.noaa.gov/cgi-bin/filter_gefs_atmos_0p50a.pl?\(query)")!
     }
 
+    /// The model's surface height for `region`: one extra file per run (control member, analysis hour).
+    public static func terrainURL(run: ForecastRun, region: GEFSRegion) -> URL {
+        let url = subsetURL(run: run, member: 0, hour: 0, region: region).absoluteString
+        let fields = "var_TMP=on&var_TMAX=on&var_TMIN=on&var_APCP=on&lev_2_m_above_ground=on&lev_850_mb=on"
+        return URL(string: url.replacingOccurrences(of: fields, with: "var_HGT=on"))!
+    }
+
     public static func gridPoint(for coordinate: Coordinate) -> Coordinate {
         Coordinate(latitude: (coordinate.latitude / gridSpacing).rounded() * gridSpacing,
                    longitude: (coordinate.longitude / gridSpacing).rounded() * gridSpacing)
@@ -260,6 +267,7 @@ public struct GFSEnsembleProvider: EnsembleForecastProvider {
             pending = failed
         }
         guard received else { throw LongRangeError.network }
+        let terrain = try await surfaceHeights(run: run, box: box, points: points)
 
         return points.enumerated().map { index, point in
             var series: [ForecastVariable: [EnsembleStep]] = [:]
@@ -273,8 +281,23 @@ public struct GFSEnsembleProvider: EnsembleForecastProvider {
             return EnsembleForecast(model: .gfsEnsemble, selection: selection, requested: point, gridPoint: point,
                                     gridSpacingDegrees: GEFS.gridSpacing, expectedMembers: GEFS.members.count,
                                     horizonHours: hours.last!, series: series, retrievedAt: now,
-                                    failedRequests: pending.count)
+                                    failedRequests: pending.count, modelElevation: terrain[index])
         }
+    }
+
+    /// Best effort: without it the temperatures are still usable, only not corrected for height.
+    private func surfaceHeights(run: ForecastRun, box: GEFSRegion, points: [Coordinate]) async throws -> [Double?] {
+        for _ in 0..<2 {
+            try await throttle.waitForTurn()
+            do {
+                let response = try await http.get(GEFS.terrainURL(run: run, region: box))
+                guard response.statusCode == 200, response.data.starts(with: Array("GRIB".utf8)) else { continue }
+                return try GEFSNormalizer.surfaceHeights(from: GRIB2Decoder.decode(response.data), run: run, at: points)
+            } catch {
+                try Task.checkCancellation()
+            }
+        }
+        return Array(repeating: nil, count: points.count)
     }
 
     private func download(_ request: Request, run: ForecastRun, box: GEFSRegion,
@@ -347,6 +370,25 @@ enum GEFSNormalizer {
             }
         }
         return values
+    }
+
+    /// Model surface height (geopotential height at the ground, m) at `points`.
+    static func surfaceHeights(from fields: [GRIB2Field], run: ForecastRun, at points: [Coordinate]) throws -> [Double?] {
+        guard let field = fields.first(where: {
+            $0.discipline == 0 && $0.category == 3 && $0.number == 5 && $0.surfaceType == 1
+        }), field.referenceTime == run.referenceTime else {
+            throw LongRangeError.invalidData("no surface height for this run")
+        }
+        return try points.map { point in
+            guard let index = field.grid.index(of: point) else {
+                throw LongRangeError.invalidData("subset doesn't cover the location")
+            }
+            guard let height = field.values[index] else { return nil }
+            guard ElevationCorrection.plausibleMetres.contains(height) else {
+                throw LongRangeError.invalidData("height out of range: \(height)")
+            }
+            return height
+        }
     }
 
     /// GRIB units: temperature in K, precipitation in kg/m² (= mm). Implausible values mean a wrong unit or field.

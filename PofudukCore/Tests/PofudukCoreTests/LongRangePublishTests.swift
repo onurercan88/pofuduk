@@ -23,6 +23,7 @@ final class LongRangeRegionTests: XCTestCase {
         let attempts = Attempts()
         let run = run
         return RoutedHTTPClient { url in
+            if url.absoluteString.contains("var_HGT") { return F.terrain(run: run, heights: [700, 120.4, 224]) }
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
             let file = items.first { $0.name == "file" }!.value!
             let member = file.hasPrefix("gec") ? 0 : Int(file.dropFirst(3).prefix(2))!
@@ -43,7 +44,7 @@ final class LongRangeRegionTests: XCTestCase {
     func testRegionCostsTheSameRequestsAsOnePoint() async throws {
         let http = server()
         let forecasts = try await download(http)
-        XCTAssertEqual(http.requests.count, 31 * 4)
+        XCTAssertEqual(http.requests.count, 31 * 4 + 1)
         XCTAssertEqual(forecasts.map(\.gridPoint.longitude), [29, 29.5, 30])
         XCTAssertEqual(forecasts[0].series[.temperature2m]![0].values[0]!, 10, accuracy: 0.001)
         XCTAssertEqual(forecasts[2].series[.temperature2m]![0].values[0]!, 12, accuracy: 0.001)
@@ -52,7 +53,7 @@ final class LongRangeRegionTests: XCTestCase {
     func testFailedFilesAreRetriedOnce() async throws {
         let http = server(failFirstAttemptOf: "gep03")
         let forecasts = try await download(http)
-        XCTAssertEqual(http.requests.count, 31 * 4 + 4)
+        XCTAssertEqual(http.requests.count, 31 * 4 + 4 + 1)
         XCTAssertEqual(forecasts[0].failedRequests, 0)
         XCTAssertNotNil(forecasts[0].series[.precipitation]![3].values[3])
     }

@@ -52,6 +52,9 @@ do {
         status("\(failed) downloads failed; not publishing")
         exit(4)
     }
+    if forecasts.contains(where: { $0.modelElevation == nil }) {
+        status("::warning::model surface height unavailable; temperatures of this run cannot be corrected")
+    }
     let manifest = try PublishedForecast.write(forecasts, region: .turkey, publishedAt: Date(),
                                                to: URL(fileURLWithPath: output, isDirectory: true))
     status("wrote \(manifest.cells) cells for run \(manifest.run), \(failed) failed downloads")
