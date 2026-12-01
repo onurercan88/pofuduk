@@ -43,24 +43,30 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(delete.exists)
     }
 
-    /// Opens a home card's sheet. Taps once more if nothing opened: this has failed on CI now and then (even
-    /// with an 8 s wait), possibly because the tap landed while the page was still scrolling.
-    private func openSheet(_ card: XCUIElement, expecting bar: XCUIElement) {
+    /// Scrolls a home card into view and opens its sheet. This has failed on CI now and then; the cause is not
+    /// confirmed (a swipe may carry the page past the card), so a failure reports where the card was.
+    private func openSheet(_ title: String, barTitle: String, in app: XCUIApplication) {
+        let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        for _ in 0..<6 where !card.isHittable {
+            if card.exists, card.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
+        }
+        let before = card.exists ? "hittable \(card.isHittable), frame \(card.frame)" : "no card"
         card.tap()
+        let bar = app.navigationBars[barTitle]
         if !bar.waitForExistence(timeout: 5), card.isHittable { card.tap() }
-        XCTAssertTrue(bar.waitForExistence(timeout: 8))
+        let opened = bar.waitForExistence(timeout: 8)
+        if !opened, let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
+            let file = URL(fileURLWithPath: "\(artifacts)/failed-sheet.png")
+            try? app.screenshot().pngRepresentation.write(to: file)
+        }
+        XCTAssertTrue(opened, "'\(title)' did not open; before the tap: \(before)")
     }
 
     func testClothingAndTravelScreensOpen() {
         let app = launchDemo()
-        let clothing = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Bugün Ne Giysem'")).firstMatch
-        for _ in 0..<4 where !clothing.isHittable { app.swipeUp() }
-        openSheet(clothing, expecting: app.navigationBars["Bugün Ne Giysem?"])
+        openSheet("Bugün Ne Giysem", barTitle: "Bugün Ne Giysem?", in: app)
         app.buttons["Kapat"].tap()
-
-        let travel = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Seyahat Hava Durumu'")).firstMatch
-        for _ in 0..<4 where !travel.isHittable { app.swipeUp() }
-        openSheet(travel, expecting: app.navigationBars["Seyahat Hava Durumu"])
+        openSheet("Seyahat Hava Durumu", barTitle: "Seyahat Hava Durumu", in: app)
     }
 
     func testLongRangeScreenOpensWithSampleData() throws {
