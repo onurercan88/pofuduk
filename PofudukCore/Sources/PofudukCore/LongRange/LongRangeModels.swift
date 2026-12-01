@@ -132,6 +132,14 @@ public struct EnsembleStep: Codable, Equatable, Sendable {
     }
 }
 
+/// Where the numbers of a forecast came from, beyond the model. nil = the files the data job publishes (NOAA GEFS
+/// as downloaded and checked by us).
+public enum ForecastProvenance: String, Codable, Sendable {
+    /// Open-Meteo's ensemble API, which serves the same GEFS members (derived hourly values, its own height
+    /// correction). Used only when the published data is missing or old.
+    case openMeteo
+}
+
 /// Normalised ensemble data for one grid point of one run.
 public struct EnsembleForecast: Codable, Equatable, Sendable {
     public var model: ForecastModelID
@@ -150,6 +158,7 @@ public struct EnsembleForecast: Codable, Equatable, Sendable {
     public var modelElevation: Double?
     /// True when a newer fetch failed and this is the last successful copy.
     public var isCachedFallback = false
+    public var provenance: ForecastProvenance?
 
     public var run: ForecastRun { selection.run }
 
@@ -179,4 +188,7 @@ public enum LongRangeError: Error, Equatable, Sendable {
     case outOfForecastRange
     /// No published data for this location.
     case outOfCoverage
+    /// The newest data there is has passed `LongRangeForecastService.maximumRunAge`: its first days are over, so it
+    /// is no longer shown as a forecast.
+    case tooOld
 }

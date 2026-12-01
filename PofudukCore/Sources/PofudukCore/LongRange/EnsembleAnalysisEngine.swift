@@ -190,6 +190,8 @@ public struct EnsembleReport: Codable, Equatable, Sendable {
     public var attribution: String
     /// Set when the 2 m temperatures were moved to the place's height.
     public var elevationCorrection: ElevationCorrection?
+    /// nil = the files we publish; otherwise the backup source the numbers came from.
+    public var provenance: ForecastProvenance?
 
     public var timeZone: TimeZone { TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)! }
 
@@ -346,7 +348,9 @@ public struct EnsembleAnalysisEngine: Sendable {
             missingMembers: missing, incompleteMembers: incomplete, failedRequests: forecast.failedRequests,
             isStale: now.timeIntervalSince(forecast.run.referenceTime) > settings.staleRunAge,
             isCachedFallback: forecast.isCachedFallback, days: days,
-            attribution: DefaultForecastModelRegistry().descriptor(forecast.model)?.license.attribution ?? "",
-            elevationCorrection: correction)
+            attribution: forecast.provenance == .openMeteo
+                ? OpenMeteoEnsemble.attribution
+                : DefaultForecastModelRegistry().descriptor(forecast.model)?.license.attribution ?? "",
+            elevationCorrection: correction, provenance: forecast.provenance)
     }
 }

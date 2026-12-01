@@ -394,6 +394,8 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             switch caveat {
             case .staleData: lines.append("Elimdeki veri eski; güncel olmayabilir.")
             case .cachedData: lines.append("Yeni veri alınamadığı için son başarılı veriyi kullandım.")
+            case .backupSource:
+                lines.append("Ana veri kaynağı kullanılamadığı için yedek kaynağı (Open-Meteo) kullandım; değerler biraz farklı olabilir ve bu kaynakta kar bilgisi yok.")
             case .incompleteMembers(let count): lines.append("\(count) senaryonun verisi eksik.")
             case .newerRunIncomplete:
                 lines.append("Daha yeni model çalıştırması henüz tamamlanmadığı için bir öncekini kullandım.")
@@ -426,7 +428,9 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             report.attribution,
             "Model çalıştırması: \(TurkishFormatting.longDate(report.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(report.run.referenceTime, timeZone: zone)).",
             "Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için; mahalle hassasiyetinde değil.",
-        ] + height(report.elevationCorrection) + [
+        ] + (report.provenance == .openMeteo
+            ? ["Sıcaklıklar, Open-Meteo'nun yükseklik düzeltmesiyle geldi; dağlık yerlerde ve kıyılarda yine de birkaç derece sapabilir."]
+            : height(report.elevationCorrection)) + [
             "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.",
         ]).filter { !$0.isEmpty }
     }

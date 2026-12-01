@@ -111,9 +111,55 @@ final class LongRangeForecastServiceTests: XCTestCase {
         XCTAssertEqual(provider.downloads, 2)
     }
 
+    /// No connection at all: whatever is stored on the device is the only data there is.
+    private struct OfflineProvider: EnsembleForecastProvider {
+        var descriptor: ForecastModelDescriptor { .gfsEnsemble }
+        func gridPoint(for coordinate: Coordinate) -> Coordinate { GEFS.gridPoint(for: coordinate) }
+        func latestRun(horizonHours: Int, now: Date) async throws -> RunSelection { throw LongRangeError.network }
+        func forecast(for coordinate: Coordinate, selection: RunSelection, horizonHours: Int,
+                      now: Date) async throws -> EnsembleForecast { throw LongRangeError.network }
+    }
+
+    private func service(_ provider: some EnsembleForecastProvider, directory: URL? = nil, hoursAfterRun: Double) -> LongRangeForecastService {
+        let later = F.utc(2026, 11, 30).addingTimeInterval(hoursAfterRun * 3600)
+        return LongRangeForecastService(repository: CachedEnsembleForecastRepository(provider: provider, directory: directory),
+                                        elevations: nil, now: { later })
+    }
+
+    /// A warning from 18 hours, no report from three days: by then its first days are over.
+    func testDataOlderThanThreeDaysIsNotShown() async throws {
+        let limit = LongRangeForecastService.maximumRunAge / 3600
+        XCTAssertEqual(limit, 72)
+
+        let almost = try await service(FixtureProvider(), hoursAfterRun: limit - 1).analysis(for: MockWeatherData.istanbul)
+        XCTAssertTrue(almost.report.isStale, "told to be old long before the limit")
+        do {
+            _ = try await service(FixtureProvider(), hoursAfterRun: limit + 1).analysis(for: MockWeatherData.istanbul)
+            XCTFail("data past the limit must not be shown")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .tooOld)
+        }
+    }
+
+    /// Offline, the stored copy is shown while it is fresh enough and refused after the limit.
+    func testAStoredCopyIsRefusedAfterTheLimitToo() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lr-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        _ = try await service(FixtureProvider(), directory: directory, hoursAfterRun: 2).analysis(for: MockWeatherData.istanbul)
+
+        let offline = try await service(OfflineProvider(), directory: directory, hoursAfterRun: 40).analysis(for: MockWeatherData.istanbul)
+        XCTAssertTrue(offline.report.isCachedFallback)
+        do {
+            _ = try await service(OfflineProvider(), directory: directory, hoursAfterRun: 73).analysis(for: MockWeatherData.istanbul)
+            XCTFail("a stored copy past the limit must not be shown")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .tooOld)
+        }
+    }
+
     func testEveryErrorAndAgreementHasATurkishText() {
         let errors: [LongRangeError] = [.noCompleteRun([]), .rateLimited, .network, .invalidData("x"),
-                                        .outOfForecastRange, .outOfCoverage]
+                                        .outOfForecastRange, .outOfCoverage, .tooOld]
         XCTAssertEqual(Set(errors.map(\.turkishMessage)).count, errors.count)
         let agreements: [ForecastAgreement] = [.high, .partial, .low, .insufficient]
         XCTAssertEqual(Set(agreements.map(\.turkishName)).count, agreements.count)

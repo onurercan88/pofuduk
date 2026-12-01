@@ -17,7 +17,7 @@ public actor CachedEnsembleForecastRepository: ForecastRepository {
     public func ensembleForecast(for coordinate: Coordinate, horizonHours: Int, now: Date) async throws -> EnsembleForecast {
         let cell = provider.gridPoint(for: coordinate)
         let position = String(format: "%.2f_%.2f", cell.latitude, cell.longitude)
-        let prefix = "\(provider.descriptor.id.rawValue)_t2m-tmax-tmin-t850-apcp_\(position)_\(horizonHours)_"
+        let prefix = "\(provider.descriptor.id.rawValue)_t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow_\(position)_\(horizonHours)_"
         do {
             let selection = try await provider.latestRun(horizonHours: horizonHours, now: now)
             let key = prefix + selection.run.identifier

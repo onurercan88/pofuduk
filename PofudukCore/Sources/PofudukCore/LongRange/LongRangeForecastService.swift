@@ -62,6 +62,10 @@ public protocol LongRangeForecasting: Sendable {
 
 public struct LongRangeForecastService: LongRangeForecasting {
     public static let demoNotice = "Örnek veri — gerçek tahmin değil."
+    /// Data of a run older than this isn't shown, however it was obtained (old copy on the device, published data
+    /// nobody renewed). A report carries a warning from 18 hours (`EnsembleAnalysisSettings.staleRunAge`); after
+    /// three days its first days are over and little of it is left.
+    public static let maximumRunAge: TimeInterval = 72 * 3600
 
     private let repository: CachedEnsembleForecastRepository
     private let elevations: CachedElevationProvider?
@@ -93,6 +97,7 @@ public struct LongRangeForecastService: LongRangeForecasting {
         let date = now()
         let forecast = try await repository.ensembleForecast(for: place.coordinate,
                                                              horizonHours: GEFS.maxHorizonHours, now: date)
+        guard date.timeIntervalSince(forecast.run.referenceTime) <= Self.maximumRunAge else { throw LongRangeError.tooOld }
         // Best effort: without a height the report says the temperatures are uncorrected.
         let elevation = try? await elevations?.elevation(at: place.coordinate)
         let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
@@ -182,6 +187,8 @@ extension LongRangeError {
         case .noCompleteRun: return "Henüz tamamlanmış bir tahmin yok. Biraz sonra tekrar dene."
         case .invalidData: return "Tahmin verisini okuyamadım. Daha sonra tekrar dene."
         case .outOfForecastRange: return "Bu tarih tahmin süresinin dışında."
+        case .tooOld:
+            return "Elimdeki tahmin verisi çok eski olduğu için göstermiyorum. İnternete bağlanıp tekrar dene."
         }
     }
 }

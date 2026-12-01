@@ -150,7 +150,11 @@ private struct LongRangeReportView: View {
                 }
                 if !analysis.isDemo {
                     sourceLink("NOAA/NCEP model verisi", "https://nomads.ncep.noaa.gov/")
-                    if report.elevationCorrection != nil {
+                    if report.provenance == .openMeteo {
+                        // Backup source: its own attribution, and no height data of ours (so no Copernicus notice).
+                        sourceLink("Veri: Open-Meteo.com", "https://open-meteo.com/")
+                        sourceLink("Lisans: CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
+                    } else if report.elevationCorrection != nil {
                         sourceLink("Yükseklik: Open-Meteo.com", "https://open-meteo.com/")
                         sourceLink("Lisans: CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
                         Text(OpenMeteoElevationProvider.copernicusNotice)

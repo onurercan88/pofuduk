@@ -1,0 +1,164 @@
+import Foundation
+
+/// Open-Meteo's ensemble API (https://open-meteo.com/en/docs/ensemble-api) as a second source for the same NOAA
+/// GEFS members, for when the published data is missing or old. Free use is for non-commercial purposes only, under
+/// CC BY 4.0, which is why nothing here is switched on by default.
+///
+/// What the API gives differs from our own files, and the differences are handled here:
+/// - hourly values, interpolated from the model's 3 and 6 hourly steps; our steps are the 6-hour windows ending
+///   at `run + 6 h, 12 h, …`, so windows are rebuilt from the hours (sum for rain, extremes for temperature);
+/// - no snow: in the real answer of 2026-12-01 its snowfall is 8 to 10 % of the precipitation at +4 to +8 °C
+///   (Istanbul), which would make nearly every member "snowy". The series stay empty, so the report says it has no
+///   snow information instead of inventing some;
+/// - wind as speed in km/h and direction instead of components;
+/// - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
+/// - no 850 hPa temperature in this request: the series is left empty, never made up;
+/// - no run time in the answer: the caller supplies it.
+public enum OpenMeteoEnsemble {
+    /// The API's name of the GFS ensemble at 0.5°: 31 members, up to 35 days.
+    public static let modelName = "ncep_gefs05"
+    public static let attribution = "Veri: Open-Meteo.com (CC BY 4.0). Model: NOAA/NCEP GEFS."
+    /// Not delivered by this source: left empty in every step (850 hPa temperature, snow).
+    static let unavailable: Set<ForecastVariable> = [.temperature850hPa, .snowFraction, .snowDepth]
+
+    /// Variable → unit the answer must declare. Anything else means a different unit system.
+    static let units: [(name: String, unit: String)] = [
+        ("temperature_2m", "°C"), ("precipitation", "mm"), ("wind_speed_10m", "km/h"), ("wind_direction_10m", "°"),
+        ("relative_humidity_2m", "%"), ("pressure_msl", "hPa"),
+    ]
+
+    /// Two decimals of a degree are about a kilometre: the model cell is 50 km wide, the height correction wants a place.
+    public static func url(for coordinate: Coordinate, forecastDays: Int,
+                           base: URL = URL(string: "https://ensemble-api.open-meteo.com/v1/ensemble")!) -> URL {
+        var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "latitude", value: String(format: "%.2f", coordinate.latitude)),
+            URLQueryItem(name: "longitude", value: String(format: "%.2f", coordinate.longitude)),
+            URLQueryItem(name: "hourly", value: units.map(\.name).joined(separator: ",")),
+            URLQueryItem(name: "models", value: modelName),
+            URLQueryItem(name: "forecast_days", value: String(min(35, max(1, forecastDays)))),
+        ]
+        return components.url!
+    }
+
+    /// Days of data from today 00:00 UTC needed to cover `horizonHours` after `run`.
+    static func forecastDays(run: ForecastRun, horizonHours: Int, now: Date) -> Int {
+        let start = Calendar.utc.startOfDay(for: now)
+        let end = run.referenceTime.addingTimeInterval(Double(horizonHours) * 3600)
+        return max(1, Int((end.timeIntervalSince(start) / 86_400).rounded(.up)))
+    }
+
+    // MARK: - Reading the answer
+
+    /// - Parameter run: the model run the hours belong to (the answer doesn't say).
+    public static func forecast(from data: Data, run: ForecastRun, requested: Coordinate, horizonHours: Int,
+                                now: Date) throws -> EnsembleForecast {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let hourly = root["hourly"] as? [String: Any], let times = hourly["time"] as? [String],
+              let latitude = number(root["latitude"]), let longitude = number(root["longitude"]) else {
+            throw LongRangeError.invalidData("unreadable ensemble answer")
+        }
+        guard number(root["utc_offset_seconds"]) == 0 else { throw LongRangeError.invalidData("times are not UTC") }
+        let declared = root["hourly_units"] as? [String: Any] ?? [:]
+        for (name, unit) in units where (declared[name] as? String) != unit {
+            throw LongRangeError.invalidData("unit of \(name): \(String(describing: declared[name]))")
+        }
+        let index = try hourIndex(times)
+        let members = GEFS.members
+
+        /// One number per hour for a member; nil for an hour without a number.
+        func series(_ name: String, member: Int) -> [Double?]? {
+            let key = member == 0 ? name : String(format: "\(name)_member%02d", member)
+            guard let raw = hourly[key] as? [Any], raw.count == times.count else { return nil }
+            return raw.map { number($0) }
+        }
+        var table: [String: [Int: [Double?]]] = [:]
+        for (name, _) in units {
+            for member in members { if let values = series(name, member: member) { table[name, default: [:]][member] = values } }
+        }
+        guard !(table["temperature_2m"] ?? [:]).isEmpty else { throw LongRangeError.invalidData("no temperature in the answer") }
+
+        let hours = GEFS.forecastHours(horizonHours: horizonHours)
+        func at(_ name: String, _ member: Int, _ time: Date) -> Double? {
+            guard let i = index[time], let values = table[name]?[member] else { return nil }
+            return values[i]
+        }
+        /// The values of the hours (end - span, end], or nil if any is missing.
+        func window(_ name: String, _ member: Int, end: Date, count: Int) -> [Double]? {
+            let values = (0..<count).map { at(name, member, end.addingTimeInterval(-Double($0) * 3600)) }
+            return values.contains { $0 == nil } ? nil : values.compactMap { $0 }
+        }
+
+        var result: [ForecastVariable: [EnsembleStep]] = [:]
+        for variable in ForecastVariable.allCases { result[variable] = [] }
+        for hour in hours {
+            let end = run.referenceTime.addingTimeInterval(Double(hour) * 3600)
+            let start = end.addingTimeInterval(-Double(GEFS.stepHours) * 3600)
+            var instant: [ForecastVariable: [Int: Double]] = [:]
+            var windowed: [ForecastVariable: [Int: Double]] = [:]
+            for member in members {
+                // Windows: six hourly values ending at the step (7 for the extremes, to include the start).
+                if let rain = window("precipitation", member, end: end, count: 6) {
+                    windowed[.precipitation, default: [:]][member] = rain.reduce(0, +)
+                }
+                if let temperatures = window("temperature_2m", member, end: end, count: 7) {
+                    windowed[.temperature2mMax, default: [:]][member] = temperatures.max()!
+                    windowed[.temperature2mMin, default: [:]][member] = temperatures.min()!
+                }
+                if let value = at("temperature_2m", member, end) { instant[.temperature2m, default: [:]][member] = value }
+                if let value = at("relative_humidity_2m", member, end) {
+                    instant[.relativeHumidity2m, default: [:]][member] = min(100, max(0, value))
+                }
+                if let value = at("pressure_msl", member, end) { instant[.seaLevelPressure, default: [:]][member] = value }
+                if let speed = at("wind_speed_10m", member, end), let direction = at("wind_direction_10m", member, end) {
+                    // The direction the wind comes from; components point where it blows to, in m/s.
+                    let ms = speed / 3.6, radians = direction * .pi / 180
+                    instant[.windU10m, default: [:]][member] = -ms * sin(radians)
+                    instant[.windV10m, default: [:]][member] = -ms * cos(radians)
+                }
+            }
+            for variable in ForecastVariable.allCases where !unavailable.contains(variable) {
+                let values = variable.isWindowed ? windowed[variable] : instant[variable]
+                for (member, value) in values ?? [:] where !variable.plausibleRange.contains(value) {
+                    throw LongRangeError.invalidData("\(variable.rawValue) of member \(member) out of range: \(value)")
+                }
+                result[variable]!.append(EnsembleStep(validTime: end, windowStart: variable.isWindowed ? start : nil,
+                                                      values: values ?? [:]))
+            }
+        }
+        guard (result[.temperature2m] ?? []).contains(where: { !$0.values.isEmpty }) else {
+            throw LongRangeError.invalidData("the answer has no hours of this run")
+        }
+        let point = Coordinate(latitude: latitude, longitude: longitude)
+        var forecast = EnsembleForecast(
+            model: .gfsEnsemble, selection: RunSelection(run: run), requested: requested, gridPoint: point,
+            gridSpacingDegrees: GEFS.gridSpacing, expectedMembers: members.count, horizonHours: hours.last ?? horizonHours,
+            series: result, retrievedAt: now, modelElevation: number(root["elevation"]))
+        forecast.provenance = .openMeteo
+        return forecast
+    }
+
+    /// JSON numbers come as Int or Double, depending on the platform; null and anything else is no number.
+    private static func number(_ value: Any?) -> Double? {
+        if let double = value as? Double { return double }
+        if let int = value as? Int { return Double(int) }
+        return nil
+    }
+
+    /// "2026-12-01T06:00" → date, for every hour of the answer; consecutive hours only.
+    private static func hourIndex(_ times: [String]) throws -> [Date: Int] {
+        var index: [Date: Int] = [:]
+        var previous: Date?
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        for (i, text) in times.enumerated() {
+            guard let date = formatter.date(from: text) else { throw LongRangeError.invalidData("time \(text)") }
+            if let previous, date.timeIntervalSince(previous) != 3600 { throw LongRangeError.invalidData("hours are not consecutive") }
+            index[date] = i
+            previous = date
+        }
+        return index
+    }
+}
