@@ -57,19 +57,36 @@ final class HomeUITests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         let before = "hittable \(card.isHittable), frame \(card.frame), ask bar from \(askBarTop)"
+        // tap() on a card that can't be hit stops the test without saying what is in the way.
+        if !card.isHittable {
+            saveFailure(app)
+            let bars = app.navigationBars.allElementsBoundByIndex.map { $0.identifier }
+            XCTFail("'\(title)' can't be tapped: \(before), navigation bars \(bars)")
+            return
+        }
         card.tap()
         let opened = app.navigationBars[barTitle].waitForExistence(timeout: 8)
-        if !opened, let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
-            let file = URL(fileURLWithPath: "\(artifacts)/failed-sheet.png")
-            try? app.screenshot().pngRepresentation.write(to: file)
-        }
+        if !opened { saveFailure(app) }
         XCTAssertTrue(opened, "'\(title)' did not open; before the tap: \(before)")
+    }
+
+    /// What the screen looked like when a card test failed, for the CI artifact.
+    private func saveFailure(_ app: XCUIApplication) {
+        guard let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] else { return }
+        let file = URL(fileURLWithPath: "\(artifacts)/failed-sheet.png")
+        try? app.screenshot().pngRepresentation.write(to: file)
     }
 
     func testClothingAndTravelScreensOpen() {
         let app = launchDemo()
         openSheet("Bugün Ne Giysem", barTitle: "Bugün Ne Giysem?", in: app)
         app.buttons["Kapat"].tap()
+        // The home screen can't be touched until the sheet has gone.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                             object: app.navigationBars["Bugün Ne Giysem?"])
+        let closed = XCTWaiter().wait(for: [gone], timeout: 8) == .completed
+        if !closed { saveFailure(app) }
+        XCTAssertTrue(closed, "the clothing sheet did not close")
         openSheet("Seyahat Hava Durumu", barTitle: "Seyahat Hava Durumu", in: app)
     }
 
