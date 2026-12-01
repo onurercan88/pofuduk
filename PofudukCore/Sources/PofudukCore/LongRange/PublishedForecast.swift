@@ -1,6 +1,6 @@
 import Foundation
 
-// The precomputed form of a run. A scheduled job (.github/workflows/long-range-data.yml) downloads one
+// The precomputed form of a run. A scheduled job (.github/workflows/forecast-data.yml) downloads one
 // Turkey-wide subset per member and hour and publishes one small file per grid cell; the app then fetches
 // only the manifest and its own cell instead of ~2000 files from NOAA.
 

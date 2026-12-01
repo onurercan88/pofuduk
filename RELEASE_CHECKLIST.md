@@ -42,7 +42,7 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 - ✅ Release decisions (2026-11-19): version 1.0.0, free, available in Turkey only (no EU → no DSA trader declaration needed).
 
 ## Long-range screen (before the release that contains it)
-- ☐ Scheduled data publishing seen working (`long-range-data.yml`; no `schedule` run yet, see PROJECT_STATUS.md).
+- ☐ Scheduled data publishing seen working (`forecast-data.yml`; no `schedule` run yet, see PROJECT_STATUS.md).
 - ☐ Publish the text below to `docs/` (only after 1.0.10 is out of review; pushing `docs/` goes live at once).
 - ☐ Re-check the App Store privacy answers: the developer still receives nothing, but GitHub sees the IP address and grid square, Open-Meteo the ~1 km coordinates.
 - ✅ Copernicus notice and disclaimer compared with the licence PDF (2026-12-01): art. 6(b) word for word; art. 6(c) as a translation, which the licence allows.

@@ -170,7 +170,7 @@ _Last updated: 2026-12-01_
 - [x] Stage 1: sources, terms and architecture checked and recorded
 - [x] GEFS provider: complete-run check, own GRIB2 reader, 31 members (2 m, 850 hPa, precipitation, TMAX/TMIN), cache; ensemble statistics + plain technical report; 225 core tests pass (1 skipped, Windows)
 - [x] First milestone: live Istanbul run (06Z, 31/31 members, 1984/1984 files); mean/spread checked against NCEP `geavg`/`gespr`
-- [x] Publishing code: Turkey region job (`PofudukForecastJob`), `.github/workflows/long-range-data.yml`, `PublishedEnsembleProvider`; checked locally end to end (24 h)
+- [x] Publishing code: Turkey region job (`PofudukForecastJob`), `.github/workflows/forecast-data.yml`, `PublishedEnsembleProvider`; checked locally end to end (24 h)
 - [x] Published data live: first manual run 2026-11-30 (34 min, 600 cells, 16 days, 0 failed files; iOS CI green); app-side read = direct NOAA report
 - [x] Interpretation, scenario-agreement and plain Turkish summary engines (console only); 240 core tests pass (1 skipped, Windows); checked on published data for Istanbul, Erzurum, Antalya; iOS CI green (9d4ea49)
 - [x] Terrain height correction (GEFS surface height + Open-Meteo/Copernicus place height, 6.5 °C/km): 247 core tests pass (1 skipped); 14 cities: mean difference to Open-Meteo 2.90 → 1.44 °C, airport observations 1.45 → 1.05 °C; Antalya still ~4 °C off (LONG_RANGE_FORECAST.md §4b)
@@ -181,7 +181,7 @@ _Last updated: 2026-12-01_
 - [x] Chart dates sit under their day (`f87aca6`), seen on the rain chart at normal size (run 46713329359). Details section looks right; sources section seen with sample data only (real attributions and licence notes never seen on screen)
 - [ ] Largest text size (pictures of run 46713329359, details closed): sentences and headings wrap without clipping; **defects**: the sample-data badge text spills out of its capsule (`Badge`, also used on the home screen, not checked there), and chart date labels overlap, the first one shows as "…". Fixed in `db718d5`, **not yet seen**: `Badge` uses a rounded rectangle; the three charts stop growing their labels at `.xLarge`. The next CI run also saves pictures of: details at the largest size, the screen with real data (source and licence notes), home at the largest size and the clothing sheet on a cloudy dark day (possible grey box behind the character, unchecked)
 - [ ] Before release: scheduled publishing seen working; `docs/gizlilik.html`; try on a device (Copernicus notice checked against the PDF 2026-12-01; page drafts in RELEASE_CHECKLIST.md)
-- [ ] Scheduled runs: the 4-a-day cron never fired (2026-11-30/12-01); now hourly at :23 (`ceef18f`, pushed). No `schedule` run seen yet at 22:00 Istanbul on 2026-12-01 (every hourly slot so far passed; no Actions incident; similar unresolved reports on GitHub Community). Also watch repo size (~10 MB per publish)
+- [ ] Scheduled runs: the 4-a-day cron never fired (2026-11-30/12-01); now hourly at :23 (`ceef18f`, pushed). No `schedule` run seen yet at 22:00 Istanbul on 2026-12-01 (every hourly slot so far passed; no Actions incident; similar unresolved reports on GitHub Community). Also watch repo size (~10 MB per publish). Decided 2026-12-01: wait; as a trial the workflow file was renamed to `forecast-data.yml` (new workflow registration); GitHub Support request not sent yet (send it if the rename brings no run); check again for `schedule` runs before release
 - [ ] Voice (stage 8), ECMWF / ICON / GEM, consensus, wind/humidity/pressure/snow
 
 ## Known limitations

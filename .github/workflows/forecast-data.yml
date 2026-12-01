@@ -2,6 +2,8 @@ name: Long-range forecast data
 
 # Downloads the newest complete NOAA GEFS run for Turkey and publishes one small file per grid cell to the
 # `forecast-data` branch (a single commit, replaced every time). Details: LONG_RANGE_FORECAST.md.
+# Was long-range-data.yml until 2026-12-01: its schedule never fired, and GitHub registers a renamed file as a
+# new workflow (a trial, not a known fix).
 on:
   schedule:
     # Hourly, because GitHub may delay or drop scheduled runs. A run finds nothing new most of the time and ends

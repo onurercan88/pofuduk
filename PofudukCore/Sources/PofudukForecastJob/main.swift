@@ -1,7 +1,7 @@
 import Foundation
 import PofudukCore
 
-// Run by .github/workflows/long-range-data.yml: downloads the newest complete GEFS run for Turkey and writes
+// Run by .github/workflows/forecast-data.yml: downloads the newest complete GEFS run for Turkey and writes
 // one file per grid cell. Writes nothing when the published run is already the newest one.
 // Usage: PofudukForecastJob --out <dir> [--published <base URL>] [--hours 384] [--rpm 60]
 

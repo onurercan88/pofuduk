@@ -78,7 +78,7 @@ LongRangeForecastService ─► LongRangeViewModel ─► LongRangeForecastView 
 
 Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (veri + tanım bilgisi), `ForecastRunResolver`, `ForecastRepository` (önbellek, yinelenen isteği birleştirme), `ForecastModelRegistry`, `DataLicenseValidator`. Spec'teki `IMeteorologicalDataProvider` ayrı bir protokol olarak açılmadı: ortak tanım alanları `ForecastProvider.descriptor` içinde.
 
-## 2a. Veri yayını (`.github/workflows/long-range-data.yml`)
+## 2a. Veri yayını (`.github/workflows/forecast-data.yml`)
 
 - Saatte bir (:23) + elle başlatma; GitHub zamanlanmış işleri geciktirebildiği ya da düşürebildiği için seyrek yerine sık (2026-12-01; önceki günde 4 kezlik ayar hiç tetiklenmedi). `PofudukForecastJob` en yeni tam çalıştırmayı bulur; yayındaki aynıysa hiçbir şey indirmez (maliyet: ~1,5 dk derleme + birkaç NOMADS dizin listesi), yani yayın sayısı yine günde en fazla 4.
 - Bölge 35.5–42.5 K, 25.5–45.0 D (600 hücre, 81 ilin tamamı). Bölge isteği tek noktayla aynı istek sayısını tutar. 60 istek/dk; başarısız dosyalar bir kez daha denenir; %1'den fazlası eksikse yayınlanmaz, önceki veri kalır.
