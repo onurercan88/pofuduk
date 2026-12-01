@@ -40,3 +40,30 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 - ✅ Store screenshots (6.9", demo data via `store-screenshots.yml`); submitted 2026-11-19.
 - ✅ Support URL https://onurercan88.github.io/pofuduk/destek.html and privacy policy URL https://onurercan88.github.io/pofuduk/gizlilik.html (GitHub Pages from `docs/`; enable Pages once).
 - ✅ Release decisions (2026-11-19): version 1.0.0, free, available in Turkey only (no EU → no DSA trader declaration needed).
+
+## Long-range screen (before the release that contains it)
+- ☐ Scheduled data publishing seen working (`long-range-data.yml`; no `schedule` run yet, see PROJECT_STATUS.md).
+- ☐ Publish the text below to `docs/` (only after 1.0.10 is out of review; pushing `docs/` goes live at once).
+- ☐ Re-check the App Store privacy answers: the developer still receives nothing, but GitHub sees the IP address and grid square, Open-Meteo the ~1 km coordinates.
+- ✅ Copernicus notice and disclaimer compared with the licence PDF (2026-12-01): art. 6(b) word for word; art. 6(c) as a translation, which the licence allows.
+- ☐ Try the screen on a real device (TestFlight, needs the owner's approval).
+
+### Draft for `docs/gizlilik.html`
+Update "Son güncelleme". In the intro, "uygulamanın bir sunucusu yoktur" becomes "uygulamanın hesap ya da kayıt tutan bir sunucusu yoktur". Add to the table:
+
+```html
+<tr><td>Uzun vadeli tahmin: yerin yaklaşık 50 km'lik ızgara karesi</td><td>Yalnızca "Önümüzdeki Günlerde Hava Nasıl?" ekranını açtığında, o karenin tahmin dosyasını indirmek için</td><td>İndirilen dosya cihazında</td><td>Dosyalar GitHub'da durur; GitHub IP adresini ve istenen kareyi görür. Koordinatın, adın ya da cihaz kimliğin gönderilmez</td></tr>
+<tr><td>Konum (yaklaşık 1 km), yükseklik için</td><td>Aynı ekranda, sıcaklığı yerin yüksekliğine göre düzeltmek için</td><td>Yükseklik değeri cihazında</td><td>Open-Meteo'ya gönderilir</td></tr>
+```
+
+Add to "Üçüncü taraf hizmetleri":
+
+```html
+<p>Uzun vadeli tahmin NOAA/NCEP GEFS verisinden hazırlanır ve GitHub üzerinden dağıtılır: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub gizlilik bildirimi</a>.</p>
+```
+
+### Draft for `docs/destek.html` ("Veri kaynakları", extra paragraph)
+
+```html
+<p>"Önümüzdeki Günlerde Hava Nasıl?" ekranı: NOAA/NCEP GEFS (NOAA bu uygulamayı onaylamaz); yer yüksekliği Copernicus DEM, Open-Meteo.com (CC BY 4.0).</p>
+```

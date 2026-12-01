@@ -91,7 +91,8 @@ private struct LongRangeReportView: View {
     private var header: some View {
         SoftCard {
             HStack(alignment: .top, spacing: 12) {
-                CharacterView(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), size: 60, effectsBleed: false)
+                CharacterView(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), size: 60,
+                              effectsBleed: false, showsEffects: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(analysis.placeName).font(PofudukFont.title).foregroundStyle(PofudukColor.ink)
                     Text("Analiz: \(stamp(report.generatedAt))")
@@ -198,9 +199,10 @@ private enum LongRangeFormat {
         return date(day.date, "d MMM", analysis.report.timeZone)
     }
 
-    /// A few axis labels, so they stay readable on a phone.
+    /// A few axis labels, so they stay readable on a phone. None on the last two days: it would be cut off.
     static func axisDays(_ analysis: LongRangeAnalysis) -> [Int] {
-        analysis.days.map(\.dayNumber).filter { ($0 - 1) % 5 == 0 }
+        let last = analysis.days.last?.dayNumber ?? 0
+        return analysis.days.map(\.dayNumber).filter { ($0 - 1) % 5 == 0 && $0 < last - 1 }
     }
 
     static var valueAxis: some AxisContent {

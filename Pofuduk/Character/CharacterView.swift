@@ -8,6 +8,8 @@ struct CharacterView: View {
     var size: CGFloat = 220
     /// true: rain/snow/sun spill around the character (home). false: kept inside `size` (small inline uses).
     var effectsBleed = true
+    /// false: character only. Clipped background clouds look like a grey box behind a small figure.
+    var showsEffects = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -26,11 +28,13 @@ struct CharacterView: View {
                 // 375 pt iPhones: SE, mini).
                 .frame(height: size * (effectsBleed ? 1.35 : 1))
                 .background {
-                    WeatherEffectsView(theme: appearance.theme, time: t)
-                        .frame(width: size * (effectsBleed ? 1.7 : 1), height: size * (effectsBleed ? 1.35 : 1))
-                        .clipped()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    if showsEffects {
+                        WeatherEffectsView(theme: appearance.theme, time: t)
+                            .frame(width: size * (effectsBleed ? 1.7 : 1), height: size * (effectsBleed ? 1.35 : 1))
+                            .clipped()
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
         }
         .accessibilityElement(children: .ignore)

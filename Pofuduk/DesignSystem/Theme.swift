@@ -36,6 +36,11 @@ enum PofudukColor {
 
 enum PofudukGradient {
     static func background(for theme: WeatherTheme, scheme: ColorScheme) -> LinearGradient {
+        LinearGradient(colors: colors(for: theme, scheme: scheme), startPoint: .top, endPoint: .bottom)
+    }
+
+    /// Top and bottom colour of the background (used by the contrast tests too).
+    static func colors(for theme: WeatherTheme, scheme: ColorScheme) -> [Color] {
         let dark = scheme == .dark
         let colors: [Color]
         switch theme {
@@ -54,7 +59,7 @@ enum PofudukGradient {
         case .night:
             colors = [rgb(0.06, 0.07, 0.18), rgb(0.18, 0.16, 0.36)]
         }
-        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+        return colors
     }
 
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
