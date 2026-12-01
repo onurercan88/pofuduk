@@ -571,7 +571,7 @@ final class HomeViewModelTests: XCTestCase {
     // MARK: - Long-range narration ("Detaylı hava analizini anlat.")
 
     private let narrationTitles = ["Genel hava görünümü.", "İlk üç gün.", "Dördüncü günden yedinci güne kadar.",
-                                   "Uzun vadeli hava eğilimi.", "Tahminin belirsizliği.", "Sana öneriler."]
+                                   "Uzun vadeli hava eğilimi.", "Rüzgâr.", "Tahminin belirsizliği.", "Sana öneriler."]
 
     private func title(of part: [String]) -> String? {
         part.first { $0 != LongRangeForecastService.demoNotice }
@@ -597,7 +597,7 @@ final class HomeViewModelTests: XCTestCase {
         let before = speech.spokenHistory.count
 
         await vm.conversation.ask("Detaylı hava analizini anlat.")
-        await eventually { speech.spokenHistory.count >= before + 6 }
+        await eventually { speech.spokenHistory.count >= before + narrationTitles.count }
 
         let told = Array(speech.spokenHistory.dropFirst(before))
         XCTAssertEqual(told.compactMap { title(of: $0) }, narrationTitles)
