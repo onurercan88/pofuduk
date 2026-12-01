@@ -54,7 +54,8 @@ struct SquishButtonStyle: ButtonStyle {
 }
 
 /// Small text badge; carries text so meaning never depends on colour alone.
-/// Solid ink pill → high contrast on every weather background (accessibility audit).
+/// Solid ink pill → high contrast on every weather background (accessibility audit). A rounded rectangle,
+/// not a capsule: on several lines (large text) a capsule's round ends leave letters outside the ink.
 struct Badge: View {
     let text: String
     var systemImage: String?
@@ -67,7 +68,8 @@ struct Badge: View {
         .font(PofudukFont.caption)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(PofudukColor.ink.opacity(0.88), in: Capsule())
+        // On one line the radius is more than half the height, so it still looks like a capsule.
+        .background(PofudukColor.ink.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
         .foregroundStyle(PofudukColor.inkInverse)
     }
 }

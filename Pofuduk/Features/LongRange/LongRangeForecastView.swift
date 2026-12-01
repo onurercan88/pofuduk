@@ -215,6 +215,10 @@ private enum LongRangeFormat {
     static func domain(_ analysis: LongRangeAnalysis) -> ClosedRange<Int> {
         0...((analysis.days.last?.dayNumber ?? 16) + 1)
     }
+
+    /// Axis labels stop growing here: at the largest sizes the dates ran into each other and the first one became
+    /// "…". The same information is in the sentences, which grow all the way.
+    static let chartTextLimit = DynamicTypeSize.xLarge
 }
 
 // MARK: - Charts
@@ -244,6 +248,7 @@ private struct TemperatureChartCard: View {
                     }
                 }
                 .frame(height: 180)
+                .dynamicTypeSize(...LongRangeFormat.chartTextLimit)
                 Text("Düz çizgi gündüz en yüksek, kesik çizgi gece en düşük sıcaklığın orta değeri. Gölgeli alan, en yüksek sıcaklık için senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.")
                     .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -322,6 +327,7 @@ private struct RainChartCard: View {
                     }
                 }
                 .frame(height: 150)
+                .dynamicTypeSize(...LongRangeFormat.chartTextLimit)
                 Text("Her sütun, o gün en az 1 milimetre yağış gösteren senaryoların payı; yağış miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.")
                     .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -436,6 +442,7 @@ private struct EnsembleDetailsCard: View {
             }
         }
         .frame(height: 180)
+        .dynamicTypeSize(...LongRangeFormat.chartTextLimit)
         // 31 lines can't be read aloud; the table below carries the numbers.
         .accessibilityHidden(true)
     }
