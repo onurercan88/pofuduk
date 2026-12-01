@@ -237,7 +237,7 @@ private struct TemperatureChartCard: View {
                 .chartXAxis {
                     AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
                         AxisGridLine()
-                        AxisValueLabel {
+                        AxisValueLabel(anchor: .top) {
                             if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
                         }
                         .foregroundStyle(PofudukColor.ink)
@@ -305,7 +305,8 @@ private struct RainChartCard: View {
                 .chartYScale(domain: 0...100)
                 .chartXAxis {
                     AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
-                        AxisValueLabel {
+                        // Centred on the day: without grid lines a label starting at its tick reads as the next day.
+                        AxisValueLabel(anchor: .top) {
                             if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
                         }
                         .foregroundStyle(PofudukColor.ink)
@@ -428,7 +429,7 @@ private struct EnsembleDetailsCard: View {
         .chartYAxis { LongRangeFormat.valueAxis }
         .chartXAxis {
             AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
-                AxisValueLabel {
+                AxisValueLabel(anchor: .top) {
                     if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
                 }
                 .foregroundStyle(PofudukColor.ink)

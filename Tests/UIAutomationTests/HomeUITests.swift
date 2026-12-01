@@ -73,15 +73,30 @@ final class HomeUITests: XCTestCase {
         openSheet("Seyahat Hava Durumu", barTitle: "Seyahat Hava Durumu", in: app)
     }
 
-    func testLongRangeScreenOpensWithSampleData() throws {
+    private func openLongRange() -> XCUIApplication {
         let app = launchDemo("sunny")
         openSheet("Önümüzdeki Günlerde", barTitle: "Önümüzdeki Günler", in: app)
         XCTAssertTrue(app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 8))
+        return app
+    }
+
+    func testLongRangeScreenOpensWithSampleData() throws {
+        var app = openLongRange()
         // Report every finding of the first few pages in one run.
         continueAfterFailure = true
         let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"]
+        var timedOut = false
         for page in 0..<4 {
-            if page > 0 { app.swipeUp() }
+            if timedOut {
+                // After a timed-out audit the next one reported every text on the page as not scaling and
+                // clipped (CI run 46686730740, cause unknown): start over with a fresh app.
+                print("AUDIT: page \(page) | app relaunched after a timeout")
+                app = openLongRange()
+                for _ in 0..<page { app.swipeUp() }
+                timedOut = false
+            } else if page > 0 {
+                app.swipeUp()
+            }
             // What the audit is looking at, for the CI artifact.
             if let artifacts {
                 let file = URL(fileURLWithPath: "\(artifacts)/audit-longrange-\(page).png")
@@ -106,8 +121,9 @@ final class HomeUITests: XCTestCase {
                 }
             } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
                 && error.code == -56 {
-                // Apple's audit ran out of time (the last page, on two CI runs).
+                // Apple's audit ran out of time (seen on several CI runs).
                 print("AUDIT: page \(page) timed out, not audited")
+                timedOut = true
             }
         }
         // The rest of the report (details opened, sources), only to be looked at in the CI artifact.
