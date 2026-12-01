@@ -99,3 +99,12 @@ jobs:
           name: screenshots
           path: screenshots/
           retention-days: 14
+      # A small copy of the long-range pictures: the full artifact carries the screen recording.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: longrange-screens
+          path: |
+            screenshots/audit-longrange-*.png
+            screenshots/longrange-*.png
+          retention-days: 14

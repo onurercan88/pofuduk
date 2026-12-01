@@ -71,15 +71,21 @@ final class HomeUITests: XCTestCase {
         let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"]
         for page in 0..<4 {
             if page > 0 { app.swipeUp() }
+            // Let the sheet or the scroll come to rest. Without a pause the audit reported plain card text as
+            // low-contrast or inaccessible; the first run that took a screenshot first reported nothing.
+            Thread.sleep(forTimeInterval: 1.5)
             // What the audit is looking at, for the CI artifact.
             if let artifacts {
                 let file = URL(fileURLWithPath: "\(artifacts)/audit-longrange-\(page).png")
                 try? app.screenshot().pngRepresentation.write(to: file)
             }
-            // No contrast check here: on this sheet it flagged plain ink-on-card text, with identically styled
-            // sentences in one card both passing and failing. ContrastTests computes those colours exactly.
+            let top = bar.frame.maxY
+            let bottom = app.frame.maxY
             do {
-                try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
+                try app.performAccessibilityAudit { issue in
+                    // Content cut off by the navigation bar or the screen edge isn't what the user reads.
+                    if issue.auditType == .contrast, let frame = issue.element?.frame,
+                       frame.minY < top || frame.maxY > bottom { return true }
                     // Chart marks are read by VoiceOver, not tapped.
                     if issue.auditType == .hitRegion, issue.element?.elementType == .other { return true }
                     // The system's navigation bar button: iOS limits how far it grows.
@@ -88,9 +94,7 @@ final class HomeUITests: XCTestCase {
                     let label = issue.element?.label ?? "-"
                     let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
                     print("AUDIT: page \(page) | \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.elementType.rawValue ?? 0) | \(detail)")
-                    // "Inaccessible text" seen in the picture, with no element named: logged, not failed
-                    // (presumably the chart axis labels; the values are on the chart marks).
-                    return issue.auditType == .elementDetection && issue.element == nil
+                    return false
                 }
             } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
                 && error.code == -56 {
