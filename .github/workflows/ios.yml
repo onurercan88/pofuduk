@@ -66,6 +66,17 @@ jobs:
             sleep 8
             xcrun simctl io "$SIM_ID" screenshot "screenshots/longrange-$look.png"
           done
+          # Looked at by eye: home at the largest text size (badges), clothing sheet on a cloudy dark day.
+          xcrun simctl ui "$SIM_ID" appearance light
+          xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+          xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.soundOn NO -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+          sleep 8
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/check-home-largetext.png"
+          xcrun simctl ui "$SIM_ID" appearance dark
+          xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+          xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario cloudy -pofuduk.openClothing YES -pofuduk.soundOn NO
+          sleep 8
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/check-clothing-cloudy-dark.png"
           xcrun simctl ui "$SIM_ID" appearance light
           # "live" is not a demo scenario → first-launch location explanation sheet
           shoot live light 10
@@ -107,4 +118,5 @@ jobs:
           path: |
             screenshots/audit-longrange-*.png
             screenshots/longrange-*.png
+            screenshots/check-*.png
           retention-days: 14

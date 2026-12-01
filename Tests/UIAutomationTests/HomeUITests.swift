@@ -163,8 +163,8 @@ final class HomeUITests: XCTestCase {
         app.buttons["Kapat"].tap()
     }
 
-    /// Pictures of the long-range screen at the largest text size, for the CI artifact: its audit only logs
-    /// text-size findings, so clipping is checked by eye. The details section stays closed.
+    /// Pictures of the long-range screen at the largest text size, details opened, for the CI artifact: its audit
+    /// only logs text-size findings, so clipping is checked by eye.
     func testLongRangeScreenAtLargestTextSize() throws {
         guard let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] else {
             throw XCTSkip("Pictures only: no folder to save them in.")
@@ -175,17 +175,51 @@ final class HomeUITests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 15))
+        let details = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Meteorolojik Detaylar'")).firstMatch
         let end = app.staticTexts["Veri kaynağı"]
+        var detailsOpened = false
         var isLast = false
-        for page in 0..<24 {
+        for page in 0..<60 {
             Thread.sleep(forTimeInterval: 1)
             let file = URL(fileURLWithPath: "\(artifacts)/longrange-large-\(page).png")
             try? app.screenshot().pngRepresentation.write(to: file)
             if isLast { break }
+            if !detailsOpened, details.exists, details.isHittable {
+                details.tap()
+                detailsOpened = true
+                continue
+            }
             // One more page once the last card's title shows, for the text below it.
             isLast = end.exists && end.isHittable
             app.swipeUp()
         }
+    }
+
+    /// Pictures of the screen with real data, for the CI artifact: the source and licence notes never show with
+    /// sample data. Skipped if the weather service or the published data can't be reached from the runner.
+    func testLongRangeSourcesWithRealData() throws {
+        guard let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] else {
+            throw XCTSkip("Pictures only: no folder to save them in.")
+        }
+        let app = XCUIApplication()
+        // Ankara chosen by hand: no location permission, nothing personal.
+        app.launchArguments = ["-pofuduk.manualPlate", "6", "-pofuduk.soundOn", "NO", "-pofuduk.openLongRange", "YES"]
+        app.launch()
+        func shoot(_ name: String) {
+            let file = URL(fileURLWithPath: "\(artifacts)/longrange-live-\(name).png")
+            try? app.screenshot().pngRepresentation.write(to: file)
+        }
+        guard app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 90) else {
+            shoot("unavailable")
+            throw XCTSkip("No report with real data on this runner.")
+        }
+        shoot("top")
+        let end = app.staticTexts["Veri kaynağı"]
+        for _ in 0..<20 where !(end.exists && end.isHittable) { app.swipeUp() }
+        shoot("sources-1")
+        app.swipeUp()
+        shoot("sources-2")
     }
 
     /// Apple's automated accessibility audit (iOS 17+) on the home screen.
