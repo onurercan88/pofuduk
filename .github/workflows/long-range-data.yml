@@ -4,8 +4,9 @@ name: Long-range forecast data
 # `forecast-data` branch (a single commit, replaced every time). Details: LONG_RANGE_FORECAST.md.
 on:
   schedule:
-    # About 6¾ hours after each model cycle (00/06/12/18 UTC), when all 16 days are normally published.
-    - cron: '45 0,6,12,18 * * *'
+    # Hourly, because GitHub may delay or drop scheduled runs. A run finds nothing new most of the time and ends
+    # after the build; each model cycle (00/06/12/18 UTC) is still downloaded and published only once.
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:

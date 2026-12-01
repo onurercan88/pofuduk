@@ -174,8 +174,9 @@ _Last updated: 2026-11-19_
 - [x] Published data live: first manual run 2026-11-30 (34 min, 600 cells, 16 days, 0 failed files; iOS CI green); app-side read = direct NOAA report
 - [x] Interpretation, scenario-agreement and plain Turkish summary engines (console only); 240 core tests pass (1 skipped, Windows); checked on published data for Istanbul, Erzurum, Antalya; iOS CI green (9d4ea49)
 - [x] Terrain height correction (GEFS surface height + Open-Meteo/Copernicus place height, 6.5 °C/km): 247 core tests pass (1 skipped); 14 cities: mean difference to Open-Meteo 2.90 → 1.44 °C, airport observations 1.45 → 1.05 °C; Antalya still ~4 °C off (LONG_RANGE_FORECAST.md §4b)
-- [ ] Publish data that carries the model height (needs push + a new publish); before the app screen: Open-Meteo/Copernicus link, Copernicus licence PDF, PRIVACY.md
-- [ ] Scheduled runs: the first one (2026-11-30 18:45 UTC) had not fired by 19:37 UTC; only manual runs so far (second: 12Z, 34 min, 600 cells, 0 failed). Watch the schedule and repo size (~10 MB per publish)
+- [x] `ef415cc` builds on iOS CI (run 46500647328) and in the Linux data job (run 46506507294)
+- [ ] Publish data that carries the model height (pushed; the published 12Z cells still lack it); before the app screen: Open-Meteo/Copernicus link, Copernicus licence PDF, PRIVACY.md
+- [ ] Scheduled runs: the 4-a-day cron never fired (2026-11-30/12-01); changed to hourly at :23 (idle runs download nothing) — needs push, then watch for the first `schedule` run. Also watch repo size (~10 MB per publish)
 - [ ] ECMWF / ICON / GEM, consensus, wind/humidity/pressure/snow, SwiftUI, voice
 
 ## Known limitations

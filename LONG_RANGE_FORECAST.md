@@ -79,7 +79,7 @@ Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (v
 
 ## 2a. Veri yayını (`.github/workflows/long-range-data.yml`)
 
-- Günde 4 kez (her çalıştırmadan ~6¾ saat sonra) + elle başlatma. `PofudukForecastJob` en yeni tam çalıştırmayı bulur; yayındaki aynıysa hiçbir şey yapmaz.
+- Saatte bir (:23) + elle başlatma; GitHub zamanlanmış işleri geciktirebildiği ya da düşürebildiği için seyrek yerine sık (2026-12-01; önceki günde 4 kezlik ayar hiç tetiklenmedi). `PofudukForecastJob` en yeni tam çalıştırmayı bulur; yayındaki aynıysa hiçbir şey indirmez (maliyet: ~1,5 dk derleme + birkaç NOMADS dizin listesi), yani yayın sayısı yine günde en fazla 4.
 - Bölge 35.5–42.5 K, 25.5–45.0 D (600 hücre, 81 ilin tamamı). Bölge isteği tek noktayla aynı istek sayısını tutar. 60 istek/dk; başarısız dosyalar bir kez daha denenir; %1'den fazlası eksikse yayınlanmaz, önceki veri kalır.
 - Çıktı `forecast-data` dalına **tek commit** olarak (her seferinde değiştirilir): `v1/manifest.json`, `v1/cells/<enlem>_<boylam>.json` (°C ve mm × 100 tam sayı, eksik = `null`; `modelElevation` = model yüzeyi, m, isteğe bağlı alan), atıf notu. Yayındaki sıcaklıklar **düzeltilmemiş**tir. `docs/` ve GitHub Pages ayarına dokunulmaz.
 - İstemci `PublishedEnsembleProvider` + `CachedEnsembleForecastRepository`: `manifest.json` ve tek hücre. Yayın kapsamı dışı → "kapsam dışı"; yayın durursa rapor 18 saatten sonra "veri eski" der.
@@ -139,6 +139,7 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 - Boyut (16 gün, tahmin): hücre ~40 kB (sıkıştırılmış ~17 kB); yayın başına ~24 MB (sıkıştırılmış ~10 MB), günde 4 yayın ~40 MB eski nesne → repo boyutu izlenmeli (azaltma: günde 2 yayın veya ayrı veri reposu).
 - GitHub'da ilk yayın (elle başlatma, run 46438780399): Linux derlemesi sorunsuz, 34 dk, 600 hücre, 384 h, 0 başarısız dosya. İstanbul hücresi 16.8 kB (gzip) iniyor; yayından üretilen rapor doğrudan NOAA raporuyla aynı.
 - İkinci elle yayın (2026-11-30, run 46490280081, `9d4ea49`): Linux derlemesi sorunsuz, 34 dk, 12Z, 600 hücre, 0 başarısız dosya; yayından özet raporu üretildi. İlk zamanlanmış çalışma (18:45 UTC) 19:37 UTC itibarıyla **tetiklenmemişti**; iş etkin, cron ayarı doğru. Zamanlama henüz doğrulanmadı.
+- 2026-12-01 05:03 UTC kontrolü: 00:45 UTC çalışması da tetiklenmedi; depoda `schedule` olaylı hiç çalışma yok. GitHub belgeleri zamanlanmış işlerin yoğunlukta gecikebileceğini ya da düşebileceğini söylüyor; neden bu mu, bilinmiyor.
 - Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
 
 ## 4b. Yükseklik düzeltmesi (2026-11-30)
@@ -155,7 +156,7 @@ Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hüc
 - Open-Meteo farkı şehir bazında: Mersin 7.3→0.5, Antalya 8.2→3.8, Trabzon 4.4→1.2, Erzurum 4.4→3.1; **kötüleşen:** Muğla 0.9→1.8, Kars 0.8→1.1.
 - Sınır: tek çalıştırma, tek akşam; Open-Meteo gözlem değil, başka bir tahmin.
 - Antalya'da kalan fark: en yakın ızgara noktası dağda. "Yüksekliği en yakın komşuyu seç" denendi: Antalya 0.6'ya iniyor ama Muğla 4.1'e, Mersin 1.8'e çıkıyor; genel ortalama 1.44→1.35. Uygulanmadı.
-- Yayındaki veri henüz `modelElevation` içermiyor: kod push edilip yeni bir yayın yapılana kadar rapor "düzeltme yapılamadı" der.
+- Kod push edildi (`ef415cc`; iOS CI ve Linux derlemesi geçti), ama yayındaki 12Z verisi henüz `modelElevation` içermiyor: yeni bir yayın yapılana kadar rapor "düzeltme yapılamadı" der.
 
 ## 5. Aşama durumu
 
