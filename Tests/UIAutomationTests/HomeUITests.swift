@@ -62,11 +62,23 @@ final class HomeUITests: XCTestCase {
         let card = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Önümüzdeki Günlerde'")).firstMatch
         for _ in 0..<5 where !card.isHittable { app.swipeUp() }
         card.tap()
-        XCTAssertTrue(app.navigationBars["Önümüzdeki Günler"].waitForExistence(timeout: 3))
+        let bar = app.navigationBars["Önümüzdeki Günler"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 8))
-        try app.performAccessibilityAudit { issue in
-            print("AUDIT: \(issue.auditType) | \(issue.compactDescription) | \(issue.element?.label ?? "-")")
-            return false
+        // Report every finding of the first few pages in one run.
+        continueAfterFailure = true
+        for page in 0..<4 {
+            if page > 0 { app.swipeUp() }
+            let top = bar.frame.maxY
+            let bottom = app.frame.maxY
+            try app.performAccessibilityAudit { issue in
+                // Content cut off by the navigation bar or the screen edge isn't what the user reads.
+                if issue.auditType == .contrast, let frame = issue.element?.frame,
+                   frame.minY < top || frame.maxY > bottom { return true }
+                let label = issue.element?.label ?? "-"
+                print("AUDIT: page \(page) | \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.elementType.rawValue ?? 0)")
+                return false
+            }
         }
         app.buttons["Kapat"].tap()
     }

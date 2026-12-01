@@ -30,6 +30,8 @@ jobs:
             -destination "id=$SIM_ID" CODE_SIGNING_ALLOWED=NO 2>&1 \
             | grep -E "error:|warning: .*Pofuduk|Test Case .*(passed|failed|skipped)|Test skipped|\*\* (BUILD|TEST)|AUDIT:" | head -n 250
       - name: Screenshots (every demo scenario, light + dark)
+        # Also after a failed test, to see what the failing screen looked like.
+        if: success() || failure()
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/Pofuduk.app
           xcrun simctl boot "$SIM_ID" 2>/dev/null || true

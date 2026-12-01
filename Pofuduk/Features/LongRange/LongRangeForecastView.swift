@@ -91,17 +91,16 @@ private struct LongRangeReportView: View {
     private var header: some View {
         SoftCard {
             HStack(alignment: .top, spacing: 12) {
-                CharacterView(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), size: 60)
-                    .frame(width: 72, height: 72)
+                CharacterView(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), size: 60, effectsBleed: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(analysis.placeName).font(PofudukFont.title).foregroundStyle(PofudukColor.ink)
                     Text("Analiz: \(stamp(report.generatedAt))")
-                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
                     if analysis.isDemo {
                         Badge(text: "Örnek veri — gerçek tahmin değil")
                     } else {
                         Text("NOAA GEFS, \(report.availableMembers) senaryo. Model çalıştırması: \(stamp(report.run.referenceTime))")
-                            .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                            .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
                     }
                     if report.isStale || report.isCachedFallback {
                         Badge(text: "Güncel olmayan veri", systemImage: "clock.badge.exclamationmark")
@@ -138,10 +137,10 @@ private struct LongRangeReportView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !analysis.isDemo {
-                    Link("NOAA/NCEP model verisi", destination: URL(string: "https://nomads.ncep.noaa.gov/")!)
+                    sourceLink("NOAA/NCEP model verisi", "https://nomads.ncep.noaa.gov/")
                     if report.elevationCorrection != nil {
-                        Link("Yükseklik: Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!)
-                        Link("Lisans: CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+                        sourceLink("Yükseklik: Open-Meteo.com", "https://open-meteo.com/")
+                        sourceLink("Lisans: CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
                         Text(OpenMeteoElevationProvider.copernicusNotice)
                             .font(.caption2).foregroundStyle(PofudukColor.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -153,6 +152,12 @@ private struct LongRangeReportView: View {
             }
             .font(PofudukFont.caption)
             .tint(PofudukColor.accent)
+        }
+    }
+
+    private func sourceLink(_ title: String, _ address: String) -> some View {
+        Link(destination: URL(string: address)!) {
+            Text(title).frame(minHeight: 44, alignment: .leading)
         }
     }
 
@@ -198,6 +203,13 @@ private enum LongRangeFormat {
         analysis.days.map(\.dayNumber).filter { ($0 - 1) % 5 == 0 }
     }
 
+    static var valueAxis: some AxisContent {
+        AxisMarks { _ in
+            AxisGridLine()
+            AxisValueLabel().foregroundStyle(PofudukColor.ink)
+        }
+    }
+
     static func domain(_ analysis: LongRangeAnalysis) -> ClosedRange<Int> {
         0...((analysis.days.last?.dayNumber ?? 16) + 1)
     }
@@ -219,12 +231,14 @@ private struct TemperatureChartCard: View {
                 }
                 .chartXScale(domain: LongRangeFormat.domain(analysis))
                 .chartYScale(domain: .automatic(includesZero: false))
+                .chartYAxis { LongRangeFormat.valueAxis }
                 .chartXAxis {
                     AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
                         AxisGridLine()
                         AxisValueLabel {
                             if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
                         }
+                        .foregroundStyle(PofudukColor.ink)
                     }
                 }
                 .frame(height: 180)
@@ -292,6 +306,7 @@ private struct RainChartCard: View {
                         AxisValueLabel {
                             if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
                         }
+                        .foregroundStyle(PofudukColor.ink)
                     }
                 }
                 .chartYAxis {
@@ -300,6 +315,7 @@ private struct RainChartCard: View {
                         AxisValueLabel {
                             if let share = value.as(Int.self) { Text(verbatim: "%\(share)") }
                         }
+                        .foregroundStyle(PofudukColor.ink)
                     }
                 }
                 .frame(height: 150)
@@ -407,11 +423,13 @@ private struct EnsembleDetailsCard: View {
         }
         .chartXScale(domain: LongRangeFormat.domain(analysis))
         .chartYScale(domain: .automatic(includesZero: false))
+        .chartYAxis { LongRangeFormat.valueAxis }
         .chartXAxis {
             AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
                 AxisValueLabel {
                     if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
                 }
+                .foregroundStyle(PofudukColor.ink)
             }
         }
         .frame(height: 180)
