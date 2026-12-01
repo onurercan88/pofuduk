@@ -37,6 +37,16 @@ enum LongRangeFixtures {
         static let maximum2m = Quantity(category: 0, number: 4, surfaceType: 103, surfaceValue: 2, statistic: 2)
         static let minimum2m = Quantity(category: 0, number: 5, surfaceType: 103, surfaceValue: 2, statistic: 3)
         static let precipitation = Quantity(category: 1, number: 8, surfaceType: 1, surfaceValue: 0, statistic: 1)
+        static let humidity2m = Quantity(category: 1, number: 1, surfaceType: 103, surfaceValue: 2)
+        static let humidity850 = Quantity(category: 1, number: 1, surfaceType: 100, surfaceValue: 85_000)
+        static let windU10m = Quantity(category: 2, number: 2, surfaceType: 103, surfaceValue: 10)
+        static let windV10m = Quantity(category: 2, number: 3, surfaceType: 103, surfaceValue: 10)
+        static let windU850 = Quantity(category: 2, number: 2, surfaceType: 100, surfaceValue: 85_000)
+        static let seaLevelPressure = Quantity(category: 3, number: 1, surfaceType: 101, surfaceValue: 0)
+        static let surfacePressure = Quantity(category: 3, number: 0, surfaceType: 1, surfaceValue: 0)
+        /// NCEP's local "categorical snow", averaged over the window (statistic 0).
+        static let snowShare = Quantity(category: 1, number: 195, surfaceType: 1, surfaceValue: 0, statistic: 0)
+        static let snowDepth = Quantity(category: 1, number: 11, surfaceType: 1, surfaceValue: 0)
     }
 
     /// One message on a single row of points starting at 41.0 N, 29.0 E, spacing 0.5°.
@@ -88,15 +98,21 @@ enum LongRangeFixtures {
 
     /// What the filter returns for one member and hour; temperatures given in kelvin, as GRIB does.
     /// With several points, each one further east is 1 K warmer.
+    /// `extras` adds what the filter returns since wind, humidity, pressure and snow were requested (units as in GRIB:
+    /// Pa, m/s, %, m), including the 850 hPa wind and humidity messages that come along and must be ignored.
     static func response(run: Date, member: Int, hour: Int, kelvin: Double = 283.15, precipitation: Double = 0,
-                         points: Int = 1) -> Data {
+                         points: Int = 1, extras: Bool = false) -> Data {
         func row(_ quantity: Quantity, _ value: Double, step: Double) -> Data {
             message(quantity, run: run, member: member, hour: hour,
                     values: (0..<points).map { value + Double($0) * step })
         }
-        return row(.temperature850, kelvin - 12, step: 1) + row(.temperature2m, kelvin, step: 1)
+        let base = row(.temperature850, kelvin - 12, step: 1) + row(.temperature2m, kelvin, step: 1)
             + row(.maximum2m, kelvin + 1, step: 1) + row(.minimum2m, kelvin - 1, step: 1)
             + row(.precipitation, precipitation, step: 0)
+        guard extras else { return base }
+        return base + row(.humidity2m, 80, step: 1) + row(.humidity850, 60, step: 0) + row(.windU10m, 3, step: 0)
+            + row(.windV10m, -4, step: 0) + row(.windU850, 20, step: 0) + row(.seaLevelPressure, 101_300, step: 10)
+            + row(.surfacePressure, 99_000, step: 0) + row(.snowShare, 0.25, step: 0) + row(.snowDepth, 0.05, step: 0)
     }
 
     /// The surface-height file of a run. Heights must lie within 655 m of each other (16-bit test packing).

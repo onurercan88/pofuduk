@@ -1,6 +1,7 @@
 import Foundation
 
-/// Normalised forecast variables. Units are fixed per variable: temperatures in °C, precipitation in mm.
+/// Normalised forecast variables. Units are fixed per variable: temperatures in °C, precipitation in mm,
+/// wind in m/s, pressure in hPa, humidity in %, snow depth in m.
 public enum ForecastVariable: String, Codable, Sendable, CaseIterable {
     /// Instantaneous 2 m air temperature (°C): daily-life temperature.
     case temperature2m
@@ -10,12 +11,46 @@ public enum ForecastVariable: String, Codable, Sendable, CaseIterable {
     case temperature850hPa
     /// Amount accumulated inside a window (mm). An amount, not a probability.
     case precipitation
+    /// Instantaneous 2 m relative humidity (%).
+    case relativeHumidity2m
+    /// Instantaneous 10 m wind components (m/s): towards the east and towards the north. Speed and direction
+    /// come from the pair; the model gives no gusts.
+    case windU10m, windV10m
+    /// Instantaneous mean sea level pressure (hPa).
+    case seaLevelPressure
+    /// Share of a window in which the model's precipitation type is snow (0...1), the model's window average.
+    /// It says what kind of precipitation falls, not how much.
+    case snowFraction
+    /// Instantaneous snow depth on the ground (m). A value of the model's land surface on a coarse grid.
+    case snowDepth
 
     /// Windowed variables cover a period; the others are values at one instant.
     public var isWindowed: Bool {
         switch self {
-        case .temperature2mMax, .temperature2mMin, .precipitation: return true
-        case .temperature2m, .temperature850hPa: return false
+        case .temperature2mMax, .temperature2mMin, .precipitation, .snowFraction: return true
+        case .temperature2m, .temperature850hPa, .relativeHumidity2m, .windU10m, .windV10m, .seaLevelPressure,
+             .snowDepth: return false
+        }
+    }
+
+    /// Added after the first published files: a file without them is still read, they are just missing.
+    public var isOptional: Bool {
+        switch self {
+        case .temperature2m, .temperature2mMax, .temperature2mMin, .temperature850hPa, .precipitation: return false
+        case .relativeHumidity2m, .windU10m, .windV10m, .seaLevelPressure, .snowFraction, .snowDepth: return true
+        }
+    }
+
+    /// A value outside this range means a wrong unit or field.
+    public var plausibleRange: ClosedRange<Double> {
+        switch self {
+        case .temperature2m, .temperature2mMax, .temperature2mMin, .temperature850hPa: return -120...80
+        case .precipitation: return 0...2000
+        case .relativeHumidity2m: return 0...100
+        case .windU10m, .windV10m: return -150...150
+        case .seaLevelPressure: return 850...1100
+        case .snowFraction: return 0...1
+        case .snowDepth: return 0...15
         }
     }
 }

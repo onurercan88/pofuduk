@@ -31,6 +31,8 @@ final class LongRangeSummaryTests: XCTestCase {
             case .temperature2mMax, .temperature2m: return high(step / 4)
             case .temperature2mMin: return low(step / 4)
             case .temperature850hPa: return upper
+            // Humidity, wind, pressure and snow aren't part of these reports yet.
+            default: return nil
             }
         }
     }

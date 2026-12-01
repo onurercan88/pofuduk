@@ -26,7 +26,8 @@ public struct PublishedCell: Codable, Equatable, Sendable {
     public var gridSpacingDegrees: Double
     public var members: Int
     public var horizonHours: Int
-    /// Variable name → step → member, in hundredths of °C or mm; null = missing.
+    /// Variable name → step → member; null = missing. Whole numbers in hundredths of the variable's unit
+    /// (pressure in tenths of hPa). A variable without any value is left out; see `ForecastVariable.isOptional`.
     public var values: [String: [[Int?]]]
     /// Model surface height in whole metres.
     public var modelElevation: Double?
@@ -35,7 +36,9 @@ public struct PublishedCell: Codable, Equatable, Sendable {
 public enum PublishedForecast {
     public static let schema = 1
     public static let manifestPath = "v1/manifest.json"
-    static let scale = 100.0
+
+    /// Stored value per unit: hundredths, except pressure (tenths of hPa keeps it at five digits).
+    static func scale(for variable: ForecastVariable) -> Double { variable == .seaLevelPressure ? 10 : 100 }
 
     public static func cellPath(_ point: Coordinate) -> String {
         "v1/cells/\(String(format: "%.1f_%.1f", point.latitude, point.longitude)).json"
@@ -71,8 +74,11 @@ public enum PublishedForecast {
     public static func cell(from forecast: EnsembleForecast) -> PublishedCell {
         var values: [String: [[Int?]]] = [:]
         for (variable, steps) in forecast.series {
+            // A variable the model didn't deliver is left out, not written as a table of nulls.
+            if variable.isOptional, !steps.contains(where: { !$0.values.isEmpty }) { continue }
+            let factor = scale(for: variable)
             values[variable.rawValue] = steps.map { step in
-                (0..<forecast.expectedMembers).map { member in step.values[member].map { Int(($0 * scale).rounded()) } }
+                (0..<forecast.expectedMembers).map { member in step.values[member].map { Int(($0 * factor).rounded()) } }
             }
         }
         return PublishedCell(schema: schema, model: forecast.model, run: forecast.run.identifier,
@@ -101,9 +107,10 @@ public enum PublishedForecast {
         let notice = """
         # Pofuduk long-range data
 
-        Generated automatically; replaced on every update. NOAA/NCEP GEFS model output for a few variables
-        on a 0.5° grid, converted to °C and mm, plus the model's surface height (m). Temperatures are not
-        corrected for height here. Not an official forecast or warning.
+        Generated automatically; replaced on every update. NOAA/NCEP GEFS model output on a 0.5° grid:
+        temperature, precipitation, 10 m wind, humidity, sea level pressure and snow, converted to °C, mm,
+        m/s, %, hPa and m, plus the model's surface height (m). Temperatures are not corrected for height
+        here. Not an official forecast or warning.
 
         \(attribution)
 
@@ -122,17 +129,25 @@ public enum PublishedForecast {
 
         var series: [ForecastVariable: [EnsembleStep]] = [:]
         for variable in ForecastVariable.allCases {
-            guard let rows = cell.values[variable.rawValue], rows.count == hours.count,
-                  rows.allSatisfy({ $0.count == cell.members }) else {
+            let rows: [[Int?]]
+            if let stored = cell.values[variable.rawValue] {
+                rows = stored
+            } else if variable.isOptional {
+                // Published before this variable was added: every value is missing, nothing is made up.
+                rows = [[Int?]](repeating: [Int?](repeating: nil, count: cell.members), count: hours.count)
+            } else {
                 throw LongRangeError.invalidData("bad shape for \(variable.rawValue)")
             }
+            guard rows.count == hours.count, rows.allSatisfy({ $0.count == cell.members }) else {
+                throw LongRangeError.invalidData("bad shape for \(variable.rawValue)")
+            }
+            let factor = scale(for: variable)
             series[variable] = try zip(hours, rows).map { hour, row in
                 var values: [Int: Double] = [:]
                 for (member, packed) in row.enumerated() {
                     guard let packed else { continue }
-                    let value = Double(packed) / scale
-                    let plausible = variable == .precipitation ? 0...2000.0 : -120.0...80.0
-                    guard plausible.contains(value) else { throw LongRangeError.invalidData("value out of range") }
+                    let value = Double(packed) / factor
+                    guard variable.plausibleRange.contains(value) else { throw LongRangeError.invalidData("value out of range") }
                     values[member] = value
                 }
                 let valid = run.referenceTime.addingTimeInterval(Double(hour) * 3600)

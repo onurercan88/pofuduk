@@ -183,7 +183,8 @@ _Last updated: 2026-12-01_
 - [ ] Before release: scheduled publishing seen working; `docs/gizlilik.html`; try on a device (Copernicus notice checked against the PDF 2026-12-01; page drafts in RELEASE_CHECKLIST.md)
 - [ ] Scheduled runs: the 4-a-day cron never fired (2026-11-30/12-01); now hourly at :23 (`ceef18f`, pushed). No `schedule` run seen yet at 22:00 Istanbul on 2026-12-01 (every hourly slot so far passed; no Actions incident; similar unresolved reports on GitHub Community). Also watch repo size (~10 MB per publish). Decided 2026-12-01: wait; as a trial the workflow file was renamed to `forecast-data.yml` (new workflow registration); GitHub Support request not sent yet (send it if the rename brings no run); check again for `schedule` runs before release
 - [x] Voice (stage 8), local, **not yet on CI**: `LongRangeNarration` + `Briefing.followUps` + question topic `.longRange` (core, 260 tests pass on Windows, 1 skipped); "Pofuduk anlatsın" button and "Detaylı hava analizini anlat." question; parts told one after another (app code and its unit/UI tests are CI-only). Not listened to with a real Turkish voice yet (see LONG_RANGE_FORECAST.md 4d)
-- [ ] ECMWF / ICON / GEM, consensus, wind/humidity/pressure/snow
+- [ ] Snow, wind, humidity, pressure (agreed 2026-12-01, snow first; LONG_RANGE_FORECAST.md 4e). Stage 1, data layer, local, **not yet on CI**: six new variables in the GEFS request, decoder mapping and published cells (schema 1, old files still read); core 271 tests pass on Windows (1 skipped). Not yet checked against a real NOAA response, the published data lacks the new variables until the data job runs with the new code. Stage 2: analysis, Turkish text, narration; stage 3: screen
+- [ ] ECMWF / ICON / GEM, consensus
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

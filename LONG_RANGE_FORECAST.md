@@ -177,6 +177,13 @@ Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hüc
 - Bölümler `Briefing.followUps` ile taşınır; ana ekran modeli bir bölümün son cümlesi bitince 1 sn sonra sonrakini okutur. Durdurma, yeni soru, yeniden yükleme, mikrofon ve sesi kapatma sırayı iptal eder. Ses kapalıysa ya da Türkçe ses yoksa tüm metin tek seferde gösterilir. "Tekrar dinle" yalnız o anki bölümü yineler. Sohbet geçmişi ve "Tüm metin" okunan her şeyi içerir.
 - Rüzgâr: şartname rüzgâr ve atmosferik değişimleri sayar; veride rüzgâr olmadığı için anlatım yalnız "rüzgâr, nem, basınç ve kar bilgisi yok" der (testle güvence altında).
 - Gerçek Türkçe sesle dinleme cihazda denenmedi.
+## 4e. Kar, rüzgâr, nem, basınç (2026-12-01)
+
+- **Veri var:** NOAA GEFS 0.5° `pgrb2a` dosyalarında (şu an indirdiğimiz dosyalar) bunlar bulunuyor; 2026-12-01 12Z `gep01 f024` `.idx` listesinden okundu: `RH:2 m above ground`, `UGRD`/`VGRD:10 m above ground`, `PRMSL:mean sea level`, `CSNOW:surface` (pencere ortalaması: yağışın kar olduğu pay), `SNOD:surface` (yerdeki kar kalınlığı, m). Rüzgâr hamlesi yok. Aynı süzgeç isteğine eklenir; **istek sayısı artmaz**, yalnız her yanıt büyür.
+- **Aşama 1 (veri, çekirdek):** `ForecastVariable` +6: `relativeHumidity2m`, `windU10m`, `windV10m`, `seaLevelPressure` (hPa), `snowFraction` (0…1, pencereli), `snowDepth` (m). GRIB eşlemesi parametre + seviye + pencere türüne bakar (850 hPa rüzgâr ya da yüzey basıncı yenilerin yerine geçemez); birimler çevrilir (Pa→hPa), mantıksız değer reddedilir, nem en çok 100'e kırpılır. `ForecastVariable.isOptional` / `plausibleRange`.
+- **Yayın biçimi:** şema 1 kalır. Yeni değişkenler isteğe bağlıdır: eski yayınlanmış hücre okunur, yeni değerler eksik sayılır (sıfır değil). Hiç değeri olmayan isteğe bağlı değişken dosyaya yazılmaz. Basınç onda bir hPa, diğerleri yüzde bir birim olarak saklanır.
+- **Henüz yok:** analiz (kar ihtimali, rüzgâr/nem/basınç istatistiği), Türkçe metin, ekran, sesli anlatım bölümleri (aşama 2–3). Eşleme sentetik GRIB ile test edildi; gerçek bir NOAA yanıtıyla henüz doğrulanmadı. Yayındaki veri bu değişkenleri içermiyor: veri işi yeni kodla yeniden çalışmalı.
+- **Sınırlar:** ~50 km ızgara; kar kalınlığı modelin kara yüzeyinden gelir, dağ/şehir ölçeğini yansıtmaz. Karın "kaç cm" olacağı yağıştan çıkarılmaz (varsayım olur).
 ## 5. Aşama durumu
 
 Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; ekranın cihazda denenmesi; çoklu model; rüzgâr/nem/basınç/kar.

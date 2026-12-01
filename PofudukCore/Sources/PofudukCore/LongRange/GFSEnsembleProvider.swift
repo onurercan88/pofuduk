@@ -28,28 +28,40 @@ public enum GEFS {
         URL(string: "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gens/prod/\(directory(run))/")!
     }
 
-    /// 2 m (temperature, max, min), 850 hPa temperature and precipitation for every point of `region`.
-    public static func subsetURL(run: ForecastRun, member: Int, hour: Int, region: GEFSRegion) -> URL {
+    /// What one request asks for. The filter returns every variable at every level listed, so a few extra
+    /// messages come back (wind and humidity at 850 hPa); `GEFSNormalizer` ignores what it doesn't need.
+    /// More variables cost bytes, not requests.
+    static let forecastFields = [
+        // temperature, window maximum and minimum, precipitation, humidity, wind components, sea level pressure,
+        // snow type share, snow depth
+        "var_TMP=on", "var_TMAX=on", "var_TMIN=on", "var_APCP=on",
+        "var_RH=on", "var_UGRD=on", "var_VGRD=on", "var_PRMSL=on", "var_CSNOW=on", "var_SNOD=on",
+        "lev_2_m_above_ground=on", "lev_10_m_above_ground=on", "lev_850_mb=on", "lev_mean_sea_level=on",
+        "lev_surface=on"
+    ]
+
+    private static func filterURL(run: ForecastRun, member: Int, hour: Int, region: GEFSRegion,
+                                  fields: [String]) -> URL {
         func east(_ longitude: Double) -> Double { longitude < 0 ? longitude + 360 : longitude }
-        let query = [
-            "dir=%2F" + directory(run).replacingOccurrences(of: "/", with: "%2F"),
-            "file=" + fileName(run: run, member: member, hour: hour),
-            "var_TMP=on", "var_TMAX=on", "var_TMIN=on", "var_APCP=on",
-            "lev_2_m_above_ground=on", "lev_850_mb=on", "lev_surface=on",
+        let query = (["dir=%2F" + directory(run).replacingOccurrences(of: "/", with: "%2F"),
+                      "file=" + fileName(run: run, member: member, hour: hour)] + fields + [
             "subregion=",
             "toplat=\(region.north)",
             "leftlon=\(east(region.west))",
             "rightlon=\(east(region.east))",
             "bottomlat=\(region.south)"
-        ].joined(separator: "&")
+        ]).joined(separator: "&")
         return URL(string: "https://nomads.ncep.noaa.gov/cgi-bin/filter_gefs_atmos_0p50a.pl?\(query)")!
+    }
+
+    /// Temperatures, precipitation, humidity, wind, pressure and snow for every point of `region`.
+    public static func subsetURL(run: ForecastRun, member: Int, hour: Int, region: GEFSRegion) -> URL {
+        filterURL(run: run, member: member, hour: hour, region: region, fields: forecastFields)
     }
 
     /// The model's surface height for `region`: one extra file per run (control member, analysis hour).
     public static func terrainURL(run: ForecastRun, region: GEFSRegion) -> URL {
-        let url = subsetURL(run: run, member: 0, hour: 0, region: region).absoluteString
-        let fields = "var_TMP=on&var_TMAX=on&var_TMIN=on&var_APCP=on&lev_2_m_above_ground=on&lev_850_mb=on"
-        return URL(string: url.replacingOccurrences(of: fields, with: "var_HGT=on"))!
+        filterURL(run: run, member: 0, hour: 0, region: region, fields: ["var_HGT=on", "lev_surface=on"])
     }
 
     public static func gridPoint(for coordinate: Coordinate) -> Coordinate {
@@ -330,14 +342,24 @@ enum GEFSNormalizer {
     static func variable(of field: GRIB2Field) -> ForecastVariable? {
         guard field.discipline == 0 else { return nil }
         let at2m = field.surfaceType == 103 && field.surfaceValue == 2
+        let at10m = field.surfaceType == 103 && field.surfaceValue == 10
         let at850 = field.surfaceType == 100 && field.surfaceValue == 85_000
+        let atSurface = field.surfaceType == 1
+        let atSeaLevel = field.surfaceType == 101
         let instant = field.windowEnd == nil
+        // GRIB2 parameters (discipline 0): category/number. 1/195 is NCEP's local "categorical snow".
         switch (field.category, field.number) {
         case (0, 0) where at2m && instant: return .temperature2m
         case (0, 0) where at850 && instant: return .temperature850hPa
         case (0, 4) where at2m && field.statistic == 2: return .temperature2mMax
         case (0, 5) where at2m && field.statistic == 3: return .temperature2mMin
-        case (1, 8) where field.surfaceType == 1 && field.statistic == 1: return .precipitation
+        case (1, 8) where atSurface && field.statistic == 1: return .precipitation
+        case (1, 1) where at2m && instant: return .relativeHumidity2m
+        case (2, 2) where at10m && instant: return .windU10m
+        case (2, 3) where at10m && instant: return .windV10m
+        case (3, 1) where atSeaLevel && instant: return .seaLevelPressure
+        case (1, 195) where atSurface && field.statistic == 0: return .snowFraction
+        case (1, 11) where atSurface && instant: return .snowDepth
         default: return nil
         }
     }
@@ -391,13 +413,33 @@ enum GEFSNormalizer {
         }
     }
 
-    /// GRIB units: temperature in K, precipitation in kg/m² (= mm). Implausible values mean a wrong unit or field.
+    /// GRIB units: temperature in K, precipitation in kg/m² (= mm), humidity in %, wind in m/s, pressure in Pa,
+    /// snow type share 0...1, snow depth in m. Implausible values mean a wrong unit or field.
     static func convert(_ raw: Double, _ variable: ForecastVariable) throws -> Double {
-        if variable == .precipitation {
-            guard raw > -0.01, raw < 2000 else { throw LongRangeError.invalidData("precipitation out of range: \(raw)") }
+        func invalid(_ what: String) -> LongRangeError { .invalidData("\(what): \(raw)") }
+        switch variable {
+        case .temperature2m, .temperature2mMax, .temperature2mMin, .temperature850hPa:
+            guard raw > 150, raw < 350 else { throw invalid("temperature not in kelvin") }
+            return raw - 273.15
+        case .precipitation:
+            guard raw > -0.01, raw < 2000 else { throw invalid("precipitation out of range") }
+            return max(0, raw)
+        case .relativeHumidity2m:
+            // The model may overshoot 100 % a little.
+            guard raw > -1, raw < 105 else { throw invalid("humidity out of range") }
+            return min(100, max(0, raw))
+        case .windU10m, .windV10m:
+            guard abs(raw) < 150 else { throw invalid("wind out of range") }
+            return raw
+        case .seaLevelPressure:
+            guard raw > 85_000, raw < 110_000 else { throw invalid("pressure not in pascal") }
+            return raw / 100
+        case .snowFraction:
+            guard raw > -0.01, raw < 1.01 else { throw invalid("snow share out of range") }
+            return min(1, max(0, raw))
+        case .snowDepth:
+            guard raw > -0.001, raw < 15 else { throw invalid("snow depth out of range") }
             return max(0, raw)
         }
-        guard raw > 150, raw < 350 else { throw LongRangeError.invalidData("temperature not in kelvin: \(raw)") }
-        return raw - 273.15
     }
 }

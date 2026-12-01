@@ -162,6 +162,12 @@ public struct DemoEnsembleProvider: EnsembleForecastProvider {
         case .precipitation:
             if day > 2 && day <= 4 { return member % 6 == 0 ? 0 : 1.6 }
             return day > 8 && member % 3 == 0 ? 0.8 : 0
+        // The new variables are plain and mild: this sample has no snow, and nothing here is a forecast.
+        case .relativeHumidity2m: return 70 + sin(Double(member) * 1.3) * 8
+        case .windU10m: return 2 + sin(Double(member) * 0.9) * min(3, 0.3 * day)
+        case .windV10m: return -1.5
+        case .seaLevelPressure: return 1015 - 0.4 * day
+        case .snowFraction, .snowDepth: return 0
         }
     }
 }

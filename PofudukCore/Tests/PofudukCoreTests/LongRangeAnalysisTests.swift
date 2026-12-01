@@ -87,6 +87,7 @@ final class EnsembleAnalysisTests: XCTestCase {
             case .temperature850hPa: return -5
             case .precipitation: return 0
             case .temperature2m: return 8
+            default: return nil
             }
         }.days[0]
         XCTAssertEqual(day.maximumTemperature?.median, 12)
