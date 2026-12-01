@@ -14,13 +14,16 @@ public struct LongRangeNarration: Equatable, Sendable {
 
     public var parts: [Part]
 
-    /// General outlook, first three days (temperature and rain), days 4–7, the long-range trend, how uncertain the
-    /// forecast is, advice. The source section stays on the screen: reading attributions out adds nothing.
+    /// General outlook, first three days (temperature, rain, snow), days 4–7, the long-range trend, wind, pressure and
+    /// humidity, how uncertain the forecast is, advice. The source section stays on the screen: reading
+    /// attributions out adds nothing. A part only exists when the report has that section.
     private static let order: [(kind: LongRangeSummary.Section.Kind, title: String)] = [
         (.overview, "Genel hava görünümü."),
         (.firstDays, "İlk üç gün."),
         (.midRange, "Dördüncü günden yedinci güne kadar."),
         (.longRange, "Uzun vadeli hava eğilimi."),
+        (.wind, "Rüzgâr."),
+        (.atmosphere, "Önemli atmosferik değişimler."),
         (.reliability, "Tahminin belirsizliği."),
         (.advice, "Sana öneriler."),
     ]

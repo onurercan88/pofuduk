@@ -19,6 +19,17 @@ public struct InterpretationSettings: Equatable, Sendable {
     public var largeDayNightDifference = WeatherThresholds.default.notableTemperatureSwing
     /// Change of the mean ≥1 mm share (percentage points) between days 1–3 and 4–7.
     public var rainTrendChange = 25.0
+    /// Median daily highest wind speed (km/h) from which the wind counts as moderate, strong, very strong.
+    public var moderateWindKmh = 20.0
+    public var strongWindKmh = WeatherThresholds.default.strongWindKmh
+    public var veryStrongWindKmh = 60.0
+    /// Median snow depth on the ground (cm) from which it is told.
+    public var notableSnowDepthCm = 1.0
+    /// Change of the median daily mean sea level pressure (hPa) within three days that counts as notable.
+    public var pressureChange = 6.0
+    /// Mean relative humidity (%) from which the air counts as humid, and up to which it counts as dry.
+    public var humidHumidity = 85.0
+    public var dryHumidity = 40.0
 
     public init() {}
 }
@@ -29,6 +40,23 @@ public enum RainSignal: String, Codable, Sendable { case likely, possible, unlik
 
 /// From the median daily total. Not an intensity: 6-hour data cannot tell how hard it rains.
 public enum RainAmount: String, Codable, Sendable { case none, light, moderate, heavy }
+
+/// Snow is read like rain: from the share of members that have it on a day.
+public typealias SnowSignal = RainSignal
+
+/// From the median of the members' daily highest 10 m wind speed. Six-hourly values: not a gust.
+public enum WindStrength: String, Codable, Sendable { case light, moderate, strong, veryStrong }
+
+/// Eight points of the compass, for the direction the wind comes from.
+public enum CompassPoint: String, Codable, Sendable, CaseIterable {
+    case north, northEast, east, southEast, south, southWest, west, northWest
+
+    /// 0 = north, 90 = east; each point covers 45 degrees around its centre.
+    public init(degrees: Double) {
+        let index = Int(((degrees.truncatingRemainder(dividingBy: 360) + 360 + 22.5) / 45).rounded(.down)) % 8
+        self = Self.allCases[index]
+    }
+}
 
 /// Time of day of a 6-hour window (in Istanbul: 03–09, 09–15, 15–21, 21–03).
 public enum ForecastDayPart: String, Codable, Sendable { case morning, midday, evening, night }
@@ -50,6 +78,20 @@ public struct DayInterpretation: Codable, Equatable, Sendable {
     /// No ≥1 mm signal, but most members show a trace.
     public var traceOnly: Bool
     public var temperatureDiverges: Bool
+    /// `.unknown` when the model gave no snow for this day.
+    public var snow: SnowSignal = .unknown
+    /// The median snowfall is most of the median precipitation (as water): snow, not rain with some snow in it.
+    public var snowMostly = false
+    /// Median depth of the snow on the ground at the end of the day (cm).
+    public var snowDepthCm: Double?
+    /// Median of the members' daily highest wind speed (km/h) and what that counts as.
+    public var windKmh: Double?
+    public var wind: WindStrength?
+    /// Where the wind mostly comes from, when it has a direction.
+    public var windFrom: CompassPoint?
+    /// Median of the members' daily mean relative humidity (%) and sea level pressure (hPa).
+    public var humidity: Double?
+    public var pressure: Double?
 }
 
 public struct PeriodInterpretation: Codable, Equatable, Sendable {
@@ -91,6 +133,10 @@ public struct MeteorologicalInterpretation: Codable, Equatable, Sendable {
     public var airMassChanges: [TemperatureChange]
     /// Rain signal of days 4–7 compared with days 1–3.
     public var rainTrend: ForecastTrend
+    /// Changes of the sea level pressure within three days, days 1–7 only. Same shape as the temperature changes,
+    /// `degrees` being hPa here. Pressure alone says nothing about rain.
+    public var pressureChanges: [TemperatureChange] = []
+    /// Only what the data really lacks (plus the climate normals, which this report never has).
     public var unavailable: [UnavailableTopic]
 
     public var days: [DayInterpretation] { periods.flatMap(\.days) }
@@ -129,7 +175,36 @@ public struct MeteorologicalInterpretationEngine: Sendable {
             sharpChanges: changes(complete, within: 1, atLeast: settings.sharpChange) { $0.maximumTemperature?.median },
             airMassChanges: changes(complete, within: 2, atLeast: settings.airMassChange) { $0.temperature850?.median },
             rainTrend: rainTrend(complete),
-            unavailable: UnavailableTopic.allCases)
+            pressureChanges: changes(complete, within: 3, atLeast: settings.pressureChange) { $0.pressure?.median },
+            unavailable: unavailable(usable))
+    }
+
+    /// A topic is unavailable when no day has it. Without any day at all everything is.
+    private func unavailable(_ days: [EnsembleDay]) -> [UnavailableTopic] {
+        var topics: [UnavailableTopic] = []
+        if !days.contains(where: { $0.windSpeed != nil }) { topics.append(.wind) }
+        if !days.contains(where: { $0.humidity != nil }) { topics.append(.humidity) }
+        if !days.contains(where: { $0.pressure != nil }) { topics.append(.pressure) }
+        if !days.contains(where: { $0.snow != nil }) { topics.append(.snow) }
+        return topics + [.climateNormals]
+    }
+
+    private func snowSignal(_ snow: EnsembleSnow?) -> SnowSignal {
+        guard let snow else { return .unknown }
+        if snow.probability >= settings.likelyProbability { return .likely }
+        return snow.probability >= settings.possibleProbability ? .possible : .unlikely
+    }
+
+    /// Most of the precipitation of a typical member is snow (70 % or more, as water).
+    private func snowMostly(_ day: EnsembleDay) -> Bool {
+        guard let fall = day.snow?.fall.median, let total = day.precipitation?.amount.median, total > 0 else { return false }
+        return fall >= 0.7 * total
+    }
+
+    private func windStrength(_ kmh: Double) -> WindStrength {
+        if kmh >= settings.veryStrongWindKmh { return .veryStrong }
+        if kmh >= settings.strongWindKmh { return .strong }
+        return kmh >= settings.moderateWindKmh ? .moderate : .light
     }
 
     private func day(_ day: EnsembleDay, _ calendar: Calendar) -> DayInterpretation {
@@ -147,6 +222,7 @@ public struct MeteorologicalInterpretationEngine: Sendable {
             if $0 >= settings.moderateAmountMm { return .moderate }
             return $0 >= 1 ? .light : .none
         }
+        let windKmh = day.windSpeed.map { $0.median * 3.6 }
         let parts = day.windows
             .filter { ($0.precipitation?.significantProbability ?? 0) >= settings.windowProbability }
             .map { part(of: $0, calendar) }
@@ -159,7 +235,15 @@ public struct MeteorologicalInterpretationEngine: Sendable {
             rain: signal, amount: amount, medianMm: median, heavyScenarioMm: heavy, wetParts: parts,
             traceOnly: signal == .unlikely && (rain?.wetProbability ?? 0) >= settings.likelyProbability,
             temperatureDiverges: (day.maximumTemperature?.standardDeviation ?? 0)
-                >= EnsembleAnalysisSettings().divergentTemperatureStdDev)
+                >= EnsembleAnalysisSettings().divergentTemperatureStdDev,
+            snow: snowSignal(day.snow),
+            snowMostly: snowMostly(day),
+            snowDepthCm: day.snow?.depth.map { $0.median * 100 },
+            windKmh: windKmh,
+            wind: windKmh.map(windStrength),
+            windFrom: day.windFromDegrees.map { CompassPoint(degrees: $0) },
+            humidity: day.humidity?.median,
+            pressure: day.pressure?.median)
     }
 
     private func part(of window: EnsembleWindow, _ calendar: Calendar) -> ForecastDayPart {

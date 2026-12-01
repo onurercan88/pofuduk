@@ -90,6 +90,8 @@ private struct LongRangeReportView: View {
         card(.firstDays)
         card(.midRange)
         card(.longRange)
+        card(.wind)
+        card(.atmosphere)
         AgreementCard(confidence: analysis.confidence)
         card(.advice)
         card(.reliability)

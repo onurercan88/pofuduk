@@ -4,7 +4,7 @@ import Foundation
 public struct LongRangeSummary: Equatable, Sendable {
     public struct Section: Equatable, Sendable, Identifiable {
         public enum Kind: String, Sendable, CaseIterable {
-            case overview, firstDays, midRange, longRange, advice, reliability, sources
+            case overview, firstDays, midRange, longRange, wind, atmosphere, advice, reliability, sources
         }
 
         public var kind: Kind
@@ -48,6 +48,8 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             add(.midRange, "4–7. gün", meaning.period(.midRange).map { midRange($0, confidence, zone) } ?? [])
             add(.longRange, "Uzun Vadeli Hava Eğilimi",
                 meaning.period(.longRange).map { longRange($0, confidence, zone) } ?? [])
+            add(.wind, "Rüzgâr", wind(meaning, zone))
+            add(.atmosphere, "Önemli atmosferik değişimler", atmosphere(meaning, zone))
             add(.advice, "Öneriler", advice(meaning, zone))
         } else {
             add(.overview, "Genel hava görünümü",
@@ -115,8 +117,18 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             let when = dayList([(change.toDayNumber, change.to)], zone)
             lines.append("Yaklaşık 1,5 kilometre yukarıdaki hava \(when) belirgin biçimde \(change.degrees < 0 ? "soğuyor; daha soğuk" : "ısınıyor; daha ılık") bir hava kütlesine işaret ediyor.")
         }
-        if week.contains(where: { ($0.rain == .likely || $0.rain == .possible) && isFreezing($0) }) {
-            lines.append("Hava çok soğuk; yağışın yağmur mu kar mı olacağını bu veriyle söyleyemiyorum.")
+        // Snow: only said when the model gave it. Without it, cold rain can't be told from snow.
+        if meaning.unavailable.contains(.snow) {
+            if week.contains(where: { ($0.rain == .likely || $0.rain == .possible) && isFreezing($0) }) {
+                lines.append("Hava çok soğuk; yağışın yağmur mu kar mı olacağını bu veriyle söyleyemiyorum.")
+            }
+        } else {
+            let snowy = week.filter { $0.snow == .likely }
+            if !snowy.isEmpty {
+                lines.append("Kar yağışı beklenen günler: \(join(snowy.map { name($0.dayNumber, $0.date, zone) })).")
+            } else if week.contains(where: { $0.snow == .possible }) {
+                lines.append("Kar ihtimali var ama net bir karlı gün görünmüyor.")
+            }
         }
         return lines
     }
@@ -136,16 +148,37 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         let rain: String
         switch day.rain {
         case .likely:
-            let amount = day.medianMm.map { " (\(millimetres($0)))" } ?? ""
-            rain = (day.amount == .heavy ? "bol yağış bekleniyor" : "yağış bekleniyor") + amount + timing(day.wetParts)
+            if day.snow == .likely && day.snowMostly {
+                // An amount of water would read as an amount of snow, so none is given.
+                rain = "kar yağışı bekleniyor" + timing(day.wetParts)
+            } else {
+                let amount = day.medianMm.map { " (\(millimetres($0)))" } ?? ""
+                rain = (day.amount == .heavy ? "bol yağış bekleniyor" : "yağış bekleniyor") + amount + timing(day.wetParts)
+            }
         case .possible:
             rain = "yağış ihtimali var ama kesin değil"
         case .unlikely:
-            rain = day.traceOnly ? "kayda değer yağış beklenmiyor, en fazla hafif bir çisenti olabilir" : "yağış beklenmiyor"
+            switch day.snow {
+            case .likely: rain = "hafif kar yağışı bekleniyor"
+            case .possible: rain = "yağış beklenmiyor, ama hafif kar olabilir"
+            default:
+                rain = day.traceOnly ? "kayda değer yağış beklenmiyor, en fazla hafif bir çisenti olabilir" : "yağış beklenmiyor"
+            }
         case .unknown:
             rain = "yağış verisi yetersiz"
         }
         var lines = ["\(label) \(temperature); \(rain)."]
+        // Snow on top of the rain sentence. Days without rain were told in that sentence already.
+        switch (day.rain, day.snow) {
+        case (.likely, .likely):
+            if !day.snowMostly { lines.append("Yağışın bir kısmı kar olarak görünüyor.") }
+        case (.possible, .likely): lines.append("Yağış olursa kar olarak gelmesi bekleniyor.")
+        case (.likely, .possible), (.possible, .possible): lines.append("Yağışın bir kısmı kar olabilir.")
+        default: break
+        }
+        if let depth = day.snowDepthCm, depth >= interpreter.settings.notableSnowDepthCm {
+            lines.append("O günün sonunda model yerde yaklaşık \(Int(depth.rounded())) santimetre kar gösteriyor.")
+        }
         if let heavy = day.heavyScenarioMm {
             lines.append("Bazı senaryolar o gün \(Int(heavy.rounded())) milimetreyi bulan yağış gösteriyor.")
         }
@@ -178,6 +211,12 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             lines.append("Beklenen miktarlar az.")
         }
         if let days = list(.possible) { lines.append("\(days) yağış ihtimali var ama kesin değil.") }
+        func snowList(_ signal: SnowSignal) -> String? {
+            let days = period.days.filter { $0.snow == signal }
+            return days.isEmpty ? nil : capitalized(dayList(days.map { ($0.dayNumber, $0.date) }, zone))
+        }
+        if let days = snowList(.likely) { lines.append("\(days) kar yağışı bekleniyor.") }
+        if let days = snowList(.possible) { lines.append("\(days) kar ihtimali var ama kesin değil.") }
         let unknown = period.days(with: .unknown)
         if unknown.count == period.days.count {
             lines.append("Yağış verisi yetersiz.")
@@ -231,8 +270,64 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             }
             if known.count < period.days.count { lines.append("Bazı günlerin yağış verisi eksik.") }
         }
+        if period.days.contains(where: { $0.snow == .likely || $0.snow == .possible }) {
+            lines.append("Bazı günlerde kar ihtimali görünüyor; netleşmesi için erken.")
+        }
         if let agreement = confidence.agreement(period.period), agreement != .insufficient {
             lines.append("Bu dönemde \(phrase(agreement)); tarih uzaklaştıkça belirsizlik artar.")
+        }
+        return lines
+    }
+
+    /// Days 1–7 with a wind value, strongest first told as a sentence of its own. Six-hourly values: no gusts.
+    private func wind(_ meaning: MeteorologicalInterpretation, _ zone: TimeZone) -> [String] {
+        let week = meaning.days.filter { $0.dayNumber <= ForecastPeriod.midRange.dayNumbers.upperBound && $0.windKmh != nil }
+        guard let strongest = week.max(by: { ($0.windKmh ?? 0) < ($1.windKmh ?? 0) }), let peak = strongest.windKmh else { return [] }
+        let speed = "saatte yaklaşık \(max(5, Int((peak / 5).rounded()) * 5)) kilometre"
+        let when = dayList([(strongest.dayNumber, strongest.date)], zone)
+        var lines: [String]
+        switch strongest.wind ?? .light {
+        case .veryStrong:
+            lines = ["Rüzgâr \(when) çok kuvvetli: \(speed) hıza çıkabilir."]
+        case .strong:
+            lines = ["Rüzgâr \(when) kuvvetli: \(speed) hıza çıkabilir."]
+        case .moderate:
+            lines = ["Rüzgâr çoğunlukla orta şiddette; en kuvvetli \(when), \(speed) hızla."]
+        case .light:
+            lines = ["Rüzgâr hafif görünüyor; en kuvvetli \(when), \(speed) hızla."]
+        }
+        let strong = week.filter { $0.wind == .strong || $0.wind == .veryStrong }
+        if strong.count >= 2 {
+            lines.append("Rüzgârın kuvvetli olduğu günler: \(join(strong.map { name($0.dayNumber, $0.date, zone) })).")
+        }
+        // The direction most days agree on, when most days have one.
+        let directions = week.compactMap(\.windFrom)
+        if directions.count >= 3, let usual = CompassPoint.allCases.max(by: { a, b in
+            directions.filter { $0 == a }.count < directions.filter { $0 == b }.count
+        }), directions.filter({ $0 == usual }).count * 2 >= directions.count {
+            lines.append("Rüzgâr ağırlıklı olarak \(from(usual)) esiyor.")
+        }
+        lines.append("Rüzgâr hamlesi bilgisi yok; ani sert esintiler bu değerlerde görünmeyebilir.")
+        return lines
+    }
+
+    /// Pressure and humidity. Pressure alone says nothing about rain or storms, and the text says so.
+    private func atmosphere(_ meaning: MeteorologicalInterpretation, _ zone: TimeZone) -> [String] {
+        var lines: [String] = []
+        if let change = meaning.pressureChanges.first {
+            let when = dayList([(change.toDayNumber, change.to)], zone)
+            lines.append("Basınç \(when) kadar yaklaşık \(Int(abs(change.degrees).rounded())) hektopaskal \(change.degrees < 0 ? "düşüyor" : "yükseliyor").")
+            lines.append("Bu değişim tek başına yağış ya da rüzgâr anlamına gelmez.")
+        }
+        let humidities = (meaning.period(.detailed)?.days ?? []).compactMap(\.humidity)
+        if !humidities.isEmpty {
+            let mean = humidities.reduce(0, +) / Double(humidities.count)
+            let percent = Int(mean.rounded())
+            if mean >= interpreter.settings.humidHumidity {
+                lines.append("İlk günlerde hava nemli, bağıl nem yüzde \(percent) civarında.")
+            } else if mean <= interpreter.settings.dryHumidity {
+                lines.append("İlk günlerde hava kuru, bağıl nem yüzde \(percent) civarında.")
+            }
         }
         return lines
     }
@@ -243,7 +338,11 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         if let coldest = first.compactMap(\.low).min() {
             lines.append("İlk günlerde \(clothing.coreAdvice(coldest)).")
             if coldest < clothing.rules.cool {
-                lines.append("Rüzgâr verisi olmadığı için hissedilen sıcaklık daha düşük olabilir.")
+                if meaning.unavailable.contains(.wind) {
+                    lines.append("Rüzgâr verisi olmadığı için hissedilen sıcaklık daha düşük olabilir.")
+                } else if first.contains(where: { $0.wind == .strong || $0.wind == .veryStrong }) {
+                    lines.append("Rüzgârlı günlerde hissedilen sıcaklık daha düşük olabilir.")
+                }
             }
         }
         let largeSwing = first.contains { day in
@@ -252,11 +351,16 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         }
         if largeSwing { lines.append("Gündüzle gece arasındaki fark büyük; katmanlı giyinmek iyi olur.") }
         let wet = first.filter { $0.rain == .likely }
-        if !wet.isEmpty {
-            lines.append(wet.allSatisfy(isFreezing)
+        // Days the model calls snowy get their own advice; the umbrella is for the other wet days.
+        if first.contains(where: { $0.snow == .likely }) {
+            lines.append("Kar beklenen günlerde su geçirmeyen bot, eldiven ve bere iyi olur; yollar kayganlaşabilir.")
+        }
+        let rainOnly = wet.filter { $0.snow != .likely }
+        if !rainOnly.isEmpty {
+            lines.append(rainOnly.allSatisfy(isFreezing)
                 ? "Yağış beklenen günlerde su geçirmeyen bot ve dış giysi iyi olur."
                 : "Yağış beklenen günlerde şemsiyen yanında olsun.")
-        } else if first.contains(where: { $0.rain == .possible }) {
+        } else if wet.isEmpty && first.contains(where: { $0.rain == .possible }) {
             lines.append("Yağış ihtimaline karşı yanına küçük bir şemsiye alabilirsin.")
         }
 
@@ -305,6 +409,10 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             }
         }
         if !topics.isEmpty { lines.append("Bu raporda henüz \(join(topics)) bilgisi yok.") }
+        if !meaning.unavailable.contains(.snow) || !meaning.unavailable.contains(.wind) {
+            let kilometres = Int((report.gridSpacingDegrees * 111).rounded())
+            lines.append("Kar ve rüzgâr değerleri yaklaşık \(kilometres) kilometrelik bir ızgaraya dayanıyor; dağlık yerlerde ve şehir ölçeğinde farklı olabilir.")
+        }
         if meaning.unavailable.contains(.climateNormals) {
             lines.append("Sıcaklıkları mevsim normalleriyle de karşılaştıramıyorum.")
         }
@@ -343,6 +451,20 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
     // MARK: - Words
 
     private func isFreezing(_ day: DayInterpretation) -> Bool { (day.low ?? .infinity) <= 2 }
+
+    /// "kuzeydoğudan": the direction the wind comes from.
+    private func from(_ point: CompassPoint) -> String {
+        switch point {
+        case .north: return "kuzeyden"
+        case .northEast: return "kuzeydoğudan"
+        case .east: return "doğudan"
+        case .southEast: return "güneydoğudan"
+        case .south: return "güneyden"
+        case .southWest: return "güneybatıdan"
+        case .west: return "batıdan"
+        case .northWest: return "kuzeybatıdan"
+        }
+    }
 
     private func phrase(_ agreement: ForecastAgreement) -> String {
         switch agreement {

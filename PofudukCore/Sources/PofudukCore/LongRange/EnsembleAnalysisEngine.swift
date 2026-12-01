@@ -13,6 +13,12 @@ public struct EnsembleAnalysisSettings: Equatable, Sendable {
     /// … or when the chance of precipitation falls in this range (%).
     public var divergentProbability: ClosedRange<Int> = 30...70
     public var staleRunAge: TimeInterval = 18 * 3600
+    /// A member has snow on a day from this much snowfall, as water (mm): the precipitation of each window times
+    /// the model's share of snow in it. About two millimetres of snow.
+    public var snowThresholdMm = 0.2
+    /// The members' mean wind of a day counts as having a direction from this speed (m/s); below it the wind
+    /// blows from all sides in turn.
+    public var steadyWindMetresPerSecond = 1.0
 
     public init() {}
 }
@@ -79,6 +85,29 @@ public struct EnsemblePrecipitation: Codable, Equatable, Sendable {
     }
 }
 
+/// Snow of one day: what falls and what lies on the ground at the end of the day. Nothing of this is an amount
+/// of snow measured on a street: the model's grid is about 50 km wide.
+public struct EnsembleSnow: Codable, Equatable, Sendable {
+    /// Snowfall as water (mm) across members: each window's precipitation times the model's share of snow.
+    public var fall: EnsembleStatistics
+    /// Share (%) of valid members whose snowfall reaches the threshold. Counted per member.
+    public var probability: Int
+    public var snowyMembers: Int
+    public var validMembers: Int { fall.count }
+    /// Snow depth on the ground at the last time of the day (m), if the model gave it for this place.
+    public var depth: EnsembleStatistics?
+
+    public init?(falls: [Double], depths: [Double], settings: EnsembleAnalysisSettings = .init()) {
+        let valid = falls.filter(\.isFinite)
+        guard let fall = EnsembleStatistics(valid, settings: settings) else { return nil }
+        self.fall = fall
+        // A hair of tolerance, as for rain.
+        snowyMembers = valid.filter { $0 >= settings.snowThresholdMm - 1e-6 }.count
+        probability = Int((Double(snowyMembers) / Double(valid.count) * 100).rounded())
+        depth = EnsembleStatistics(depths, settings: settings)
+    }
+}
+
 public struct EnsembleWindow: Codable, Equatable, Sendable {
     public var start: Date
     public var end: Date
@@ -107,6 +136,16 @@ public struct EnsembleDay: Codable, Equatable, Sendable {
     public var scenariosDiverge: Bool
     /// Each member's daily highest 2 m temperature (°C), for the member lines.
     public var maximumByMember: [Int: Double] = [:]
+    /// Each member's daily highest 10 m wind speed (m/s) of the 6-hourly values: gusts and peaks between them
+    /// are not seen. nil when the model gave no wind.
+    public var windSpeed: EnsembleStatistics?
+    /// Where the wind comes from (degrees, 0 = north, 90 = east), when the members' mean wind is steady.
+    public var windFromDegrees: Double?
+    /// Daily mean 2 m relative humidity per member (%).
+    public var humidity: EnsembleStatistics?
+    /// Daily mean sea level pressure per member (hPa).
+    public var pressure: EnsembleStatistics?
+    public var snow: EnsembleSnow?
 }
 
 public enum ForecastPeriod: String, Codable, Sendable, CaseIterable {
@@ -205,6 +244,51 @@ public struct EnsembleAnalysisEngine: Sendable {
             return result
         }
 
+        /// Snowfall per member: only members with the precipitation and the snow share of every window.
+        func snowfall(_ rain: [EnsembleStep], _ share: [EnsembleStep]) -> [Int: Double] {
+            guard !rain.isEmpty, rain.count == share.count else { return [:] }
+            var result: [Int: Double] = [:]
+            for member in members {
+                var total = 0.0
+                var complete = true
+                for (amount, fraction) in zip(rain, share) {
+                    guard amount.validTime == fraction.validTime, let mm = amount.values[member],
+                          let part = fraction.values[member] else { complete = false; break }
+                    total += mm * part
+                }
+                if complete { result[member] = total }
+            }
+            return result
+        }
+        /// Wind speed (m/s) from the two components, where a member has both.
+        func windSpeeds(_ date: Date) -> [EnsembleStep] {
+            let east = steps(.windU10m, date), north = steps(.windV10m, date)
+            guard !east.isEmpty, east.count == north.count else { return [] }
+            return zip(east, north).map { u, v in
+                var speeds: [Int: Double] = [:]
+                for (member, eastward) in u.values {
+                    if let northward = v.values[member] { speeds[member] = (eastward * eastward + northward * northward).squareRoot() }
+                }
+                return EnsembleStep(validTime: u.validTime, windowStart: nil, values: speeds)
+            }
+        }
+        /// Direction the mean wind of all members and times of the day comes from; nil when it is nearly calm.
+        func windFrom(_ date: Date) -> Double? {
+            var eastward = 0.0, northward = 0.0, count = 0
+            for (u, v) in zip(steps(.windU10m, date), steps(.windV10m, date)) {
+                for (member, east) in u.values {
+                    if let north = v.values[member] { eastward += east; northward += north; count += 1 }
+                }
+            }
+            guard count > 0 else { return nil }
+            eastward /= Double(count)
+            northward /= Double(count)
+            guard (eastward * eastward + northward * northward).squareRoot() >= settings.steadyWindMetresPerSecond else { return nil }
+            // Meteorological convention: the direction the wind blows from.
+            let degrees = atan2(-eastward, -northward) * 180 / .pi
+            return (degrees + 360).truncatingRemainder(dividingBy: 360)
+        }
+
         let days: [EnsembleDay] = (byDay[.precipitation]?.keys.sorted() ?? []).compactMap { date in
             guard date >= today, let offset = calendar.dateComponents([.day], from: today, to: date).day,
                   offset < ForecastPeriod.longRange.dayNumbers.upperBound else { return nil }
@@ -216,6 +300,11 @@ public struct EnsembleAnalysisEngine: Sendable {
 
             let precipitation = EnsemblePrecipitation(totals: Array(totals.values), settings: settings)
             let maximum = EnsembleStatistics(Array(highs.values), settings: settings)
+            let fall = snowfall(rain, steps(.snowFraction, date))
+            let depths = steps(.snowDepth, date).last?.values.values.map { $0 } ?? []
+            let gustiest = perMember(windSpeeds(date)) { $0.max()! }
+            let humidityMeans = perMember(steps(.relativeHumidity2m, date)) { $0.reduce(0, +) / Double($0.count) }
+            let pressureMeans = perMember(steps(.seaLevelPressure, date)) { $0.reduce(0, +) / Double($0.count) }
             let diverges = (maximum.map { $0.standardDeviation >= settings.divergentTemperatureStdDev } ?? false)
                 || (precipitation.map { settings.divergentProbability.contains($0.wetProbability) } ?? false)
 
@@ -234,10 +323,17 @@ public struct EnsembleAnalysisEngine: Sendable {
                     totals[$0] == nil || highs[$0] == nil || lows[$0] == nil
                         || (upper[$0] == nil && !steps(.temperature850hPa, date).isEmpty)
                 },
-                scenariosDiverge: diverges, maximumByMember: highs)
+                scenariosDiverge: diverges, maximumByMember: highs,
+                windSpeed: EnsembleStatistics(Array(gustiest.values), settings: settings),
+                windFromDegrees: windFrom(date),
+                humidity: EnsembleStatistics(Array(humidityMeans.values), settings: settings),
+                pressure: EnsembleStatistics(Array(pressureMeans.values), settings: settings),
+                snow: EnsembleSnow(falls: Array(fall.values), depths: depths, settings: settings))
         }
 
-        let allSteps = forecast.series.values.flatMap { $0 }
+        // Gaps are judged on the variables every report needs. The newer ones may be missing altogether (files
+        // published before them) or at some places only (snow depth over the sea): that is no member's gap.
+        let allSteps = forecast.series.filter { !$0.key.isOptional }.values.flatMap { $0 }
         let missing = members.filter { member in !allSteps.contains { $0.values[member] != nil } }
         let incomplete = members.filter { member in
             !missing.contains(member) && allSteps.contains { $0.values[member] == nil }

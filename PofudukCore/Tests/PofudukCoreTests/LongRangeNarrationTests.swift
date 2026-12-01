@@ -12,7 +12,8 @@ final class LongRangeNarrationTests: XCTestCase {
     func testPartsFollowTheSpokenOrderAndLeaveTheSourcesOut() async throws {
         let narration = LongRangeNarration(try await demoAnalysis())
 
-        XCTAssertEqual(narration.parts.map(\.kind), [.overview, .firstDays, .midRange, .longRange, .reliability, .advice])
+        // The sample has wind but no notable pressure change or humidity, so there is no atmosphere part.
+        XCTAssertEqual(narration.parts.map(\.kind), [.overview, .firstDays, .midRange, .longRange, .wind, .reliability, .advice])
         XCTAssertFalse(narration.parts.contains { $0.kind == .sources })
         // Every part opens with its own title, then says the report's sentences unchanged.
         let analysis = try await demoAnalysis()
@@ -36,14 +37,27 @@ final class LongRangeNarrationTests: XCTestCase {
         XCTAssertFalse(real.parts.flatMap(\.sentences).contains(LongRangeForecastService.demoNotice))
     }
 
-    /// The data has no wind: the narration may only say that, never describe wind.
-    func testWindIsOnlyMentionedAsMissing() async throws {
-        let narration = LongRangeNarration(try await demoAnalysis())
-        let windSentences = narration.parts.flatMap(\.sentences).filter { $0.lowercased().contains("rüzgâr") }
-        XCTAssertFalse(windSentences.isEmpty, "The listener is told that wind data is missing")
-        for sentence in windSentences {
-            XCTAssertTrue(sentence.contains("yok") || sentence.contains("olmadığı"), sentence)
-        }
+    /// Wind is told from the report, and the report admits that it has no gusts.
+    func testWindIsToldFromTheReportAndAdmitsItHasNoGusts() async throws {
+        let analysis = try await demoAnalysis()
+        let narration = LongRangeNarration(analysis)
+        let wind = try XCTUnwrap(narration.parts.first { $0.kind == .wind })
+
+        XCTAssertEqual(wind.sentences.first, "Rüzgâr.")
+        XCTAssertEqual(Array(wind.sentences.dropFirst()), analysis.summary.section(.wind)?.sentences)
+        XCTAssertTrue(wind.sentences.contains("Rüzgâr hamlesi bilgisi yok; ani sert esintiler bu değerlerde görünmeyebilir."))
+        // The sample has wind, so nobody says that wind data is missing.
+        XCTAssertFalse(narration.parts.flatMap(\.sentences).contains { $0.contains("Bu raporda henüz rüzgâr") })
+    }
+
+    /// Wind and pressure sit between the long-range trend and the uncertainty, in that order.
+    func testWindAndAtmosphereComeAfterTheTrendAndBeforeTheUncertainty() async throws {
+        var analysis = try await demoAnalysis()
+        analysis.summary.sections.append(.init(kind: .atmosphere, title: "Önemli atmosferik değişimler",
+                                               sentences: ["Basınç yarın kadar yaklaşık 8 hektopaskal düşüyor."]))
+        let kinds = LongRangeNarration(analysis).parts.map(\.kind)
+        XCTAssertEqual(kinds, [.overview, .firstDays, .midRange, .longRange, .wind, .atmosphere, .reliability, .advice])
+        XCTAssertEqual(LongRangeNarration(analysis).parts[5].sentences.first, "Önemli atmosferik değişimler.")
     }
 
     func testBriefingCarriesTheRestAsFollowUpsAndKeepsTheWholeText() async throws {
