@@ -166,7 +166,7 @@ _Last updated: 2026-11-19_
 - [x] Missed rain (2026-11-30): Open-Meteo second opinion for Apple forecasts, rain shown in wet windy hours, remaining mm told. iOS CI green; tried on TestFlight (user: no problems). Open-Meteo non-commercial confirmation still pending.
 - [ ] New TestFlight build with the above, then re-test on device
 
-## Long range — "Önümüzdeki Günlerde Hava Nasıl?" (2026-11-30; core only, not in the app) — LONG_RANGE_FORECAST.md
+## Long range — "Önümüzdeki Günlerde Hava Nasıl?" (since 2026-11-30; screen in `main`, not released) — LONG_RANGE_FORECAST.md
 - [x] Stage 1: sources, terms and architecture checked and recorded
 - [x] GEFS provider: complete-run check, own GRIB2 reader, 31 members (2 m, 850 hPa, precipitation, TMAX/TMIN), cache; ensemble statistics + plain technical report; 225 core tests pass (1 skipped, Windows)
 - [x] First milestone: live Istanbul run (06Z, 31/31 members, 1984/1984 files); mean/spread checked against NCEP `geavg`/`gespr`
@@ -176,9 +176,10 @@ _Last updated: 2026-11-19_
 - [x] Terrain height correction (GEFS surface height + Open-Meteo/Copernicus place height, 6.5 °C/km): 247 core tests pass (1 skipped); 14 cities: mean difference to Open-Meteo 2.90 → 1.44 °C, airport observations 1.45 → 1.05 °C; Antalya still ~4 °C off (LONG_RANGE_FORECAST.md §4b)
 - [x] `ef415cc` builds on iOS CI (run 46500647328) and in the Linux data job (run 46506507294)
 - [x] Published data carries the model height: manual run 46580798560 (2026-12-01, 18Z, 34 min, 600 cells, 0 failed); Antalya report from the published data applies +4.4 °C
-- [ ] Before the app screen: Open-Meteo/Copernicus link, Copernicus licence PDF, PRIVACY.md, "Delete my data" for stored heights
+- [x] App screen (2026-12-01): home card, report, two charts, scenario agreement, details, sample data in demo mode, "Delete my data", attributions; 253 core tests pass (1 skipped, Windows). **App code not yet compiled** (needs CI)
+- [ ] Before release: scheduled publishing seen working; `docs/gizlilik.html`; Copernicus notice re-checked against the PDF; try on a device
 - [ ] Scheduled runs: the 4-a-day cron never fired (2026-11-30/12-01); now hourly at :23 (`ceef18f`, pushed). No `schedule` run seen yet at 08:47 Istanbul on 2026-12-01 (the 08:23 slot passed). Also watch repo size (~10 MB per publish)
-- [ ] ECMWF / ICON / GEM, consensus, wind/humidity/pressure/snow, SwiftUI, voice
+- [ ] Voice (stage 8), ECMWF / ICON / GEM, consensus, wind/humidity/pressure/snow
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

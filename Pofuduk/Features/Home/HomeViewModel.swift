@@ -45,6 +45,8 @@ final class HomeViewModel {
     var showLocationPicker = false
     var showClothing = false
     var showTravel = false
+    var showLongRange = false
+    let longRange: LongRangeViewModel
     var showWarnings = false
     var showSettings = false
     private(set) var preferences: UserPreferences
@@ -93,8 +95,14 @@ final class HomeViewModel {
         self.conversation = ConversationViewModel(service: WeatherQueryService(container: container),
                                                   recognizer: container.speechRecognizer, now: container.now)
         self.travel = TravelWeatherViewModel(service: TravelWeatherService(container: container), now: container.now)
+        self.longRange = LongRangeViewModel()
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
         travel.origin = { [weak self] in self?.snapshot?.place }
+        longRange.place = { [weak self] in self?.snapshot?.place }
+        longRange.service = { [weak self] in
+            guard let self else { return nil }
+            return self.container.longRangeService(demo: self.demoScenario != nil)
+        }
         travel.demoScenario = { [weak self] in self?.demoScenario }
         travel.onSpeak = { [weak self] briefing in self?.present(briefing) }
         conversation.currentPlace = { [weak self] in self?.snapshot?.place }
@@ -192,6 +200,7 @@ final class HomeViewModel {
         isSoundOn = true
         defaults.removeObject(forKey: Self.soundKey)
         conversation.clearHistory()
+        longRange.reset()
         spoken = nil
         showSettings = false
         await load(autoSpeak: false, greetSleepily: false, forceRefresh: true)
@@ -263,6 +272,7 @@ final class HomeViewModel {
         // CI screenshots: `-pofuduk.openClothing YES`
         if defaults.bool(forKey: "pofuduk.openClothing"), clothingToday != nil { showClothing = true }
         if defaults.bool(forKey: "pofuduk.openSettings") { showSettings = true }
+        if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         // Promo recordings (reel-draft.yml): `-pofuduk.ask "Yarın hava nasıl?"` asks right after the briefing
         // starts; `-pofuduk.autoTap YES` taps the character every 2.2 s (sound off, so taps react, not pause).
         if let question = defaults.string(forKey: "pofuduk.ask"), !question.isEmpty {

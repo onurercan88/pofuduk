@@ -43,6 +43,9 @@ struct HomeView: View {
                         TomorrowCard(day: tomorrow)
                     }
                     if viewModel.snapshot != nil {
+                        LongRangeCard { viewModel.showLongRange = true }
+                    }
+                    if viewModel.snapshot != nil {
                         TravelCard { viewModel.showTravel = true }
                     }
                     if let advice = viewModel.briefing?.advice, !advice.isEmpty {
@@ -116,6 +119,10 @@ struct HomeView: View {
             Color.clear
                 .sheet(isPresented: $viewModel.showTravel) {
                     TravelWeatherView(viewModel: viewModel.travel)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showLongRange) {
+                    LongRangeForecastView(viewModel: viewModel.longRange)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showClothing) {

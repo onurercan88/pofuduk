@@ -1,0 +1,469 @@
+import SwiftUI
+import Charts
+import PofudukCore
+
+/// Home entry card.
+struct LongRangeCard: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            SoftCard {
+                HStack(spacing: 12) {
+                    Text("🔭").font(.title).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Önümüzdeki Günlerde Hava Nasıl?")
+                            .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+                        Text("Gelecek günleri farklı senaryolarla birlikte inceleyelim.")
+                            .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(PofudukColor.inkSecondary)
+                }
+            }
+        }
+        .buttonStyle(SquishButtonStyle())
+    }
+}
+
+struct LongRangeForecastView: View {
+    let viewModel: LongRangeViewModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                PofudukGradient.background(for: .cloudy, scheme: colorScheme).ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 16) {
+                        switch viewModel.state {
+                        case .loading:
+                            SoftCard {
+                                HStack(spacing: 12) {
+                                    ProgressView()
+                                    Text("Gelecek günleri inceliyorum…")
+                                        .font(PofudukFont.body).foregroundStyle(PofudukColor.ink)
+                                }
+                            }
+                        case .failed(let message):
+                            RetryCard(reason: message) { Task { await viewModel.load() } }
+                        case .loaded(let analysis):
+                            LongRangeReportView(analysis: analysis)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                }
+                .refreshable { await viewModel.load() }
+            }
+            .navigationTitle("Önümüzdeki Günler")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } } }
+        }
+        .task { await viewModel.load() }
+    }
+}
+
+// MARK: - Report
+
+private struct LongRangeReportView: View {
+    let analysis: LongRangeAnalysis
+
+    private var report: EnsembleReport { analysis.report }
+
+    var body: some View {
+        header
+        card(.overview)
+        if analysis.days.contains(where: { $0.high != nil }) { TemperatureChartCard(analysis: analysis) }
+        if analysis.days.contains(where: { $0.rainChance != nil }) { RainChartCard(analysis: analysis) }
+        card(.firstDays)
+        card(.midRange)
+        card(.longRange)
+        AgreementCard(confidence: analysis.confidence)
+        card(.advice)
+        card(.reliability)
+        EnsembleDetailsCard(analysis: analysis)
+        sources
+    }
+
+    private var header: some View {
+        SoftCard {
+            HStack(alignment: .top, spacing: 12) {
+                CharacterView(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), size: 60)
+                    .frame(width: 72, height: 72)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(analysis.placeName).font(PofudukFont.title).foregroundStyle(PofudukColor.ink)
+                    Text("Analiz: \(stamp(report.generatedAt))")
+                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    if analysis.isDemo {
+                        Badge(text: "Örnek veri — gerçek tahmin değil")
+                    } else {
+                        Text("NOAA GEFS, \(report.availableMembers) senaryo. Model çalıştırması: \(stamp(report.run.referenceTime))")
+                            .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    }
+                    if report.isStale || report.isCachedFallback {
+                        Badge(text: "Güncel olmayan veri", systemImage: "clock.badge.exclamationmark")
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func card(_ kind: LongRangeSummary.Section.Kind) -> some View {
+        if let section = analysis.summary.section(kind) {
+            SoftCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    CardTitle(section.title)
+                    ForEach(Array(section.sentences.enumerated()), id: \.offset) { _, sentence in
+                        Text(sentence)
+                            .font(PofudukFont.body).foregroundStyle(PofudukColor.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private var sources: some View {
+        SoftCard {
+            VStack(alignment: .leading, spacing: 8) {
+                CardTitle("Veri kaynağı")
+                ForEach(Array((analysis.summary.section(.sources)?.sentences ?? []).enumerated()), id: \.offset) { _, sentence in
+                    Text(sentence)
+                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !analysis.isDemo {
+                    Link("NOAA/NCEP model verisi", destination: URL(string: "https://nomads.ncep.noaa.gov/")!)
+                    if report.elevationCorrection != nil {
+                        Link("Yükseklik: Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!)
+                        Link("Lisans: CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+                        Text(OpenMeteoElevationProvider.copernicusNotice)
+                            .font(.caption2).foregroundStyle(PofudukColor.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(OpenMeteoElevationProvider.copernicusDisclaimer)
+                            .font(.caption2).foregroundStyle(PofudukColor.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .font(PofudukFont.caption)
+            .tint(PofudukColor.accent)
+        }
+    }
+
+    private func stamp(_ date: Date) -> String {
+        LongRangeFormat.date(date, "d MMMM HH:mm", report.timeZone)
+    }
+}
+
+private struct CardTitle: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private enum LongRangeFormat {
+    static let turkish = Locale(identifier: "tr_TR")
+
+    static func date(_ date: Date, _ format: String, _ zone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = turkish
+        formatter.timeZone = zone
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+
+    static func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(turkish))
+    }
+
+    static func day(_ number: Int, in analysis: LongRangeAnalysis) -> String {
+        guard let day = analysis.days.first(where: { $0.dayNumber == number }) else { return "" }
+        return date(day.date, "d MMM", analysis.report.timeZone)
+    }
+
+    /// A few axis labels, so they stay readable on a phone.
+    static func axisDays(_ analysis: LongRangeAnalysis) -> [Int] {
+        analysis.days.map(\.dayNumber).filter { ($0 - 1) % 5 == 0 }
+    }
+
+    static func domain(_ analysis: LongRangeAnalysis) -> ClosedRange<Int> {
+        0...((analysis.days.last?.dayNumber ?? 16) + 1)
+    }
+}
+
+// MARK: - Charts
+
+private struct TemperatureChartCard: View {
+    let analysis: LongRangeAnalysis
+
+    var body: some View {
+        SoftCard {
+            VStack(alignment: .leading, spacing: 8) {
+                CardTitle("Sıcaklık grafiği")
+                Chart {
+                    ForEach(analysis.days) { day in band(day) }
+                    ForEach(analysis.days) { day in highLine(day) }
+                    ForEach(analysis.days) { day in lowLine(day) }
+                }
+                .chartXScale(domain: LongRangeFormat.domain(analysis))
+                .chartYScale(domain: .automatic(includesZero: false))
+                .chartXAxis {
+                    AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
+                        }
+                    }
+                }
+                .frame(height: 180)
+                Text("Düz çizgi gündüz en yüksek, kesik çizgi gece en düşük sıcaklığın orta değeri. Gölgeli alan, en yüksek sıcaklık için senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.")
+                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private func band(_ day: LongRangeChartDay) -> some ChartContent {
+        if let range = day.highRange {
+            AreaMark(x: .value("Gün", day.dayNumber),
+                     yStart: .value("Alt sınır", range.lowerBound),
+                     yEnd: .value("Üst sınır", range.upperBound))
+                .foregroundStyle(PofudukColor.accent.opacity(0.18))
+        }
+    }
+
+    @ChartContentBuilder
+    private func highLine(_ day: LongRangeChartDay) -> some ChartContent {
+        if let high = day.high {
+            LineMark(x: .value("Gün", day.dayNumber), y: .value("Derece", high), series: .value("Seri", "En yüksek"))
+                .foregroundStyle(PofudukColor.accent)
+                .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
+                .accessibilityValue("en yüksek \(Int(high.rounded())) derece")
+        }
+    }
+
+    @ChartContentBuilder
+    private func lowLine(_ day: LongRangeChartDay) -> some ChartContent {
+        if let low = day.low {
+            LineMark(x: .value("Gün", day.dayNumber), y: .value("Derece", low), series: .value("Seri", "En düşük"))
+                .foregroundStyle(PofudukColor.inkSecondary)
+                .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
+                .accessibilityValue("en düşük \(Int(low.rounded())) derece")
+        }
+    }
+}
+
+private struct RainChartCard: View {
+    let analysis: LongRangeAnalysis
+
+    var body: some View {
+        SoftCard {
+            VStack(alignment: .leading, spacing: 8) {
+                CardTitle("Yağış grafiği")
+                Chart {
+                    ForEach(analysis.days) { day in
+                        if let chance = day.rainChance {
+                            BarMark(x: .value("Gün", day.dayNumber), y: .value("Senaryo payı", chance),
+                                    width: .fixed(10))
+                                .foregroundStyle(PofudukColor.accent.opacity(day.dayNumber > 7 ? 0.45 : 1))
+                                .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
+                                .accessibilityValue("senaryoların yüzde \(chance) kadarı yağışlı")
+                        }
+                    }
+                }
+                .chartXScale(domain: LongRangeFormat.domain(analysis))
+                .chartYScale(domain: 0...100)
+                .chartXAxis {
+                    AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
+                        AxisValueLabel {
+                            if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
+                        }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(values: [0, 50, 100]) { value in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let share = value.as(Int.self) { Text(verbatim: "%\(share)") }
+                        }
+                    }
+                }
+                .frame(height: 150)
+                Text("Her sütun, o gün en az 1 milimetre yağış gösteren senaryoların payı; yağış miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.")
+                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// MARK: - Agreement
+
+private struct AgreementCard: View {
+    let confidence: ForecastConfidence
+
+    var body: some View {
+        SoftCard {
+            VStack(alignment: .leading, spacing: 10) {
+                CardTitle("Senaryo uyumu")
+                ForEach(confidence.periods, id: \.period) { item in
+                    HStack(alignment: .top, spacing: 10) {
+                        // Shape and text, so the meaning never depends on colour.
+                        Image(systemName: symbol(item.agreement))
+                            .foregroundStyle(PofudukColor.accent)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title(item.period)).font(PofudukFont.headline)
+                            Text(item.agreement.turkishName).font(PofudukFont.body)
+                        }
+                        .foregroundStyle(PofudukColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Text("Tek bir modelin senaryoları karşılaştırılıyor; farklı modeller henüz karşılaştırılmıyor.")
+                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func title(_ period: ForecastPeriod) -> String {
+        switch period {
+        case .detailed: return "1–3. gün"
+        case .midRange: return "4–7. gün"
+        case .longRange: return "8–16. gün"
+        }
+    }
+
+    private func symbol(_ agreement: ForecastAgreement) -> String {
+        switch agreement {
+        case .high: return "checkmark.circle"
+        case .partial: return "circle.lefthalf.filled"
+        case .low: return "exclamationmark.triangle"
+        case .insufficient: return "questionmark.circle"
+        }
+    }
+}
+
+// MARK: - Details
+
+private struct EnsembleDetailsCard: View {
+    let analysis: LongRangeAnalysis
+    @State private var isExpanded = false
+    @State private var member = 0
+
+    var body: some View {
+        SoftCard {
+            DisclosureGroup(isExpanded: $isExpanded) {
+                VStack(alignment: .leading, spacing: 14) {
+                    term("2 m sıcaklık", "Yerden 2 metre yükseklikteki sıcaklık. Günlük hayatta hissettiğine en yakın olanı budur.")
+                    term("850 hPa sıcaklığı", "Yaklaşık 1,5 kilometre yukarıdaki sıcaklık. Hava kütlesinin soğuk mu ılık mı olduğunu anlatır; hissedilen sıcaklık değildir.")
+                    term("SPAG", "Her çizgi bir senaryonun gündüz en yüksek sıcaklığı. Çizgiler açıldıkça belirsizlik artar.")
+                    memberChart
+                    term("PXX", "Tek bir senaryoyu seçip çizgisini izleyebilirsin. P00 kontrol senaryosu; diğerleri küçük farklarla başlatılır.")
+                    Picker("Senaryo", selection: $member) {
+                        ForEach(analysis.memberNumbers, id: \.self) { number in
+                            Text(LongRangeAnalysis.memberName(number)).tag(number)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    term("AVG ve SPR", "AVG senaryoların ortalaması. SPR, senaryoların ortalama çevresindeki yayılımı; küçük olması tahminin doğru çıkacağını garanti etmez.")
+                    table
+                    term("Model karşılaştırması", "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor.")
+                }
+                .padding(.top, 10)
+            } label: {
+                CardTitle("Meteorolojik Detaylar")
+            }
+            .tint(PofudukColor.accent)
+        }
+    }
+
+    /// The chosen member is drawn last, on top of the others.
+    private var drawingOrder: [Int] {
+        analysis.memberNumbers.filter { $0 != member } + analysis.memberNumbers.filter { $0 == member }
+    }
+
+    private var memberChart: some View {
+        Chart {
+            ForEach(drawingOrder, id: \.self) { number in
+                ForEach(analysis.days) { day in memberPoint(day, number) }
+            }
+        }
+        .chartXScale(domain: LongRangeFormat.domain(analysis))
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXAxis {
+            AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
+                AxisValueLabel {
+                    if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
+                }
+            }
+        }
+        .frame(height: 180)
+        // 31 lines can't be read aloud; the table below carries the numbers.
+        .accessibilityHidden(true)
+    }
+
+    @ChartContentBuilder
+    private func memberPoint(_ day: LongRangeChartDay, _ number: Int) -> some ChartContent {
+        if let value = day.memberHighs[number] {
+            let isChosen = number == member
+            LineMark(x: .value("Gün", day.dayNumber), y: .value("Derece", value), series: .value("Senaryo", number))
+                .foregroundStyle(isChosen ? PofudukColor.accent : PofudukColor.inkSecondary.opacity(0.22))
+                .lineStyle(StrokeStyle(lineWidth: isChosen ? 3 : 1))
+        }
+    }
+
+    private var table: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(analysis.days) { day in
+                if let mean = day.highMean, let spread = day.highSpread {
+                    Text(row(day, mean: mean, spread: spread))
+                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func row(_ day: LongRangeChartDay, mean: Double, spread: Double) -> String {
+        var text = "\(LongRangeFormat.day(day.dayNumber, in: analysis)): AVG \(LongRangeFormat.number(mean))°, SPR \(LongRangeFormat.number(spread))°"
+        if let upper = day.upperAir { text += ", 850 hPa \(LongRangeFormat.number(upper))°" }
+        if let chosen = day.memberHighs[member] {
+            text += ", \(LongRangeAnalysis.memberName(member)) \(LongRangeFormat.number(chosen))°"
+        }
+        return text
+    }
+
+    private func term(_ name: String, _ explanation: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+            Text(explanation)
+                .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("Demo") {
+    let viewModel = LongRangeViewModel()
+    viewModel.place = { MockWeatherData.istanbul }
+    viewModel.service = { LongRangeForecastService.demo(now: { Date() }) }
+    return LongRangeForecastView(viewModel: viewModel)
+}

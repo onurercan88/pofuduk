@@ -43,6 +43,12 @@ public actor CachedEnsembleForecastRepository: ForecastRepository {
         }
     }
 
+    /// "Delete my data": forgets every stored forecast.
+    public func removeAll() {
+        memory = [:]
+        for file in files(provider.descriptor.id.rawValue + "_") { try? FileManager.default.removeItem(at: file) }
+    }
+
     /// Last successful data, flagged; the report also shows its run time and age.
     private func fallback(_ prefix: String, for coordinate: Coordinate, or error: LongRangeError) throws -> EnsembleForecast {
         guard var cached = newest(prefix) else { throw error }

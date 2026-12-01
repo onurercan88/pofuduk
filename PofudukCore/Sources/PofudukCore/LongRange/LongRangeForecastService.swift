@@ -1,0 +1,193 @@
+import Foundation
+
+// Everything the long-range screen shows, built here so it can be tested without the app.
+
+/// One chart column. Temperatures are missing for partial days: a few remaining hours aren't a day's high.
+public struct LongRangeChartDay: Equatable, Sendable, Identifiable {
+    public var dayNumber: Int
+    public var date: Date
+    public var isPartial: Bool
+    /// Median of the members' daily highest / lowest 2 m temperature.
+    public var high: Double?
+    public var low: Double?
+    /// P10–P90 of the daily highest temperature.
+    public var highRange: ClosedRange<Double>?
+    public var highMean: Double?
+    /// Standard deviation of the daily highest temperature (SPR).
+    public var highSpread: Double?
+    public var upperAir: Double?
+    /// Share (%) of members with at least 1 mm: the figure the report talks about.
+    public var rainChance: Int?
+    public var rainMedianMm: Double?
+    public var memberHighs: [Int: Double]
+    public var id: Int { dayNumber }
+
+    init(_ day: EnsembleDay) {
+        dayNumber = day.dayNumber
+        date = day.date
+        isPartial = day.isPartial
+        let highs = day.isPartial ? nil : day.maximumTemperature
+        high = highs?.median
+        low = day.isPartial ? nil : day.minimumTemperature?.median
+        if let bottom = highs?.p10, let top = highs?.p90, bottom <= top { highRange = bottom...top }
+        highMean = highs?.mean
+        highSpread = highs?.standardDeviation
+        upperAir = day.temperature850?.median
+        rainChance = day.precipitation?.significantProbability
+        rainMedianMm = day.precipitation?.amount.median
+        memberHighs = day.isPartial ? [:] : day.maximumByMember
+    }
+}
+
+public struct LongRangeAnalysis: Equatable, Sendable {
+    public var placeName: String
+    public var report: EnsembleReport
+    public var confidence: ForecastConfidence
+    public var summary: LongRangeSummary
+    public var days: [LongRangeChartDay]
+    /// Sample data: the screen must say so and must not credit a real source.
+    public var isDemo: Bool
+
+    public var memberNumbers: [Int] { Set(days.flatMap { $0.memberHighs.keys }).sorted() }
+
+    /// "P00 (kontrol)", "P07".
+    public static func memberName(_ number: Int) -> String {
+        number == 0 ? "P00 (kontrol)" : String(format: "P%02d", number)
+    }
+}
+
+public protocol LongRangeForecasting: Sendable {
+    func analysis(for place: Place) async throws -> LongRangeAnalysis
+}
+
+public struct LongRangeForecastService: LongRangeForecasting {
+    public static let demoNotice = "Örnek veri — gerçek tahmin değil."
+
+    private let repository: CachedEnsembleForecastRepository
+    private let elevations: CachedElevationProvider?
+    private let isDemo: Bool
+    private let now: @Sendable () -> Date
+
+    public init(repository: CachedEnsembleForecastRepository, elevations: CachedElevationProvider?,
+                isDemo: Bool = false, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.repository = repository
+        self.elevations = elevations
+        self.isDemo = isDemo
+        self.now = now
+    }
+
+    /// The published GEFS files plus the place's height. `directory` keeps both for the next opening and offline.
+    public static func published(http: HTTPClient, directory: URL?) -> LongRangeForecastService {
+        LongRangeForecastService(
+            repository: CachedEnsembleForecastRepository(provider: PublishedEnsembleProvider(http: http), directory: directory),
+            elevations: CachedElevationProvider(base: OpenMeteoElevationProvider(http: http), directory: directory))
+    }
+
+    /// Demo mode, previews and UI tests: synthetic data, no network.
+    public static func demo(now: @escaping @Sendable () -> Date) -> LongRangeForecastService {
+        LongRangeForecastService(repository: CachedEnsembleForecastRepository(provider: DemoEnsembleProvider()),
+                                 elevations: nil, isDemo: true, now: now)
+    }
+
+    public func analysis(for place: Place) async throws -> LongRangeAnalysis {
+        let date = now()
+        let forecast = try await repository.ensembleForecast(for: place.coordinate,
+                                                             horizonHours: GEFS.maxHorizonHours, now: date)
+        // Best effort: without a height the report says the temperatures are uncorrected.
+        let elevation = try? await elevations?.elevation(at: place.coordinate)
+        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
+                                                      placeElevation: elevation)
+        let engine = LongRangeWeatherSummaryEngine()
+        var summary = engine.summarize(report, placeName: place.displayName)
+        if isDemo {
+            summary.sections = summary.sections.map { section in
+                var section = section
+                if section.kind == .sources { section.sentences = [Self.demoNotice] }
+                if section.kind == .reliability { section.sentences.removeAll { $0.contains("NOAA") } }
+                return section
+            }
+        }
+        return LongRangeAnalysis(placeName: place.displayName, report: report,
+                                 confidence: engine.confidenceEngine.assess(report), summary: summary,
+                                 days: report.days.map(LongRangeChartDay.init), isDemo: isDemo)
+    }
+
+    /// "Delete my data".
+    public func removeAll() async {
+        await repository.removeAll()
+        await elevations?.removeAll()
+    }
+}
+
+/// Synthetic ensemble for demo mode. Never real weather.
+public struct DemoEnsembleProvider: EnsembleForecastProvider {
+    public var descriptor: ForecastModelDescriptor { .gfsEnsemble }
+
+    public init() {}
+
+    public func gridPoint(for coordinate: Coordinate) -> Coordinate { GEFS.gridPoint(for: coordinate) }
+
+    public func latestRun(horizonHours: Int, now: Date) async throws -> RunSelection {
+        let cycle = 6.0 * 3600
+        let start = ((now.timeIntervalSince1970 - cycle) / cycle).rounded(.down) * cycle
+        return RunSelection(run: ForecastRun(referenceTime: Date(timeIntervalSince1970: start)))
+    }
+
+    public func forecast(for coordinate: Coordinate, selection: RunSelection, horizonHours: Int,
+                         now: Date) async throws -> EnsembleForecast {
+        let members = 31
+        var series: [ForecastVariable: [EnsembleStep]] = [:]
+        for variable in ForecastVariable.allCases {
+            series[variable] = GEFS.forecastHours(horizonHours: horizonHours).map { hour in
+                let valid = selection.run.referenceTime.addingTimeInterval(Double(hour) * 3600)
+                let start = variable.isWindowed ? valid.addingTimeInterval(-Double(GEFS.stepHours) * 3600) : nil
+                let values = (0..<members).map { ($0, Self.value(variable, day: Double(hour) / 24, member: $0)) }
+                return EnsembleStep(validTime: valid, windowStart: start, values: Dictionary(uniqueKeysWithValues: values))
+            }
+        }
+        let point = gridPoint(for: coordinate)
+        return EnsembleForecast(model: .gfsEnsemble, selection: selection, requested: coordinate, gridPoint: point,
+                                gridSpacingDegrees: 0.5, expectedMembers: members, horizonHours: horizonHours,
+                                series: series, retrievedAt: now)
+    }
+
+    /// Slowly cooling days whose members drift apart, with a wet spell on the third and fourth day.
+    private static func value(_ variable: ForecastVariable, day: Double, member: Int) -> Double {
+        let temperature = 14 - 0.3 * day + sin(Double(member) * 1.7) * min(4, 0.35 * day)
+        switch variable {
+        case .temperature2m: return temperature
+        case .temperature2mMax: return temperature + 2
+        case .temperature2mMin: return temperature - 4
+        case .temperature850hPa: return temperature - 10
+        case .precipitation:
+            if day > 2 && day <= 4 { return member % 6 == 0 ? 0 : 1.6 }
+            return day > 8 && member % 3 == 0 ? 0.8 : 0
+        }
+    }
+}
+
+extension LongRangeError {
+    public var turkishMessage: String {
+        switch self {
+        case .outOfCoverage:
+            return "Bu konum için uzun vadeli veri yok. Şimdilik yalnız Türkiye ve yakın çevresi kapsanıyor."
+        case .network: return "Tahmin verisine ulaşamadım. İnternet bağlantını kontrol edip tekrar dene."
+        case .rateLimited: return "Veri kaynağı geçici olarak sınırlama uyguluyor. Biraz sonra tekrar dene."
+        case .noCompleteRun: return "Henüz tamamlanmış bir tahmin yok. Biraz sonra tekrar dene."
+        case .invalidData: return "Tahmin verisini okuyamadım. Daha sonra tekrar dene."
+        case .outOfForecastRange: return "Bu tarih tahmin süresinin dışında."
+        }
+    }
+}
+
+extension ForecastAgreement {
+    /// About the scenarios of one model; it says nothing about being right.
+    public var turkishName: String {
+        switch self {
+        case .high: return "Senaryolar büyük ölçüde uyumlu"
+        case .partial: return "Senaryolar arasında kısmi farklılık var"
+        case .low: return "Senaryolar arasında önemli farklılık var"
+        case .insufficient: return "Veri yetersiz"
+        }
+    }
+}

@@ -57,6 +57,20 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Seyahat Hava Durumu"].waitForExistence(timeout: 3))
     }
 
+    func testLongRangeScreenOpensWithSampleData() throws {
+        let app = launchDemo("sunny")
+        let card = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Önümüzdeki Günlerde'")).firstMatch
+        for _ in 0..<5 where !card.isHittable { app.swipeUp() }
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Önümüzdeki Günler"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 8))
+        try app.performAccessibilityAudit { issue in
+            print("AUDIT: \(issue.auditType) | \(issue.compactDescription) | \(issue.element?.label ?? "-")")
+            return false
+        }
+        app.buttons["Kapat"].tap()
+    }
+
     /// Apple's automated accessibility audit (iOS 17+) on the home screen.
     func testHomeAccessibilityAudit() throws {
         let app = launchDemo("sunny")

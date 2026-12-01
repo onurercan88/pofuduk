@@ -56,6 +56,15 @@ jobs:
           xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.openSettings YES
           sleep 8
           xcrun simctl io "$SIM_ID" screenshot "screenshots/settings-light.png"
+          # Long-range screen (sample data), light + dark
+          for look in light dark; do
+            xcrun simctl ui "$SIM_ID" appearance "$look"
+            xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+            xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.openLongRange YES -pofuduk.soundOn NO
+            sleep 8
+            xcrun simctl io "$SIM_ID" screenshot "screenshots/longrange-$look.png"
+          done
+          xcrun simctl ui "$SIM_ID" appearance light
           # "live" is not a demo scenario → first-launch location explanation sheet
           shoot live light 10
           # Manual province (Ankara, plate 6) → real Open-Meteo data (no key in CI)

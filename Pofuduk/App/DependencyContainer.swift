@@ -19,6 +19,7 @@ final class DependencyContainer {
     /// DEBUG screenshots only: the header shows `now()` instead of the wall clock.
     private(set) var isClockFixed = false
     private let cacheStore: WeatherCacheStore
+    private let longRange: LongRangeForecastService
 
     init(speech: SpeechServicing? = nil,
          speechRecognizer: SpeechRecognizing? = nil,
@@ -48,6 +49,10 @@ final class DependencyContainer {
             ? FileWeatherCacheStore(directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Weather"))
             : InMemoryWeatherCacheStore()
         self.cacheStore = cache
+        // Published GEFS files + place height; kept on disk only outside tests, like the forecast cache.
+        self.longRange = .published(http: http, directory: liveRepository == nil
+            ? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("LongRange")
+            : nil)
         self.liveRepository = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(
@@ -108,11 +113,12 @@ final class DependencyContainer {
         return PrecipitationSecondOpinionRepository(base: checked, second: OpenMeteoProvider(http: http))
     }
 
-    /// "Verilerimi sil": cached forecasts, location choice and last place, notification + morning settings
+    /// "Verilerimi sil": cached forecasts (including long-range data and place heights), location choice and last place, notification + morning settings
     /// and delivery log (pending notifications cancelled), personalization and sound preference.
     /// The developer API key in the Keychain is not user data and is kept.
     func deleteAllData() async {
         await cacheStore.removeAll()
+        await longRange.removeAll()
         location.reset()
         await notifications.reset()
         preferencesStore.clear()
@@ -142,6 +148,12 @@ final class DependencyContainer {
     }
 
     var demoPlace: Place { MockWeatherData.istanbul }
+
+    func longRangeService(demo: Bool) -> LongRangeForecasting {
+        guard demo else { return longRange }
+        let fixed = now()
+        return LongRangeForecastService.demo(now: { fixed })
+    }
 
     func makeHomeViewModel() -> HomeViewModel {
         HomeViewModel(container: self)

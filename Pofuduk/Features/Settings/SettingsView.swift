@@ -96,6 +96,10 @@ struct SettingsView: View {
                     Link("Hava verisi: Apple Weather", destination: AppleWeatherAttributionView.legalPage)
                     Link("Yağış kontrolü ve yedek: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
                     Link("Hava verisi: WeatherAPI.com (anahtar yapılandırıldığında)", destination: URL(string: "https://www.weatherapi.com/")!)
+                    Link("Uzun vadeli tahmin: NOAA/NCEP GEFS", destination: URL(string: "https://nomads.ncep.noaa.gov/")!)
+                    Link("Yükseklik: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/en/licence")!)
+                    Text(OpenMeteoElevationProvider.copernicusNotice).font(.caption2).foregroundStyle(.secondary)
+                    Text(OpenMeteoElevationProvider.copernicusDisclaimer).font(.caption2).foregroundStyle(.secondary)
                     Link("Resmi uyarılar: MGM (mgm.gov.tr)", destination: MGMOfficialPage.warnings)
                     Text("Pofuduk'un hava tahminleri resmi uyarı değildir.").font(.footnote).foregroundStyle(.secondary)
                 }
@@ -117,7 +121,7 @@ struct SettingsView: View {
             .confirmationDialog("Tüm verilerin silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Verilerimi sil", role: .destructive) { Task { await viewModel.deleteAllData() } }
             } message: {
-                Text("Kayıtlı konum, önbellekteki tahminler, bildirim ve günaydın ayarları, kişiselleştirme ve sohbet geçmişi silinir. Bekleyen bildirimler iptal edilir.")
+                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme ve sohbet geçmişi silinir. Bekleyen bildirimler iptal edilir.")
             }
         }
     }

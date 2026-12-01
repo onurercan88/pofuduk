@@ -56,6 +56,13 @@ public protocol ElevationProvider: Sendable {
 /// required (API_INTEGRATIONS.md). Coordinates are rounded to ~1 km.
 public struct OpenMeteoElevationProvider: ElevationProvider {
     public static let attribution = "Yükseklik verisi: Copernicus DEM, Open-Meteo.com (CC BY 4.0)."
+    /// Copernicus WorldDEM-90 licence, art. 6(b): the notice for adapted data, shown word for word.
+    public static let copernicusNotice = "produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and "
+        + "© Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; "
+        + "all rights reserved"
+    /// Art. 6(c) disclaimer; the licence allows a translation.
+    public static let copernicusDisclaimer = "Copernicus programından yasa veya yetki devriyle sorumlu "
+        + "kuruluşlar, Copernicus WorldDEM™-90 kullanımından hiçbir şekilde sorumlu tutulamaz."
 
     private let http: HTTPClient
 
@@ -103,5 +110,10 @@ public actor CachedElevationProvider: ElevationProvider {
             try? data.write(to: file, options: .atomic)
         }
         return elevation
+    }
+
+    public func removeAll() {
+        known = [:]
+        if let file { try? FileManager.default.removeItem(at: file) }
     }
 }

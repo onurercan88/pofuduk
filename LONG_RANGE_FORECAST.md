@@ -72,7 +72,8 @@ GFSEnsembleRunResolver ─► GFSEnsembleProvider ─► GRIB2Decoder
                                    └─► ForecastConfidenceEngine ───────────┴─► LongRangeWeatherSummaryEngine
 ForecastModelRegistry + DataLicenseValidator: hangi kaynak kullanılabilir
 OpenMeteoElevationProvider ─► ElevationCorrection (analizden önce, yalnız 2 m sıcaklıklar)
-(sonraki) MultiModelConsensus, SwiftUI, ses
+LongRangeForecastService ─► LongRangeViewModel ─► LongRangeForecastView (uygulama)
+(sonraki) MultiModelConsensus, ses
 ```
 
 Swift adları (`I` öneki yok): `ForecastProvider`/`EnsembleForecastProvider` (veri + tanım bilgisi), `ForecastRunResolver`, `ForecastRepository` (önbellek, yinelenen isteği birleştirme), `ForecastModelRegistry`, `DataLicenseValidator`. Spec'teki `IMeteorologicalDataProvider` ayrı bir protokol olarak açılmadı: ortak tanım alanları `ForecastProvider.descriptor` içinde.
@@ -159,6 +160,16 @@ Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hüc
 - Antalya'da kalan fark: en yakın ızgara noktası dağda. "Yüksekliği en yakın komşuyu seç" denendi: Antalya 0.6'ya iniyor ama Muğla 4.1'e, Mersin 1.8'e çıkıyor; genel ortalama 1.44→1.35. Uygulanmadı.
 - Yayında doğrulandı (2026-12-01, run 46580798560, 18Z): hücrelerde `modelElevation` var (6 hücrede yerel yayındaki değerlerle aynı); yayından üretilen Antalya raporu model 725 m / konum 54 m ile +4,4 °C uyguluyor. Doğruluk karşılaştırması bu çalıştırmayla yinelenmedi.
 
+## 4c. Uygulama ekranı (2026-12-01, Aşama 7)
+
+- Ana ekranda "Önümüzdeki Günlerde Hava Nasıl?" kartı → `LongRangeForecastView`. Konum, ana ekranda gösterilen yerdir.
+- İçerik: özet bölümleri, sıcaklık (ortanca + P10–P90) ve ≥1 mm senaryo payı grafikleri, senaryo uyumu, "Meteorolojik Detaylar" (SPAG, PXX seçimi, AVG, SPR, 850 hPa), kaynaklar. Kısmi günlerin sıcaklığı grafiğe konmaz.
+- **Spec'ten sapma:** kart açıklaması "Farklı meteoroloji modellerini karşılaştırıp…" yazılmadı, çünkü tek model var: "Gelecek günleri farklı senaryolarla birlikte inceleyelim." Rüzgâr ve basınç grafiği yok (veri yok).
+- Demo modu: `DemoEnsembleProvider` (sentetik), ağ yok, gerçek kaynak adı yazılmaz.
+- "Verilerimi sil" uzun vadeli önbelleği ve yükseklikleri siler.
+- Atıf: Copernicus lisansı (WorldDEM™-90, md. 6b metni ve 6c sorumluluk reddi) ekranda ve Ayarlar'da; Open-Meteo ve CC BY 4.0 bağlantıları. Metin, lisans PDF'ini okuyan araştırma yardımcısının aktarımıdır: yayından önce PDF ile bir kez daha karşılaştırılmalı.
+- Yayından önce: zamanlanmış veri yayınının çalıştığı görülmeli; `docs/gizlilik.html` güncellenmeli; cihazda deneme. 1.0.x için acil düzeltme gerekirse `main` artık bu ekranı içerir.
+
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; çoklu model; rüzgâr/nem/basınç/kar; SwiftUI; ses.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; ekranın cihazda denenmesi; ses (Aşama 8); çoklu model; rüzgâr/nem/basınç/kar.

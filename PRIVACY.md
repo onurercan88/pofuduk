@@ -9,8 +9,11 @@
 | Current-conditions check (~1 km, 2-decimal coordinates) | When the forecast came from a fallback provider | Confirm whether it is raining now | Not stored (10 min in memory) | Apple Weather (WeatherKit) |
 | Last used place (~1 km, 2-decimal coordinates) + when it was last confirmed by GPS | After a forecast is shown | Background notification refresh (location is never requested in the background); if a device fix fails, the forecast for this place is shown for up to 12 h, labelled "Son bilinen konum" | On device | Sent to the weather provider only |
 | Preferences, cached forecasts | Always | App function | On device (SwiftData/UserDefaults) | None |
+| Long-range screen: forecast file for the place's ~0.5° grid square (~50 km) | Only when the user opens "Önümüzdeki Günlerde Hava Nasıl?" (not in demo mode) | Long-range report | Cached on device | GitHub (raw.githubusercontent.com) sees the IP address and which square is asked for; no coordinates, name or identifier are sent |
+| Long-range screen: coordinates rounded to ~1 km | Same | Height of the place, to correct temperatures | Height cached on device | Open-Meteo elevation API |
 
 - Public privacy policy (Turkish, for the App Store): https://onurercan88.github.io/pofuduk/gizlilik.html (source `docs/gizlilik.html`; keep it in sync with this table).
+- **Before a release with the long-range screen:** update `docs/gizlilik.html` and `docs/destek.html` (public pages; left unchanged on 2026-12-01 because 1.0.10 was in review) and re-check the App Store privacy answers.
 - No accounts, no analytics, no ads, no sale of data.
 - No background location, no "Always" permission, no continuous microphone.
 - A "Delete my data" option clears the cache, history and saved places (Settings, Phase 11).

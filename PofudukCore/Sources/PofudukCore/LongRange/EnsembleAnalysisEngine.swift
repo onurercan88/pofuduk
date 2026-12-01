@@ -105,6 +105,8 @@ public struct EnsembleDay: Codable, Equatable, Sendable {
     /// Members without complete data for this day.
     public var missingMembers: [Int]
     public var scenariosDiverge: Bool
+    /// Each member's daily highest 2 m temperature (°C), for the member lines.
+    public var maximumByMember: [Int: Double] = [:]
 }
 
 public enum ForecastPeriod: String, Codable, Sendable, CaseIterable {
@@ -232,7 +234,7 @@ public struct EnsembleAnalysisEngine: Sendable {
                     totals[$0] == nil || highs[$0] == nil || lows[$0] == nil
                         || (upper[$0] == nil && !steps(.temperature850hPa, date).isEmpty)
                 },
-                scenariosDiverge: diverges)
+                scenariosDiverge: diverges, maximumByMember: highs)
         }
 
         let allSteps = forecast.series.values.flatMap { $0 }
