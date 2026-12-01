@@ -21,6 +21,19 @@ final class WeatherQueryParserTests: XCTestCase {
         XCTAssertEqual(parser.parse("Rüzgar çok mu esecek?").topic, .wind)
     }
 
+    func testLongRangeQuestionsAndLookAlikes() {
+        XCTAssertEqual(parser.parse("Detaylı hava analizini anlat.").topic, .longRange)
+        XCTAssertEqual(parser.parse("detayli analiz").topic, .longRange)
+        XCTAssertEqual(parser.parse("Uzun vadeli hava nasıl?").topic, .longRange)
+        XCTAssertEqual(parser.parse("Önümüzdeki günlerde hava nasıl?").topic, .longRange)
+        XCTAssertEqual(parser.parse("Ankara için detaylı hava analizini anlat").province?.name, "Ankara")
+        // Other questions keep their topic.
+        XCTAssertEqual(parser.parse("Önümüzdeki günlerde yağmur var mı?").topic, .rain)
+        XCTAssertEqual(parser.parse("Yarın hava nasıl?").topic, .overview)
+        XCTAssertEqual(parser.parse("Hava nasıl?").topic, .overview)
+        XCTAssertEqual(parser.parse("Bugün hava detaylı olarak nasıl?").topic, .overview)
+    }
+
     func testCityWithTurkishSuffixes() {
         let q = parser.parse("Yarın Bursa'da hava nasıl?")
         XCTAssertEqual(q.province?.name, "Bursa")

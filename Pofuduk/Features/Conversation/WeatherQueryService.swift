@@ -15,6 +15,9 @@ final class WeatherQueryService {
         if query.topic == .travel {
             return await travelAnswer(query, currentPlace: currentPlace, demoScenario: demoScenario)
         }
+        if query.topic == .longRange {
+            return await longRangeAnswer(query, currentPlace: currentPlace, demoScenario: demoScenario)
+        }
         guard let place = query.province?.place ?? currentPlace else {
             return Briefing(sentences: ["Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."],
                             restingMood: .idle, theme: .cloudy)
@@ -30,6 +33,23 @@ final class WeatherQueryService {
         } catch {
             let reason = (error as? WeatherError)?.turkishExplanation ?? WeatherError.network.turkishExplanation
             return container.personality.unavailableBriefing(reason: reason)
+        }
+    }
+
+    /// "Detaylı hava analizini anlat." → the long-range report of the named or current place, told in parts.
+    private func longRangeAnswer(_ query: ResolvedQuery, currentPlace: Place?,
+                                 demoScenario: MockWeatherData.Scenario?) async -> Briefing {
+        guard let place = query.province?.place ?? currentPlace else {
+            return Briefing(sentences: ["Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."],
+                            restingMood: .idle, theme: .cloudy)
+        }
+        let failure = "Analizi hazırlayamadım. Biraz sonra tekrar dene."
+        do {
+            let analysis = try await container.longRangeService(demo: demoScenario != nil).analysis(for: place)
+            return LongRangeNarration(analysis).briefing(theme: .cloudy)
+                ?? container.personality.unavailableBriefing(reason: failure)
+        } catch {
+            return container.personality.unavailableBriefing(reason: (error as? LongRangeError)?.turkishMessage ?? failure)
         }
     }
 

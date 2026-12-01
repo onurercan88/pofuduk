@@ -222,6 +222,38 @@ final class HomeUITests: XCTestCase {
         shoot("sources-2")
     }
 
+    /// Sound is off here, so the whole narration is shown as text: the button on the long-range screen and the
+    /// typed question both lead to the same sections in the transcript.
+    func testDetailedAnalysisCanBeAskedForAndReadAgain() throws {
+        let app = launchDemo("sunny")
+        openSheet("Önümüzdeki Günlerde", barTitle: "Önümüzdeki Günler", in: app)
+        let tell = app.buttons["Pofuduk anlatsın"]
+        XCTAssertTrue(tell.waitForExistence(timeout: 8))
+        tell.tap()
+        // The home screen can't be touched until the sheet has gone.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                             object: app.navigationBars["Önümüzdeki Günler"])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "The long-range sheet did not close")
+        // The transcript is one text holding every sentence.
+        func transcript(says phrase: String) -> XCUIElement {
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", phrase)).firstMatch
+        }
+        XCTAssertTrue(app.buttons["Tüm metni göster"].waitForExistence(timeout: 8))
+        app.buttons["Tüm metni göster"].tap()
+        XCTAssertTrue(app.navigationBars["Pofuduk'un söyledikleri"].waitForExistence(timeout: 5))
+        for phrase in ["Genel hava görünümü.", "İlk üç gün.", "Tahminin belirsizliği.", "Sana öneriler."] {
+            XCTAssertTrue(transcript(says: phrase).waitForExistence(timeout: 5), phrase)
+        }
+        app.buttons["Kapat"].tap()
+
+        let field = app.textFields["Soru"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Detaylı hava analizini anlat.\n")
+        app.buttons["Tüm metni göster"].tap()
+        XCTAssertTrue(transcript(says: "Uzun vadeli hava eğilimi.").waitForExistence(timeout: 8))
+    }
+
     /// Apple's automated accessibility audit (iOS 17+) on the home screen.
     func testHomeAccessibilityAudit() throws {
         let app = launchDemo("sunny")

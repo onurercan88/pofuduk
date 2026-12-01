@@ -32,6 +32,11 @@ final class HomeViewModel {
     /// leaving "Pofuduk konuşmaya hazırlanıyor…" on screen forever.
     var speechStartTimeout: Duration = .seconds(4)
     @ObservationIgnored private var speechStartWatchdog: Task<Void, Never>?
+    /// A long answer is told in parts: the parts still to come, and the task that starts the next one after
+    /// a short pause (cancelled by stopping, a new answer, reloading or turning the sound off).
+    @ObservationIgnored private var pendingParts: [Briefing] = []
+    @ObservationIgnored private var nextPartTask: Task<Void, Never>?
+    var pauseBetweenParts: Duration = .seconds(1)
     private(set) var warningAvailability: WarningAvailability?
     private(set) var isWaking = false
     private(set) var voiceMissing = false
@@ -108,7 +113,8 @@ final class HomeViewModel {
         conversation.currentPlace = { [weak self] in self?.snapshot?.place }
         conversation.demoScenario = { [weak self] in self?.demoScenario }
         conversation.onAnswer = { [weak self] answer in self?.present(answer) }
-        conversation.willListen = { [weak self] in self?.container.speech.stop() }
+        conversation.willListen = { [weak self] in self?.stop() }
+        longRange.onNarrate = { [weak self] briefing in self?.present(briefing) }
     }
 
     // MARK: - Derived state
@@ -207,10 +213,55 @@ final class HomeViewModel {
     }
 
     /// Speaks an answer through the same subtitle/speech pipeline as the briefing.
+    /// An answer with follow-ups ("Detaylı hava analizini anlat.") is told part by part; without sound or a
+    /// Turkish voice its whole text is shown at once, like any other answer.
     func present(_ answer: Briefing) {
         container.speech.stop()
-        spoken = answer
+        cancelNarration()
+        var first = answer
+        first.followUps = []
+        if !answer.followUps.isEmpty {
+            if isSoundOn, container.speech.hasTurkishVoice {
+                pendingParts = answer.followUps
+            } else {
+                first.sentences = ([answer.sentences] + answer.followUps.map(\.sentences)).flatMap { $0 }
+            }
+        }
+        spoken = first
         playOrReplay()
+    }
+
+    private func cancelNarration() {
+        nextPartTask?.cancel()
+        nextPartTask = nil
+        pendingParts = []
+    }
+
+    /// The part just finished, so after a short pause the next one is told (unless the narration was cancelled
+    /// or something else started meanwhile).
+    private func scheduleNextPart() {
+        guard !pendingParts.isEmpty else { return }
+        let sentences = track.sentences
+        nextPartTask?.cancel()
+        nextPartTask = Task { [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: self.pauseBetweenParts)
+            guard !Task.isCancelled, !self.pendingParts.isEmpty,
+                  self.track.status == .finished, self.track.sentences == sentences else { return }
+            self.spoken = self.pendingParts.removeFirst()
+            self.playOrReplay()
+        }
+    }
+
+    /// Silent fallback in the middle of a narration: what was said and what was still to come, all on screen.
+    private func showEverythingWithoutAudio() {
+        let rest = pendingParts.flatMap(\.sentences)
+        cancelNarration()
+        if !rest.isEmpty {
+            track.load(track.sentences + rest)
+            if var current = spoken { current.sentences = track.sentences; spoken = current }
+        }
+        track.showAllWithoutAudio()
     }
 
     var isDemo: Bool { snapshot?.source == .demo }
@@ -366,7 +417,7 @@ final class HomeViewModel {
             try? await Task.sleep(for: timeout)
             guard let self, !Task.isCancelled, self.track.status == .idle, self.track.sentences == sentences else { return }
             self.container.speech.stop()
-            self.track.showAllWithoutAudio()
+            self.showEverythingWithoutAudio()
         }
     }
 
@@ -379,6 +430,7 @@ final class HomeViewModel {
     }
 
     func stop() {
+        cancelNarration()
         container.speech.stop()
     }
 
@@ -386,7 +438,7 @@ final class HomeViewModel {
         isSoundOn.toggle()
         if !isSoundOn {
             container.speech.stop()
-            track.showAllWithoutAudio()
+            showEverythingWithoutAudio()
         }
     }
 
@@ -394,6 +446,7 @@ final class HomeViewModel {
 
     private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false) async {
         container.speech.stop()
+        cancelNarration()
         spoken = nil
         loadState = .loading
 
@@ -501,6 +554,7 @@ final class HomeViewModel {
         case .finished(let i):
             track.didFinish(sentenceAt: i)
             speechCue = nil
+            if track.status == .finished { scheduleNextPart() }
         case .paused:
             track.didPause()
             speechCue = nil
@@ -510,7 +564,7 @@ final class HomeViewModel {
             speechCue = nil
         case .voiceUnavailable:
             voiceMissing = true
-            track.showAllWithoutAudio()
+            showEverythingWithoutAudio()
         }
     }
 

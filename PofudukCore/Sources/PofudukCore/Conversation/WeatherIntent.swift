@@ -27,6 +27,8 @@ public enum DayPart: Equatable, Sendable {
 
 public enum WeatherTopic: String, Equatable, Sendable {
     case overview, rain, rainTiming, umbrella, temperature, wind, uv, clothing, goingOut, travel
+    /// "Detaylı hava analizini anlat.": the long-range report, told in sections.
+    case longRange
 }
 
 /// Parsed from one utterance. `nil` fields mean "not mentioned" (may be inherited from context).

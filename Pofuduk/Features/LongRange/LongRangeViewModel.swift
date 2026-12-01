@@ -15,6 +15,15 @@ final class LongRangeViewModel {
     private(set) var state: State = .loading
     var place: () -> Place? = { nil }
     var service: () -> LongRangeForecasting? = { nil }
+    /// Set by the home screen, which owns speech and subtitles: it tells the report part by part.
+    @ObservationIgnored var onNarrate: (Briefing) -> Void = { _ in }
+
+    /// "Pofuduk anlatsın": nothing is told before there is a report to tell it from.
+    func narrate() {
+        guard case .loaded(let analysis) = state,
+              let briefing = LongRangeNarration(analysis).briefing(theme: .cloudy) else { return }
+        onNarrate(briefing)
+    }
 
     func load() async {
         guard let place = place(), let service = service() else {

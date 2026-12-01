@@ -97,6 +97,10 @@ public struct WeatherQueryParser: Sendable {
     // MARK: - Topic
 
     private func parseTopic(has: (String...) -> Bool) -> WeatherTopic {
+        // Explicit phrases only: "Önümüzdeki günlerde yağmur var mı?" is still a rain question.
+        if has("detayli hava analiz", "detayli analiz", "uzun vadeli", "uzun vade", "onumuzdeki gunlerde hava") {
+            return .longRange
+        }
         let rainWords = has("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag")
         if rainWords && has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar") { return .rainTiming }
         if has("semsiye") { return .umbrella }

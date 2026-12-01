@@ -568,6 +568,147 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.track.status, .finished)
     }
 
+    // MARK: - Long-range narration ("Detaylı hava analizini anlat.")
+
+    private let narrationTitles = ["Genel hava görünümü.", "İlk üç gün.", "Dördüncü günden yedinci güne kadar.",
+                                   "Uzun vadeli hava eğilimi.", "Tahminin belirsizliği.", "Sana öneriler."]
+
+    private func title(of part: [String]) -> String? {
+        part.first { $0 != LongRangeForecastService.demoNotice }
+    }
+
+    /// The part now on screen has been spoken to its end.
+    private func finishCurrentPart(_ speech: PreviewSpeechService, _ vm: HomeViewModel) {
+        let last = vm.track.sentences.count - 1
+        speech.onEvent?(.started(sentence: last))
+        speech.onEvent?(.finished(sentence: last))
+    }
+
+    /// The next part starts on a later main-actor turn, after a pause.
+    private func eventually(_ condition: () -> Bool) async {
+        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    func testDetailedAnalysisIsToldInPartsOneAfterTheOther() async {
+        let speech = PreviewSpeechService(autoFinish: true)
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(1)
+        await vm.onAppear()
+        let before = speech.spokenHistory.count
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+        await eventually { speech.spokenHistory.count >= before + 6 }
+
+        let told = Array(speech.spokenHistory.dropFirst(before))
+        XCTAssertEqual(told.compactMap { title(of: $0) }, narrationTitles)
+        XCTAssertEqual(told.first?.first, LongRangeForecastService.demoNotice, "Sample data is said first")
+        XCTAssertEqual(vm.track.status, .finished)
+        // Everything that was told can be read again.
+        XCTAssertEqual(vm.conversation.history.last?.text, told.flatMap { $0 }.joined(separator: " "))
+    }
+
+    func testNextPartStartsOnlyWhenTheCurrentOneIsFinished() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(1)
+        await vm.onAppear()
+        let before = speech.spokenHistory.count
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+        try? await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(speech.spokenHistory.count, before + 1, "The first part is still being told")
+
+        finishCurrentPart(speech, vm)
+        await eventually { speech.spokenHistory.count >= before + 2 }
+        XCTAssertEqual(title(of: speech.spokenHistory[before + 1]), narrationTitles[1])
+        XCTAssertEqual(vm.track.sentences, speech.spokenHistory[before + 1], "Subtitles show the part being told")
+    }
+
+    func testStoppingEndsTheNarration() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(200)
+        await vm.onAppear()
+        let before = speech.spokenHistory.count
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+        finishCurrentPart(speech, vm)    // the next part is now waiting out its pause
+        vm.stop()
+        try? await Task.sleep(for: .milliseconds(450))
+        XCTAssertEqual(speech.spokenHistory.count, before + 1, "Nothing follows after stopping")
+    }
+
+    func testANewAnswerReplacesTheNarration() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(200)
+        await vm.onAppear()
+        let before = speech.spokenHistory.count
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+        finishCurrentPart(speech, vm)
+        await vm.conversation.ask("Yarın hava nasıl?")
+        try? await Task.sleep(for: .milliseconds(450))
+
+        XCTAssertEqual(speech.spokenHistory.count, before + 2, "The first part and the new answer only")
+        XCTAssertTrue(vm.spoken?.sentences.first?.hasPrefix("Yarın") == true, vm.spoken?.fullText ?? "")
+    }
+
+    func testWithoutSoundTheWholeNarrationIsShownAtOnce() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        await vm.onAppear()
+        vm.toggleSound()
+        let before = speech.spokenHistory.count
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+
+        XCTAssertEqual(speech.spokenHistory.count, before)
+        XCTAssertEqual(vm.track.status, .finished)
+        XCTAssertEqual(vm.track.sentences.joined(separator: " "), vm.conversation.history.last?.text)
+        XCTAssertTrue(vm.track.sentences.contains("Sana öneriler."))
+    }
+
+    func testWithoutATurkishVoiceTheWholeNarrationIsShownAtOnce() async {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(hasTurkishVoice: false))
+        await vm.onAppear()
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+
+        XCTAssertTrue(vm.voiceMissing)
+        XCTAssertEqual(vm.track.status, .finished)
+        XCTAssertEqual(vm.track.sentences.joined(separator: " "), vm.conversation.history.last?.text)
+    }
+
+    func testTurningTheSoundOffMidwayShowsTheRestOfTheText() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(200)
+        await vm.onAppear()
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+        finishCurrentPart(speech, vm)
+        vm.toggleSound()
+
+        XCTAssertEqual(vm.track.status, .finished)
+        XCTAssertEqual(vm.track.sentences.joined(separator: " "), vm.conversation.history.last?.text)
+    }
+
+    func testLongRangeScreenButtonTellsTheLoadedReport() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        await vm.onAppear()
+        let before = speech.spokenHistory.count
+
+        vm.longRange.narrate()
+        XCTAssertEqual(speech.spokenHistory.count, before, "Nothing to tell before the report is loaded")
+
+        await vm.longRange.load()
+        vm.longRange.narrate()
+        XCTAssertEqual(speech.spokenHistory.count, before + 1)
+        XCTAssertEqual(speech.spokenHistory.last?.first, LongRangeForecastService.demoNotice)
+    }
+
     func testSpokenWordIsExtractedFromUTF16Range() {
         let sentences = ["Günaydın! Şemsiyeni unutma."]
         // "Şemsiyeni" starts after "Günaydın! " (10 UTF-16 units) and is 9 long.

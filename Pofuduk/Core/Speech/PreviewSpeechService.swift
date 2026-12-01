@@ -8,6 +8,8 @@ final class PreviewSpeechService: SpeechServicing {
     var onEvent: ((SpeechEvent) -> Void)?
     var hasTurkishVoice: Bool
     private(set) var spokenSentences: [String] = []
+    /// Every list handed to `speak`, in order (tests of narrations told in parts).
+    private(set) var spokenHistory: [[String]] = []
     private(set) var isPaused = false
     /// When false, `speak` only starts the first sentence (lets tests inspect mid-speech state).
     var autoFinish: Bool
@@ -39,6 +41,7 @@ final class PreviewSpeechService: SpeechServicing {
         lastRate = rate
         stop()
         spokenSentences = sentences
+        spokenHistory.append(sentences)
         guard !sentences.isEmpty, !dropsUtterances else { return }
         onEvent?(.started(sentence: 0))
         guard autoFinish else { return }

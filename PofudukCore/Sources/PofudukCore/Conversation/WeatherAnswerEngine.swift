@@ -114,7 +114,8 @@ public struct WeatherAnswerEngine: Sendable {
 
     private func answer(_ topic: WeatherTopic, _ c: DayContext) -> [String] {
         switch topic {
-        case .overview, .travel: return overview(c)
+        // `.longRange` is answered from the long-range report by the app; here it only falls back to the day.
+        case .overview, .travel, .longRange: return overview(c)
         case .temperature: return [temperature(c) ?? noData(c)]
         case .rain, .rainTiming: return rain(c, timing: topic == .rainTiming)
         case .umbrella: return umbrella(c)

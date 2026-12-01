@@ -170,6 +170,13 @@ Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hüc
 - Atıf: Copernicus lisansı (WorldDEM™-90, md. 6b metni ve 6c sorumluluk reddi) ekranda ve Ayarlar'da; Open-Meteo ve CC BY 4.0 bağlantıları. Metin, lisans PDF'ini okuyan araştırma yardımcısının aktarımıdır: yayından önce PDF ile bir kez daha karşılaştırılmalı.
 - Yayından önce: zamanlanmış veri yayınının çalıştığı görülmeli; `docs/gizlilik.html` güncellenmeli; cihazda deneme. 1.0.x için acil düzeltme gerekirse `main` artık bu ekranı içerir.
 
+## 4d. Sesli anlatım (Aşama 8)
+
+- Giriş yolları: uzun vadeli ekranda "Pofuduk anlatsın" düğmesi (ekranı kapatır, altyazı ana ekranda) ve ana ekranda "Detaylı hava analizini anlat." sorusu (yazılı ya da sesli; öneri çipi de var). Soru çözümleyicide yeni konu `.longRange`; yalnız açık ifadeler ("detaylı hava analizi", "uzun vadeli", "önümüzdeki günlerde hava…"), "Önümüzdeki günlerde yağmur var mı?" hâlâ yağış sorusudur.
+- `LongRangeNarration` (çekirdek): raporun cümlelerini bölümlere ayırır, her bölüm kendi başlığıyla başlar: genel görünüm, ilk üç gün, 4–7. gün, uzun vadeli eğilim, belirsizlik, öneriler. Kaynak bölümü okunmaz (ekranda kalır). Örnek veride ilk cümle "Örnek veri — gerçek tahmin değil."; eski veri uyarısı genel görünümün içinde. Metin dışında hiçbir şey eklenmez.
+- Bölümler `Briefing.followUps` ile taşınır; ana ekran modeli bir bölümün son cümlesi bitince 1 sn sonra sonrakini okutur. Durdurma, yeni soru, yeniden yükleme, mikrofon ve sesi kapatma sırayı iptal eder. Ses kapalıysa ya da Türkçe ses yoksa tüm metin tek seferde gösterilir. "Tekrar dinle" yalnız o anki bölümü yineler. Sohbet geçmişi ve "Tüm metin" okunan her şeyi içerir.
+- Rüzgâr: şartname rüzgâr ve atmosferik değişimleri sayar; veride rüzgâr olmadığı için anlatım yalnız "rüzgâr, nem, basınç ve kar bilgisi yok" der (testle güvence altında).
+- Gerçek Türkçe sesle dinleme cihazda denenmedi.
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; ekranın cihazda denenmesi; ses (Aşama 8); çoklu model; rüzgâr/nem/basınç/kar.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; ekranın cihazda denenmesi; çoklu model; rüzgâr/nem/basınç/kar.

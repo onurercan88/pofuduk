@@ -65,13 +65,18 @@ public struct Briefing: Equatable, Sendable {
     public var theme: WeatherTheme
     /// Short advice bullets for the advice section (all derived from data).
     public var advice: [String]
+    /// Parts told after this one, in order: a long report is read in sections, not in one go.
+    public var followUps: [Briefing]
 
-    public init(sentences: [String], restingMood: CharacterMood, theme: WeatherTheme, advice: [String] = []) {
+    public init(sentences: [String], restingMood: CharacterMood, theme: WeatherTheme, advice: [String] = [],
+                followUps: [Briefing] = []) {
         self.sentences = sentences
         self.restingMood = restingMood
         self.theme = theme
         self.advice = advice
+        self.followUps = followUps
     }
 
-    public var fullText: String { sentences.joined(separator: " ") }
+    /// Everything that will be said, follow-ups included, so the whole text can be read again.
+    public var fullText: String { ([sentences] + followUps.map(\.sentences)).flatMap { $0 }.joined(separator: " ") }
 }

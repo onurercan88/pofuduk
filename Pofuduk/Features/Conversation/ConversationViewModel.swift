@@ -18,7 +18,8 @@ final class ConversationViewModel {
     private(set) var isListening = false
     private(set) var microphoneMessage: String?
 
-    static let suggestions = ["Yarın hava nasıl?", "Şemsiye gerekir mi?", "Bugün ne giysem?", "Akşam yağmur var mı?"]
+    static let suggestions = ["Yarın hava nasıl?", "Şemsiye gerekir mi?", "Bugün ne giysem?", "Akşam yağmur var mı?",
+                              "Detaylı hava analizini anlat."]
 
     // Wiring set by HomeViewModel.
     @ObservationIgnored var currentPlace: () -> Place? = { nil }
