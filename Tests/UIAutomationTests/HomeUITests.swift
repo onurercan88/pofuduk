@@ -43,18 +43,22 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(delete.exists)
     }
 
-    /// Scrolls a home card into view and opens its sheet. This has failed on CI now and then; the cause is not
-    /// confirmed (a swipe may carry the page past the card), so a failure reports where the card was.
+    /// Scrolls a home card clear of the fixed ask bar and opens its sheet. `isHittable` is true even for a card
+    /// under that bar, and the tap then lands on the bar (CI run 46661060765: card at y 834–903 of 874).
     private func openSheet(_ title: String, barTitle: String, in app: XCUIApplication) {
         let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        for _ in 0..<6 where !card.isHittable {
-            if card.exists, card.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "no '\(title)' card")
+        let askBarTop = app.textFields["Soru"].frame.minY - 24
+        for _ in 0..<12 where card.frame.maxY > askBarTop || !card.isHittable {
+            // A slow drag with a hold: no momentum to carry the page past the card.
+            let up = card.frame.midY > app.frame.midY
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.65 : 0.35))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.35 : 0.65))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
-        let before = card.exists ? "hittable \(card.isHittable), frame \(card.frame)" : "no card"
+        let before = "hittable \(card.isHittable), frame \(card.frame), ask bar from \(askBarTop)"
         card.tap()
-        let bar = app.navigationBars[barTitle]
-        if !bar.waitForExistence(timeout: 5), card.isHittable { card.tap() }
-        let opened = bar.waitForExistence(timeout: 8)
+        let opened = app.navigationBars[barTitle].waitForExistence(timeout: 8)
         if !opened, let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
             let file = URL(fileURLWithPath: "\(artifacts)/failed-sheet.png")
             try? app.screenshot().pngRepresentation.write(to: file)
@@ -71,11 +75,7 @@ final class HomeUITests: XCTestCase {
 
     func testLongRangeScreenOpensWithSampleData() throws {
         let app = launchDemo("sunny")
-        let card = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Önümüzdeki Günlerde'")).firstMatch
-        for _ in 0..<5 where !card.isHittable { app.swipeUp() }
-        card.tap()
-        let bar = app.navigationBars["Önümüzdeki Günler"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 3))
+        openSheet("Önümüzdeki Günlerde", barTitle: "Önümüzdeki Günler", in: app)
         XCTAssertTrue(app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 8))
         // Report every finding of the first few pages in one run.
         continueAfterFailure = true
