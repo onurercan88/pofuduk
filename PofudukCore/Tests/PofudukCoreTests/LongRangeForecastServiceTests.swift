@@ -157,6 +157,149 @@ final class LongRangeForecastServiceTests: XCTestCase {
         }
     }
 
+    // MARK: - The backup source
+
+    /// A source of one run at a time that can be made to fail; counts what was asked of it.
+    private final class RunProvider: EnsembleForecastProvider, @unchecked Sendable {
+        var descriptor: ForecastModelDescriptor { .gfsEnsemble }
+        let run: Date
+        let provenance: ForecastProvenance?
+        var failure: LongRangeError?
+        private(set) var runChecks = 0
+        private(set) var downloads = 0
+
+        init(run: Date, provenance: ForecastProvenance? = nil, failure: LongRangeError? = nil) {
+            self.run = run
+            self.provenance = provenance
+            self.failure = failure
+        }
+
+        func gridPoint(for coordinate: Coordinate) -> Coordinate { GEFS.gridPoint(for: coordinate) }
+
+        func latestRun(horizonHours: Int, now: Date) async throws -> RunSelection {
+            runChecks += 1
+            if let failure { throw failure }
+            return RunSelection(run: ForecastRun(referenceTime: run))
+        }
+
+        func forecast(for coordinate: Coordinate, selection: RunSelection, horizonHours: Int,
+                      now: Date) async throws -> EnsembleForecast {
+            downloads += 1
+            if let failure { throw failure }
+            var forecast = F.forecast(run: run, days: 4, members: 31) { variable, _, _ in variable == .precipitation ? 0 : 10 }
+            forecast.provenance = provenance
+            return forecast
+        }
+    }
+
+    private final class CountedElevation: ElevationProvider, @unchecked Sendable {
+        private(set) var requests = 0
+        func elevation(at coordinate: Coordinate) async throws -> PlaceElevation {
+            requests += 1
+            return PlaceElevation(metres: 100, attribution: "test")
+        }
+    }
+
+    private let published = F.utc(2026, 12, 1)       // 00.00
+    private let newer = F.utc(2026, 12, 1, 6)        // 06.00, a run later on the same day
+    private let later = F.utc(2026, 12, 1, 9)
+
+    private func service(primary: RunProvider, backup: RunProvider?, elevation: CountedElevation? = nil,
+                         at date: Date) -> LongRangeForecastService {
+        LongRangeForecastService(
+            repository: CachedEnsembleForecastRepository(provider: primary),
+            elevations: elevation.map { CachedElevationProvider(base: $0, directory: nil) },
+            backup: backup.map { CachedEnsembleForecastRepository(provider: $0) },
+            now: { date })
+    }
+
+    func testTheBackupTakesOverWhenThePublishedDataCannotBeHadAtAll() async throws {
+        let primary = RunProvider(run: published, failure: .network)
+        let backup = RunProvider(run: newer, provenance: .openMeteo)
+        let elevation = CountedElevation()
+        let analysis = try await service(primary: primary, backup: backup, elevation: elevation, at: later)
+            .analysis(for: MockWeatherData.istanbul)
+
+        XCTAssertEqual(analysis.report.provenance, .openMeteo)
+        XCTAssertEqual(analysis.report.run.referenceTime, newer)
+        XCTAssertEqual(elevation.requests, 0, "its temperatures are already moved to the place's height")
+        XCTAssertTrue(analysis.summary.sections.flatMap(\.sentences).contains { $0.contains("Open-Meteo") })
+    }
+
+    func testTheBackupIsLeftAloneWhilePublishedDataIsFresh() async throws {
+        let primary = RunProvider(run: newer)
+        let backup = RunProvider(run: newer, provenance: .openMeteo)
+        let elevation = CountedElevation()
+        let analysis = try await service(primary: primary, backup: backup, elevation: elevation, at: later)
+            .analysis(for: MockWeatherData.istanbul)
+
+        XCTAssertNil(analysis.report.provenance)
+        XCTAssertEqual(backup.runChecks, 0)
+        XCTAssertEqual(elevation.requests, 1)
+        XCTAssertFalse(analysis.summary.sections.flatMap(\.sentences).contains { $0.contains("Open-Meteo") })
+    }
+
+    func testOldPublishedDataGivesWayToANewerBackupRunOnly() async throws {
+        // The published run is 33 hours old at this time: older than the 18 hours after which a report warns.
+        let at = F.utc(2026, 12, 1, 9)
+        let old = F.utc(2026, 11, 30)
+        let replaced = try await service(primary: RunProvider(run: old), backup: RunProvider(run: newer, provenance: .openMeteo),
+                                         at: at).analysis(for: MockWeatherData.istanbul)
+        XCTAssertEqual(replaced.report.provenance, .openMeteo)
+
+        // A backup that is no newer changes nothing, and neither does one that can't be reached.
+        let same = try await service(primary: RunProvider(run: old), backup: RunProvider(run: old, provenance: .openMeteo),
+                                     at: at).analysis(for: MockWeatherData.istanbul)
+        XCTAssertNil(same.report.provenance)
+        let unreachable = try await service(primary: RunProvider(run: old),
+                                            backup: RunProvider(run: newer, provenance: .openMeteo, failure: .network),
+                                            at: at).analysis(for: MockWeatherData.istanbul)
+        XCTAssertNil(unreachable.report.provenance)
+    }
+
+    func testAStoredCopyOfThePublishedDataGivesWayToANewerBackupRun() async throws {
+        let primary = RunProvider(run: published)
+        let backup = RunProvider(run: newer, provenance: .openMeteo)
+        let service = service(primary: primary, backup: backup, at: later)
+        let first = try await service.analysis(for: MockWeatherData.istanbul)
+        XCTAssertNil(first.report.provenance, "the published data is nine hours old: fresh enough")
+
+        primary.failure = .network
+        let second = try await service.analysis(for: MockWeatherData.istanbul)
+        XCTAssertEqual(second.report.provenance, .openMeteo, "only a stored copy is left, and the backup has a newer run")
+        XCTAssertFalse(second.report.isCachedFallback)
+    }
+
+    func testWhenNothingWorksTheErrorIsThePublishedSources() async {
+        do {
+            _ = try await service(primary: RunProvider(run: published, failure: .rateLimited),
+                                  backup: RunProvider(run: newer, provenance: .openMeteo, failure: .network),
+                                  at: later).analysis(for: MockWeatherData.istanbul)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .rateLimited)
+        }
+        do {
+            _ = try await service(primary: RunProvider(run: published, failure: .network), backup: nil, at: later)
+                .analysis(for: MockWeatherData.istanbul)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .network)
+        }
+    }
+
+    func testThePlaceOutsideTheCoverageIsNotRescuedByTheBackup() async {
+        let backup = RunProvider(run: newer, provenance: .openMeteo)
+        do {
+            _ = try await service(primary: RunProvider(run: published, failure: .outOfCoverage), backup: backup, at: later)
+                .analysis(for: MockWeatherData.istanbul)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .outOfCoverage)
+        }
+        XCTAssertEqual(backup.runChecks, 0)
+    }
+
     func testEveryErrorAndAgreementHasATurkishText() {
         let errors: [LongRangeError] = [.noCompleteRun([]), .rateLimited, .network, .invalidData("x"),
                                         .outOfForecastRange, .outOfCoverage, .tooOld]

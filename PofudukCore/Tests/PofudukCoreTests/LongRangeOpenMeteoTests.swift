@@ -192,6 +192,85 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertEqual(OpenMeteoEnsemble.forecastDays(run: noon, horizonHours: 24, now: F.utc(2026, 12, 1, 19)), 2)
     }
 
+    // MARK: - The provider
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+        func next() -> Int { lock.withLock { value += 1; return value } }
+    }
+
+    private func metaFile(run seconds: Int) -> Data {
+        Data(String(decoding: OpenMeteoFixtures.meta, as: UTF8.self)
+            .replacingOccurrences(of: "1796104800", with: String(seconds)).utf8)
+    }
+
+    /// Serves the status file and a 17-day answer; `statusFile` may change between the two status requests.
+    private func server(statusFile: @escaping @Sendable (Int) -> HTTPResponse) -> RoutedHTTPClient {
+        let metaCalls = Counter()
+        let data = answer(hours: 17 * 24, calm)
+        return RoutedHTTPClient { url in
+            url.path.hasSuffix("meta.json") ? statusFile(metaCalls.next()) : HTTPResponse(data: data, statusCode: 200)
+        }
+    }
+
+    func testTheRunComesFromTheModelsStatusFile() async throws {
+        let http = server { _ in HTTPResponse(data: OpenMeteoFixtures.meta, statusCode: 200) }
+        let selection = try await OpenMeteoEnsembleProvider(http: http).latestRun(horizonHours: 384, now: now)
+        XCTAssertEqual(selection.run.identifier, "2026120106")
+        XCTAssertTrue(http.requests.last?.absoluteString.hasSuffix("/data/ncep_gefs05/static/meta.json") == true)
+    }
+
+    func testAnUnreadableOrOddStatusFileIsRefused() async {
+        func latest(_ response: HTTPResponse) async -> LongRangeError? {
+            do {
+                _ = try await OpenMeteoEnsembleProvider(http: RoutedHTTPClient { _ in response }).latestRun(horizonHours: 384, now: now)
+                return nil
+            } catch { return error as? LongRangeError }
+        }
+        let html = await latest(HTTPResponse(data: Data("<html></html>".utf8), statusCode: 200))
+        XCTAssertEqual(html, .invalidData("unreadable status file"))
+        // A run that doesn't start on a six-hour mark is not one of ours.
+        let odd = await latest(HTTPResponse(data: metaFile(run: 1_796_104_801), statusCode: 200))
+        XCTAssertEqual(odd, .invalidData("unreadable status file"))
+        let limited = await latest(HTTPResponse(data: Data(), statusCode: 429))
+        XCTAssertEqual(limited, .rateLimited)
+        let down = await latest(HTTPResponse(data: Data(), statusCode: 500))
+        XCTAssertEqual(down, .network)
+    }
+
+    func testTheForecastIsFetchedForTheRunAndCheckedAgainstTheStatusFile() async throws {
+        let http = server { _ in HTTPResponse(data: OpenMeteoFixtures.meta, statusCode: 200) }
+        let provider = OpenMeteoEnsembleProvider(http: http)
+        let selection = try await provider.latestRun(horizonHours: 384, now: F.utc(2026, 12, 1, 19))
+        let forecast = try await provider.forecast(for: F.istanbul, selection: selection, horizonHours: 384, now: F.utc(2026, 12, 1, 19))
+
+        XCTAssertEqual(forecast.provenance, .openMeteo)
+        XCTAssertEqual(forecast.run.identifier, "2026120106")
+        XCTAssertEqual(forecast.series[.precipitation]?.count, 64)
+        XCTAssertEqual(forecast.series[.precipitation]?.first?.validTime, F.utc(2026, 12, 1, 12), "six hours after the run")
+        let paths = http.requests.map { $0.path }
+        XCTAssertEqual(paths, ["/data/ncep_gefs05/static/meta.json", "/v1/ensemble", "/data/ncep_gefs05/static/meta.json"],
+                       "status (which run), answer, status again (still the same run?)")
+        XCTAssertTrue(http.requests[1].absoluteString.contains("forecast_days=17"))
+    }
+
+    func testARunThatChangesBetweenTheRequestsIsNotTrusted() async throws {
+        // The first status request says 06.00, the later one 12.00: the answer may belong to the newer run.
+        let newer = metaFile(run: 1_796_126_400)
+        let http = server { call in
+            HTTPResponse(data: call == 1 ? OpenMeteoFixtures.meta : newer, statusCode: 200)
+        }
+        let provider = OpenMeteoEnsembleProvider(http: http)
+        let selection = try await provider.latestRun(horizonHours: 384, now: F.utc(2026, 12, 1, 19))
+        do {
+            _ = try await provider.forecast(for: F.istanbul, selection: selection, horizonHours: 384, now: F.utc(2026, 12, 1, 19))
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .network)
+        }
+    }
+
     // MARK: - In the report
 
     /// Sixteen days of plain weather for the whole ensemble.

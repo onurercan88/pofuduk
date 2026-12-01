@@ -12,6 +12,7 @@
 | Long-range screen: forecast file for the place's ~0.5° grid square (~50 km) | Only when the user opens "Önümüzdeki Günlerde Hava Nasıl?" (not in demo mode) | Long-range report | Cached on device | GitHub (raw.githubusercontent.com) sees the IP address and which square is asked for; no coordinates, name or identifier are sent |
 | Long-range screen: coordinates rounded to ~1 km | Same | Height of the place, to correct temperatures | Height cached on device | Open-Meteo elevation API |
 
+- **Switched off, to be added when turned on** (`DependencyContainer.usesOpenMeteoBackup`): when the published data is missing or old, the long-range screen would also ask Open-Meteo's ensemble API for the forecast, sending the same ~1 km rounded coordinates (and the IP address) to Open-Meteo, cached on device. Add this row, `docs/gizlilik.html` and the App Store answers before the switch is turned on.
 - Public privacy policy (Turkish, for the App Store): https://onurercan88.github.io/pofuduk/gizlilik.html (source `docs/gizlilik.html`; keep it in sync with this table).
 - **Before a release with the long-range screen:** update `docs/gizlilik.html` and `docs/destek.html` (public pages; left unchanged on 2026-12-01 because 1.0.10 was in review) and re-check the App Store privacy answers.
 - No accounts, no analytics, no ads, no sale of data.

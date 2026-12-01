@@ -28,8 +28,8 @@ public enum OpenMeteoEnsemble {
     ]
 
     /// Two decimals of a degree are about a kilometre: the model cell is 50 km wide, the height correction wants a place.
-    public static func url(for coordinate: Coordinate, forecastDays: Int,
-                           base: URL = URL(string: "https://ensemble-api.open-meteo.com/v1/ensemble")!) -> URL {
+    static func url(for coordinate: Coordinate, forecastDays: Int,
+                    base: URL = URL(string: "https://ensemble-api.open-meteo.com/v1/ensemble")!) -> URL {
         var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "latitude", value: String(format: "%.2f", coordinate.latitude)),

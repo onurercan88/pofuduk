@@ -20,6 +20,10 @@ final class DependencyContainer {
     private(set) var isClockFixed = false
     private let cacheStore: WeatherCacheStore
     private let longRange: LongRangeForecastService
+    /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
+    /// missing or old. Off until Open-Meteo has answered whether a free, ad-free app counts as non-commercial
+    /// use (RELEASE_CHECKLIST.md); then this is the only line to change.
+    static let usesOpenMeteoBackup = false
 
     init(speech: SpeechServicing? = nil,
          speechRecognizer: SpeechRecognizing? = nil,
@@ -52,7 +56,7 @@ final class DependencyContainer {
         // Published GEFS files + place height; kept on disk only outside tests, like the forecast cache.
         self.longRange = .published(http: http, directory: liveRepository == nil
             ? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("LongRange")
-            : nil)
+            : nil, openMeteoBackup: Self.usesOpenMeteoBackup)
         self.liveRepository = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(
