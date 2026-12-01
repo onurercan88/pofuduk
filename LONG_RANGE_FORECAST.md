@@ -140,6 +140,7 @@ Testler ağ kullanmaz: gerçek GEFS yanıtlarından iki sabit GRIB2 örneği + s
 - GitHub'da ilk yayın (elle başlatma, run 46438780399): Linux derlemesi sorunsuz, 34 dk, 600 hücre, 384 h, 0 başarısız dosya. İstanbul hücresi 16.8 kB (gzip) iniyor; yayından üretilen rapor doğrudan NOAA raporuyla aynı.
 - İkinci elle yayın (2026-11-30, run 46490280081, `9d4ea49`): Linux derlemesi sorunsuz, 34 dk, 12Z, 600 hücre, 0 başarısız dosya; yayından özet raporu üretildi. İlk zamanlanmış çalışma (18:45 UTC) 19:37 UTC itibarıyla **tetiklenmemişti**; iş etkin, cron ayarı doğru. Zamanlama henüz doğrulanmadı.
 - 2026-12-01 05:03 UTC kontrolü: 00:45 UTC çalışması da tetiklenmedi; depoda `schedule` olaylı hiç çalışma yok. GitHub belgeleri zamanlanmış işlerin yoğunlukta gecikebileceğini ya da düşebileceğini söylüyor; neden bu mu, bilinmiyor.
+- Üçüncü elle yayın (2026-12-01, run 46580798560, `ef415cc`): 34 dk, 18Z, 600 hücre, 0 başarısız dosya. Zamanlama saatliğe çevrildi (`ceef18f`); 05:47 UTC itibarıyla `schedule` çalışması henüz görülmedi.
 - Gözlem: 0.1 mm eşiğinde GEFS neredeyse her gün %100'e yakın olasılık veriyor (hafif çisenti eğilimi olabilir). Kullanıcı metninde (Aşama 6) ≥1 mm olasılığı ve miktar öne çıkarılmalı.
 
 ## 4b. Yükseklik düzeltmesi (2026-11-30)
@@ -156,8 +157,8 @@ Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hüc
 - Open-Meteo farkı şehir bazında: Mersin 7.3→0.5, Antalya 8.2→3.8, Trabzon 4.4→1.2, Erzurum 4.4→3.1; **kötüleşen:** Muğla 0.9→1.8, Kars 0.8→1.1.
 - Sınır: tek çalıştırma, tek akşam; Open-Meteo gözlem değil, başka bir tahmin.
 - Antalya'da kalan fark: en yakın ızgara noktası dağda. "Yüksekliği en yakın komşuyu seç" denendi: Antalya 0.6'ya iniyor ama Muğla 4.1'e, Mersin 1.8'e çıkıyor; genel ortalama 1.44→1.35. Uygulanmadı.
-- Kod push edildi (`ef415cc`; iOS CI ve Linux derlemesi geçti), ama yayındaki 12Z verisi henüz `modelElevation` içermiyor: yeni bir yayın yapılana kadar rapor "düzeltme yapılamadı" der.
+- Yayında doğrulandı (2026-12-01, run 46580798560, 18Z): hücrelerde `modelElevation` var (6 hücrede yerel yayındaki değerlerle aynı); yayından üretilen Antalya raporu model 725 m / konum 54 m ile +4,4 °C uyguluyor. Doğruluk karşılaştırması bu çalıştırmayla yinelenmedi.
 
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: yükseklik içeren ilk yayın; zamanlanmış çalışmaların izlenmesi; çoklu model; rüzgâr/nem/basınç/kar; SwiftUI; ses.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: zamanlanmış çalışmaların izlenmesi; çoklu model; rüzgâr/nem/basınç/kar; SwiftUI; ses.
