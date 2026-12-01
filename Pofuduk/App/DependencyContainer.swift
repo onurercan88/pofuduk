@@ -21,9 +21,11 @@ final class DependencyContainer {
     private let cacheStore: WeatherCacheStore
     private let longRange: LongRangeForecastService
     /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
-    /// missing or old. Off until Open-Meteo has answered whether a free, ad-free app counts as non-commercial
-    /// use (RELEASE_CHECKLIST.md); then this is the only line to change.
-    static let usesOpenMeteoBackup = false
+    /// missing or old. On since 2026-12-01, because the scheduled publishing never ran, so in practice this is the
+    /// data source. Open-Meteo has not yet answered whether a free, ad-free app counts as non-commercial use
+    /// (RELEASE_CHECKLIST.md); if the answer is no, set this back to false (the screen then shows the published
+    /// data only).
+    static let usesOpenMeteoBackup = true
 
     init(speech: SpeechServicing? = nil,
          speechRecognizer: SpeechRecognizing? = nil,

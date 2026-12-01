@@ -5,10 +5,12 @@ name: Long-range forecast data
 # Was long-range-data.yml until 2026-12-01: its schedule never fired, and GitHub registers a renamed file as a
 # new workflow (a trial, not a known fix).
 on:
-  schedule:
-    # Hourly, because GitHub may delay or drop scheduled runs. A run finds nothing new most of the time and ends
-    # after the build; each model cycle (00/06/12/18 UTC) is still downloaded and published only once.
-    - cron: '23 * * * *'
+  # Scheduling cancelled on 2026-12-01: no `schedule` run ever started (about 30 hours, hourly at :23, also after the
+  # rename above). The app takes its data from Open-Meteo instead (DependencyContainer.usesOpenMeteoBackup); this
+  # job is started by hand. To bring the schedule back, add under `on:`
+  #   schedule:
+  #     - cron: '23 * * * *'
+  # (hourly, because GitHub may delay or drop scheduled runs; each model cycle is still published only once).
   workflow_dispatch:
 
 permissions:
