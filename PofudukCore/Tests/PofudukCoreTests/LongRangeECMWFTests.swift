@@ -4,12 +4,12 @@ import XCTest
 private typealias F = LongRangeFixtures
 
 /// Snow from the ECMWF ensemble through Open-Meteo: its answer read into six-hour windows, and the provider.
-final class OpenMeteoSnowTests: XCTestCase {
+final class OpenMeteoECMWFTests: XCTestCase {
     private let run = ForecastRun(referenceTime: F.utc(2026, 12, 2))
     private let now = F.utc(2026, 12, 2, 8)
 
     private func read(_ data: Data, horizonHours: Int = 24) throws -> EnsembleForecast {
-        try OpenMeteoSnow.forecast(from: data, run: run, requested: F.istanbul, horizonHours: horizonHours, now: now)
+        try OpenMeteoECMWF.forecast(from: data, run: run, requested: F.istanbul, horizonHours: horizonHours, now: now)
     }
 
     /// An answer in the real format. `values(variable, member, hourIndex)`; nil = null.
@@ -24,7 +24,7 @@ final class OpenMeteoSnowTests: XCTestCase {
         if let skipHour { times.remove(at: skipHour) }
         var hourly: [String: Any] = ["time": times]
         var declared: [String: Any] = ["time": "iso8601"]
-        for (name, unit) in OpenMeteoSnow.units {
+        for (name, unit) in OpenMeteoECMWF.units {
             declared[name] = units[name] ?? unit
             for member in 0..<members {
                 let key = member == 0 ? name : String(format: "\(name)_member%02d", member)
@@ -37,9 +37,11 @@ final class OpenMeteoSnowTests: XCTestCase {
         return try! JSONSerialization.data(withJSONObject: root)
     }
 
-    /// Cold and wet: 1 mm of precipitation an hour, all of it snow (0.7 cm of snow are 1 mm of water), 10 cm on the ground.
+    /// Cold and wet: -2 °C, 1 mm of precipitation an hour, all of it snow (0.7 cm of snow are 1 mm of water), 10 cm
+    /// on the ground.
     private func snowy(_ name: String, _ member: Int, _ hour: Int) -> Double? {
         switch name {
+        case "temperature_2m": return -2
         case "precipitation": return 1
         case "snowfall": return 0.7
         case "snow_depth": return 0.1
@@ -53,6 +55,7 @@ final class OpenMeteoSnowTests: XCTestCase {
         // 1 mm an hour, half of it snow: 0.35 cm of snow an hour are 0.5 mm of water. Snow depth grows 1 cm an hour.
         let forecast = try read(answer { name, _, hour in
             switch name {
+            case "temperature_2m": return Double(hour)
             case "precipitation": return 1
             case "snowfall": return 0.35
             case "snow_depth": return Double(hour) / 100
@@ -78,8 +81,15 @@ final class OpenMeteoSnowTests: XCTestCase {
         let depth = try XCTUnwrap(forecast.series[.snowDepth]?[1])
         XCTAssertEqual(try XCTUnwrap(depth.values[3]), 0.12, accuracy: 1e-9, "the depth at 12.00, an instant")
         XCTAssertNil(depth.windowStart)
+        // The extremes of a window take seven hours, to include its start (like the main model's): the window
+        // ending at 12.00 has the hours 06 to 12.
+        let temperatureWindow = try XCTUnwrap(forecast.series[.temperature2mMax]?[1])
+        XCTAssertEqual(try XCTUnwrap(temperatureWindow.values[3]), 12, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(forecast.series[.temperature2mMin]?[1].values[3]), 6, accuracy: 1e-9)
+        XCTAssertEqual(temperatureWindow.windowStart, F.utc(2026, 12, 2, 6))
         // Nothing else is delivered, and nothing else is made up.
-        for variable in ForecastVariable.allCases where ![.precipitation, .snowFraction, .snowDepth].contains(variable) {
+        let delivered: [ForecastVariable] = [.precipitation, .snowFraction, .snowDepth, .temperature2mMax, .temperature2mMin]
+        for variable in ForecastVariable.allCases where !delivered.contains(variable) {
             XCTAssertEqual(forecast.series[variable]?.count, 0, "\(variable)")
         }
     }
@@ -126,6 +136,8 @@ final class OpenMeteoSnowTests: XCTestCase {
             XCTAssertEqual(forecast.series[variable]?[0].values.count, 50, "\(variable)")
             XCTAssertEqual(forecast.series[variable]?[1].values.count, 51, "the next window is whole: \(variable)")
         }
+        // The temperature of that member is its own: a gap in the rain doesn't take it away.
+        XCTAssertEqual(forecast.series[.temperature2mMax]?[0].values[7], -2)
     }
 
     func testHoursTheModelDoesNotReachAreNoDataAndAreNotZero() throws {
@@ -142,6 +154,7 @@ final class OpenMeteoSnowTests: XCTestCase {
         XCTAssertThrowsError(try read(answer(units: ["snowfall": "mm"], snowy)), "snow in water would be 1.4 times too little")
         XCTAssertThrowsError(try read(answer(units: ["snow_depth": "cm"], snowy)))
         XCTAssertThrowsError(try read(answer(units: ["precipitation": "inch"], snowy)))
+        XCTAssertThrowsError(try read(answer(units: ["temperature_2m": "°F"], snowy)))
         XCTAssertThrowsError(try read(answer(offset: 10_800, snowy)), "local times are not read as UTC")
         XCTAssertThrowsError(try read(answer(skipHour: 5, snowy)), "hours must follow each other")
         XCTAssertThrowsError(try read(Data("<html>too many requests</html>".utf8)))
@@ -156,29 +169,30 @@ final class OpenMeteoSnowTests: XCTestCase {
 
     func testAnAnswerWithoutTheHoursOfThisRunIsRefused() {
         let earlier = ForecastRun(referenceTime: F.utc(2026, 11, 20))
-        XCTAssertThrowsError(try OpenMeteoSnow.forecast(from: answer(snowy), run: earlier, requested: F.istanbul,
+        XCTAssertThrowsError(try OpenMeteoECMWF.forecast(from: answer(snowy), run: earlier, requested: F.istanbul,
                                                         horizonHours: 24, now: now))
     }
 
     // MARK: - Request
 
     func testTheRequestAsksForTheIfsMembersPrecipitationSnowfallAndDepth() {
-        let url = OpenMeteoSnow.url(for: F.istanbul, forecastDays: 16).absoluteString
+        let url = OpenMeteoECMWF.url(for: F.istanbul, forecastDays: 16).absoluteString
         XCTAssertTrue(url.hasPrefix("https://ensemble-api.open-meteo.com/v1/ensemble?"), url)
         XCTAssertTrue(url.contains("latitude=41.01&longitude=28.98"), url)
         XCTAssertTrue(url.contains("models=ecmwf_ifs025"))
         XCTAssertTrue(url.contains("forecast_days=16"))
         for name in ["precipitation", "snowfall", "snow_depth"] { XCTAssertTrue(url.contains(name), name) }
-        XCTAssertFalse(url.contains("temperature"), "three variables keep it one request, not several")
-        XCTAssertTrue(OpenMeteoSnow.url(for: F.istanbul, forecastDays: 99).absoluteString.contains("forecast_days=16"))
-        XCTAssertTrue(OpenMeteoSnow.url(for: F.istanbul, forecastDays: 0).absoluteString.contains("forecast_days=1"))
+        XCTAssertTrue(url.contains("temperature_2m"), "for the comparison with the main model")
+        XCTAssertFalse(url.contains("wind") || url.contains("pressure"), "four variables keep it one request, not several")
+        XCTAssertTrue(OpenMeteoECMWF.url(for: F.istanbul, forecastDays: 99).absoluteString.contains("forecast_days=16"))
+        XCTAssertTrue(OpenMeteoECMWF.url(for: F.istanbul, forecastDays: 0).absoluteString.contains("forecast_days=1"))
     }
 
     func testPlacesShareTheCellsOfTheQuarterDegreeGrid() {
         // The answer of 2026-12-02 for 39.90 N 41.27 E named the point 40.00 N 41.25 E.
-        XCTAssertEqual(OpenMeteoSnow.gridPoint(for: Coordinate(latitude: 39.90, longitude: 41.27)),
+        XCTAssertEqual(OpenMeteoECMWF.gridPoint(for: Coordinate(latitude: 39.90, longitude: 41.27)),
                        Coordinate(latitude: 40.0, longitude: 41.25))
-        XCTAssertEqual(OpenMeteoSnowProvider(http: RoutedHTTPClient { _ in HTTPResponse(data: Data(), statusCode: 200) })
+        XCTAssertEqual(OpenMeteoECMWFProvider(http: RoutedHTTPClient { _ in HTTPResponse(data: Data(), statusCode: 200) })
             .gridPoint(for: F.istanbul), Coordinate(latitude: 41.0, longitude: 29.0))
     }
 
@@ -206,14 +220,14 @@ final class OpenMeteoSnowTests: XCTestCase {
 
     func testTheRunComesFromTheIfsStatusFile() async throws {
         let http = server { _ in HTTPResponse(data: OpenMeteoFixtures.meta, statusCode: 200) }
-        let selection = try await OpenMeteoSnowProvider(http: http).latestRun(horizonHours: 384, now: now)
+        let selection = try await OpenMeteoECMWFProvider(http: http).latestRun(horizonHours: 384, now: now)
         XCTAssertEqual(selection.run.identifier, "2026120106")
         XCTAssertTrue(http.requests.last?.absoluteString.hasSuffix("/data/ecmwf_ifs025/static/meta.json") == true)
     }
 
     func testTheForecastIsFetchedForTheRunAndCheckedAgainstTheStatusFile() async throws {
         let http = server { _ in HTTPResponse(data: OpenMeteoFixtures.meta, statusCode: 200) }
-        let provider = OpenMeteoSnowProvider(http: http)
+        let provider = OpenMeteoECMWFProvider(http: http)
         let at = F.utc(2026, 12, 1, 19)
         let selection = try await provider.latestRun(horizonHours: 384, now: at)
         let forecast = try await provider.forecast(for: F.istanbul, selection: selection, horizonHours: 384, now: at)
@@ -230,7 +244,7 @@ final class OpenMeteoSnowTests: XCTestCase {
     func testARunThatChangesBetweenTheRequestsIsNotTrusted() async throws {
         let newer = metaFile(run: 1_796_126_400)
         let http = server { call in HTTPResponse(data: call == 1 ? OpenMeteoFixtures.meta : newer, statusCode: 200) }
-        let provider = OpenMeteoSnowProvider(http: http)
+        let provider = OpenMeteoECMWFProvider(http: http)
         let at = F.utc(2026, 12, 1, 19)
         let selection = try await provider.latestRun(horizonHours: 384, now: at)
         do {
@@ -244,7 +258,7 @@ final class OpenMeteoSnowTests: XCTestCase {
     func testRefusalsOfTheServiceAreTold() async {
         func fetch(_ response: HTTPResponse) async -> LongRangeError? {
             do {
-                _ = try await OpenMeteoSnowProvider(http: RoutedHTTPClient { _ in response }).latestRun(horizonHours: 384, now: now)
+                _ = try await OpenMeteoECMWFProvider(http: RoutedHTTPClient { _ in response }).latestRun(horizonHours: 384, now: now)
                 return nil
             } catch { return error as? LongRangeError }
         }
@@ -265,6 +279,8 @@ final class OpenMeteoSnowTests: XCTestCase {
         XCTAssertEqual(snow.validMembers, 51)
         XCTAssertEqual(try XCTUnwrap(snow.depth).median, 0.1, accuracy: 1e-9)
         XCTAssertEqual(try XCTUnwrap(snow.precipitationMedian), snow.fall.median, accuracy: 1e-9, "all of it is snow")
+        XCTAssertEqual(try XCTUnwrap(day.maximumTemperature).median, -2, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(day.minimumTemperature).median, -2, accuracy: 1e-9)
 
         // The same precipitation as rain: no snow, and the report still has the day.
         let mild = EnsembleAnalysisEngine().analyze(

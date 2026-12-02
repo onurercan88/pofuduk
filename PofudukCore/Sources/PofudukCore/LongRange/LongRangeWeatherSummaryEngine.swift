@@ -388,8 +388,14 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         }
         if meaning.hasData {
             lines.append("Senaryoların uyuşması tahminin kesin doğru olacağı anlamına gelmez.")
-            if let snow = report.snowSource {
-                lines.append("Bu değerlendirme iki modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın \(report.availableMembers) senaryoluk, kar ise ECMWF'nin \(snow.members) senaryoluk topluluk tahminine; ikisini birbiriyle henüz karşılaştırmadım.")
+            if let second = report.secondModel {
+                let compared = report.comparison != nil ? "ikisini sıcaklık ve yağışta karşılaştırdım" : "ikisini birbiriyle karşılaştıramadım"
+                if second.providesSnow {
+                    lines.append("Bu değerlendirme iki modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın \(report.availableMembers) senaryoluk, kar ise ECMWF'nin \(second.members) senaryoluk topluluk tahminine; \(compared).")
+                } else {
+                    lines.append("Bu değerlendirme NOAA'nın \(report.availableMembers) senaryoluk topluluk tahminine dayanıyor; ECMWF'nin \(second.members) senaryoluk tahminiyle \(report.comparison != nil ? "sıcaklık ve yağışta karşılaştırdım" : "karşılaştıramadım").")
+                }
+                lines += comparison(report)
             } else {
                 lines.append("Bu değerlendirme tek modele, NOAA'nın \(report.availableMembers) senaryoluk topluluk tahminine dayanıyor; başka modellerle henüz karşılaştırmadım.")
             }
@@ -414,11 +420,11 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         }
         if !topics.isEmpty { lines.append("Bu raporda henüz \(join(topics)) bilgisi yok.") }
         // The other model's snow reaches as far as its run does: the later days of the report may have none.
-        if report.snowSource != nil, let last = report.days.filter({ $0.snow != nil }).map(\.dayNumber).max(),
+        if report.secondModel?.providesSnow == true, let last = report.days.filter({ $0.snow != nil }).map(\.dayNumber).max(),
            let end = report.days.map(\.dayNumber).max(), last < end {
             lines.append("Kar bilgisi yalnızca \(last). güne kadar var.")
         }
-        if let snow = report.snowSource, !meaning.unavailable.contains(.snow) {
+        if let snow = report.secondModel, snow.providesSnow, !meaning.unavailable.contains(.snow) {
             var grids = ["Kar değerleri yaklaşık \(Int((snow.gridSpacingDegrees * 111).rounded())) kilometrelik"]
             if !meaning.unavailable.contains(.wind) {
                 grids.append("rüzgâr değerleri yaklaşık \(Int((report.gridSpacingDegrees * 111).rounded())) kilometrelik")
@@ -434,15 +440,52 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         return lines
     }
 
+    /// What the two models say about each other, in everyday Turkish: the highest temperature by period, and the days
+    /// on which one sees rain and the other doesn't. It says nothing about which one is right. Empty without a
+    /// comparison.
+    public func comparison(_ report: EnsembleReport) -> [String] {
+        guard let comparison = report.comparison else { return [] }
+        let engine = ModelComparisonEngine()
+        var lines: [String] = []
+        for period in ForecastPeriod.allCases {
+            let differences = comparison.days.filter { period.dayNumbers.contains($0.dayNumber) }
+                .compactMap(\.highDifference).map { abs($0) }
+            guard !differences.isEmpty else { continue }
+            let mean = differences.reduce(0, +) / Double(differences.count)
+            let title: String
+            switch period {
+            case .detailed: title = "İlk üç gün"
+            case .midRange: title = "4–7. gün"
+            case .longRange: title = "8–16. gün"
+            }
+            let phrase: String
+            switch engine.agreement(meanDifference: mean) {
+            case .agree: phrase = "uyumlu"
+            case .differ: phrase = "biraz ayrışıyor"
+            case .disagree: phrase = "belirgin biçimde ayrışıyor"
+            }
+            let difference = String(format: "%.1f", mean).replacingOccurrences(of: ".", with: ",")
+            lines.append("\(title): iki model en yüksek sıcaklıkta \(phrase) (ortalama fark \(difference) derece).")
+        }
+        let clashes = comparison.days.filter { engine.rainClash($0) }
+        if !clashes.isEmpty {
+            let days = dayList(clashes.map { ($0.dayNumber, $0.date) }, report.timeZone)
+            lines.append("\(capitalized(days)) için iki model yağış konusunda ayrışıyor: biri yağış bekliyor, diğeri beklemiyor.")
+        } else if comparison.days.filter({ $0.mainRainChance != nil && $0.secondRainChance != nil }).count >= engine.settings.minimumDays {
+            lines.append("Yağışlı ve kuru günlerde iki model genel olarak aynı yönde.")
+        }
+        return lines
+    }
+
     private func sources(_ report: EnsembleReport) -> [String] {
         let zone = report.timeZone
         let kilometres = Int((report.gridSpacingDegrees * 111).rounded())
         var lines: [String] = [report.attribution]
         lines.append("Model çalıştırması: \(TurkishFormatting.longDate(report.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(report.run.referenceTime, timeZone: zone)).")
-        // The snow of another model has its own credit and run.
-        if let source = report.snowSource {
+        // The second model has its own credit and run.
+        if let source = report.secondModel {
             lines.append(source.attribution)
-            lines.append("Kar için model çalıştırması: \(TurkishFormatting.longDate(source.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(source.run.referenceTime, timeZone: zone)).")
+            lines.append("İkinci modelin çalıştırması: \(TurkishFormatting.longDate(source.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(source.run.referenceTime, timeZone: zone)).")
         }
         lines.append("Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için; mahalle hassasiyetinde değil.")
         if report.provenance == .openMeteo {

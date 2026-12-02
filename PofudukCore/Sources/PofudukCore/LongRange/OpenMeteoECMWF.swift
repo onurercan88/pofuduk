@@ -1,17 +1,19 @@
 import Foundation
 
-/// Snow for the long-range report from the ECMWF IFS ensemble (0.25°, control + 50 members, about 15 days) through
-/// Open-Meteo's ensemble API (https://open-meteo.com/en/docs/ensemble-api), CC BY 4.0, free for non-commercial use.
+/// The second model of the long-range report: the ECMWF IFS ensemble (0.25°, control + 50 members, about 15 days)
+/// through Open-Meteo's ensemble API (https://open-meteo.com/en/docs/ensemble-api), CC BY 4.0, free for
+/// non-commercial use. It gives the report its snow and a second opinion on temperature and rain.
 ///
-/// Why another model: the GEFS answer of the same API has no snow worth using (see `OpenMeteoEnsemble`). The IFS
+/// Why snow from here: the GEFS answer of the same API has no snow worth using (see `OpenMeteoEnsemble`). The IFS
 /// snowfall follows the temperature: in a real answer of 2026-12-02 (7 days; Erzurum and Istanbul) 95 to 98 % of the
 /// precipitation colder than 0 °C was snow, 87 % at 0 to 2 °C in Istanbul and almost none from +4 °C. That is one week
 /// at two places, compared with nothing observed; the report says where its snow comes from.
 ///
 /// The members of this model are not the members of the main report, so nothing is mixed per member: this source
-/// becomes a forecast of its own (precipitation, the share of it that is snow, snow depth), analysed with the same
-/// engine, and only the daily snow statistics are taken over by the report.
-public enum OpenMeteoSnow {
+/// becomes a forecast of its own (daily highs and lows, precipitation, the share of it that is snow, snow depth),
+/// analysed with the same engine. The report takes over only its daily snow statistics and compares its highs, lows
+/// and rain with those of the main model (`ModelComparisonEngine`).
+public enum OpenMeteoECMWF {
     /// The API's name of the ECMWF IFS ensemble at 0.25°.
     public static let modelName = "ecmwf_ifs025"
     /// Control (0) + 50 perturbed members.
@@ -20,10 +22,12 @@ public enum OpenMeteoSnow {
     /// The newest runs reach 360 hours; later hours come back empty.
     public static let maxHorizonHours = 360
     /// CC BY 4.0: the creator, the licence and that the values were changed.
-    public static let attribution = "Kar: © ECMWF (www.ecmwf.int) IFS topluluk tahmini, CC BY 4.0; Open-Meteo.com üzerinden. ECMWF bu uygulamayı onaylamaz; değerler Pofuduk tarafından işlenmiştir."
+    public static let attribution = "İkinci model: © ECMWF (www.ecmwf.int) IFS topluluk tahmini, CC BY 4.0; Open-Meteo.com üzerinden. ECMWF bu uygulamayı onaylamaz; değerler Pofuduk tarafından işlenmiştir."
 
     /// Variable → unit the answer must declare. The snowfall is snow, not water: 7 cm of snow are 10 mm of water.
-    static let units: [(name: String, unit: String)] = [("precipitation", "mm"), ("snowfall", "cm"), ("snow_depth", "m")]
+    static let units: [(name: String, unit: String)] = [
+        ("precipitation", "mm"), ("snowfall", "cm"), ("snow_depth", "m"), ("temperature_2m", "°C"),
+    ]
     static let millimetresOfWaterPerCentimetreOfSnow = 10.0 / 7.0
 
     static func url(for coordinate: Coordinate, forecastDays: Int,
@@ -69,17 +73,19 @@ public enum OpenMeteoSnow {
                 }
             }
         }
-        guard !(table["precipitation"] ?? [:]).isEmpty, !(table["snowfall"] ?? [:]).isEmpty else {
-            throw LongRangeError.invalidData("no snow in the answer")
+        guard !(table["precipitation"] ?? [:]).isEmpty, !(table["snowfall"] ?? [:]).isEmpty,
+              !(table["temperature_2m"] ?? [:]).isEmpty else {
+            throw LongRangeError.invalidData("no snow or temperature in the answer")
         }
 
         func at(_ name: String, _ member: Int, _ time: Date) -> Double? {
             guard let i = index[time], let values = table[name]?[member] else { return nil }
             return values[i]
         }
-        /// The six values of the hours (end - 6 h, end], or nil if any is missing.
-        func window(_ name: String, _ member: Int, end: Date) -> [Double]? {
-            let values = (0..<GEFS.stepHours).map { at(name, member, end.addingTimeInterval(-Double($0) * 3600)) }
+        /// The values of the last `count` hours up to and including `end` (6: the hours of a window; 7 adds the
+        /// start, for the extremes), or nil if any is missing.
+        func window(_ name: String, _ member: Int, end: Date, count: Int = GEFS.stepHours) -> [Double]? {
+            let values = (0..<count).map { at(name, member, end.addingTimeInterval(-Double($0) * 3600)) }
             return values.contains { $0 == nil } ? nil : values.compactMap { $0 }
         }
 
@@ -90,8 +96,14 @@ public enum OpenMeteoSnow {
             let end = run.referenceTime.addingTimeInterval(Double(hour) * 3600)
             let start = end.addingTimeInterval(-Double(GEFS.stepHours) * 3600)
             var rains: [Int: Double] = [:], shares: [Int: Double] = [:], depths: [Int: Double] = [:]
+            var highs: [Int: Double] = [:], lows: [Int: Double] = [:]
             for member in members {
-                // A member counts only with the precipitation and the snowfall of every hour of the window.
+                // The extremes of the window, like the main model's: seven hours, to include the start.
+                if let temperatures = window("temperature_2m", member, end: end, count: GEFS.stepHours + 1) {
+                    highs[member] = temperatures.max()!
+                    lows[member] = temperatures.min()!
+                }
+                // Snow counts only with the precipitation and the snowfall of every hour of the window.
                 guard let rain = window("precipitation", member, end: end), let snow = window("snowfall", member, end: end) else {
                     continue
                 }
@@ -102,7 +114,10 @@ public enum OpenMeteoSnow {
                 shares[member] = water > 0 ? min(1, max(0, snowWater / water)) : 0
                 if let depth = at("snow_depth", member, end) { depths[member] = depth < 0 && depth > -0.01 ? 0 : depth }
             }
-            let steps: [(ForecastVariable, [Int: Double])] = [(.precipitation, rains), (.snowFraction, shares), (.snowDepth, depths)]
+            let steps: [(ForecastVariable, [Int: Double])] = [
+                (.precipitation, rains), (.snowFraction, shares), (.snowDepth, depths),
+                (.temperature2mMax, highs), (.temperature2mMin, lows),
+            ]
             for (variable, values) in steps {
                 for (member, value) in values where !variable.plausibleRange.contains(value) {
                     throw LongRangeError.invalidData("\(variable.rawValue) of member \(member) out of range: \(value)")
@@ -124,7 +139,7 @@ public enum OpenMeteoSnow {
 }
 
 /// The snow source behind the same interface as the others. Used next to the main forecast, never instead of it.
-public struct OpenMeteoSnowProvider: EnsembleForecastProvider {
+public struct OpenMeteoECMWFProvider: EnsembleForecastProvider {
     public var descriptor: ForecastModelDescriptor { .ecmwfEnsemble }
 
     private let http: HTTPClient
@@ -135,7 +150,7 @@ public struct OpenMeteoSnowProvider: EnsembleForecastProvider {
         self.apiBase = apiBase
     }
 
-    public func gridPoint(for coordinate: Coordinate) -> Coordinate { OpenMeteoSnow.gridPoint(for: coordinate) }
+    public func gridPoint(for coordinate: Coordinate) -> Coordinate { OpenMeteoECMWF.gridPoint(for: coordinate) }
 
     public func latestRun(horizonHours: Int, now: Date) async throws -> RunSelection {
         RunSelection(run: try await currentRun())
@@ -143,12 +158,12 @@ public struct OpenMeteoSnowProvider: EnsembleForecastProvider {
 
     public func forecast(for coordinate: Coordinate, selection: RunSelection, horizonHours: Int,
                          now: Date) async throws -> EnsembleForecast {
-        let horizon = min(horizonHours, OpenMeteoSnow.maxHorizonHours)
+        let horizon = min(horizonHours, OpenMeteoECMWF.maxHorizonHours)
         let days = OpenMeteoEnsemble.forecastDays(run: selection.run, horizonHours: horizon, now: now)
-        let response = try await http.get(OpenMeteoSnow.url(for: coordinate, forecastDays: days,
+        let response = try await http.get(OpenMeteoECMWF.url(for: coordinate, forecastDays: days,
                                                              base: apiBase.appendingPathComponent("v1/ensemble")))
         try OpenMeteoStatus.check(response)
-        let forecast = try OpenMeteoSnow.forecast(from: response.data, run: selection.run, requested: coordinate,
+        let forecast = try OpenMeteoECMWF.forecast(from: response.data, run: selection.run, requested: coordinate,
                                                   horizonHours: horizon, now: now)
         // As for the main source: the answer has no run time, so a run that changed meanwhile is not trusted.
         guard try await currentRun() == selection.run else { throw LongRangeError.network }
@@ -156,6 +171,6 @@ public struct OpenMeteoSnowProvider: EnsembleForecastProvider {
     }
 
     private func currentRun() async throws -> ForecastRun {
-        try await OpenMeteoStatus.currentRun(http: http, apiBase: apiBase, model: OpenMeteoSnow.modelName)
+        try await OpenMeteoStatus.currentRun(http: http, apiBase: apiBase, model: OpenMeteoECMWF.modelName)
     }
 }

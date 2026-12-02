@@ -99,30 +99,31 @@ public struct LongRangeForecastService: LongRangeForecasting {
     private let elevations: CachedElevationProvider?
     /// Second source, used only when the published data is missing, unreadable or old (see `newestForecast`).
     private let backup: CachedEnsembleForecastRepository?
-    /// Third source: snow from another model, for reports whose own data has none (see `addingSnow`).
-    private let snowSource: CachedEnsembleForecastRepository?
+    /// Third source: a second model for the snow of reports whose own data has none, and for the comparison (see
+    /// `addingSecondModel`).
+    private let secondModel: CachedEnsembleForecastRepository?
     private let isDemo: Bool
     private let now: @Sendable () -> Date
 
     public init(repository: CachedEnsembleForecastRepository, elevations: CachedElevationProvider?,
                 isDemo: Bool = false, backup: CachedEnsembleForecastRepository? = nil,
-                snowSource: CachedEnsembleForecastRepository? = nil,
+                secondModel: CachedEnsembleForecastRepository? = nil,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.repository = repository
         self.elevations = elevations
         self.isDemo = isDemo
         self.backup = backup
-        self.snowSource = snowSource
+        self.secondModel = secondModel
         self.now = now
     }
 
     /// The published GEFS files plus the place's height. `directory` keeps both for the next opening and offline.
     /// - Parameter openMeteoBackup: also read Open-Meteo's ensemble API when the published data fails or is old.
     ///   Off unless asked for: Open-Meteo's free service is for non-commercial use only.
-    /// - Parameter openMeteoSnow: take the snow from Open-Meteo's ECMWF ensemble when the report has none of its own
-    ///   (the backup source never has). Same condition as above.
+    /// - Parameter openMeteoECMWF: also read Open-Meteo's ECMWF ensemble: its snow when the report has none of its own
+    ///   (the backup source never has), and its temperatures and rain for the comparison. Same condition as above.
     public static func published(http: HTTPClient, directory: URL?, openMeteoBackup: Bool = false,
-                                 openMeteoSnow: Bool = false) -> LongRangeForecastService {
+                                 openMeteoECMWF: Bool = false) -> LongRangeForecastService {
         LongRangeForecastService(
             repository: CachedEnsembleForecastRepository(provider: PublishedEnsembleProvider(http: http), directory: directory),
             elevations: CachedElevationProvider(base: OpenMeteoElevationProvider(http: http), directory: directory),
@@ -131,9 +132,10 @@ public struct LongRangeForecastService: LongRangeForecasting {
                 ? CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http),
                                                    directory: directory?.appendingPathComponent("open-meteo"))
                 : nil,
-            snowSource: openMeteoSnow
-                ? CachedEnsembleForecastRepository(provider: OpenMeteoSnowProvider(http: http),
-                                                   directory: directory?.appendingPathComponent("open-meteo-snow"))
+            // Not "open-meteo-snow" of build 20: its copies have no temperatures, and a copy is kept per run.
+            secondModel: openMeteoECMWF
+                ? CachedEnsembleForecastRepository(provider: OpenMeteoECMWFProvider(http: http),
+                                                   directory: directory?.appendingPathComponent("open-meteo-ecmwf"))
                 : nil)
     }
 
@@ -152,7 +154,7 @@ public struct LongRangeForecastService: LongRangeForecasting {
         // moved its temperatures to the place's height itself, so no second correction is made for it.
         var elevation: PlaceElevation?
         if forecast.provenance == nil { elevation = try? await elevations?.elevation(at: place.coordinate) }
-        let report = await addingSnow(to: EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
+        let report = await addingSecondModel(to: EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
                                                                          placeElevation: elevation),
                                       for: place, at: date)
         let engine = LongRangeWeatherSummaryEngine()
@@ -194,30 +196,36 @@ public struct LongRangeForecastService: LongRangeForecasting {
         return published
     }
 
-    /// A snow forecast older than this isn't put next to a newer report: the snow of the days would be a day old
+    /// A second model older than this isn't put next to a newer report: its snow and its opinion would be a day old
     /// while everything around it is not. Runs start every six hours and arrive a few hours late.
-    static let maximumSnowRunAge: TimeInterval = 36 * 3600
+    static let maximumSecondModelRunAge: TimeInterval = 36 * 3600
 
-    /// Snow from the snow source for a report that has none: days take over its snow where it has the same windows
-    /// as the report (a day it only half covers would understate the chance). Best effort: without the source, with
-    /// an old run or with no matching day the report stays as it was and says it has no snow information.
-    private func addingSnow(to report: EnsembleReport, for place: Place, at date: Date) async -> EnsembleReport {
-        guard let snowSource, !report.days.contains(where: { $0.snow != nil }),
-              let forecast = try? await snowSource.ensembleForecast(for: place.coordinate, horizonHours: GEFS.maxHorizonHours, now: date),
-              date.timeIntervalSince(forecast.run.referenceTime) <= Self.maximumSnowRunAge else { return report }
+    /// What the second model adds to a report: its snow for the days where the report has none (a day it only half
+    /// covers would understate the chance, so days take it over only where the windows are the same), and the
+    /// comparison of its temperatures and rain with the report's. Best effort: without the model, with an old run or
+    /// with nothing in common the report stays as it was; it then says it has no snow information and no comparison.
+    private func addingSecondModel(to report: EnsembleReport, for place: Place, at date: Date) async -> EnsembleReport {
+        guard let secondModel,
+              let forecast = try? await secondModel.ensembleForecast(for: place.coordinate, horizonHours: GEFS.maxHorizonHours, now: date),
+              date.timeIntervalSince(forecast.run.referenceTime) <= Self.maximumSecondModelRunAge else { return report }
         let other = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date)
         var report = report
-        report.days = report.days.map { day in
-            guard let match = other.days.first(where: { $0.date == day.date }), match.windowCount == day.windowCount,
-                  let snow = match.snow else { return day }
-            var day = day
-            day.snow = snow
-            return day
+        var providesSnow = false
+        if !report.days.contains(where: { $0.snow != nil }) {
+            report.days = report.days.map { day in
+                guard let match = other.days.first(where: { $0.date == day.date }), match.windowCount == day.windowCount,
+                      let snow = match.snow else { return day }
+                var day = day
+                day.snow = snow
+                return day
+            }
+            providesSnow = report.days.contains { $0.snow != nil }
         }
-        guard report.days.contains(where: { $0.snow != nil }) else { return report }
-        report.snowSource = EnsembleSnowSource(model: forecast.model, members: other.availableMembers,
-                                               gridSpacingDegrees: forecast.gridSpacingDegrees, run: forecast.run,
-                                               attribution: OpenMeteoSnow.attribution)
+        report.comparison = ModelComparisonEngine().compare(main: report, second: other)
+        guard providesSnow || report.comparison != nil else { return report }
+        report.secondModel = EnsembleSecondModel(model: forecast.model, members: other.availableMembers,
+                                                 gridSpacingDegrees: forecast.gridSpacingDegrees, run: forecast.run,
+                                                 attribution: OpenMeteoECMWF.attribution, providesSnow: providesSnow)
         return report
     }
 
@@ -225,7 +233,7 @@ public struct LongRangeForecastService: LongRangeForecasting {
     public func removeAll() async {
         await repository.removeAll()
         await backup?.removeAll()
-        await snowSource?.removeAll()
+        await secondModel?.removeAll()
         await elevations?.removeAll()
     }
 }

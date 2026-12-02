@@ -9,7 +9,7 @@ import Foundation
 ///   at `run + 6 h, 12 h, …`, so windows are rebuilt from the hours (sum for rain, extremes for temperature);
 /// - no snow: in the real answer of 2026-12-01 its snowfall is 8 to 10 % of the precipitation at +4 to +8 °C
 ///   (Istanbul), which would make nearly every member "snowy". The series stay empty, so the report says it has no
-///   snow information instead of inventing some. Snow comes from another model instead (`OpenMeteoSnow`);
+///   snow information instead of inventing some. Snow comes from another model instead (`OpenMeteoECMWF`);
 /// - wind as speed in km/h and direction instead of components;
 /// - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
 /// - no 850 hPa temperature in this request: the series is left empty, never made up;

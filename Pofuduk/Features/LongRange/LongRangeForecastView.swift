@@ -509,9 +509,7 @@ private struct EnsembleDetailsCard: View {
                     .pickerStyle(.menu)
                     term("AVG ve SPR", "AVG senaryoların ortalaması. SPR, senaryoların ortalama çevresindeki yayılımı; küçük olması tahminin doğru çıkacağını garanti etmez.")
                     table
-                    term("Model karşılaştırması", analysis.report.snowSource == nil
-                         ? "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor."
-                         : "Henüz yok: sıcaklık, yağış, rüzgâr ve basınç NOAA GEFS senaryolarına, kar ECMWF senaryolarına dayanıyor; ikisi birbiriyle karşılaştırılmadı.")
+                    term("Model karşılaştırması", comparisonText)
                 }
                 .padding(.top, 10)
             } label: {
@@ -519,6 +517,15 @@ private struct EnsembleDetailsCard: View {
             }
             .tint(PofudukColor.accent)
         }
+    }
+
+    /// What the two models say about each other; without a second model the card says there is none.
+    private var comparisonText: String {
+        let lines = LongRangeWeatherSummaryEngine().comparison(analysis.report)
+        if !lines.isEmpty { return lines.joined(separator: " ") }
+        return analysis.report.secondModel == nil
+            ? "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor."
+            : "İki model karşılaştırılamadı: ortak gün yetersiz."
     }
 
     /// The chosen member is drawn last, on top of the others.

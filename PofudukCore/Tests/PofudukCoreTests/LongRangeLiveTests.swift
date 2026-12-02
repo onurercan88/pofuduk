@@ -58,19 +58,27 @@ final class OpenMeteoLiveTests: XCTestCase {
         let http = CountingClient(URLSessionHTTPClient(timeout: 60))
         let service = LongRangeForecastService(
             repository: CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http)), elevations: nil,
-            snowSource: CachedEnsembleForecastRepository(provider: OpenMeteoSnowProvider(http: http)))
+            secondModel: CachedEnsembleForecastRepository(provider: OpenMeteoECMWFProvider(http: http)))
         let analysis = try await service.analysis(for: MockWeatherData.istanbul)
 
         print("LIVE: requests \(http.requests.map { "\($0.path) \($0.bytes) B" })")
-        let source = analysis.report.snowSource
+        let source = analysis.report.secondModel
         print("LIVE: snow run \(source?.run.identifier ?? "-"), members \(source?.members ?? 0)")
         for day in analysis.days {
             let depth = day.snowDepthCm.map { String(format: "%.0f", $0) } ?? "-"
             print("LIVE: day \(day.dayNumber) snow=\(day.snowChance.map(String.init) ?? "-")% depth=\(depth) cm")
         }
+        for day in analysis.report.comparison?.days ?? [] {
+            let high = day.highDifference.map { String(format: "%+.1f", $0) } ?? "-"
+            print("LIVE: compare day \(day.dayNumber) high GEFS \(day.mainHigh.map { String(format: "%.1f", $0) } ?? "-") "
+                  + "ECMWF \(day.secondHigh.map { String(format: "%.1f", $0) } ?? "-") diff \(high) "
+                  + "rain \(day.mainRainChance.map(String.init) ?? "-")% / \(day.secondRainChance.map(String.init) ?? "-")%")
+        }
         let reliability = analysis.summary.section(.reliability)?.text ?? ""
         print("LIVE: reliability \(reliability)")
 
+        XCTAssertNotNil(analysis.report.comparison, "the two models share whole days")
+        XCTAssertGreaterThanOrEqual(analysis.report.comparison?.days.count ?? 0, 10)
         XCTAssertEqual(source?.model, .ecmwfEnsemble)
         XCTAssertEqual(source?.members, 51)
         XCTAssertEqual(http.requests.map(\.path), [

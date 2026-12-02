@@ -113,21 +113,26 @@ public struct EnsembleSnow: Codable, Equatable, Sendable {
     }
 }
 
-/// The model the snow of a report was taken from, when it isn't the model of the rest of the report.
-public struct EnsembleSnowSource: Codable, Equatable, Sendable {
+/// A second model next to the model of the rest of the report: it gave the snow of the days (when the main model has
+/// none) and the other opinion the two are compared by (`ModelComparison`).
+public struct EnsembleSecondModel: Codable, Equatable, Sendable {
     public var model: ForecastModelID
-    /// Members that gave snow.
+    /// Members that gave data.
     public var members: Int
     public var gridSpacingDegrees: Double
     public var run: ForecastRun
     public var attribution: String
+    /// The snow of the report's days comes from this model, not from the main one.
+    public var providesSnow: Bool
 
-    public init(model: ForecastModelID, members: Int, gridSpacingDegrees: Double, run: ForecastRun, attribution: String) {
+    public init(model: ForecastModelID, members: Int, gridSpacingDegrees: Double, run: ForecastRun, attribution: String,
+                providesSnow: Bool) {
         self.model = model
         self.members = members
         self.gridSpacingDegrees = gridSpacingDegrees
         self.run = run
         self.attribution = attribution
+        self.providesSnow = providesSnow
     }
 }
 
@@ -215,8 +220,10 @@ public struct EnsembleReport: Codable, Equatable, Sendable {
     public var elevationCorrection: ElevationCorrection?
     /// nil = the files we publish; otherwise the backup source the numbers came from.
     public var provenance: ForecastProvenance?
-    /// Set when the snow of the days comes from another model than the rest of the report.
-    public var snowSource: EnsembleSnowSource?
+    /// Set when a second model was used: for the snow of the days and/or for the comparison.
+    public var secondModel: EnsembleSecondModel?
+    /// How far the second model agrees with the main one; nil without a second model or with too few common days.
+    public var comparison: ModelComparison?
 
     public var timeZone: TimeZone { TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)! }
 
