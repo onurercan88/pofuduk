@@ -45,7 +45,8 @@ final class WeatherQueryService {
         }
         let failure = "Analizi hazırlayamadım. Biraz sonra tekrar dene."
         do {
-            let analysis = try await container.longRangeService(demo: demoScenario != nil).analysis(for: place)
+            let analysis = try await container.longRangeService(demo: demoScenario != nil, snowy: demoScenario == .snowy)
+                .analysis(for: place)
             return LongRangeNarration(analysis).briefing(theme: .cloudy)
                 ?? container.personality.unavailableBriefing(reason: failure)
         } catch {

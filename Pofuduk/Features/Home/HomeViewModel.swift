@@ -106,7 +106,7 @@ final class HomeViewModel {
         longRange.place = { [weak self] in self?.snapshot?.place }
         longRange.service = { [weak self] in
             guard let self else { return nil }
-            return self.container.longRangeService(demo: self.demoScenario != nil)
+            return self.container.longRangeService(demo: self.demoScenario != nil, snowy: self.demoScenario == .snowy)
         }
         travel.demoScenario = { [weak self] in self?.demoScenario }
         travel.onSpeak = { [weak self] briefing in self?.present(briefing) }

@@ -90,8 +90,8 @@ final class HomeUITests: XCTestCase {
         openSheet("Seyahat Hava Durumu", barTitle: "Seyahat Hava Durumu", in: app)
     }
 
-    private func openLongRange() -> XCUIApplication {
-        let app = launchDemo("sunny")
+    private func openLongRange(_ scenario: String = "sunny") -> XCUIApplication {
+        let app = launchDemo(scenario)
         openSheet("Önümüzdeki Günlerde", barTitle: "Önümüzdeki Günler", in: app)
         XCTAssertTrue(app.staticTexts["Genel hava görünümü"].waitForExistence(timeout: 8))
         return app
@@ -99,6 +99,13 @@ final class HomeUITests: XCTestCase {
 
     func testLongRangeScreenOpensWithSampleData() throws {
         var app = openLongRange()
+        // The charts are in the tree whether or not they are on screen (the cards sit in a plain stack).
+        for title in ["Sıcaklık grafiği", "Yağış grafiği", "Rüzgâr grafiği (km/sa)", "Basınç grafiği (hPa)"] {
+            XCTAssertTrue(app.staticTexts[title].exists, "chart card \(title) is missing")
+        }
+        // This sample has no snow: no empty snow charts.
+        XCTAssertFalse(app.staticTexts["Kar grafiği"].exists)
+        XCTAssertFalse(app.staticTexts["Kar kalınlığı grafiği (cm)"].exists)
         // Report every finding of the first few pages in one run.
         continueAfterFailure = true
         let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"]
@@ -156,6 +163,25 @@ final class HomeUITests: XCTestCase {
             for page in 4..<8 {
                 Thread.sleep(forTimeInterval: 1)
                 let file = URL(fileURLWithPath: "\(artifacts)/audit-longrange-\(page).png")
+                try? app.screenshot().pngRepresentation.write(to: file)
+                app.swipeUp()
+            }
+        }
+        app.buttons["Kapat"].tap()
+    }
+
+    /// The snowy sample has the snow charts; pictures of them go to the CI artifact.
+    func testLongRangeSnowChartsWithTheSnowySample() throws {
+        let app = openLongRange("snowy")
+        for title in ["Kar grafiği", "Kar kalınlığı grafiği (cm)"] {
+            XCTAssertTrue(app.staticTexts[title].exists, "chart card \(title) is missing")
+        }
+        if let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
+            let snow = app.staticTexts["Kar grafiği"]
+            for _ in 0..<8 where !snow.isHittable { app.swipeUp() }
+            for page in 0..<3 {
+                Thread.sleep(forTimeInterval: 1)
+                let file = URL(fileURLWithPath: "\(artifacts)/longrange-snow-\(page).png")
                 try? app.screenshot().pngRepresentation.write(to: file)
                 app.swipeUp()
             }

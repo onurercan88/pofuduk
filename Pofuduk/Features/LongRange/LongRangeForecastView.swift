@@ -86,7 +86,30 @@ private struct LongRangeReportView: View {
         header
         card(.overview)
         if analysis.days.contains(where: { $0.high != nil }) { TemperatureChartCard(analysis: analysis) }
-        if analysis.days.contains(where: { $0.rainChance != nil }) { RainChartCard(analysis: analysis) }
+        if analysis.days.contains(where: { $0.rainChance != nil }) {
+            ShareChartCard(analysis: analysis, title: "Yağış grafiği", share: \.rainChance, spoken: "yağışlı",
+                           caption: "Her sütun, o gün en az 1 milimetre yağış gösteren senaryoların payı; yağış miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.")
+        }
+        // Snow: only when some scenario has it (a source that gives snow information but has none shows no empty chart).
+        if analysis.days.contains(where: { ($0.snowChance ?? 0) > 0 }) {
+            ShareChartCard(analysis: analysis, title: "Kar grafiği", share: \.snowChance, spoken: "karlı",
+                           caption: "Her sütun, o gün kar yağışı gösteren senaryoların payı; kar miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.")
+        }
+        if analysis.days.contains(where: { ($0.snowDepthCm ?? 0) >= 1 }) {
+            TrendChartCard(analysis: analysis, title: "Kar kalınlığı grafiği (cm)", seriesName: "Kar kalınlığı",
+                           median: \.snowDepthCm, band: \.snowDepthRange, includesZero: true, spokenUnit: "santimetre",
+                           caption: "Çizgi, günün sonunda yerdeki kar kalınlığının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Model yaklaşık 50 kilometrelik bir ızgara kullanır: sokaktaki kar kalınlığı değildir. 8. günden sonrası yalnız eğilimdir.")
+        }
+        if analysis.days.contains(where: { $0.wind != nil }) {
+            TrendChartCard(analysis: analysis, title: "Rüzgâr grafiği (km/sa)", seriesName: "Rüzgâr",
+                           median: \.wind, band: \.windRange, includesZero: true, spokenUnit: "kilometre",
+                           caption: "Çizgi, günün en kuvvetli rüzgârının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.")
+        }
+        if analysis.days.contains(where: { $0.pressure != nil }) {
+            TrendChartCard(analysis: analysis, title: "Basınç grafiği (hPa)", seriesName: "Basınç",
+                           median: \.pressure, band: \.pressureRange, includesZero: false, spokenUnit: "hektopaskal",
+                           caption: "Çizgi, günlük ortalama deniz seviyesi basıncının orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Düşen basınç çoğunlukla havanın bozulduğunu, yükselen basınç düzeldiğini gösterir; kesin bir kural değildir. 8. günden sonrası yalnız eğilimdir.")
+        }
         card(.firstDays)
         card(.midRange)
         card(.longRange)
@@ -303,21 +326,27 @@ private struct TemperatureChartCard: View {
     }
 }
 
-private struct RainChartCard: View {
+/// One bar per day: the share (%) of scenarios that have rain or snow that day.
+private struct ShareChartCard: View {
     let analysis: LongRangeAnalysis
+    let title: String
+    let share: KeyPath<LongRangeChartDay, Int?>
+    /// Completes "senaryoların yüzde N kadarı …" for VoiceOver.
+    let spoken: String
+    let caption: String
 
     var body: some View {
         SoftCard {
             VStack(alignment: .leading, spacing: 8) {
-                CardTitle("Yağış grafiği")
+                CardTitle(title)
                 Chart {
                     ForEach(analysis.days) { day in
-                        if let chance = day.rainChance {
+                        if let chance = day[keyPath: share] {
                             BarMark(x: .value("Gün", day.dayNumber), y: .value("Senaryo payı", chance),
                                     width: .fixed(10))
                                 .foregroundStyle(PofudukColor.accent.opacity(day.dayNumber > 7 ? 0.45 : 1))
                                 .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
-                                .accessibilityValue("senaryoların yüzde \(chance) kadarı yağışlı")
+                                .accessibilityValue("senaryoların yüzde \(chance) kadarı \(spoken)")
                         }
                     }
                 }
@@ -343,7 +372,63 @@ private struct RainChartCard: View {
                 }
                 .frame(height: 150)
                 .dynamicTypeSize(...LongRangeFormat.chartTextLimit)
-                Text("Her sütun, o gün en az 1 milimetre yağış gösteren senaryoların payı; yağış miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.")
+                Text(caption)
+                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// One line, the scenarios' median, over a band holding the middle 80 % of them: wind and pressure.
+private struct TrendChartCard: View {
+    let analysis: LongRangeAnalysis
+    let title: String
+    let seriesName: String
+    let median: KeyPath<LongRangeChartDay, Double?>
+    let band: KeyPath<LongRangeChartDay, ClosedRange<Double>?>
+    let includesZero: Bool
+    let spokenUnit: String
+    let caption: String
+
+    var body: some View {
+        SoftCard {
+            VStack(alignment: .leading, spacing: 8) {
+                CardTitle(title)
+                Chart {
+                    ForEach(analysis.days) { day in
+                        if let range = day[keyPath: band] {
+                            AreaMark(x: .value("Gün", day.dayNumber),
+                                     yStart: .value("Alt sınır", range.lowerBound),
+                                     yEnd: .value("Üst sınır", range.upperBound))
+                                .foregroundStyle(PofudukColor.accent.opacity(0.18))
+                        }
+                    }
+                    ForEach(analysis.days) { day in
+                        if let value = day[keyPath: median] {
+                            LineMark(x: .value("Gün", day.dayNumber), y: .value("Değer", value),
+                                     series: .value("Seri", seriesName))
+                                .foregroundStyle(PofudukColor.accent)
+                                .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
+                                .accessibilityValue("\(seriesName) \(Int(value.rounded())) \(spokenUnit)")
+                        }
+                    }
+                }
+                .chartXScale(domain: LongRangeFormat.domain(analysis))
+                .chartYScale(domain: .automatic(includesZero: includesZero))
+                .chartYAxis { LongRangeFormat.valueAxis }
+                .chartXAxis {
+                    AxisMarks(values: LongRangeFormat.axisDays(analysis)) { value in
+                        AxisGridLine()
+                        AxisValueLabel(anchor: .top) {
+                            if let number = value.as(Int.self) { Text(LongRangeFormat.day(number, in: analysis)) }
+                        }
+                        .foregroundStyle(PofudukColor.ink)
+                    }
+                }
+                .frame(height: 150)
+                .dynamicTypeSize(...LongRangeFormat.chartTextLimit)
+                Text(caption)
                     .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

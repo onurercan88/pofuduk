@@ -19,6 +19,18 @@ public struct LongRangeChartDay: Equatable, Sendable, Identifiable {
     /// Share (%) of members with at least 1 mm: the figure the report talks about.
     public var rainChance: Int?
     public var rainMedianMm: Double?
+    /// Median and P10–P90 of the members' strongest 10 m wind of the day, in km/h. Missing for partial days: a few
+    /// remaining hours don't make the day's strongest wind.
+    public var wind: Double?
+    public var windRange: ClosedRange<Double>?
+    /// Median and P10–P90 of the members' daily mean sea level pressure (hPa).
+    public var pressure: Double?
+    public var pressureRange: ClosedRange<Double>?
+    /// Share (%) of members with snowfall that day; nil when the source gave no snow information at all.
+    public var snowChance: Int?
+    /// Median and P10–P90 of the snow depth on the ground at the end of the day (cm), when the model gave a depth.
+    public var snowDepthCm: Double?
+    public var snowDepthRange: ClosedRange<Double>?
     public var memberHighs: [Int: Double]
     public var id: Int { dayNumber }
 
@@ -35,7 +47,23 @@ public struct LongRangeChartDay: Equatable, Sendable, Identifiable {
         upperAir = day.temperature850?.median
         rainChance = day.precipitation?.significantProbability
         rainMedianMm = day.precipitation?.amount.median
+        let metresPerSecondToKmh = 3.6
+        let winds = day.isPartial ? nil : day.windSpeed
+        wind = winds.map { $0.median * metresPerSecondToKmh }
+        windRange = Self.range(winds, factor: metresPerSecondToKmh)
+        pressure = day.pressure?.median
+        pressureRange = Self.range(day.pressure)
+        let centimetresPerMetre = 100.0
+        snowChance = day.snow?.probability
+        snowDepthCm = day.snow?.depth.map { $0.median * centimetresPerMetre }
+        snowDepthRange = Self.range(day.snow?.depth, factor: centimetresPerMetre)
         memberHighs = day.isPartial ? [:] : day.maximumByMember
+    }
+
+    /// P10–P90 of the members, scaled; nil with too few members for percentiles.
+    private static func range(_ statistics: EnsembleStatistics?, factor: Double = 1) -> ClosedRange<Double>? {
+        guard let bottom = statistics?.p10, let top = statistics?.p90, bottom <= top else { return nil }
+        return (bottom * factor)...(top * factor)
     }
 }
 
@@ -99,8 +127,9 @@ public struct LongRangeForecastService: LongRangeForecasting {
     }
 
     /// Demo mode, previews and UI tests: synthetic data, no network.
-    public static func demo(now: @escaping @Sendable () -> Date) -> LongRangeForecastService {
-        LongRangeForecastService(repository: CachedEnsembleForecastRepository(provider: DemoEnsembleProvider()),
+    /// - Parameter snowy: a cold sample with two snowy spells, for the snow screens.
+    public static func demo(now: @escaping @Sendable () -> Date, snowy: Bool = false) -> LongRangeForecastService {
+        LongRangeForecastService(repository: CachedEnsembleForecastRepository(provider: DemoEnsembleProvider(snowy: snowy)),
                                  elevations: nil, isDemo: true, now: now)
     }
 
@@ -164,8 +193,9 @@ public struct LongRangeForecastService: LongRangeForecasting {
 /// Synthetic ensemble for demo mode. Never real weather.
 public struct DemoEnsembleProvider: EnsembleForecastProvider {
     public var descriptor: ForecastModelDescriptor { .gfsEnsemble }
+    private let snowy: Bool
 
-    public init() {}
+    public init(snowy: Bool = false) { self.snowy = snowy }
 
     public func gridPoint(for coordinate: Coordinate) -> Coordinate { GEFS.gridPoint(for: coordinate) }
 
@@ -183,7 +213,7 @@ public struct DemoEnsembleProvider: EnsembleForecastProvider {
             series[variable] = GEFS.forecastHours(horizonHours: horizonHours).map { hour in
                 let valid = selection.run.referenceTime.addingTimeInterval(Double(hour) * 3600)
                 let start = variable.isWindowed ? valid.addingTimeInterval(-Double(GEFS.stepHours) * 3600) : nil
-                let values = (0..<members).map { ($0, Self.value(variable, day: Double(hour) / 24, member: $0)) }
+                let values = (0..<members).map { ($0, Self.value(variable, day: Double(hour) / 24, member: $0, snowy: snowy)) }
                 return EnsembleStep(validTime: valid, windowStart: start, values: Dictionary(uniqueKeysWithValues: values))
             }
         }
@@ -194,8 +224,12 @@ public struct DemoEnsembleProvider: EnsembleForecastProvider {
     }
 
     /// Slowly cooling days whose members drift apart, with a wet spell on the third and fourth day.
-    private static func value(_ variable: ForecastVariable, day: Double, member: Int) -> Double {
-        let temperature = 14 - 0.3 * day + sin(Double(member) * 1.7) * min(4, 0.35 * day)
+    /// The snowy sample is near freezing and gets colder, with a second wet spell on days 8 and 9; members at or below
+    /// 0.5 °C have snow, and the depth on the ground grows from the third day.
+    private static func value(_ variable: ForecastVariable, day: Double, member: Int, snowy: Bool) -> Double {
+        let spread = sin(Double(member) * 1.7) * min(4, 0.35 * day)
+        let temperature = snowy ? 1 - 0.25 * day + spread : 14 - 0.3 * day + spread
+        let hasSnow = snowy && temperature <= 0.5
         switch variable {
         case .temperature2m: return temperature
         case .temperature2mMax: return temperature + 2
@@ -203,13 +237,15 @@ public struct DemoEnsembleProvider: EnsembleForecastProvider {
         case .temperature850hPa: return temperature - 10
         case .precipitation:
             if day > 2 && day <= 4 { return member % 6 == 0 ? 0 : 1.6 }
+            if snowy && day > 7 && day <= 9 { return member % 5 == 0 ? 0 : 2.2 }
             return day > 8 && member % 3 == 0 ? 0.8 : 0
-        // The new variables are plain and mild: this sample has no snow, and nothing here is a forecast.
+        // The new variables are plain and mild; only the snowy sample has snow. Nothing here is a forecast.
         case .relativeHumidity2m: return 70 + sin(Double(member) * 1.3) * 8
         case .windU10m: return 2 + sin(Double(member) * 0.9) * min(3, 0.3 * day)
         case .windV10m: return -1.5
         case .seaLevelPressure: return 1015 - 0.4 * day
-        case .snowFraction, .snowDepth: return 0
+        case .snowFraction: return hasSnow ? 1 : 0
+        case .snowDepth: return hasSnow ? min(0.3, 0.03 * max(0, day - 2)) : 0
         }
     }
 }

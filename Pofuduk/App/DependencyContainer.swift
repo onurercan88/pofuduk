@@ -155,10 +155,11 @@ final class DependencyContainer {
 
     var demoPlace: Place { MockWeatherData.istanbul }
 
-    func longRangeService(demo: Bool) -> LongRangeForecasting {
+    /// - Parameter snowy: demo mode only: the cold sample with snow, for the snowy demo scenario.
+    func longRangeService(demo: Bool, snowy: Bool = false) -> LongRangeForecasting {
         guard demo else { return longRange }
         let fixed = now()
-        return LongRangeForecastService.demo(now: { fixed })
+        return LongRangeForecastService.demo(now: { fixed }, snowy: snowy)
     }
 
     func makeHomeViewModel() -> HomeViewModel {

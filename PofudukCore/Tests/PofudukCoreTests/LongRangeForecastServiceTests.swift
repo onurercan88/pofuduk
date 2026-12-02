@@ -75,6 +75,64 @@ final class LongRangeForecastServiceTests: XCTestCase {
         XCTAssertTrue(range.contains(try XCTUnwrap(full.high)))
     }
 
+    func testChartDaysCarryWindInKilometresPerHourAndPressure() throws {
+        // 10 m/s of wind from the west on every step, and a member i that is i hPa above 1000.
+        let forecast = F.forecast(days: 4, members: 31) { variable, _, member in
+            switch variable {
+            case .windU10m: return 10
+            case .windV10m: return 0
+            case .seaLevelPressure: return 1000 + Double(member)
+            case .precipitation: return 0
+            default: return 10
+            }
+        }
+        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: now)
+        let day = try XCTUnwrap(report.days.map(LongRangeChartDay.init).first { !$0.isPartial })
+
+        XCTAssertEqual(try XCTUnwrap(day.wind), 36, accuracy: 1e-9, "10 m/s")
+        XCTAssertEqual(try XCTUnwrap(day.windRange).lowerBound, 36, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(day.pressure), 1015, accuracy: 1e-9)
+        let range = try XCTUnwrap(day.pressureRange)
+        XCTAssertEqual(range.lowerBound, 1003, accuracy: 1e-9, "P10 of 1000...1030")
+        XCTAssertEqual(range.upperBound, 1027, accuracy: 1e-9, "P90")
+    }
+
+    func testPartialDaysHaveNoWindButKeepPressure() async throws {
+        let now = self.now
+        let analysis = try await LongRangeForecastService.demo(now: { now }).analysis(for: MockWeatherData.istanbul)
+        let partial = try XCTUnwrap(analysis.days.first { $0.isPartial })
+        XCTAssertNil(partial.wind)
+        XCTAssertNil(partial.windRange)
+        XCTAssertNotNil(partial.pressure)
+
+        let full = analysis.days.filter { !$0.isPartial }
+        XCTAssertTrue(full.allSatisfy { $0.wind != nil && $0.pressure != nil })
+        for day in full {
+            if let wind = day.wind, let range = day.windRange { XCTAssertTrue(range.contains(wind), "day \(day.dayNumber)") }
+            if let value = day.pressure, let range = day.pressureRange { XCTAssertTrue(range.contains(value), "day \(day.dayNumber)") }
+        }
+        let first = try XCTUnwrap(full.first?.pressure), last = try XCTUnwrap(full.last?.pressure)
+        XCTAssertLessThan(last, first, "the sample pressure falls over the sixteen days")
+    }
+
+    func testTheSnowySampleHasSnowChancesAndDepthAndThePlainSampleHasNone() async throws {
+        let now = self.now
+        let snowy = try await LongRangeForecastService.demo(now: { now }, snowy: true).analysis(for: MockWeatherData.istanbul)
+        let plain = try await LongRangeForecastService.demo(now: { now }).analysis(for: MockWeatherData.istanbul)
+
+        XCTAssertTrue(snowy.isDemo)
+        XCTAssertTrue(snowy.days.contains { ($0.snowChance ?? 0) >= 30 }, "a snowy spell in the first week")
+        XCTAssertTrue(snowy.days.contains { ($0.snowDepthCm ?? 0) >= 5 }, "snow lies on the ground later")
+        for day in snowy.days {
+            if let depth = day.snowDepthCm, let range = day.snowDepthRange { XCTAssertTrue(range.contains(depth), "day \(day.dayNumber)") }
+        }
+        XCTAssertTrue(snowy.summary.sections.flatMap(\.sentences).contains { $0.contains("kar") })
+        XCTAssertEqual(snowy.summary.section(.sources)?.sentences, [LongRangeForecastService.demoNotice])
+
+        XCTAssertTrue(plain.days.allSatisfy { ($0.snowChance ?? 0) == 0 && ($0.snowDepthCm ?? 0) == 0 },
+                      "the plain sample has no snow, so no snow chart is drawn")
+    }
+
     func testHeightCorrectionIsAppliedWhenAvailable() async throws {
         let provider = FixtureProvider()
         provider.modelElevation = 1000
