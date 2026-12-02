@@ -168,6 +168,12 @@ _Last updated: 2026-12-01_
 - [x] TestFlight 1.0.11 (build 19) uploaded 2026-12-02 (run 46844349555; first try as 1.0.10 was refused, train closed). Includes the missed-rain fix and the long-range screen (Open-Meteo source on). iOS CI on that commit: only `testHomeAccessibilityAudit` timed out (code identical to the green 6186b8b). **Build 20** (run 46866998294, `502b21c`, iOS CI green on `581059f`) adds the ECMWF snow source and the negative-rain-sum fix. **Build 21** (run 46891528131, `ff6ea4c`, iOS CI green) adds the GEFS–ECMWF model comparison; **Build 22** (run 46914185023, `cea27b9`, iOS CI green) names the days really compared ("2–3. gün" instead of "İlk üç gün" when today is partial). **Build 23** (run 46936278431, `0cf32c7`, iOS CI green on re-run) adds the humidity chart and the corrected note under the scenario agreement. Live GEFS/ECMWF run (Istanbul) agreed with the report text. Device test pending (Turkish voice, VoiceOver, large text, real report: snow, "iki modele dayanıyor", comparison sentences, ECMWF attribution).
 - [ ] Re-test 1.0.11 on device: Turkish voice, VoiceOver, large text, real long-range report
 
+## Apple Watch app (since 2026-12-02, branch `claude/watch-app-1281c7`, not in `main`) — ARCHITECTURE.md "Apple Watch"
+- [x] Design agreed 2026-12-02 (owner): companion watchOS 10+ app fed by the iPhone over WatchConnectivity; no watch-side network, location or WeatherKit. Complication (WidgetKit) = optional stage 2, only if the owner asks.
+- [x] `WatchGlance` + builder (`PofudukCore/Watch`): short sentence from the briefing engines, fresh/stale/expired rule, source credits, versioned JSON; 28 tests pass on Windows.
+- [x] Code written, **not yet built on CI**: `PofudukWatch/` (SwiftUI, shared `Pofuduk/Character`), `WatchSyncService` on the iPhone, `project.yml` target + `APP_BUNDLE_ID`, `ios.yml` job `watch` (build + screenshots of every state).
+- [ ] CI green + screenshots looked at; real watch test; Apple account steps (watch App ID, TestFlight with the watch app, App Store Connect watch screenshots) each need the owner's OK; version/release is the owner's call.
+
 ## Long range — "Önümüzdeki Günlerde Hava Nasıl?" (since 2026-11-30; screen in `main`, not released) — LONG_RANGE_FORECAST.md
 - [x] Stage 1: sources, terms and architecture checked and recorded
 - [x] GEFS provider: complete-run check, own GRIB2 reader, 31 members (2 m, 850 hPa, precipitation, TMAX/TMIN), cache; ensemble statistics + plain technical report; 225 core tests pass (1 skipped, Windows)

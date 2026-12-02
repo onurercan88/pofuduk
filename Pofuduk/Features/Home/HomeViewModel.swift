@@ -478,6 +478,8 @@ final class HomeViewModel {
             if demoScenario == nil {
                 // Notifications are planned only from real forecasts, never demo data.
                 await container.notifications.refresh(snapshot: snapshot, warnings: activeWarnings)
+                // The Apple Watch app shows this forecast; sent on the side so the screen isn't kept waiting.
+                Task { await container.publishToWatch(snapshot) }
             }
             self.clothingToday = ClothingRecommendationEngine().recommend(for: snapshot, now: now)
             let notifications = container.notifications

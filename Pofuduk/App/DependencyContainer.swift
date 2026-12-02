@@ -19,6 +19,7 @@ final class DependencyContainer {
     /// DEBUG screenshots only: the header shows `now()` instead of the wall clock.
     private(set) var isClockFixed = false
     private let cacheStore: WeatherCacheStore
+    private let watchSync = WatchSyncService.shared
     private let longRange: LongRangeForecastService
     /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
     /// missing or old. On since 2026-12-01, because the scheduled publishing never ran, so in practice this is the
@@ -83,12 +84,29 @@ final class DependencyContainer {
     /// Background refresh (best effort): fresh forecast for the last known place → replan notifications.
     /// Never asks for location in the background and never runs in demo mode.
     func backgroundRefresh() async {
-        guard initialDemoScenario == nil, notifications.preferences.isEnabled,
+        // Runs for the notifications and/or for the Apple Watch app (which shows what the iPhone last fetched).
+        let planningNotifications = notifications.preferences.isEnabled
+        guard initialDemoScenario == nil, planningNotifications || watchSync.isWatchAppInstalled,
               let place = location.backgroundPlace,
               let snapshot = try? await liveRepository.snapshot(for: place, forceRefresh: true) else { return }
+        await publishToWatch(snapshot)
+        guard planningNotifications else { return }
         let warnings: [OfficialWarning]
         if case .available(let list) = await alertRepository.warnings(for: place, at: now()) { warnings = list } else { warnings = [] }
         await notifications.refresh(snapshot: snapshot, warnings: warnings)
+    }
+
+    /// Starts the link to the Apple Watch app. Called once at launch.
+    func startWatchSync() {
+        watchSync.start()
+    }
+
+    /// Sends a summary of a real forecast to the watch app. Never demo data (same rule as notifications).
+    func publishToWatch(_ snapshot: WeatherSnapshot) async {
+        guard initialDemoScenario == nil, snapshot.source != .demo, watchSync.mightHaveWatchApp else { return }
+        let usesApple = snapshot.source == .appleWeather || snapshot.crossCheckSource == .appleWeather
+        let attribution = usesApple ? await watchSync.appleAttribution() : nil
+        watchSync.send(WatchGlanceBuilder.make(snapshot: snapshot, now: now(), attribution: attribution))
     }
 
     /// Production container: live data unless the launch argument `-pofuduk.demoScenario <name>` is given.
@@ -134,12 +152,13 @@ final class DependencyContainer {
     }
 
     /// "Verilerimi sil": cached forecasts (including long-range data and place heights), location choice and last place, notification + morning settings
-    /// and delivery log (pending notifications cancelled), personalization and sound preference.
+    /// and delivery log (pending notifications cancelled), personalization and sound preference, and the summary the Apple Watch stored.
     /// The developer API key in the Keychain is not user data and is kept.
     func deleteAllData() async {
         await cacheStore.removeAll()
         await longRange.removeAll()
         location.reset()
+        watchSync.clear()
         await notifications.reset()
         preferencesStore.clear()
         UserDefaults.standard.removeObject(forKey: "pofuduk.soundOn")

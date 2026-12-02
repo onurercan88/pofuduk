@@ -20,6 +20,7 @@
 <tr><td>Seçtiğin il/ilçe</td><td>Konum izni vermezsen ya da başka bir yer seçersen</td><td>Cihazında</td><td>Yukarıdaki hava durumu sağlayıcıları</td></tr>
 <tr><td>Mikrofon ve konuşma</td><td>Yalnızca mikrofon düğmesine bastığında, sesli sorunu anlamak için</td><td>Saklanmaz</td><td>Mümkünse cihazda işlenir; değilse Apple'ın konuşma tanıma hizmeti kullanılır</td></tr>
 <tr><td>Bildirim tercihleri</td><td>Bildirimleri açarsan, yağmur ve sabah bildirimlerini planlamak için</td><td>Cihazında</td><td>Paylaşılmaz</td></tr>
+<tr><td>Apple Watch uygulaması: son tahminin özeti (yer adı, sıcaklık, hava durumu, kısa bir cümle, saatler, kaynaklar; koordinat yok)</td><td>Yalnızca Pofuduk'un saat uygulamasını kurduysan; hava durumunu saatinde göstermek için</td><td>Eşleşmiş saatinde; her güncellemede yenilenir</td><td>Yalnızca iPhone'undan kendi saatine gider; sunucu yoktur. Saatin kendi konum ya da ağ erişimi yoktur</td></tr>
 <tr><td>Tercihler ve önbellekteki tahminler</td><td>Uygulamanın çalışması için</td><td>Cihazında</td><td>Paylaşılmaz</td></tr>
 </tbody>
 </table>
@@ -27,11 +28,15 @@
 <h2>Arka planda</h2>
 <p>Pofuduk arka planda konumunu istemez. Bildirimler için, en son kullanılan yerin (yaklaşık 1 km) tahmini zaman zaman tazelenir. Cihaz konumunu o an bulamazsa, son 12 saat içinde kullanılan bu yer "Son bilinen konum" etiketiyle gösterilir; bu bilgi yalnızca cihazında kalır.</p>
 
+<p>Pofuduk'un Apple Watch uygulaması kuruluysa, bildirimler kapalı olsa bile aynı yerin (yaklaşık 1 km) tahmini arka planda zaman zaman tazelenir; böylece saatinde eski bilgi görmezsin. Saat, tahmini yalnızca iPhone'undan alır ve bilgi eskiyse bunu açıkça yazar.</p>
+
 <h2>Üçüncü taraf hizmetleri</h2>
 <p>Hava durumu tahmini Apple Weather'dan (WeatherKit) gelir; Apple'ın gizlilik politikası: <a href="https://www.apple.com/legal/privacy/">apple.com/legal/privacy</a>. Yağış kontrolü ve yedek tahmin için Open-Meteo da kullanılır: <a href="https://open-meteo.com/en/terms">open-meteo.com/en/terms</a>. Bu sağlayıcılara yalnızca yuvarlanmış koordinatlar gönderilir; adın, hesabın ya da cihaz kimliğin gönderilmez.</p>
 
 <h2>Verilerini silmek</h2>
 <p>Ayarlar › Gizlilik › "Verilerimi sil" seçeneği cihazdaki önbelleği, seçtiğin yeri, bildirim ve kişiselleştirme ayarlarını siler. Uygulamayı silmek de tüm verileri kaldırır.</p>
+
+<p>Saat uygulamasında saklanan son özet de aynı seçenekle silinir.</p>
 
 <h2>Çocuklar</h2>
 <p>Pofuduk her yaşa uygundur ve çocuklardan bilerek kişisel veri toplamaz.</p>

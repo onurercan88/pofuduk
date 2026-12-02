@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate
+      - name: watchOS platform (the iPhone app embeds the watch app)
+        run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
       - name: Build and test on first available iPhone simulator
         run: |
           set -o pipefail
@@ -119,4 +121,69 @@ jobs:
             screenshots/audit-longrange-*.png
             screenshots/longrange-*.png
             screenshots/check-*.png
+          retention-days: 14
+  watch:
+    # The Apple Watch app (companion, shows the summary the iPhone sends): build + a screenshot of every state.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: watchOS platform
+        run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
+      - name: Pick or create a watch simulator
+        run: |
+          xcodebuild -version
+          pick() { python3 -c "
+          import json,subprocess,sys
+          d=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
+          for k,v in d.items():
+              if 'watchOS' in k:
+                  for x in v:
+                      if x['name'].startswith('Apple Watch'):
+                          print(x['udid']); sys.exit(0)
+          sys.exit(1)"; }
+          WATCH_ID=$(pick) || {
+            echo "No watch simulator yet, creating one"
+            xcrun simctl list runtimes | grep -i watch || true
+            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print(next(r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform']=='watchOS' and r.get('isAvailable', True)))")
+            TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; print(next(t['identifier'] for t in json.load(sys.stdin)['devicetypes'] if t['name'].startswith('Apple Watch')))")
+            WATCH_ID=$(xcrun simctl create PofudukWatch "$TYPE" "$RUNTIME")
+          }
+          echo "Watch simulator: $WATCH_ID"
+          echo "WATCH_ID=$WATCH_ID" >> "$GITHUB_ENV"
+      - name: Build the watch app
+        run: |
+          set -o pipefail
+          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build \
+            -destination "id=$WATCH_ID" CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | grep -E "error:|warning: .*Pofuduk|\*\* BUILD" | head -n 100
+      - name: Screenshots (every state)
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name PofudukWatch.app | head -n 1)
+          echo "App: $APP"
+          mkdir -p watch-screenshots
+          xcrun simctl boot "$WATCH_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$WATCH_ID" -b
+          xcrun simctl install "$WATCH_ID" "$APP"
+          BUNDLE=com.pofuduk.app.watchkitapp
+          shoot() { # name, extra launch arguments...
+            name=$1; shift
+            xcrun simctl terminate "$WATCH_ID" "$BUNDLE" 2>/dev/null || true
+            xcrun simctl launch "$WATCH_ID" "$BUNDLE" -pofuduk.watchScenario "$name" "$@"
+            sleep 6
+            xcrun simctl io "$WATCH_ID" screenshot "watch-screenshots/watch-$name${SUFFIX:-}.png"
+          }
+          for s in sunny rainyAfternoon stormy snowy night apple openMeteo stale expired empty; do shoot "$s"; done
+          # The sources, scrolled into view (Apple Weather credit, Open-Meteo CC BY 4.0)
+          SUFFIX=-sources shoot apple -pofuduk.watchScrollToSources YES
+          SUFFIX=-sources shoot openMeteo -pofuduk.watchScrollToSources YES
+          # Largest text size
+          SUFFIX=-largetext shoot rainyAfternoon -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+          ls -la watch-screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-screenshots
+          path: watch-screenshots/
           retention-days: 14

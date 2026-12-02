@@ -10,7 +10,9 @@ PofudukCore/          Swift Package: pure Foundation. Builds and tests on macOS,
   DateTime/           Turkish time/date formatting, forecast date resolution
   Mock/               Deterministic sample data — previews, tests, labelled demo mode only
   LongRange/          Ensemble long-range analysis (GRIB2, NOAA GEFS) — see LONG_RANGE_FORECAST.md
+  Watch/              WatchGlance: the summary the Apple Watch shows (DTO, short Turkish sentence, freshness rule, source credits)
 Pofuduk/              iOS app (SwiftUI, MVVM), generated Xcode project via XcodeGen (project.yml)
+PofudukWatch/         Apple Watch app (watchOS 10+, companion embedded in the iPhone app); shares Pofuduk/Character
   App/                PofudukApp, AppCoordinator, DependencyContainer
   Core/Speech/        AVSpeechSynthesizer adapter (SpeechService)
   Data/Repositories/  Repository implementations (Demo now; WeatherAPI/Open-Meteo/MGM in Phase 3/10)
@@ -42,6 +44,19 @@ HomeViewModel ──► WeatherRepository.snapshot(for: Place) ──► Weather
       │                                       └──► CharacterAppearance (mood + theme)
       └──► SpeechService.speak(sentences) ──callbacks──► SubtitleTrack (current sentence/word)
 ```
+
+## Apple Watch (companion, decided 2026-12-02)
+```
+iPhone: WeatherSnapshot ──► WatchGlanceBuilder (same engines as the briefing) ──► WatchGlance (~1 KB JSON)
+        ──► WatchSyncService: WCSession.updateApplicationContext (only the newest value is kept)
+Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► RootView, freshness recomputed every minute
+```
+- The watch has **no network, location or WeatherKit of its own**: it shows what the iPhone last fetched, so both always agree and nothing new is collected. A standalone watch (own WeatherKit + location) was left for later.
+- The iPhone sends after every successful live refresh and after a background refresh (which now also runs when the watch app is installed, even with notifications off). Demo data is never sent. "Verilerimi sil" sends a clear message.
+- Freshness (`WatchGlance.freshness`): **fresh** until `expiresAt` (30 min); **stale** up to 6 h (shown with "Eski veri · 11.40 itibarıyla"); **expired** after 6 h or when the local day changes (no weather, "Güncel veri yok"). The 6 h limit is the iPhone cache's `maxStaleAge`.
+- Attribution on the watch: Apple Weather mark + legal address (the iPhone passes WeatherKit's URLs, the watch has no entitlement), Open-Meteo "CC BY 4.0" when used, "Örnek veri" label. No MGM warnings (switched off).
+- Bundle IDs: iPhone `$(APP_BUNDLE_ID)`, watch `$(APP_BUNDLE_ID).watchkitapp`; `testflight.yml` sets `APP_BUNDLE_ID` (not `PRODUCT_BUNDLE_IDENTIFIER`, which hits every target).
+- CI: job `watch` in `ios.yml` builds scheme `PofudukWatch` and saves a screenshot of every state (`-pofuduk.watchScenario`, DEBUG only) as artifact `watch-screenshots`.
 
 ## Required engines (spec §28) — status in PROJECT_STATUS.md
 WeatherSummaryEngine, ClothingRecommendationEngine, WeatherQueryParser, WeatherIntentResolver, WeatherAlertMatcher, CharacterPersonalityEngine, LocationResolver, TravelWeatherSummaryEngine, RainNotificationEngine, MorningBriefingEngine, ForecastDateResolver, WeatherProviderFallbackEngine. All engines live in `PofudukCore/Engines`.
