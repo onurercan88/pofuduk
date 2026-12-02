@@ -49,4 +49,36 @@ final class OpenMeteoLiveTests: XCTestCase {
             XCTAssertNotNil(day.rainChance, "day \(day.dayNumber)")
         }
     }
+
+    /// Six requests: the three above, then status, the 16-day answer and status of the ECMWF snow source.
+    func testLiveSnowFromTheEcmwfEnsemble() async throws {
+        guard ProcessInfo.processInfo.environment["POFUDUK_LIVE_TESTS"] == "1" else {
+            throw XCTSkip("Live network tests are opt-in (POFUDUK_LIVE_TESTS=1).")
+        }
+        let http = CountingClient(URLSessionHTTPClient(timeout: 60))
+        let service = LongRangeForecastService(
+            repository: CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http)), elevations: nil,
+            snowSource: CachedEnsembleForecastRepository(provider: OpenMeteoSnowProvider(http: http)))
+        let analysis = try await service.analysis(for: MockWeatherData.istanbul)
+
+        print("LIVE: requests \(http.requests.map { "\($0.path) \($0.bytes) B" })")
+        let source = analysis.report.snowSource
+        print("LIVE: snow run \(source?.run.identifier ?? "-"), members \(source?.members ?? 0)")
+        for day in analysis.days {
+            let depth = day.snowDepthCm.map { String(format: "%.0f", $0) } ?? "-"
+            print("LIVE: day \(day.dayNumber) snow=\(day.snowChance.map(String.init) ?? "-")% depth=\(depth) cm")
+        }
+        let reliability = analysis.summary.section(.reliability)?.text ?? ""
+        print("LIVE: reliability \(reliability)")
+
+        XCTAssertEqual(source?.model, .ecmwfEnsemble)
+        XCTAssertEqual(source?.members, 51)
+        XCTAssertEqual(http.requests.map(\.path), [
+            "/data/ncep_gefs05/static/meta.json", "/v1/ensemble", "/data/ncep_gefs05/static/meta.json",
+            "/data/ecmwf_ifs025/static/meta.json", "/v1/ensemble", "/data/ecmwf_ifs025/static/meta.json",
+        ])
+        let withSnow = analysis.days.filter { $0.snowChance != nil }
+        XCTAssertGreaterThanOrEqual(withSnow.count, 13, "the model reaches about 14.5 days")
+        XCTAssertTrue(reliability.contains("iki modele dayanıyor"), reliability)
+    }
 }

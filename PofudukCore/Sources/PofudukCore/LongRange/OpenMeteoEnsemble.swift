@@ -9,7 +9,7 @@ import Foundation
 ///   at `run + 6 h, 12 h, …`, so windows are rebuilt from the hours (sum for rain, extremes for temperature);
 /// - no snow: in the real answer of 2026-12-01 its snowfall is 8 to 10 % of the precipitation at +4 to +8 °C
 ///   (Istanbul), which would make nearly every member "snowy". The series stay empty, so the report says it has no
-///   snow information instead of inventing some;
+///   snow information instead of inventing some. Snow comes from another model instead (`OpenMeteoSnow`);
 /// - wind as speed in km/h and direction instead of components;
 /// - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
 /// - no 850 hPa temperature in this request: the series is left empty, never made up;
@@ -26,6 +26,16 @@ public enum OpenMeteoEnsemble {
         ("temperature_2m", "°C"), ("precipitation", "mm"), ("wind_speed_10m", "km/h"), ("wind_direction_10m", "°"),
         ("relative_humidity_2m", "%"), ("pressure_msl", "hPa"),
     ]
+
+    /// The API interpolates the model's 3 hourly steps to hours, and next to a peak the hours can dip a little below
+    /// zero: real answers of 2026-12-02 had windows of -0.03 mm (GEFS) and, in the ECMWF answer, six hours in a row
+    /// of -0.1 mm, its resolution (-0.6 mm). That is no wrong unit, so a sum this close to zero counts as dry; anything
+    /// further below is still refused.
+    static let interpolationNoiseMm = 1.0
+
+    static func amount(_ sum: Double) -> Double {
+        sum < 0 && sum >= -interpolationNoiseMm ? 0 : sum
+    }
 
     /// Two decimals of a degree are about a kilometre: the model cell is 50 km wide, the height correction wants a place.
     static func url(for coordinate: Coordinate, forecastDays: Int,
@@ -99,7 +109,7 @@ public enum OpenMeteoEnsemble {
             for member in members {
                 // Windows: six hourly values ending at the step (7 for the extremes, to include the start).
                 if let rain = window("precipitation", member, end: end, count: 6) {
-                    windowed[.precipitation, default: [:]][member] = rain.reduce(0, +)
+                    windowed[.precipitation, default: [:]][member] = amount(rain.reduce(0, +))
                 }
                 if let temperatures = window("temperature_2m", member, end: end, count: 7) {
                     windowed[.temperature2mMax, default: [:]][member] = temperatures.max()!
@@ -139,14 +149,14 @@ public enum OpenMeteoEnsemble {
     }
 
     /// JSON numbers come as Int or Double, depending on the platform; null and anything else is no number.
-    private static func number(_ value: Any?) -> Double? {
+    static func number(_ value: Any?) -> Double? {
         if let double = value as? Double { return double }
         if let int = value as? Int { return Double(int) }
         return nil
     }
 
     /// "2026-12-01T06:00" → date, for every hour of the answer; consecutive hours only.
-    private static func hourIndex(_ times: [String]) throws -> [Date: Int] {
+    static func hourIndex(_ times: [String]) throws -> [Date: Int] {
         var index: [Date: Int] = [:]
         var previous: Date?
         let formatter = DateFormatter()

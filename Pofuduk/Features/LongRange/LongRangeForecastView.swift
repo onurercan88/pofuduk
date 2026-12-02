@@ -98,7 +98,7 @@ private struct LongRangeReportView: View {
         if analysis.days.contains(where: { ($0.snowDepthCm ?? 0) >= 1 }) {
             TrendChartCard(analysis: analysis, title: "Kar kalınlığı grafiği (cm)", seriesName: "Kar kalınlığı",
                            median: \.snowDepthCm, band: \.snowDepthRange, includesZero: true, spokenUnit: "santimetre",
-                           caption: "Çizgi, günün sonunda yerdeki kar kalınlığının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Model yaklaşık 50 kilometrelik bir ızgara kullanır: sokaktaki kar kalınlığı değildir. 8. günden sonrası yalnız eğilimdir.")
+                           caption: "Çizgi, günün sonunda yerdeki kar kalınlığının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Model 25–50 kilometre genişliğinde bir ızgara kullanır: sokaktaki kar kalınlığı değildir. 8. günden sonrası yalnız eğilimdir.")
         }
         if analysis.days.contains(where: { $0.wind != nil }) {
             TrendChartCard(analysis: analysis, title: "Rüzgâr grafiği (km/sa)", seriesName: "Rüzgâr",
@@ -509,7 +509,9 @@ private struct EnsembleDetailsCard: View {
                     .pickerStyle(.menu)
                     term("AVG ve SPR", "AVG senaryoların ortalaması. SPR, senaryoların ortalama çevresindeki yayılımı; küçük olması tahminin doğru çıkacağını garanti etmez.")
                     table
-                    term("Model karşılaştırması", "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor.")
+                    term("Model karşılaştırması", analysis.report.snowSource == nil
+                         ? "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor."
+                         : "Henüz yok: sıcaklık, yağış, rüzgâr ve basınç NOAA GEFS senaryolarına, kar ECMWF senaryolarına dayanıyor; ikisi birbiriyle karşılaştırılmadı.")
                 }
                 .padding(.top, 10)
             } label: {

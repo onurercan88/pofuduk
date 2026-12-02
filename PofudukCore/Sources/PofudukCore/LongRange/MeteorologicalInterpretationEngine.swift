@@ -197,7 +197,9 @@ public struct MeteorologicalInterpretationEngine: Sendable {
 
     /// Most of the precipitation of a typical member is snow (70 % or more, as water).
     private func snowMostly(_ day: EnsembleDay) -> Bool {
-        guard let fall = day.snow?.fall.median, let total = day.precipitation?.amount.median, total > 0 else { return false }
+        // The precipitation of the model the snow comes from: the report's own may be another model's.
+        guard let fall = day.snow?.fall.median,
+              let total = day.snow?.precipitationMedian ?? day.precipitation?.amount.median, total > 0 else { return false }
         return fall >= 0.7 * total
     }
 

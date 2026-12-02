@@ -1,8 +1,8 @@
 import Foundation
 
 /// The backup source behind the same interface as the published files: Open-Meteo's ensemble API with the GFS
-/// members (see `OpenMeteoEnsemble`). Nothing in the app switches it on yet; `LongRangeForecastService` only
-/// uses it when it is given one, and only when the published data is missing, can't be read or is old.
+/// members (see `OpenMeteoEnsemble`). `LongRangeForecastService` only uses it when it is given one, and only when
+/// the published data is missing, can't be read or is old.
 public struct OpenMeteoEnsembleProvider: EnsembleForecastProvider {
     public var descriptor: ForecastModelDescriptor { .gfsEnsemble }
 
@@ -24,7 +24,7 @@ public struct OpenMeteoEnsembleProvider: EnsembleForecastProvider {
                          now: Date) async throws -> EnsembleForecast {
         let days = OpenMeteoEnsemble.forecastDays(run: selection.run, horizonHours: horizonHours, now: now)
         let response = try await http.get(OpenMeteoEnsemble.url(for: coordinate, forecastDays: days, base: forecastURL))
-        try Self.check(response)
+        try OpenMeteoStatus.check(response)
         let forecast = try OpenMeteoEnsemble.forecast(from: response.data, run: selection.run, requested: coordinate,
                                                       horizonHours: horizonHours, now: now)
         // The answer has no run time, so it is taken to belong to the run of the status file. If a newer run arrived
@@ -35,12 +35,19 @@ public struct OpenMeteoEnsembleProvider: EnsembleForecastProvider {
 
     private var forecastURL: URL { apiBase.appendingPathComponent("v1/ensemble") }
 
+    private func currentRun() async throws -> ForecastRun {
+        try await OpenMeteoStatus.currentRun(http: http, apiBase: apiBase, model: OpenMeteoEnsemble.modelName)
+    }
+}
+
+/// What Open-Meteo says about a model besides its numbers, shared by the sources built on its ensemble API.
+enum OpenMeteoStatus {
     /// When the newest run of the model started, from the model's status file: the answer of a forecast request
     /// doesn't say. Runs start every six hours.
-    private func currentRun() async throws -> ForecastRun {
-        let url = apiBase.appendingPathComponent("data/\(OpenMeteoEnsemble.modelName)/static/meta.json")
+    static func currentRun(http: HTTPClient, apiBase: URL, model: String) async throws -> ForecastRun {
+        let url = apiBase.appendingPathComponent("data/\(model)/static/meta.json")
         let response = try await http.get(url)
-        try Self.check(response)
+        try check(response)
         guard let root = (try? JSONSerialization.jsonObject(with: response.data)) as? [String: Any],
               let seconds = (root["last_run_initialisation_time"] as? Double) ?? (root["last_run_initialisation_time"] as? Int).map(Double.init),
               seconds > 0, seconds.truncatingRemainder(dividingBy: Double(GEFS.stepHours) * 3600) == 0 else {
@@ -49,7 +56,7 @@ public struct OpenMeteoEnsembleProvider: EnsembleForecastProvider {
         return ForecastRun(referenceTime: Date(timeIntervalSince1970: seconds))
     }
 
-    private static func check(_ response: HTTPResponse) throws {
+    static func check(_ response: HTTPResponse) throws {
         if response.statusCode == 429 { throw LongRangeError.rateLimited }
         guard response.statusCode == 200 else { throw LongRangeError.network }
     }

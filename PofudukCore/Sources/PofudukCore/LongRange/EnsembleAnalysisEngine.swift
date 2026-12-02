@@ -96,15 +96,38 @@ public struct EnsembleSnow: Codable, Equatable, Sendable {
     public var validMembers: Int { fall.count }
     /// Snow depth on the ground at the last time of the day (m), if the model gave it for this place.
     public var depth: EnsembleStatistics?
+    /// Median precipitation (mm) of the model the snow comes from, for the same day. Snow is compared with this and
+    /// not with the report's precipitation, which may come from another model.
+    public var precipitationMedian: Double?
 
-    public init?(falls: [Double], depths: [Double], settings: EnsembleAnalysisSettings = .init()) {
+    public init?(falls: [Double], depths: [Double], precipitationMedian: Double? = nil,
+                 settings: EnsembleAnalysisSettings = .init()) {
         let valid = falls.filter(\.isFinite)
         guard let fall = EnsembleStatistics(valid, settings: settings) else { return nil }
         self.fall = fall
+        self.precipitationMedian = precipitationMedian
         // A hair of tolerance, as for rain.
         snowyMembers = valid.filter { $0 >= settings.snowThresholdMm - 1e-6 }.count
         probability = Int((Double(snowyMembers) / Double(valid.count) * 100).rounded())
         depth = EnsembleStatistics(depths, settings: settings)
+    }
+}
+
+/// The model the snow of a report was taken from, when it isn't the model of the rest of the report.
+public struct EnsembleSnowSource: Codable, Equatable, Sendable {
+    public var model: ForecastModelID
+    /// Members that gave snow.
+    public var members: Int
+    public var gridSpacingDegrees: Double
+    public var run: ForecastRun
+    public var attribution: String
+
+    public init(model: ForecastModelID, members: Int, gridSpacingDegrees: Double, run: ForecastRun, attribution: String) {
+        self.model = model
+        self.members = members
+        self.gridSpacingDegrees = gridSpacingDegrees
+        self.run = run
+        self.attribution = attribution
     }
 }
 
@@ -192,6 +215,8 @@ public struct EnsembleReport: Codable, Equatable, Sendable {
     public var elevationCorrection: ElevationCorrection?
     /// nil = the files we publish; otherwise the backup source the numbers came from.
     public var provenance: ForecastProvenance?
+    /// Set when the snow of the days comes from another model than the rest of the report.
+    public var snowSource: EnsembleSnowSource?
 
     public var timeZone: TimeZone { TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)! }
 
@@ -330,7 +355,8 @@ public struct EnsembleAnalysisEngine: Sendable {
                 windFromDegrees: windFrom(date),
                 humidity: EnsembleStatistics(Array(humidityMeans.values), settings: settings),
                 pressure: EnsembleStatistics(Array(pressureMeans.values), settings: settings),
-                snow: EnsembleSnow(falls: Array(fall.values), depths: depths, settings: settings))
+                snow: EnsembleSnow(falls: Array(fall.values), depths: depths,
+                                   precipitationMedian: precipitation?.amount.median, settings: settings))
         }
 
         // Gaps are judged on the variables every report needs. The newer ones may be missing altogether (files

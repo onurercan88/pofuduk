@@ -99,30 +99,41 @@ public struct LongRangeForecastService: LongRangeForecasting {
     private let elevations: CachedElevationProvider?
     /// Second source, used only when the published data is missing, unreadable or old (see `newestForecast`).
     private let backup: CachedEnsembleForecastRepository?
+    /// Third source: snow from another model, for reports whose own data has none (see `addingSnow`).
+    private let snowSource: CachedEnsembleForecastRepository?
     private let isDemo: Bool
     private let now: @Sendable () -> Date
 
     public init(repository: CachedEnsembleForecastRepository, elevations: CachedElevationProvider?,
                 isDemo: Bool = false, backup: CachedEnsembleForecastRepository? = nil,
+                snowSource: CachedEnsembleForecastRepository? = nil,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.repository = repository
         self.elevations = elevations
         self.isDemo = isDemo
         self.backup = backup
+        self.snowSource = snowSource
         self.now = now
     }
 
     /// The published GEFS files plus the place's height. `directory` keeps both for the next opening and offline.
     /// - Parameter openMeteoBackup: also read Open-Meteo's ensemble API when the published data fails or is old.
     ///   Off unless asked for: Open-Meteo's free service is for non-commercial use only.
-    public static func published(http: HTTPClient, directory: URL?, openMeteoBackup: Bool = false) -> LongRangeForecastService {
+    /// - Parameter openMeteoSnow: take the snow from Open-Meteo's ECMWF ensemble when the report has none of its own
+    ///   (the backup source never has). Same condition as above.
+    public static func published(http: HTTPClient, directory: URL?, openMeteoBackup: Bool = false,
+                                 openMeteoSnow: Bool = false) -> LongRangeForecastService {
         LongRangeForecastService(
             repository: CachedEnsembleForecastRepository(provider: PublishedEnsembleProvider(http: http), directory: directory),
             elevations: CachedElevationProvider(base: OpenMeteoElevationProvider(http: http), directory: directory),
-            // Its own folder: the same run number must not meet the published copy of that run.
+            // Their own folders: the same run number must not meet another source's copy of that run.
             backup: openMeteoBackup
                 ? CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http),
                                                    directory: directory?.appendingPathComponent("open-meteo"))
+                : nil,
+            snowSource: openMeteoSnow
+                ? CachedEnsembleForecastRepository(provider: OpenMeteoSnowProvider(http: http),
+                                                   directory: directory?.appendingPathComponent("open-meteo-snow"))
                 : nil)
     }
 
@@ -141,8 +152,9 @@ public struct LongRangeForecastService: LongRangeForecasting {
         // moved its temperatures to the place's height itself, so no second correction is made for it.
         var elevation: PlaceElevation?
         if forecast.provenance == nil { elevation = try? await elevations?.elevation(at: place.coordinate) }
-        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
-                                                      placeElevation: elevation)
+        let report = await addingSnow(to: EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
+                                                                         placeElevation: elevation),
+                                      for: place, at: date)
         let engine = LongRangeWeatherSummaryEngine()
         var summary = engine.summarize(report, placeName: place.displayName)
         if isDemo {
@@ -182,10 +194,38 @@ public struct LongRangeForecastService: LongRangeForecasting {
         return published
     }
 
+    /// A snow forecast older than this isn't put next to a newer report: the snow of the days would be a day old
+    /// while everything around it is not. Runs start every six hours and arrive a few hours late.
+    static let maximumSnowRunAge: TimeInterval = 36 * 3600
+
+    /// Snow from the snow source for a report that has none: days take over its snow where it has the same windows
+    /// as the report (a day it only half covers would understate the chance). Best effort: without the source, with
+    /// an old run or with no matching day the report stays as it was and says it has no snow information.
+    private func addingSnow(to report: EnsembleReport, for place: Place, at date: Date) async -> EnsembleReport {
+        guard let snowSource, !report.days.contains(where: { $0.snow != nil }),
+              let forecast = try? await snowSource.ensembleForecast(for: place.coordinate, horizonHours: GEFS.maxHorizonHours, now: date),
+              date.timeIntervalSince(forecast.run.referenceTime) <= Self.maximumSnowRunAge else { return report }
+        let other = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date)
+        var report = report
+        report.days = report.days.map { day in
+            guard let match = other.days.first(where: { $0.date == day.date }), match.windowCount == day.windowCount,
+                  let snow = match.snow else { return day }
+            var day = day
+            day.snow = snow
+            return day
+        }
+        guard report.days.contains(where: { $0.snow != nil }) else { return report }
+        report.snowSource = EnsembleSnowSource(model: forecast.model, members: other.availableMembers,
+                                               gridSpacingDegrees: forecast.gridSpacingDegrees, run: forecast.run,
+                                               attribution: OpenMeteoSnow.attribution)
+        return report
+    }
+
     /// "Delete my data".
     public func removeAll() async {
         await repository.removeAll()
         await backup?.removeAll()
+        await snowSource?.removeAll()
         await elevations?.removeAll()
     }
 }

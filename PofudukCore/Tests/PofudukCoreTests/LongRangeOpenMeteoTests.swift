@@ -173,6 +173,21 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertThrowsError(try read(answer(calm), run: earlier))
     }
 
+    /// Real answers of 2026-12-02 had windows of -0.03 mm: the interpolation dips below zero next to a peak. That is
+    /// no wrong unit, and it used to make the whole report unreadable.
+    func testATinyNegativeSumFromInterpolationIsDryNotRefused() throws {
+        let forecast = try read(answer { name, member, hour in
+            name == "precipitation" ? (hour == 4 ? -0.03 : 0) : calm(name, member, hour)
+        })
+        XCTAssertEqual(forecast.series[.precipitation]?[0].values[0], 0)
+        XCTAssertEqual(forecast.series[.precipitation]?[0].values.count, 31)
+        // Six hours of -0.1 mm, as the other model's answer has them, are -0.6 mm: still noise.
+        let stretch = try read(answer { name, member, hour in
+            name == "precipitation" ? (1...6 ~= hour ? -0.1 : 0) : calm(name, member, hour)
+        })
+        XCTAssertEqual(stretch.series[.precipitation]?[0].values[0], 0)
+    }
+
     // MARK: - Request
 
     func testTheRequestAsksForTheNeededVariablesAndLeavesSnowOut() throws {

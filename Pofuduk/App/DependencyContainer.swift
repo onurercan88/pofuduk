@@ -26,6 +26,9 @@ final class DependencyContainer {
     /// (RELEASE_CHECKLIST.md); if the answer is no, set this back to false (the screen then shows the published
     /// data only).
     static let usesOpenMeteoBackup = true
+    /// The same condition for the snow of the long-range report, taken from Open-Meteo's ECMWF ensemble. Set both to
+    /// false if Open-Meteo says no.
+    static let usesOpenMeteoSnow = true
 
     init(speech: SpeechServicing? = nil,
          speechRecognizer: SpeechRecognizing? = nil,
@@ -58,7 +61,7 @@ final class DependencyContainer {
         // Published GEFS files + place height; kept on disk only outside tests, like the forecast cache.
         self.longRange = .published(http: http, directory: liveRepository == nil
             ? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("LongRange")
-            : nil, openMeteoBackup: Self.usesOpenMeteoBackup)
+            : nil, openMeteoBackup: Self.usesOpenMeteoBackup, openMeteoSnow: Self.usesOpenMeteoSnow)
         self.liveRepository = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(

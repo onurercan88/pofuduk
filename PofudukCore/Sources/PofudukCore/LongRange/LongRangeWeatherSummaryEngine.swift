@@ -388,7 +388,11 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         }
         if meaning.hasData {
             lines.append("Senaryoların uyuşması tahminin kesin doğru olacağı anlamına gelmez.")
-            lines.append("Bu değerlendirme tek modele, NOAA'nın \(report.availableMembers) senaryoluk topluluk tahminine dayanıyor; başka modellerle henüz karşılaştırmadım.")
+            if let snow = report.snowSource {
+                lines.append("Bu değerlendirme iki modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın \(report.availableMembers) senaryoluk, kar ise ECMWF'nin \(snow.members) senaryoluk topluluk tahminine; ikisini birbiriyle henüz karşılaştırmadım.")
+            } else {
+                lines.append("Bu değerlendirme tek modele, NOAA'nın \(report.availableMembers) senaryoluk topluluk tahminine dayanıyor; başka modellerle henüz karşılaştırmadım.")
+            }
         }
         for caveat in confidence.caveats {
             switch caveat {
@@ -409,7 +413,18 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             }
         }
         if !topics.isEmpty { lines.append("Bu raporda henüz \(join(topics)) bilgisi yok.") }
-        if !meaning.unavailable.contains(.snow) || !meaning.unavailable.contains(.wind) {
+        // The other model's snow reaches as far as its run does: the later days of the report may have none.
+        if report.snowSource != nil, let last = report.days.filter({ $0.snow != nil }).map(\.dayNumber).max(),
+           let end = report.days.map(\.dayNumber).max(), last < end {
+            lines.append("Kar bilgisi yalnızca \(last). güne kadar var.")
+        }
+        if let snow = report.snowSource, !meaning.unavailable.contains(.snow) {
+            var grids = ["Kar değerleri yaklaşık \(Int((snow.gridSpacingDegrees * 111).rounded())) kilometrelik"]
+            if !meaning.unavailable.contains(.wind) {
+                grids.append("rüzgâr değerleri yaklaşık \(Int((report.gridSpacingDegrees * 111).rounded())) kilometrelik")
+            }
+            lines.append("\(grids.joined(separator: ", ")) bir ızgaraya dayanıyor; dağlık yerlerde ve şehir ölçeğinde farklı olabilir.")
+        } else if !meaning.unavailable.contains(.snow) || !meaning.unavailable.contains(.wind) {
             let kilometres = Int((report.gridSpacingDegrees * 111).rounded())
             lines.append("Kar ve rüzgâr değerleri yaklaşık \(kilometres) kilometrelik bir ızgaraya dayanıyor; dağlık yerlerde ve şehir ölçeğinde farklı olabilir.")
         }
@@ -422,15 +437,21 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
     private func sources(_ report: EnsembleReport) -> [String] {
         let zone = report.timeZone
         let kilometres = Int((report.gridSpacingDegrees * 111).rounded())
-        return ([
-            report.attribution,
-            "Model çalıştırması: \(TurkishFormatting.longDate(report.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(report.run.referenceTime, timeZone: zone)).",
-            "Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için; mahalle hassasiyetinde değil.",
-        ] + (report.provenance == .openMeteo
-            ? ["Sıcaklıklar, Open-Meteo'nun yükseklik düzeltmesiyle geldi; dağlık yerlerde ve kıyılarda yine de birkaç derece sapabilir."]
-            : height(report.elevationCorrection)) + [
-            "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.",
-        ]).filter { !$0.isEmpty }
+        var lines: [String] = [report.attribution]
+        lines.append("Model çalıştırması: \(TurkishFormatting.longDate(report.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(report.run.referenceTime, timeZone: zone)).")
+        // The snow of another model has its own credit and run.
+        if let source = report.snowSource {
+            lines.append(source.attribution)
+            lines.append("Kar için model çalıştırması: \(TurkishFormatting.longDate(source.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(source.run.referenceTime, timeZone: zone)).")
+        }
+        lines.append("Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için; mahalle hassasiyetinde değil.")
+        if report.provenance == .openMeteo {
+            lines.append("Sıcaklıklar, Open-Meteo'nun yükseklik düzeltmesiyle geldi; dağlık yerlerde ve kıyılarda yine de birkaç derece sapabilir.")
+        } else {
+            lines += height(report.elevationCorrection)
+        }
+        lines.append("Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.")
+        return lines.filter { !$0.isEmpty }
     }
 
     /// What was done about the difference between the model's terrain and the real one.
