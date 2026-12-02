@@ -131,6 +131,11 @@ jobs:
         run: brew install xcodegen && xcodegen generate
       - name: watchOS platform
         run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
+      - name: Build the watch app
+        # A generic destination: the build does not depend on a simulator existing.
+        run: |
+          set -o pipefail
+          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build             -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1             | grep -E "error:|warning: .*Pofuduk|\*\* BUILD" | head -n 100
       - name: Pick or create a watch simulator
         run: |
           xcodebuild -version
@@ -146,18 +151,12 @@ jobs:
           WATCH_ID=$(pick) || {
             echo "No watch simulator yet, creating one"
             xcrun simctl list runtimes | grep -i watch || true
-            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print(next(r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform']=='watchOS' and r.get('isAvailable', True)))")
-            TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; print(next(t['identifier'] for t in json.load(sys.stdin)['devicetypes'] if t['name'].startswith('Apple Watch')))")
-            WATCH_ID=$(xcrun simctl create PofudukWatch "$TYPE" "$RUNTIME")
+            # Newest watchOS runtime and the newest watch model it supports (the first model listed is the oldest).
+            INFO=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; rt=[r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='watchOS' and r.get('isAvailable', True)][-1]; print(rt['identifier'], [t['identifier'] for t in rt['supportedDeviceTypes'] if t['name'].startswith('Apple Watch')][-1])")
+            WATCH_ID=$(xcrun simctl create PofudukWatch "${INFO#* }" "${INFO%% *}")
           }
           echo "Watch simulator: $WATCH_ID"
           echo "WATCH_ID=$WATCH_ID" >> "$GITHUB_ENV"
-      - name: Build the watch app
-        run: |
-          set -o pipefail
-          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build \
-            -destination "id=$WATCH_ID" CODE_SIGNING_ALLOWED=NO 2>&1 \
-            | grep -E "error:|warning: .*Pofuduk|\*\* BUILD" | head -n 100
       - name: Screenshots (every state)
         run: |
           APP=$(find build/Build/Products -maxdepth 2 -name PofudukWatch.app | head -n 1)
@@ -175,11 +174,13 @@ jobs:
             xcrun simctl io "$WATCH_ID" screenshot "watch-screenshots/watch-$name${SUFFIX:-}.png"
           }
           for s in sunny rainyAfternoon stormy snowy night apple openMeteo stale expired empty; do shoot "$s"; done
-          # The sources, scrolled into view (Apple Weather credit, Open-Meteo CC BY 4.0)
-          SUFFIX=-sources shoot apple -pofuduk.watchScrollToSources YES
-          SUFFIX=-sources shoot openMeteo -pofuduk.watchScrollToSources YES
-          # Largest text size
+          # Below the first screen: the sentence + freshness line, and the sources (Apple Weather credit, Open-Meteo CC BY 4.0)
+          for s in sunny rainyAfternoon stormy night apple stale; do SUFFIX=-summary shoot "$s" -pofuduk.watchScrollTo summary; done
+          SUFFIX=-sources shoot apple -pofuduk.watchScrollTo sources
+          SUFFIX=-sources shoot openMeteo -pofuduk.watchScrollTo sources
+          # Largest text size (first screen, then the sentence)
           SUFFIX=-largetext shoot rainyAfternoon -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+          SUFFIX=-largetext-summary shoot rainyAfternoon -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL -pofuduk.watchScrollTo summary
           ls -la watch-screenshots
       - uses: actions/upload-artifact@v4
         if: always()

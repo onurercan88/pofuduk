@@ -41,7 +41,7 @@ public enum WatchGlanceError: Error, Equatable, Sendable {
 
 /// What the Apple Watch app shows: a small, self-contained summary the iPhone builds from its last
 /// `WeatherSnapshot` and sends over WatchConnectivity. It carries provenance (`retrievedAt`, `expiresAt`,
-/// sources), so the watch can say when the data is old without any network of its own.
+/// sources), so the watch can say when the data is old without asking any weather service itself.
 public struct WatchGlance: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 1
     /// Key of the value in the WatchConnectivity application context.

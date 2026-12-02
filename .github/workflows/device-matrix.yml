@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate
+      - name: watchOS platform (the iPhone app embeds the watch app)
+        run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
       - name: Build (Debug, simulator)
         run: |
           set -o pipefail

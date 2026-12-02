@@ -22,11 +22,11 @@ struct RootView: View {
                         }
                     }
                     #if DEBUG
-                    // CI screenshot of the sources section: `-pofuduk.watchScrollToSources YES`.
+                    // CI screenshots of the parts below the fold: `-pofuduk.watchScrollTo summary` or `sources`.
                     .task {
-                        guard UserDefaults.standard.bool(forKey: "pofuduk.watchScrollToSources") else { return }
+                        guard let target = UserDefaults.standard.string(forKey: "pofuduk.watchScrollTo") else { return }
                         try? await Task.sleep(for: .seconds(1))
-                        proxy.scrollTo(GlanceView.sourcesID, anchor: .top)
+                        proxy.scrollTo(target, anchor: .top)
                     }
                     #endif
                 }
@@ -42,11 +42,13 @@ struct RootView: View {
 
 struct GlanceView: View {
     static let sourcesID = "sources"
+    static let summaryID = "summary"
 
     let glance: WatchGlance
     let now: Date
     /// The temperature grows with the text size setting.
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 42
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let freshness = glance.freshness(at: now)
@@ -91,17 +93,20 @@ struct GlanceView: View {
         }
     }
 
+    /// Pofuduk beside the temperature (so the sentence is on the first screen); stacked at accessibility text sizes.
     private func weatherBlock(stale: Bool) -> some View {
-        VStack(spacing: 4) {
-            CharacterView(appearance: CharacterAppearance(mood: glance.mood, theme: glance.theme),
-                          size: 72, effectsBleed: false, showsEffects: false)
-            Text(TurkishFormatting.shortTemperature(glance.temperature))
-                .font(.system(size: temperatureSize, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .opacity(stale ? 0.8 : 1)
-            Label(glance.conditionTitle, systemImage: glance.condition.symbolName(isDay: glance.isDay))
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.white)
+        VStack(spacing: 6) {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 4) {
+                    figure
+                    readings(stale: stale, alignment: .center)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    figure
+                    readings(stale: stale, alignment: .leading)
+                }
+            }
             if let low = glance.low, let high = glance.high {
                 Text("En düşük \(TurkishFormatting.shortTemperature(low)) · en yüksek \(TurkishFormatting.shortTemperature(high))")
                     .font(.caption2)
@@ -114,8 +119,26 @@ struct GlanceView: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
+                    .id(Self.summaryID)
             }
+        }
+    }
+
+    private var figure: some View {
+        CharacterView(appearance: CharacterAppearance(mood: glance.mood, theme: glance.theme),
+                      size: 56, effectsBleed: false, showsEffects: false)
+    }
+
+    private func readings(stale: Bool, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(TurkishFormatting.shortTemperature(glance.temperature))
+                .font(.system(size: temperatureSize, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .opacity(stale ? 0.8 : 1)
+            Label(glance.conditionTitle, systemImage: glance.condition.symbolName(isDay: glance.isDay))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -189,6 +212,7 @@ struct SourcesSection: View {
                 let credit = credits[index]
                 if let url = credit.url {
                     Link(credit.text, destination: url)
+                        .buttonStyle(.plain)
                         .font(.caption2)
                         .underline()
                 } else {

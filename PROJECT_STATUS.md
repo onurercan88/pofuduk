@@ -169,7 +169,7 @@ _Last updated: 2026-12-01_
 - [ ] Re-test 1.0.11 on device: Turkish voice, VoiceOver, large text, real long-range report
 
 ## Apple Watch app (since 2026-12-02, branch `claude/watch-app-1281c7`, not in `main`) — ARCHITECTURE.md "Apple Watch"
-- [x] Design agreed 2026-12-02 (owner): companion watchOS 10+ app fed by the iPhone over WatchConnectivity; no watch-side network, location or WeatherKit. Complication (WidgetKit) = optional stage 2, only if the owner asks.
+- [x] Design agreed 2026-12-02 (owner): companion watchOS 10+ app fed by the iPhone over WatchConnectivity; no watch-side weather request, location or WeatherKit (only the Apple Weather mark image is loaded from Apple). Complication (WidgetKit) = optional stage 2, only if the owner asks.
 - [x] `WatchGlance` + builder (`PofudukCore/Watch`): short sentence from the briefing engines, fresh/stale/expired rule, source credits, versioned JSON; 28 tests pass on Windows.
 - [x] Code written, **not yet built on CI**: `PofudukWatch/` (SwiftUI, shared `Pofuduk/Character`), `WatchSyncService` on the iPhone, `project.yml` target + `APP_BUNDLE_ID`, `ios.yml` job `watch` (build + screenshots of every state).
 - [ ] CI green + screenshots looked at; real watch test; Apple account steps (watch App ID, TestFlight with the watch app, App Store Connect watch screenshots) each need the owner's OK; version/release is the owner's call.

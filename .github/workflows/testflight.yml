@@ -31,6 +31,8 @@ jobs:
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate
 
+      - name: watchOS platform (the iPhone app embeds the watch app)
+        run: xcodebuild -showsdks | grep -q -- "-sdk watchos[0-9]" || xcodebuild -downloadPlatform watchOS
       - name: Write API key (temporary, never logged)
         run: |
           mkdir -p "$RUNNER_TEMP/asc"

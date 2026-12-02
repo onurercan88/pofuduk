@@ -44,7 +44,7 @@ final class GlanceStore {
     }
 }
 
-/// Receives the iPhone's application context (WatchConnectivity). The watch never asks the network for weather.
+/// Receives the iPhone's application context (WatchConnectivity). The watch asks no weather service itself.
 final class WatchSessionReceiver: NSObject, WCSessionDelegate {
     private let store: GlanceStore
 

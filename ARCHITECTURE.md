@@ -51,10 +51,10 @@ iPhone: WeatherSnapshot ──► WatchGlanceBuilder (same engines as the briefi
         ──► WatchSyncService: WCSession.updateApplicationContext (only the newest value is kept)
 Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► RootView, freshness recomputed every minute
 ```
-- The watch has **no network, location or WeatherKit of its own**: it shows what the iPhone last fetched, so both always agree and nothing new is collected. A standalone watch (own WeatherKit + location) was left for later.
+- The watch has **no weather request, location or WeatherKit of its own**: it shows what the iPhone last fetched, so both always agree and nothing new is collected. A standalone watch (own WeatherKit + location) was left for later.
 - The iPhone sends after every successful live refresh and after a background refresh (which now also runs when the watch app is installed, even with notifications off). Demo data is never sent. "Verilerimi sil" sends a clear message.
 - Freshness (`WatchGlance.freshness`): **fresh** until `expiresAt` (30 min); **stale** up to 6 h (shown with "Eski veri · 11.40 itibarıyla"); **expired** after 6 h or when the local day changes (no weather, "Güncel veri yok"). The 6 h limit is the iPhone cache's `maxStaleAge`.
-- Attribution on the watch: Apple Weather mark + legal address (the iPhone passes WeatherKit's URLs, the watch has no entitlement), Open-Meteo "CC BY 4.0" when used, "Örnek veri" label. No MGM warnings (switched off).
+- Attribution on the watch: Apple Weather mark + legal address (the iPhone passes WeatherKit's URLs, the watch has no entitlement), Open-Meteo "CC BY 4.0" when used, "Örnek veri" label. The only thing the watch loads itself is the Apple Weather mark image (Apple's server, as on the iPhone); if it cannot, the name is shown as text. No MGM warnings (switched off).
 - Bundle IDs: iPhone `$(APP_BUNDLE_ID)`, watch `$(APP_BUNDLE_ID).watchkitapp`; `testflight.yml` sets `APP_BUNDLE_ID` (not `PRODUCT_BUNDLE_IDENTIFIER`, which hits every target).
 - CI: job `watch` in `ios.yml` builds scheme `PofudukWatch` and saves a screenshot of every state (`-pofuduk.watchScenario`, DEBUG only) as artifact `watch-screenshots`.
 

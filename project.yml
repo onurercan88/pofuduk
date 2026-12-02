@@ -54,7 +54,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
-  # Shows the last summary the iPhone sent over WatchConnectivity. No network, location or WeatherKit of its own.
+  # Shows the last summary the iPhone sent over WatchConnectivity. No weather request, location or WeatherKit of its own (only the Apple Weather mark image is loaded from Apple).
   PofudukWatch:
     type: application
     platform: watchOS

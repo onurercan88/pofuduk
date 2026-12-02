@@ -5,7 +5,7 @@ import PofudukCore
 
 /// Sends the last forecast summary (`WatchGlance`) to the paired Apple Watch app.
 /// WatchConnectivity's application context keeps only the newest value, which is what the watch needs; the watch
-/// shows it (marked old when it is) and never asks the network for weather itself.
+/// shows it (marked old when it is) and asks no weather service itself.
 final class WatchSyncService: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchSyncService()
 
@@ -27,11 +27,23 @@ final class WatchSyncService: NSObject, WCSessionDelegate, @unchecked Sendable {
         return session.activationState != .activated || (session.isPaired && session.isWatchAppInstalled)
     }
 
-    /// Installed on the paired watch (known only after activation). Decides whether a background refresh is worth it.
+    /// Installed on the paired watch. Decides whether a background refresh is worth it. Known only after activation,
+    /// which may not have finished when iOS starts the app for a background refresh, so the last known answer
+    /// (remembered on the device, a plain yes/no) is used until then.
     var isWatchAppInstalled: Bool {
         guard WCSession.isSupported() else { return false }
         let session = WCSession.default
-        return session.activationState == .activated && session.isPaired && session.isWatchAppInstalled
+        guard session.activationState == .activated else { return Self.defaults.bool(forKey: Self.installedKey) }
+        return rememberInstalled(session.isPaired && session.isWatchAppInstalled)
+    }
+
+    private static let installedKey = "pofuduk.watchAppInstalled"
+    private static var defaults: UserDefaults { .standard }
+
+    @discardableResult
+    private func rememberInstalled(_ installed: Bool) -> Bool {
+        Self.defaults.set(installed, forKey: Self.installedKey)
+        return installed
     }
 
     func send(_ glance: WatchGlance) {
@@ -62,7 +74,8 @@ final class WatchSyncService: NSObject, WCSessionDelegate, @unchecked Sendable {
     private func push() {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
-        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+        guard session.activationState == .activated else { return }
+        guard rememberInstalled(session.isPaired && session.isWatchAppInstalled),
               let context = lock.withLock({ pending }) else { return }
         try? session.updateApplicationContext(context)
     }
