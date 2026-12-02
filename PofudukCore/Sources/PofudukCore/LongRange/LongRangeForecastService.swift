@@ -26,6 +26,10 @@ public struct LongRangeChartDay: Equatable, Sendable, Identifiable {
     /// Median and P10–P90 of the members' daily mean sea level pressure (hPa).
     public var pressure: Double?
     public var pressureRange: ClosedRange<Double>?
+    /// Median and P10–P90 of the members' daily mean 2 m relative humidity (%). Missing for partial days: the few
+    /// remaining hours (often the damp night) aren't the day's mean.
+    public var humidity: Double?
+    public var humidityRange: ClosedRange<Double>?
     /// Share (%) of members with snowfall that day; nil when the source gave no snow information at all.
     public var snowChance: Int?
     /// Median and P10–P90 of the snow depth on the ground at the end of the day (cm), when the model gave a depth.
@@ -53,6 +57,9 @@ public struct LongRangeChartDay: Equatable, Sendable, Identifiable {
         windRange = Self.range(winds, factor: metresPerSecondToKmh)
         pressure = day.pressure?.median
         pressureRange = Self.range(day.pressure)
+        let humidities = day.isPartial ? nil : day.humidity
+        humidity = humidities?.median
+        humidityRange = Self.range(humidities)
         let centimetresPerMetre = 100.0
         snowChance = day.snow?.probability
         snowDepthCm = day.snow?.depth.map { $0.median * centimetresPerMetre }
@@ -77,6 +84,14 @@ public struct LongRangeAnalysis: Equatable, Sendable {
     public var isDemo: Bool
 
     public var memberNumbers: [Int] { Set(days.flatMap { $0.memberHighs.keys }).sorted() }
+
+    /// The line under the scenario agreement. The agreement is that of the main model's own scenarios; once the two
+    /// models are compared the line says where.
+    public var agreementNote: String {
+        report.comparison == nil
+            ? "Tek bir modelin senaryoları karşılaştırılıyor; farklı modeller henüz karşılaştırılmıyor."
+            : "Burada yalnız NOAA'nın kendi senaryolarının birbirine uyumu gösteriliyor. İki modelin karşılaştırması aşağıdaki ayrıntılarda."
+    }
 
     /// "P00 (kontrol)", "P07".
     public static func memberName(_ number: Int) -> String {

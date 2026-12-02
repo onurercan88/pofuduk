@@ -110,12 +110,17 @@ private struct LongRangeReportView: View {
                            median: \.pressure, band: \.pressureRange, includesZero: false, spokenUnit: "hektopaskal",
                            caption: "Çizgi, günlük ortalama deniz seviyesi basıncının orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Düşen basınç çoğunlukla havanın bozulduğunu, yükselen basınç düzeldiğini gösterir; kesin bir kural değildir. 8. günden sonrası yalnız eğilimdir.")
         }
+        if analysis.days.contains(where: { $0.humidity != nil }) {
+            TrendChartCard(analysis: analysis, title: "Nem grafiği (%)", seriesName: "Nem",
+                           median: \.humidity, band: \.humidityRange, includesZero: false, spokenUnit: "yüzde",
+                           caption: "Çizgi, günlük ortalama bağıl nemin senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Nem tek başına yağış anlamına gelmez; yüksek nem havanın daha bunaltıcı ya da soğuk hissettirmesine yol açabilir. 8. günden sonrası yalnız eğilimdir.")
+        }
         card(.firstDays)
         card(.midRange)
         card(.longRange)
         card(.wind)
         card(.atmosphere)
-        AgreementCard(confidence: analysis.confidence)
+        AgreementCard(confidence: analysis.confidence, note: analysis.agreementNote)
         card(.advice)
         card(.reliability)
         EnsembleDetailsCard(analysis: analysis)
@@ -380,7 +385,7 @@ private struct ShareChartCard: View {
     }
 }
 
-/// One line, the scenarios' median, over a band holding the middle 80 % of them: wind and pressure.
+/// One line, the scenarios' median, over a band holding the middle 80 % of them: wind, pressure, humidity, snow depth.
 private struct TrendChartCard: View {
     let analysis: LongRangeAnalysis
     let title: String
@@ -440,6 +445,7 @@ private struct TrendChartCard: View {
 
 private struct AgreementCard: View {
     let confidence: ForecastConfidence
+    let note: String
 
     var body: some View {
         SoftCard {
@@ -460,7 +466,7 @@ private struct AgreementCard: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Text("Tek bir modelin senaryoları karşılaştırılıyor; farklı modeller henüz karşılaştırılmıyor.")
+                Text(note)
                     .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

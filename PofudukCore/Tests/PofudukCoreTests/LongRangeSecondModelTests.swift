@@ -160,6 +160,18 @@ final class SecondModelTests: XCTestCase {
         XCTAssertFalse(reliability.contains("ayrışıyor"), reliability)
     }
 
+    func testTheNoteUnderTheScenarioAgreementSaysWhereTheModelsAreCompared() async throws {
+        let compared = try await service(main: MainProvider(run: newer), second: SecondProvider(run: newer))
+            .analysis(for: MockWeatherData.istanbul)
+        XCTAssertNotNil(compared.report.comparison)
+        XCTAssertTrue(compared.agreementNote.contains("İki modelin karşılaştırması aşağıdaki ayrıntılarda"), compared.agreementNote)
+        XCTAssertFalse(compared.agreementNote.contains("henüz karşılaştırılmıyor"), compared.agreementNote)
+
+        let alone = try await service(main: MainProvider(run: newer), second: nil).analysis(for: MockWeatherData.istanbul)
+        XCTAssertNil(alone.report.comparison)
+        XCTAssertEqual(alone.agreementNote, "Tek bir modelin senaryoları karşılaştırılıyor; farklı modeller henüz karşılaştırılmıyor.")
+    }
+
     func testThePeriodsNameTheDaysThatWereReallyCompared() async throws {
         // The first day is only partly ahead of the model, so "the first three days" would claim a day not compared.
         let analysis = try await service(main: MainProvider(run: newer), second: SecondProvider(run: newer, high: 11))

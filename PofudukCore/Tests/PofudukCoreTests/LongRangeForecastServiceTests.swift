@@ -97,6 +97,30 @@ final class LongRangeForecastServiceTests: XCTestCase {
         XCTAssertEqual(range.upperBound, 1027, accuracy: 1e-9, "P90")
     }
 
+    func testChartDaysCarryTheDailyMeanHumidityAndPartialDaysHaveNone() throws {
+        // A member i has 50 + i per cent relative humidity all the time. The run starts at 09.00 local time, so
+        // the first day has only three windows.
+        let run = F.utc(2026, 12, 1, 6)
+        let forecast = F.forecast(run: run, days: 4, members: 31) { variable, _, member in
+            switch variable {
+            case .relativeHumidity2m: return 50 + Double(member)
+            case .precipitation: return 0
+            default: return 10
+            }
+        }
+        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: F.utc(2026, 12, 1, 9))
+        let days = report.days.map(LongRangeChartDay.init)
+
+        let partial = try XCTUnwrap(days.first { $0.isPartial })
+        XCTAssertNil(partial.humidity, "the damp rest of the night is not the day's mean")
+        XCTAssertNil(partial.humidityRange)
+        let day = try XCTUnwrap(days.first { !$0.isPartial })
+        XCTAssertEqual(try XCTUnwrap(day.humidity), 65, accuracy: 1e-9)
+        let range = try XCTUnwrap(day.humidityRange)
+        XCTAssertEqual(range.lowerBound, 53, accuracy: 1e-9, "P10 of 50...80")
+        XCTAssertEqual(range.upperBound, 77, accuracy: 1e-9, "P90")
+    }
+
     func testPartialDaysHaveNoWindButKeepPressure() async throws {
         let now = self.now
         let analysis = try await LongRangeForecastService.demo(now: { now }).analysis(for: MockWeatherData.istanbul)
@@ -104,12 +128,14 @@ final class LongRangeForecastServiceTests: XCTestCase {
         XCTAssertNil(partial.wind)
         XCTAssertNil(partial.windRange)
         XCTAssertNotNil(partial.pressure)
+        XCTAssertNil(partial.humidity)
 
         let full = analysis.days.filter { !$0.isPartial }
-        XCTAssertTrue(full.allSatisfy { $0.wind != nil && $0.pressure != nil })
+        XCTAssertTrue(full.allSatisfy { $0.wind != nil && $0.pressure != nil && $0.humidity != nil })
         for day in full {
             if let wind = day.wind, let range = day.windRange { XCTAssertTrue(range.contains(wind), "day \(day.dayNumber)") }
             if let value = day.pressure, let range = day.pressureRange { XCTAssertTrue(range.contains(value), "day \(day.dayNumber)") }
+            if let value = day.humidity, let range = day.humidityRange { XCTAssertTrue(range.contains(value), "day \(day.dayNumber)") }
         }
         let first = try XCTUnwrap(full.first?.pressure), last = try XCTUnwrap(full.last?.pressure)
         XCTAssertLessThan(last, first, "the sample pressure falls over the sixteen days")

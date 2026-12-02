@@ -100,7 +100,7 @@ final class HomeUITests: XCTestCase {
     func testLongRangeScreenOpensWithSampleData() throws {
         var app = openLongRange()
         // The charts are in the tree whether or not they are on screen (the cards sit in a plain stack).
-        for title in ["Sıcaklık grafiği", "Yağış grafiği", "Rüzgâr grafiği (km/sa)", "Basınç grafiği (hPa)"] {
+        for title in ["Sıcaklık grafiği", "Yağış grafiği", "Rüzgâr grafiği (km/sa)", "Basınç grafiği (hPa)", "Nem grafiği (%)"] {
             XCTAssertTrue(app.staticTexts[title].exists, "chart card \(title) is missing")
         }
         // This sample has no snow: no empty snow charts.
