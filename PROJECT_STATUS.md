@@ -171,8 +171,9 @@ _Last updated: 2026-12-01_
 ## Apple Watch app (since 2026-12-02, branch `claude/watch-app-1281c7`, not in `main`) — ARCHITECTURE.md "Apple Watch"
 - [x] Design agreed 2026-12-02 (owner): companion watchOS 10+ app fed by the iPhone over WatchConnectivity; no watch-side weather request, location or WeatherKit (only the Apple Weather mark image is loaded from Apple). Complication (WidgetKit) = optional stage 2, only if the owner asks.
 - [x] `WatchGlance` + builder (`PofudukCore/Watch`): short sentence from the briefing engines, fresh/stale/expired rule, source credits, versioned JSON; 28 tests pass on Windows.
-- [x] Code written, **not yet built on CI**: `PofudukWatch/` (SwiftUI, shared `Pofuduk/Character`), `WatchSyncService` on the iPhone, `project.yml` target + `APP_BUNDLE_ID`, `ios.yml` job `watch` (build + screenshots of every state).
-- [ ] CI green + screenshots looked at; real watch test; Apple account steps (watch App ID, TestFlight with the watch app, App Store Connect watch screenshots) each need the owner's OK; version/release is the owner's call.
+- [x] Code: `PofudukWatch/` (SwiftUI, shared `Pofuduk/Character`), `WatchSyncService` on the iPhone, `project.yml` target + `APP_BUNDLE_ID`, `ios.yml` job `watch` (build + screenshots of every state).
+- [x] CI (2026-12-03, runs 46969146885, 46974144923): job `watch` green (builds, screenshots looked at: first screen, sentence, stale, expired, empty, sources, largest text); iPhone job `app` "Build and test" green with the embedded watch app (run 46969146885); run 46966629937's `app` job failed only because no macOS runner took it. The last commit (watch view only) had its `app` job still queued.
+- [ ] Not done: real watch test (does the legal link open, is the Apple mark image loaded, battery with the animated character); TestFlight with the embedded watch app untried (export must create the watch App ID); Apple account steps (watch App ID, TestFlight, App Store Connect watch screenshots) each need the owner's OK; version/release is the owner's call.
 
 ## Long range — "Önümüzdeki Günlerde Hava Nasıl?" (since 2026-11-30; screen in `main`, not released) — LONG_RANGE_FORECAST.md
 - [x] Stage 1: sources, terms and architecture checked and recorded
