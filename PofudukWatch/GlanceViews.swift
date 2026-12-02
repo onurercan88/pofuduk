@@ -107,12 +107,7 @@ struct GlanceView: View {
                     readings(stale: stale, alignment: .leading)
                 }
             }
-            if let low = glance.low, let high = glance.high {
-                Text("En düşük \(TurkishFormatting.shortTemperature(low)) · en yüksek \(TurkishFormatting.shortTemperature(high))")
-                    .font(.caption2)
-                    .foregroundStyle(PofudukColor.inkSecondary)
-                    .multilineTextAlignment(.center)
-            }
+            // The day's range is in the sentence (the same wording as the iPhone), so no separate low/high line.
             if !glance.summary.isEmpty {
                 Text(glance.summary)
                     .font(.footnote)
