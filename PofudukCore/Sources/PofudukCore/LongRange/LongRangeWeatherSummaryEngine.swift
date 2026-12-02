@@ -388,7 +388,10 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         }
         if meaning.hasData {
             lines.append("Senaryoların uyuşması tahminin kesin doğru olacağı anlamına gelmez.")
-            if let second = report.secondModel {
+            if !report.otherModels.isEmpty {
+                lines += severalModels(report)
+                lines += comparison(report)
+            } else if let second = report.secondModel {
                 let compared = report.comparison != nil ? "ikisini sıcaklık ve yağışta karşılaştırdım" : "ikisini birbiriyle karşılaştıramadım"
                 if second.providesSnow {
                     lines.append("Bu değerlendirme iki modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın \(report.availableMembers) senaryoluk, kar ise ECMWF'nin \(second.members) senaryoluk topluluk tahminine; \(compared).")
@@ -444,7 +447,9 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
     /// on which one sees rain and the other doesn't. It says nothing about which one is right. Empty without a
     /// comparison.
     public func comparison(_ report: EnsembleReport) -> [String] {
-        guard let comparison = report.comparison else { return [] }
+        let comparisons = report.allComparisons
+        guard let comparison = comparisons.first else { return [] }
+        if comparisons.count > 1 { return severalComparisons(comparisons, report) }
         let engine = ModelComparisonEngine()
         var lines: [String] = []
         for period in ForecastPeriod.allCases {
@@ -452,28 +457,7 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             guard let first = days.map(\.dayNumber).min(), let last = days.map(\.dayNumber).max() else { continue }
             let differences = days.compactMap(\.highDifference).map { abs($0) }
             let mean = differences.reduce(0, +) / Double(differences.count)
-            // The title names the days that were really compared: today is only partly ahead of the model, and the
-            // second model may end before the last day.
-            let title: String
-            if first == period.dayNumbers.lowerBound && last == period.dayNumbers.upperBound {
-                switch period {
-                case .detailed: title = "İlk üç gün"
-                case .midRange: title = "4–7. gün"
-                case .longRange: title = "8–16. gün"
-                }
-            } else if first == last {
-                title = "\(first). gün"
-            } else {
-                title = "\(first)–\(last). gün"
-            }
-            let phrase: String
-            switch engine.agreement(meanDifference: mean) {
-            case .agree: phrase = "uyumlu"
-            case .differ: phrase = "biraz ayrışıyor"
-            case .disagree: phrase = "belirgin biçimde ayrışıyor"
-            }
-            let difference = String(format: "%.1f", mean).replacingOccurrences(of: ".", with: ",")
-            lines.append("\(title): iki model en yüksek sıcaklıkta \(phrase) (ortalama fark \(difference) derece).")
+            lines.append("\(comparedDays(period, first, last)): iki model en yüksek sıcaklıkta \(agreementPhrase(engine.agreement(meanDifference: mean))) (ortalama fark \(degrees(mean)) derece).")
         }
         let clashes = comparison.days.filter { engine.rainClash($0) }
         if !clashes.isEmpty {
@@ -481,6 +465,96 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             lines.append("\(capitalized(days)) için iki model yağış konusunda ayrışıyor: biri yağış bekliyor, diğeri beklemiyor.")
         } else if comparison.days.filter({ $0.mainRainChance != nil && $0.secondRainChance != nil }).count >= engine.settings.minimumDays {
             lines.append("Yağışlı ve kuru günlerde iki model genel olarak aynı yönde.")
+        }
+        return lines
+    }
+
+    /// The title of a period in a comparison: the days that were really compared (today is only partly ahead of the
+    /// model, and a model may end before the last day), the usual name only when every day of the period was.
+    private func comparedDays(_ period: ForecastPeriod, _ first: Int, _ last: Int) -> String {
+        if first == period.dayNumbers.lowerBound && last == period.dayNumbers.upperBound {
+            switch period {
+            case .detailed: return "İlk üç gün"
+            case .midRange: return "4–7. gün"
+            case .longRange: return "8–16. gün"
+            }
+        }
+        return first == last ? "\(first). gün" : "\(first)–\(last). gün"
+    }
+
+    private func agreementPhrase(_ agreement: ModelAgreement) -> String {
+        switch agreement {
+        case .agree: return "uyumlu"
+        case .differ: return "biraz ayrışıyor"
+        case .disagree: return "belirgin biçimde ayrışıyor"
+        }
+    }
+
+    private func degrees(_ value: Double) -> String { String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",") }
+
+    /// The models of a report that has further ones besides the main model: how many it rests on and which of them
+    /// were compared.
+    private func severalModels(_ report: EnsembleReport) -> [String] {
+        var lines: [String] = []
+        let second = report.secondModel
+        let comparesSecond = second != nil && report.comparison != nil
+        let count = 1 + (comparesSecond || second?.providesSnow == true ? 1 : 0) + report.otherModels.count
+        let counts = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi"]
+        if let second, second.providesSnow {
+            lines.append("Bu değerlendirme \(count < counts.count ? counts[count] : String(count)) modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın \(report.availableMembers) senaryoluk, kar ise ECMWF'nin \(second.members) senaryoluk topluluk tahminine.")
+        } else {
+            lines.append("Bu değerlendirme NOAA'nın \(report.availableMembers) senaryoluk topluluk tahminine dayanıyor.")
+        }
+        var compared: [String] = []
+        if comparesSecond, let second { compared.append("\(ForecastModelID.ecmwfEnsemble.turkishName) (\(second.members) senaryo)") }
+        compared += report.otherModels.map { "\($0.model.turkishName) (\($0.members) senaryo)" }
+        lines.append("NOAA'nın tahminini sıcaklık ve yağışta \(join(compared)) tahminleriyle karşılaştırdım.")
+        if second != nil && !comparesSecond {
+            lines.append("ECMWF ile ortak gün yetersiz olduğu için karşılaştıramadım.")
+        }
+        return lines
+    }
+
+    /// Several models: per period each one's highs against the main model's, then the days on which a model sees rain
+    /// where the main one doesn't, and whether the models agree on the whole.
+    private func severalComparisons(_ comparisons: [ModelComparison], _ report: EnsembleReport) -> [String] {
+        let engine = ModelComparisonEngine()
+        var lines: [String] = []
+        var allAgree = true
+        for period in ForecastPeriod.allCases {
+            var parts: [String] = []
+            var firsts: [Int] = [], lasts: [Int] = []
+            for comparison in comparisons {
+                let days = comparison.days.filter { period.dayNumbers.contains($0.dayNumber) && $0.highDifference != nil }
+                guard let first = days.map(\.dayNumber).min(), let last = days.map(\.dayNumber).max() else { continue }
+                let differences = days.compactMap(\.highDifference).map { abs($0) }
+                let mean = differences.reduce(0, +) / Double(differences.count)
+                let agreement = engine.agreement(meanDifference: mean)
+                if agreement != .agree { allAgree = false }
+                firsts.append(first)
+                lasts.append(last)
+                parts.append("\(comparison.second.turkishName) \(agreementPhrase(agreement)) (ortalama fark \(degrees(mean)) derece)")
+            }
+            guard let first = firsts.min(), let last = lasts.max() else { continue }
+            lines.append("\(comparedDays(period, first, last)): en yüksek sıcaklıkta NOAA'ya göre \(join(parts)).")
+        }
+        var clashes: [String] = []
+        for comparison in comparisons {
+            let days = comparison.days.filter { engine.rainClash($0) }
+            guard !days.isEmpty else { continue }
+            clashes.append("\(capitalized(dayList(days.map { ($0.dayNumber, $0.date) }, report.timeZone))) için \(comparison.second.turkishName) yağış konusunda NOAA'dan ayrışıyor: biri yağış bekliyor, diğeri beklemiyor.")
+        }
+        if !clashes.isEmpty {
+            lines += clashes
+            allAgree = false
+        } else if comparisons.contains(where: { $0.days.filter { $0.mainRainChance != nil && $0.secondRainChance != nil }.count >= engine.settings.minimumDays }) {
+            lines.append("Yağışlı ve kuru günlerde modeller genel olarak aynı yönde.")
+        }
+        if !lines.isEmpty {
+            let names = join(([report.model] + comparisons.map(\.second)).map(\.turkishName))
+            lines.append(allAgree
+                ? "\(names) birbirine yakın tahminler veriyor."
+                : "Modellerin ayrıştığı günlerde tahmine daha temkinli yaklaşmak iyi olur.")
         }
         return lines
     }
@@ -494,6 +568,11 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         if let source = report.secondModel {
             lines.append(source.attribution)
             lines.append("İkinci modelin çalıştırması: \(TurkishFormatting.longDate(source.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(source.run.referenceTime, timeZone: zone)).")
+        }
+        // The further models each have a credit and a run, too.
+        for source in report.otherModels where !source.attribution.isEmpty {
+            lines.append(source.attribution)
+            lines.append("\(source.model.turkishName) çalıştırması: \(TurkishFormatting.longDate(source.run.referenceTime, timeZone: zone)), yerel saatle \(TurkishFormatting.clockTime(source.run.referenceTime, timeZone: zone)).")
         }
         lines.append("Tahmin yaklaşık \(kilometres) kilometrelik bir ızgara için; mahalle hassasiyetinde değil.")
         if report.provenance == .openMeteo {

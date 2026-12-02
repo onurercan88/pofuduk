@@ -178,6 +178,13 @@ private struct LongRangeReportView: View {
                 }
                 if !analysis.isDemo {
                     sourceLink("NOAA/NCEP model verisi", "https://nomads.ncep.noaa.gov/")
+                    ForEach(report.otherModels, id: \.model) { source in
+                        if source.model == .gemEnsemble {
+                            sourceLink("Kanada GEM: Environment and Climate Change Canada", "https://eccc-msc.github.io/open-data/licence/readme_en/")
+                        } else if source.model == .icon {
+                            sourceLink("ICON: Deutscher Wetterdienst", "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html")
+                        }
+                    }
                     if report.provenance == .openMeteo {
                         // Backup source: its own attribution, and no height data of ours (so no Copernicus notice).
                         sourceLink("Veri: Open-Meteo.com", "https://open-meteo.com/")
@@ -529,9 +536,9 @@ private struct EnsembleDetailsCard: View {
     private var comparisonText: String {
         let lines = LongRangeWeatherSummaryEngine().comparison(analysis.report)
         if !lines.isEmpty { return lines.joined(separator: " ") }
-        return analysis.report.secondModel == nil
+        return analysis.report.secondModel == nil && analysis.report.otherModels.isEmpty
             ? "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor."
-            : "İki model karşılaştırılamadı: ortak gün yetersiz."
+            : "Modeller karşılaştırılamadı: ortak gün yetersiz."
     }
 
     /// The chosen member is drawn last, on top of the others.

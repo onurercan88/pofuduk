@@ -50,6 +50,48 @@ final class OpenMeteoLiveTests: XCTestCase {
         }
     }
 
+    /// Twelve requests: the six below and the same three for the GEM and the ICON ensemble. They run at the same time,
+    /// so the order of the requests is not checked.
+    func testLiveSeveralModelsAreComparedWithTheMainOne() async throws {
+        guard ProcessInfo.processInfo.environment["POFUDUK_LIVE_TESTS"] == "1" else {
+            throw XCTSkip("Live network tests are opt-in (POFUDUK_LIVE_TESTS=1).")
+        }
+        let http = CountingClient(URLSessionHTTPClient(timeout: 60))
+        let service = LongRangeForecastService(
+            repository: CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http)), elevations: nil,
+            secondModel: CachedEnsembleForecastRepository(provider: OpenMeteoECMWFProvider(http: http)),
+            comparisonModels: OpenMeteoComparisonModel.all.map {
+                CachedEnsembleForecastRepository(provider: OpenMeteoComparisonProvider(model: $0, http: http))
+            })
+        let analysis = try await service.analysis(for: MockWeatherData.istanbul)
+
+        print("LIVE: requests \(http.requests.map { "\($0.path) \($0.bytes) B" }.sorted())")
+        for (model, comparison) in zip(analysis.report.otherModels, analysis.report.otherComparisons) {
+            print("LIVE: \(model.model) run \(model.run.identifier), members \(model.members), days \(comparison.days.map(\.dayNumber))")
+            for day in comparison.days {
+                let high = day.highDifference.map { String(format: "%+.1f", $0) } ?? "-"
+                print("LIVE: \(model.model) day \(day.dayNumber) high diff \(high) rain \(day.mainRainChance.map(String.init) ?? "-")% / \(day.secondRainChance.map(String.init) ?? "-")%")
+            }
+        }
+        let reliability = analysis.summary.section(.reliability)?.text ?? ""
+        print("LIVE: reliability \(reliability)")
+        print("LIVE: sources \(analysis.summary.section(.sources)?.text ?? "")")
+
+        XCTAssertEqual(analysis.report.otherModels.map(\.model), [.gemEnsemble, .icon])
+        XCTAssertEqual(analysis.report.otherModels.map(\.members), [21, 40])
+        XCTAssertGreaterThanOrEqual(analysis.report.otherComparisons[0].days.count, 10, "GEM reaches about 15 days")
+        XCTAssertGreaterThanOrEqual(analysis.report.otherComparisons[1].days.count, 4, "ICON reaches 7.5 days")
+        let paths = http.requests.map(\.path).sorted()
+        XCTAssertEqual(paths, [
+            "/data/cmc_gem_geps/static/meta.json", "/data/cmc_gem_geps/static/meta.json",
+            "/data/dwd_icon_global_eps_native/static/meta.json", "/data/dwd_icon_global_eps_native/static/meta.json",
+            "/data/ecmwf_ifs025/static/meta.json", "/data/ecmwf_ifs025/static/meta.json",
+            "/data/ncep_gefs05/static/meta.json", "/data/ncep_gefs05/static/meta.json",
+            "/v1/ensemble", "/v1/ensemble", "/v1/ensemble", "/v1/ensemble",
+        ])
+        XCTAssertTrue(reliability.contains("dört modele dayanıyor"), reliability)
+    }
+
     /// Six requests: the three above, then status, the 16-day answer and status of the ECMWF snow source.
     func testLiveSnowFromTheEcmwfEnsemble() async throws {
         guard ProcessInfo.processInfo.environment["POFUDUK_LIVE_TESTS"] == "1" else {

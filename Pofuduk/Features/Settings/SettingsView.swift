@@ -97,6 +97,7 @@ struct SettingsView: View {
                     Link("Yağış kontrolü ve yedek: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
                     Link("Hava verisi: WeatherAPI.com (anahtar yapılandırıldığında)", destination: URL(string: "https://www.weatherapi.com/")!)
                     Link("Uzun vadeli tahmin: NOAA/NCEP GEFS", destination: URL(string: "https://nomads.ncep.noaa.gov/")!)
+                    Link("Uzun vadeli karşılaştırma: ECMWF, Kanada GEM, DWD ICON (Open-Meteo.com, CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
                     Link("Yükseklik: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/en/licence")!)
                     Text(OpenMeteoElevationProvider.copernicusNotice).font(.caption2).foregroundStyle(.secondary)
                     Text(OpenMeteoElevationProvider.copernicusDisclaimer).font(.caption2).foregroundStyle(.secondary)

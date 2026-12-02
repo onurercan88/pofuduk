@@ -224,6 +224,13 @@ public struct EnsembleReport: Codable, Equatable, Sendable {
     public var secondModel: EnsembleSecondModel?
     /// How far the second model agrees with the main one; nil without a second model or with too few common days.
     public var comparison: ModelComparison?
+    /// Further models that were only compared with the main one (no snow): the ones that had data and enough days in
+    /// common, each with its comparison in `otherComparisons` (same order).
+    public var otherModels: [EnsembleSecondModel] = []
+    public var otherComparisons: [ModelComparison] = []
+
+    /// Every comparison of the report: the second model's first, then the others'.
+    public var allComparisons: [ModelComparison] { (comparison.map { [$0] } ?? []) + otherComparisons }
 
     public var timeZone: TimeZone { TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)! }
 

@@ -114,17 +114,20 @@ extension ForecastModelDescriptor {
                              url: "https://www.ecmwf.int/en/forecasts/datasets/open-data", reuseVerified: true),
         status: .requiresServerProcessing)
 
+    /// The global ICON ensemble (ICON-EPS), reached through Open-Meteo (`OpenMeteoComparisonModel.icon`).
     public static let icon = ForecastModelDescriptor(
-        id: .icon, name: "ICON / ICON-EU", kind: .deterministic, source: "DWD Open Data",
-        gridSpacingDegrees: 0.0625, variables: [], memberCount: nil, maxHorizonHours: 180,
+        id: .icon, name: "ICON-EPS (global)", kind: .ensemble, source: "DWD Open Data",
+        gridSpacingDegrees: 0.125, variables: [], memberCount: 40, maxHorizonHours: 180,
         license: DataLicense(name: "CC BY 4.0", attribution: "Source: Deutscher Wetterdienst",
                              url: "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html", reuseVerified: true),
         status: .requiresServerProcessing)
 
-    /// Licence read, MSC usage policy not yet: not verified for production.
+    /// Reached through Open-Meteo (`OpenMeteoGEM`). Licence and usage policy were summarised by a helper on
+    /// 2026-12-02 (free, commercial use allowed, attribution, no endorsement): the owner still compares them with the
+    /// licence page before release, so this stays "not verified".
     public static let gemEnsemble = ForecastModelDescriptor(
         id: .gemEnsemble, name: "GEM Ensemble (GEPS)", kind: .ensemble, source: "Environment and Climate Change Canada",
-        gridSpacingDegrees: 0.5, variables: [], memberCount: 21, maxHorizonHours: 384,
+        gridSpacingDegrees: 0.25, variables: [], memberCount: 21, maxHorizonHours: 384,
         license: DataLicense(name: "ECCC Data Services End-use Licence",
                              attribution: "Data Source: Environment and Climate Change Canada",
                              url: "https://eccc-msc.github.io/open-data/licence/readme_en/", reuseVerified: false),

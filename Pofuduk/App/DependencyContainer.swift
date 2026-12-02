@@ -29,6 +29,16 @@ final class DependencyContainer {
     /// The same condition for Open-Meteo's ECMWF ensemble, the second model of the long-range report: its snow and
     /// the comparison with the first. Set both to false if Open-Meteo says no.
     static let usesOpenMeteoECMWF = true
+    /// And for the GEM ensemble of Canada and the ICON ensemble of the Deutscher Wetterdienst, two more models the report
+    /// is compared with (temperatures and rain, no snow). Each is up to three requests per report.
+    static let usesOpenMeteoGEM = true
+    static let usesOpenMeteoICON = true
+    static var comparisonModels: [OpenMeteoComparisonModel] {
+        var models: [OpenMeteoComparisonModel] = []
+        if usesOpenMeteoGEM { models.append(.gem) }
+        if usesOpenMeteoICON { models.append(.icon) }
+        return models
+    }
 
     init(speech: SpeechServicing? = nil,
          speechRecognizer: SpeechRecognizing? = nil,
@@ -61,7 +71,8 @@ final class DependencyContainer {
         // Published GEFS files + place height; kept on disk only outside tests, like the forecast cache.
         self.longRange = .published(http: http, directory: liveRepository == nil
             ? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("LongRange")
-            : nil, openMeteoBackup: Self.usesOpenMeteoBackup, openMeteoECMWF: Self.usesOpenMeteoECMWF)
+            : nil, openMeteoBackup: Self.usesOpenMeteoBackup, openMeteoECMWF: Self.usesOpenMeteoECMWF,
+                                          comparisonModels: Self.comparisonModels)
         self.liveRepository = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(

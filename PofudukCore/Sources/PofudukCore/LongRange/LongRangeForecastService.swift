@@ -88,7 +88,7 @@ public struct LongRangeAnalysis: Equatable, Sendable {
     /// The line under the scenario agreement. The agreement is that of the main model's own scenarios; once the two
     /// models are compared the line says where.
     public var agreementNote: String {
-        report.comparison == nil
+        report.allComparisons.isEmpty
             ? "Tek bir modelin senaryoları karşılaştırılıyor; farklı modeller henüz karşılaştırılmıyor."
             : "Burada yalnız NOAA'nın kendi senaryolarının birbirine uyumu gösteriliyor. İki modelin karşılaştırması aşağıdaki ayrıntılarda."
     }
@@ -117,18 +117,22 @@ public struct LongRangeForecastService: LongRangeForecasting {
     /// Third source: a second model for the snow of reports whose own data has none, and for the comparison (see
     /// `addingSecondModel`).
     private let secondModel: CachedEnsembleForecastRepository?
+    /// Further models for the comparison only (see `addingComparisonModels`).
+    private let comparisonModels: [CachedEnsembleForecastRepository]
     private let isDemo: Bool
     private let now: @Sendable () -> Date
 
     public init(repository: CachedEnsembleForecastRepository, elevations: CachedElevationProvider?,
                 isDemo: Bool = false, backup: CachedEnsembleForecastRepository? = nil,
                 secondModel: CachedEnsembleForecastRepository? = nil,
+                comparisonModels: [CachedEnsembleForecastRepository] = [],
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.repository = repository
         self.elevations = elevations
         self.isDemo = isDemo
         self.backup = backup
         self.secondModel = secondModel
+        self.comparisonModels = comparisonModels
         self.now = now
     }
 
@@ -137,8 +141,11 @@ public struct LongRangeForecastService: LongRangeForecasting {
     ///   Off unless asked for: Open-Meteo's free service is for non-commercial use only.
     /// - Parameter openMeteoECMWF: also read Open-Meteo's ECMWF ensemble: its snow when the report has none of its own
     ///   (the backup source never has), and its temperatures and rain for the comparison. Same condition as above.
+    /// - Parameter comparisonModels: also read these models of Open-Meteo's ensemble API, only to compare them with the
+    ///   main one (temperatures and rain). Same condition as above.
     public static func published(http: HTTPClient, directory: URL?, openMeteoBackup: Bool = false,
-                                 openMeteoECMWF: Bool = false) -> LongRangeForecastService {
+                                 openMeteoECMWF: Bool = false,
+                                 comparisonModels: [OpenMeteoComparisonModel] = []) -> LongRangeForecastService {
         LongRangeForecastService(
             repository: CachedEnsembleForecastRepository(provider: PublishedEnsembleProvider(http: http), directory: directory),
             elevations: CachedElevationProvider(base: OpenMeteoElevationProvider(http: http), directory: directory),
@@ -151,7 +158,11 @@ public struct LongRangeForecastService: LongRangeForecasting {
             secondModel: openMeteoECMWF
                 ? CachedEnsembleForecastRepository(provider: OpenMeteoECMWFProvider(http: http),
                                                    directory: directory?.appendingPathComponent("open-meteo-ecmwf"))
-                : nil)
+                : nil,
+            comparisonModels: comparisonModels.map { model in
+                CachedEnsembleForecastRepository(provider: OpenMeteoComparisonProvider(model: model, http: http),
+                                                 directory: directory?.appendingPathComponent("open-meteo-\(model.modelName)"))
+            })
     }
 
     /// Demo mode, previews and UI tests: synthetic data, no network.
@@ -169,9 +180,12 @@ public struct LongRangeForecastService: LongRangeForecasting {
         // moved its temperatures to the place's height itself, so no second correction is made for it.
         var elevation: PlaceElevation?
         if forecast.provenance == nil { elevation = try? await elevations?.elevation(at: place.coordinate) }
-        let report = await addingSecondModel(to: EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
-                                                                         placeElevation: elevation),
-                                      for: place, at: date)
+        // The further models are asked for while the second one is (each is up to three requests).
+        async let others = comparisonForecasts(for: place, at: date)
+        let withSecond = await addingSecondModel(to: EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date,
+                                                                                      placeElevation: elevation),
+                                                 for: place, at: date)
+        let report = addingComparisonModels(await others, to: withSecond, for: place, at: date)
         let engine = LongRangeWeatherSummaryEngine()
         var summary = engine.summarize(report, placeName: place.displayName)
         if isDemo {
@@ -244,11 +258,51 @@ public struct LongRangeForecastService: LongRangeForecasting {
         return report
     }
 
+    /// The newest forecast of each further model, in the order they were given; a model that fails, or whose run is
+    /// too old, is left out (best effort: the report simply has no comparison with it).
+    private func comparisonForecasts(for place: Place, at date: Date) async -> [EnsembleForecast] {
+        guard !comparisonModels.isEmpty else { return [] }
+        let coordinate = place.coordinate
+        let found = await withTaskGroup(of: (Int, EnsembleForecast?).self) { group in
+            for (index, repository) in comparisonModels.enumerated() {
+                group.addTask {
+                    (index, try? await repository.ensembleForecast(for: coordinate, horizonHours: GEFS.maxHorizonHours, now: date))
+                }
+            }
+            var collected: [Int: EnsembleForecast] = [:]
+            for await (index, forecast) in group {
+                if let forecast, date.timeIntervalSince(forecast.run.referenceTime) <= Self.maximumSecondModelRunAge {
+                    collected[index] = forecast
+                }
+            }
+            return collected
+        }
+        return found.keys.sorted().compactMap { found[$0] }
+    }
+
+    /// The comparison of each further model's temperatures and rain with the report's. A model with too few whole days
+    /// in common is not mentioned at all.
+    private func addingComparisonModels(_ forecasts: [EnsembleForecast], to report: EnsembleReport, for place: Place,
+                                        at date: Date) -> EnsembleReport {
+        var report = report
+        for forecast in forecasts {
+            let other = EnsembleAnalysisEngine().analyze(forecast, timeZone: place.timeZone, now: date)
+            guard let comparison = ModelComparisonEngine().compare(main: report, second: other) else { continue }
+            report.otherModels.append(EnsembleSecondModel(
+                model: forecast.model, members: other.availableMembers, gridSpacingDegrees: forecast.gridSpacingDegrees,
+                run: forecast.run, attribution: OpenMeteoComparisonModel.model(for: forecast.model)?.attribution ?? "",
+                providesSnow: false))
+            report.otherComparisons.append(comparison)
+        }
+        return report
+    }
+
     /// "Delete my data".
     public func removeAll() async {
         await repository.removeAll()
         await backup?.removeAll()
         await secondModel?.removeAll()
+        for model in comparisonModels { await model.removeAll() }
         await elevations?.removeAll()
     }
 }

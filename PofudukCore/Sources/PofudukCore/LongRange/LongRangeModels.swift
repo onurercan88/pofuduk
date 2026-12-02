@@ -59,6 +59,19 @@ public enum ForecastModelID: String, Codable, Sendable, CaseIterable {
     case gfsEnsemble, ecmwfEnsemble, icon, gemEnsemble, wetterzentrale
 }
 
+extension ForecastModelID {
+    /// How the report's sentences name the model.
+    public var turkishName: String {
+        switch self {
+        case .gfsEnsemble: return "NOAA"
+        case .ecmwfEnsemble: return "ECMWF"
+        case .icon: return "Alman ICON"
+        case .gemEnsemble: return "Kanada GEM"
+        case .wetterzentrale: return "Wetterzentrale"
+        }
+    }
+}
+
 /// One model cycle, identified by its UTC reference time.
 public struct ForecastRun: Codable, Hashable, Sendable {
     public var referenceTime: Date
