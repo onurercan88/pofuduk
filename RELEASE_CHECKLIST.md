@@ -4,7 +4,7 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 
 ## Blockers (must be resolved before App Store submission)
 - ✅ **Weather data licence:** resolved 2026-11-19 by making Apple Weather (WeatherKit) the primary forecast source (commercial use allowed). Open-Meteo is only the last fallback when WeatherKit fails; the release is free, ad-free and has no in-app purchases. Earlier notes on Open-Meteo:
-  - **Free, ad-free release without in-app purchases:** the free API (`api.open-meteo.com/v1/forecast`, already used) very likely qualifies as non-commercial use. Open-Meteo's terms name apps with subscriptions or ads as commercial. Confirm by email to info@open-meteo.com with a short description of the app before submission. CC BY 4.0 attribution is already shown in the app.
+  - **Free, ad-free release without in-app purchases:** the free API (`api.open-meteo.com/v1/forecast`, already used) qualifies as non-commercial use: confirmed by Open-Meteo (owner, 2026-12-02). Open-Meteo's terms name apps with subscriptions or ads as commercial. CC BY 4.0 attribution is already shown in the app.
   - **If ads, subscriptions or a paid version are added:** switch to the paid "API Standard" plan (a separate endpoint plus an API key). The provider is its own layer in the code, so the change is small.
   - **Rate limits:** apply per IP. Each user's phone uses its own IP, and forecasts are cached for 30 minutes, so normal use is fine.
 - ☐ **WeatherAPI (optional):** not needed for an Open-Meteo-only release. If used, its key must not ship in the binary: use the backend proxy (ASP.NET Core, NOTIFICATIONS.md / spec §22).
@@ -42,7 +42,7 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 - ✅ Release decisions (2026-11-19): version 1.0.0, free, available in Turkey only (no EU → no DSA trader declaration needed).
 
 ## Long-range screen (before the release that contains it)
-- ☐ Open-Meteo's answer to "is a free, ad-free app non-commercial use?" for the long-range data (the screen reads Open-Meteo's ensemble API since 2026-12-01, twice since 2026-12-02: NOAA GEFS and, for snow, ECMWF IFS; mail sent; if no: `DependencyContainer.usesOpenMeteoBackup` and `usesOpenMeteoSnow` = `false`). Scheduled publishing was cancelled (it never ran, see PROJECT_STATUS.md).
+- ✅ Open-Meteo answered positively (owner, 2026-12-02): a free, ad-free app is non-commercial use, also for the long-range data (ensemble API, twice per report since 2026-12-02: NOAA GEFS and, for snow, ECMWF IFS). Kept as is: if the free limits (per IP: 600/min, 5,000/h, 10,000/day) are ever hit, the owner buys the paid plan; the ensemble API needs "Professional" (about 99 €/month, third-party figures, not verified on the official page). Its key must not ship in the binary: a small proxy would be needed. Scheduled publishing was cancelled (it never ran, see PROJECT_STATUS.md).
 - ☐ Publish the text below to `docs/` (1.0.10 is approved and out of review; pushing `docs/` goes live at once, so only together with the release that has the screen).
 - ☐ Re-check the App Store privacy answers: the developer still receives nothing, but GitHub sees the IP address and grid square, Open-Meteo the ~1 km coordinates (two requests per report).
 - ✅ Copernicus notice and disclaimer compared with the licence PDF (2026-12-01): art. 6(b) word for word; art. 6(c) as a translation, which the licence allows.

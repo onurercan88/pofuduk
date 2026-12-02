@@ -168,7 +168,7 @@ Doğrulama: 12Z çalıştırması, işin yereldeki 3 günlük yayını (600 hüc
 - Demo modu: `DemoEnsembleProvider` (sentetik), ağ yok, gerçek kaynak adı yazılmaz.
 - "Verilerimi sil" uzun vadeli önbelleği ve yükseklikleri siler.
 - Atıf: Copernicus lisansı (WorldDEM™-90, md. 6b metni ve 6c sorumluluk reddi) ekranda ve Ayarlar'da; Open-Meteo ve CC BY 4.0 bağlantıları. Metin, lisans PDF'ini okuyan araştırma yardımcısının aktarımıdır: yayından önce PDF ile bir kez daha karşılaştırılmalı.
-- Yayından önce: Open-Meteo'nun "ücretsiz, reklamsız uygulama ticari olmayan kullanım sayılır mı" yanıtı alınmalı; `docs/gizlilik.html` ve `docs/destek.html` Open-Meteo'yu tahmin için de anmalı; cihazda deneme. 1.0.x için acil düzeltme gerekirse `main` artık bu ekranı içerir.
+- Yayından önce: (Open-Meteo'nun "ücretsiz, reklamsız uygulama ticari olmayan kullanım sayılır mı" yanıtı 2026-12-02'de olumlu geldi); `docs/gizlilik.html` ve `docs/destek.html` Open-Meteo'yu tahmin için de anmalı; cihazda deneme. 1.0.x için acil düzeltme gerekirse `main` artık bu ekranı içerir.
 
 ## 4d. Sesli anlatım (Aşama 8)
 
@@ -206,4 +206,4 @@ Sorun: telefon veriyi tek yoldan alıyor (GitHub iş akışı → `forecast-data
 3. **(Şimdilik bırakıldı, aynı gerekçe.) Tetikleyici.** GitHub'ın zamanlayıcısına ek olarak dış bir zamanlayıcı (Cloudflare Workers ya da cron-job.org) işi `workflow_dispatch` ile başlatır; erişim anahtarı yalnız veri deposunun iş akışına yetkili olmalı (aynı depodaki TestFlight iş akışını başlatabilmemeli, bu yüzden ayrı depo). Alternatifler: kendi kendini zincirleyen iş, bilgisayarda Görev Zamanlayıcı.
 ## 5. Aşama durumu
 
-Güncel durum `PROJECT_STATUS.md` içinde. Açık işler: Open-Meteo yanıtı; ekranın cihazda denenmesi; iki modelin (GEFS, ECMWF) birbiriyle karşılaştırılması ve çoklu model; nem.
+Güncel durum `PROJECT_STATUS.md` içinde. Açık işler (Open-Meteo 2026-12-02'de olumlu yanıt verdi; ücretsiz limit aşılırsa ücretli plan alınır, anahtar ikili dosyaya konmaz, vekil gerekir); ekranın cihazda denenmesi; iki modelin (GEFS, ECMWF) birbiriyle karşılaştırılması ve çoklu model; nem.
