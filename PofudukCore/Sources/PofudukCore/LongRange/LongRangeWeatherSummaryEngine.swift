@@ -394,8 +394,6 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             switch caveat {
             case .staleData: lines.append("Elimdeki veri eski; güncel olmayabilir.")
             case .cachedData: lines.append("Yeni veri alınamadığı için son başarılı veriyi kullandım.")
-            case .backupSource:
-                lines.append("Ana veri kaynağı kullanılamadığı için yedek kaynağı (Open-Meteo) kullandım; değerler biraz farklı olabilir ve bu kaynakta kar bilgisi yok.")
             case .incompleteMembers(let count): lines.append("\(count) senaryonun verisi eksik.")
             case .newerRunIncomplete:
                 lines.append("Daha yeni model çalıştırması henüz tamamlanmadığı için bir öncekini kullandım.")

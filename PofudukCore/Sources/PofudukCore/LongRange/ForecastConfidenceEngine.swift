@@ -37,8 +37,6 @@ public enum ConfidenceCaveat: Codable, Equatable, Sendable {
     case incompleteMembers(Int)
     /// A newer run is partly published and was passed over.
     case newerRunIncomplete
-    /// The numbers come from the backup source, not from the files we publish.
-    case backupSource
 }
 
 public struct ForecastConfidence: Codable, Equatable, Sendable {
@@ -60,7 +58,6 @@ public struct ForecastConfidenceEngine: Sendable {
         var caveats: [ConfidenceCaveat] = []
         if report.isStale { caveats.append(.staleData) }
         if report.isCachedFallback { caveats.append(.cachedData) }
-        if report.provenance == .openMeteo { caveats.append(.backupSource) }
         let gaps = report.missingMembers.count + report.incompleteMembers.count
         if gaps > 0 { caveats.append(.incompleteMembers(gaps)) }
         if report.newerIncomplete.contains(where: { $0.availableFiles > 0 }) { caveats.append(.newerRunIncomplete) }

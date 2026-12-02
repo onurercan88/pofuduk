@@ -305,7 +305,7 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         let reliability = try XCTUnwrap(summary.section(.reliability)).text
         let sources = try XCTUnwrap(summary.section(.sources)).text
 
-        XCTAssertTrue(reliability.contains("yedek kaynağı (Open-Meteo) kullandım"), reliability)
+        XCTAssertFalse(reliability.contains("yedek"), "Open-Meteo is the source in use, not a stand-in: \(reliability)")
         XCTAssertTrue(reliability.contains("Bu raporda henüz kar bilgisi yok."), reliability)
         XCTAssertTrue(sources.contains("Open-Meteo.com (CC BY 4.0)"), sources)
         XCTAssertTrue(sources.contains("Open-Meteo'nun yükseklik düzeltmesiyle"), sources)
