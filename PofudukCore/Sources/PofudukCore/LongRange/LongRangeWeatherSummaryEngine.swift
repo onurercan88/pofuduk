@@ -448,15 +448,23 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         let engine = ModelComparisonEngine()
         var lines: [String] = []
         for period in ForecastPeriod.allCases {
-            let differences = comparison.days.filter { period.dayNumbers.contains($0.dayNumber) }
-                .compactMap(\.highDifference).map { abs($0) }
-            guard !differences.isEmpty else { continue }
+            let days = comparison.days.filter { period.dayNumbers.contains($0.dayNumber) && $0.highDifference != nil }
+            guard let first = days.map(\.dayNumber).min(), let last = days.map(\.dayNumber).max() else { continue }
+            let differences = days.compactMap(\.highDifference).map { abs($0) }
             let mean = differences.reduce(0, +) / Double(differences.count)
+            // The title names the days that were really compared: today is only partly ahead of the model, and the
+            // second model may end before the last day.
             let title: String
-            switch period {
-            case .detailed: title = "İlk üç gün"
-            case .midRange: title = "4–7. gün"
-            case .longRange: title = "8–16. gün"
+            if first == period.dayNumbers.lowerBound && last == period.dayNumbers.upperBound {
+                switch period {
+                case .detailed: title = "İlk üç gün"
+                case .midRange: title = "4–7. gün"
+                case .longRange: title = "8–16. gün"
+                }
+            } else if first == last {
+                title = "\(first). gün"
+            } else {
+                title = "\(first)–\(last). gün"
             }
             let phrase: String
             switch engine.agreement(meanDifference: mean) {

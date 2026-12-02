@@ -160,6 +160,29 @@ final class SecondModelTests: XCTestCase {
         XCTAssertFalse(reliability.contains("ayrışıyor"), reliability)
     }
 
+    func testThePeriodsNameTheDaysThatWereReallyCompared() async throws {
+        // The first day is only partly ahead of the model, so "the first three days" would claim a day not compared.
+        let analysis = try await service(main: MainProvider(run: newer), second: SecondProvider(run: newer, high: 11))
+            .analysis(for: MockWeatherData.istanbul)
+        let reliability = text(analysis, .reliability)
+        XCTAssertTrue(reliability.contains("2–3. gün: iki model en yüksek sıcaklıkta"), reliability)
+        XCTAssertTrue(reliability.contains("4–6. gün: iki model en yüksek sıcaklıkta"), reliability)
+        XCTAssertFalse(reliability.contains("İlk üç gün: iki model"), reliability)
+    }
+
+    func testAPeriodWithAllItsDaysKeepsItsUsualName() async throws {
+        // A run at local midnight: the first day is whole, so the first three days were compared.
+        let midnight = F.utc(2026, 11, 30, 21)
+        let date = F.utc(2026, 11, 30, 23)
+        let analysis = try await LongRangeForecastService(
+            repository: CachedEnsembleForecastRepository(provider: MainProvider(run: midnight)), elevations: nil,
+            secondModel: CachedEnsembleForecastRepository(provider: SecondProvider(run: midnight, high: 11)), now: { date })
+            .analysis(for: MockWeatherData.istanbul)
+        let reliability = text(analysis, .reliability)
+        XCTAssertTrue(reliability.contains("İlk üç gün: iki model en yüksek sıcaklıkta"), reliability)
+        XCTAssertTrue(reliability.contains("4–6. gün: iki model en yüksek sıcaklıkta"), reliability)
+    }
+
     func testTooFewCommonDaysAreNoComparison() async throws {
         // Three days of the second model leave two whole days in common with the report: not enough to compare.
         let analysis = try await service(main: MainProvider(run: newer), second: SecondProvider(run: newer, days: 3))
