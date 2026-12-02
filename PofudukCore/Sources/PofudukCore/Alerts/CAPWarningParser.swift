@@ -7,12 +7,15 @@ import FoundationXML
 /// Accepts a single <alert> or a document containing several. Prefers Turkish <info> blocks.
 /// Level: MeteoAlarm-style `awareness_level` parameter ("2; yellow; Moderate") when present,
 /// otherwise CAP severity (Moderate → yellow, Severe → orange, Extreme → red, Minor → green).
+/// A document with no <alert> at all returns nil (unavailable), so an empty CAP feed is not told apart from a broken one.
 public enum CAPWarningParser {
     public static func parse(_ data: Data) -> [OfficialWarning]? {
         let delegate = Delegate()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
-        guard parser.parse() else { return nil }
+        // Well-formed XML without a single <alert> (an HTML error page served with 200, say) is a broken feed,
+        // not "no warnings".
+        guard parser.parse(), !delegate.alerts.isEmpty else { return nil }
         return delegate.alerts.compactMap(\.warning)
     }
 

@@ -45,14 +45,17 @@ Precipitation second opinion (2026-11-30): an Apple Weather forecast is also che
 **Implementation:**
 - `ConfiguredMGMWarningProvider` reads `MGMWarningFeedURL` from Info.plist (empty by default). When empty it returns `.unavailable` with the official page. A failed feed is also `.unavailable`, never "no warnings".
 - `CAPWarningParser`: CAP 1.2 (the WMO standard). Turkish `<info>` is preferred; the MeteoAlarm-style `awareness_level` is used, else CAP severity (Moderate → yellow, Severe → orange, Extreme → red).
+- `MGMMeteoAlarmParser` (2026-12-02): reads the JSON list MGM's own warning map is drawn from. The page (`meteouyari/turkiye.aspx`) calls `https://servis.mgm.gov.tr/web/meteoalarm/today` / `tomorrow` (alerts with `text`, `weather`, `towns` per level yellow/orange/red, `begin`/`end` UTC) and `meteoalarm/towns?id=<code>` (district page). One alert → one `OfficialWarning` per level and province. Town code = `900 + plate` + 2 digits (93401 = İstanbul). The list has no district names, so warnings are province-level (like MGM's own province map) until a name table exists; the `towns` response format has not been seen. `MGMWarningFeedParser` picks JSON or CAP from the first character, and `ConfiguredMGMWarningProvider` uses it.
+- That service answered HTTP 500 to a plain GET (no browser headers) on 2026-12-02; no headers were faked. It is not a documented API, and the legal notice still applies, so the parser is **not enabled**: `MGMWarningFeedURL` stays empty.
+- A document with no `<alert>` (CAP path) is "unavailable", not "no warnings"; an empty JSON list `[]` is "no warnings".
 - `WeatherAlertMatcher`: active, yellow or higher, province matched ignoring Turkish letters, district-specific warnings only if the district matches.
 - Forecasts are never turned into official warnings (no code path does this).
 
-**To enable:** write to MGM (or buy through MEVBİS) asking for written permission to show official warnings in a mobile app, plus a machine-readable (ideally CAP) feed. Once permission is granted, set `MGMWarningFeedURL` in `project.yml`.
+**To enable:** write to MGM (or buy through MEVBİS) asking for written permission to show official warnings in a mobile app, plus a machine-readable (CAP or the `meteoalarm` JSON above) feed and the access method it expects. Once permission is granted, set `MGMWarningFeedURL` in `project.yml` (`today` only so far; `tomorrow` would need a second URL).
 
 Draft request (Turkish):
 > Konu: Pofuduk mobil uygulamasında MGM meteorolojik uyarılarının gösterilmesi için izin talebi
-> Sayın Yetkili, geliştirdiğimiz "Pofuduk" iOS hava durumu uygulamasında, kullanıcının bulunduğu il/ilçe için yayımlanan MGM meteorolojik uyarılarını (seviye, bölge, geçerlilik süresi, açıklama) kaynak göstererek ve resmi sayfanıza bağlantı vererek göstermek istiyoruz. Bu amaçla kullanılabilecek resmi, makine tarafından okunabilir bir veri kaynağı (tercihen CAP formatında) olup olmadığını ve kullanım koşullarını bildirmenizi rica ederiz. Saygılarımızla.
+> Sayın Yetkili, geliştirdiğimiz "Pofuduk" iOS hava durumu uygulamasında, kullanıcının bulunduğu il/ilçe için yayımlanan MGM meteorolojik uyarılarını (seviye, bölge, geçerlilik süresi, açıklama) kaynak göstererek ve resmi sayfanıza bağlantı vererek göstermek istiyoruz. Bu amaçla kullanılabilecek resmi, makine tarafından okunabilir bir veri kaynağı (tercihen CAP formatında) olup olmadığını ve kullanım koşullarını bildirmenizi rica ederiz. Özellikle meteouyari sayfanızın kullandığı servis.mgm.gov.tr/web/meteoalarm/today ve /tomorrow servislerinin uygulamamızda kullanılmasına izin verilip verilmediğini, verilirse erişim yöntemini de öğrenmek isteriz. Saygılarımızla.
 
 ## Long-range models (GEFS, ECMWF, ICON, GEM)
 Access, licences and attribution: LONG_RANGE_FORECAST.md. Only NOAA GEFS is implemented (core library and console demo, not yet in the app).

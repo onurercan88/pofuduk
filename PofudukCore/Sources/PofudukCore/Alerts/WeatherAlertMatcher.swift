@@ -28,6 +28,7 @@ public enum MGMOfficialPage {
 /// MGM provider. MGM publishes no documented public warning API/feed (checked 2026-11-14) and its
 /// legal notice forbids reuse without prior permission. So this provider stays *unavailable* unless a
 /// feed URL obtained through written authorization is configured. Never scrapes pages.
+/// The feed may be CAP XML or the JSON list behind MGM's warning map (see `MGMWarningFeedParser`).
 public struct ConfiguredMGMWarningProvider: MGMWarningProvider {
     private let feedURL: URL?
     private let http: HTTPClient
@@ -46,7 +47,7 @@ public struct ConfiguredMGMWarningProvider: MGMWarningProvider {
             return .unavailable(reason: Self.unavailableReason, officialPage: MGMOfficialPage.warnings)
         }
         guard let response = try? await http.get(feedURL), response.statusCode == 200,
-              let warnings = CAPWarningParser.parse(response.data) else {
+              let warnings = MGMWarningFeedParser.parse(response.data) else {
             return .unavailable(reason: "MGM uyarılarına şu an ulaşılamadı.", officialPage: MGMOfficialPage.warnings)
         }
         return .available(warnings)
