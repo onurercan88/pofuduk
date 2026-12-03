@@ -125,7 +125,7 @@ final class SeveralModelsTests: XCTestCase {
         let reliability = text(analysis, .reliability)
 
         XCTAssertTrue(reliability.contains("Bu değerlendirme dört modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın 31 senaryoluk, kar ise ECMWF'nin 51 senaryoluk topluluk tahminine."), reliability)
-        XCTAssertTrue(reliability.contains("NOAA'nın tahminini sıcaklık ve yağışta ECMWF (51 senaryo), Kanada GEM (21 senaryo) ve Alman ICON (40 senaryo) tahminleriyle karşılaştırdım."), reliability)
+        XCTAssertTrue(reliability.contains("Sıcaklık ve yağışı ayrıca ECMWF, Kanada GEM ve Alman ICON ile karşılaştırdım."), reliability)
         XCTAssertFalse(reliability.contains("iki model"), reliability)
     }
 
@@ -135,9 +135,9 @@ final class SeveralModelsTests: XCTestCase {
             .analysis(for: MockWeatherData.istanbul)
         let reliability = text(analysis, .reliability)
 
-        XCTAssertTrue(reliability.contains("en yüksek sıcaklıkta NOAA'ya göre ECMWF uyumlu (ortalama fark 1,0 derece), Kanada GEM uyumlu (ortalama fark 1,0 derece) ve Alman ICON uyumlu (ortalama fark 1,0 derece)."), reliability)
+        XCTAssertTrue(reliability.contains("en yüksek sıcaklıkta tüm modeller NOAA ile uyumlu (ortalama fark en çok 1,0 derece)."), reliability)
         XCTAssertTrue(reliability.contains("Yağışlı ve kuru günlerde modeller genel olarak aynı yönde."), reliability)
-        XCTAssertTrue(reliability.contains("NOAA, ECMWF, Kanada GEM ve Alman ICON birbirine yakın tahminler veriyor."), reliability)
+        XCTAssertTrue(reliability.contains("Dört model birbirine yakın tahminler veriyor."), reliability)
         XCTAssertFalse(reliability.contains("temkinli"), reliability)
     }
 
@@ -148,10 +148,11 @@ final class SeveralModelsTests: XCTestCase {
             .analysis(for: MockWeatherData.istanbul)
         let reliability = text(analysis, .reliability)
 
-        XCTAssertTrue(reliability.contains("Kanada GEM belirgin biçimde ayrışıyor (ortalama fark 5,0 derece)"), reliability)
-        XCTAssertTrue(reliability.contains("ECMWF uyumlu"), reliability)
-        XCTAssertTrue(reliability.contains("için Kanada GEM yağış konusunda NOAA'dan ayrışıyor: biri yağış bekliyor, diğeri beklemiyor."), reliability)
-        XCTAssertFalse(reliability.contains("ECMWF yağış konusunda"), reliability)
+        XCTAssertTrue(reliability.contains("NOAA'ya göre Kanada GEM belirgin biçimde ayrışıyor (ortalama fark 5,0 derece), diğerleri uyumlu."), reliability)
+        XCTAssertFalse(reliability.contains("ECMWF uyumlu") || reliability.contains("ECMWF belirgin"), "only the one that differs is named: \(reliability)")
+        XCTAssertTrue(reliability.contains("Yağışta NOAA'dan ayrışanlar: Kanada GEM ("), reliability)
+        XCTAssertTrue(reliability.contains("biri yağış beklerken öteki beklemiyor."), reliability)
+        XCTAssertFalse(reliability.contains("ECMWF ("), reliability)
         XCTAssertTrue(reliability.contains("Modellerin ayrıştığı günlerde tahmine daha temkinli yaklaşmak iyi olur."), reliability)
         XCTAssertFalse(reliability.contains("birbirine yakın tahminler veriyor"), reliability)
     }
@@ -181,7 +182,7 @@ final class SeveralModelsTests: XCTestCase {
         XCTAssertNil(analysis.report.comparison)
         XCTAssertEqual(analysis.report.otherModels.count, 1)
         XCTAssertTrue(reliability.contains("Bu değerlendirme NOAA'nın 31 senaryoluk topluluk tahminine dayanıyor."), reliability)
-        XCTAssertTrue(reliability.contains("NOAA'nın tahminini sıcaklık ve yağışta Alman ICON (40 senaryo) tahminleriyle karşılaştırdım."), reliability)
+        XCTAssertTrue(reliability.contains("Sıcaklık ve yağışı ayrıca Alman ICON ile karşılaştırdım."), reliability)
         XCTAssertTrue(reliability.contains("iki model en yüksek sıcaklıkta uyumlu (ortalama fark 2,0 derece)"), reliability)
         XCTAssertTrue(analysis.agreementNote.contains("İki modelin karşılaştırması aşağıdaki ayrıntılarda"), analysis.agreementNote)
     }
@@ -200,11 +201,11 @@ final class SeveralModelsTests: XCTestCase {
     }
 
     func testTheComparisonOfTheDetailsCardUsesTheSameLines() async throws {
-        let analysis = try await service(main: ReportMainProvider(run: run), second: ecmwf(run), others: [gem(run)])
+        let analysis = try await service(main: ReportMainProvider(run: run), second: ecmwf(run), others: [gem(run, high: 14)])
             .analysis(for: MockWeatherData.istanbul)
         let lines = LongRangeWeatherSummaryEngine().comparison(analysis.report)
         XCTAssertFalse(lines.isEmpty)
-        XCTAssertTrue(lines.contains { $0.contains("ECMWF") && $0.contains("Kanada GEM") }, "\(lines)")
+        XCTAssertTrue(lines.contains { $0.contains("Kanada GEM") && $0.contains("diğerleri uyumlu") }, "\(lines)")
         XCTAssertTrue(text(analysis, .reliability).contains(lines.joined(separator: " ")), "the report says the same")
     }
 }
