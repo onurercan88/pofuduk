@@ -27,8 +27,30 @@ final class WatchComplicationTests: XCTestCase {
         XCTAssertEqual(c.placeName, "Kadıköy, İstanbul")
         XCTAssertEqual(c.inlineText, "20° Güneşli")
         XCTAssertEqual(c.headline, "20° Güneşli")
-        XCTAssertEqual(c.detail, g.summary)
+        XCTAssertEqual(c.summary, g.summary)
+        XCTAssertEqual(c.detail, "Bugün için yağış beklenmiyor.")
         XCTAssertNil(c.ageLine)
+    }
+
+    func testRectangularDetailIsThePrecipitationOutlookNotTheRange() {
+        let hourly = TestClock.hours { i, t in
+            let wet = (14...16).contains(i)
+            return HourlyForecast(time: t, temperature: 14, condition: wet ? .rain : .clear,
+                                  precipitationProbability: wet ? 85 : 3, precipitationMm: wet ? 1.2 : 0)
+        }
+        let g = glance(hourly: hourly)
+        XCTAssertTrue(g.summary.contains("sıcaklık"), g.summary)
+        let c = WatchComplicationContent(glance: g, at: now)
+        XCTAssertTrue(c.detail.contains("yağmur"), c.detail)
+        XCTAssertFalse(c.detail.contains("sıcaklık"), c.detail)
+        XCTAssertTrue(c.detail.hasSuffix("."), c.detail)
+    }
+
+    func testOutlookKeepsAOneSentenceSummaryAndTimes() {
+        XCTAssertEqual(WatchComplicationContent.outlook(of: "Bugün için yağış beklenmiyor."), "Bugün için yağış beklenmiyor.")
+        XCTAssertEqual(WatchComplicationContent.outlook(of: "Bugün 16 ile 24 derece. Saat 14.00 sonrasında yağmur ihtimali yüzde 60 civarında."),
+                       "Saat 14.00 sonrasında yağmur ihtimali yüzde 60 civarında.")
+        XCTAssertEqual(WatchComplicationContent.outlook(of: ""), "")
     }
 
     func testStaleSaysItIsOldInEveryFamily() {

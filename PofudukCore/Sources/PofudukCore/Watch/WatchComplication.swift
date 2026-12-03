@@ -40,6 +40,8 @@ public struct WatchComplicationContent: Equatable, Sendable {
     public var isDay: Bool
     /// The iPhone's sentence (today's range and the precipitation outlook); empty when no weather is shown.
     public var summary: String
+    /// The part of it that fits a complication and matters most: the precipitation outlook (the last sentence).
+    public var outlook: String
     /// "11.40", when the data is old.
     public var staleClock: String?
     public var accessibilityLabel: String
@@ -53,6 +55,7 @@ public struct WatchComplicationContent: Equatable, Sendable {
             condition = nil
             isDay = true
             summary = ""
+            outlook = ""
             staleClock = nil
             accessibilityLabel = "Pofuduk. \(WatchGlance.noDataMessage)"
             return
@@ -67,6 +70,7 @@ public struct WatchComplicationContent: Equatable, Sendable {
             conditionTitle = ""
             condition = nil
             summary = ""
+            outlook = ""
             staleClock = nil
         case .fresh, .stale:
             let stale = glance.freshness(at: now) == .stale
@@ -75,8 +79,16 @@ public struct WatchComplicationContent: Equatable, Sendable {
             conditionTitle = glance.conditionTitle
             condition = glance.condition
             summary = glance.summary
+            outlook = Self.outlook(of: glance.summary)
             staleClock = stale ? TurkishFormatting.clockTime(glance.retrievedAt, timeZone: glance.timeZone) : nil
         }
+    }
+
+    /// The last sentence. The sentences are split at ". " only, so "Saat 14.00 sonrasında…" stays whole.
+    static func outlook(of summary: String) -> String {
+        let sentences = summary.components(separatedBy: ". ")
+        guard sentences.count > 1, let last = sentences.last else { return summary }
+        return last.hasSuffix(".") ? last : last + "."
     }
 
     public static let noTemperature = "--"
@@ -105,10 +117,11 @@ public struct WatchComplicationContent: Equatable, Sendable {
         }
     }
 
-    /// Rectangular: the line below the headline: the sentence; for old data its age instead (the sentence is as old).
+    /// Rectangular: the line below the headline: the precipitation outlook (the range is in the app and the headline
+    /// is the current reading); for old data its age instead (the sentence is as old).
     public var detail: String {
         switch state {
-        case .fresh: return summary
+        case .fresh: return outlook
         case .stale: return ageLine ?? summary
         case .expired, .noData: return ""
         }
