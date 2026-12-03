@@ -52,6 +52,7 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 - ☐ Compare the ECCC and DWD licence texts with the licence pages (the summaries came from a helper on 2026-12-02): ECCC "Environment and Climate Change Canada Data Services End-use Licence", DWD CC BY 4.0 ("Source: Deutscher Wetterdienst", "Based on data from …").
 - ✅ Open-Meteo (fallback forecast) and WeatherAPI sent 4 decimals of the location: both round to 2 decimals since 2026-12-03 (tests). Still to choose in App Store Connect: "Data Not Collected" or "Coarse Location" (draft answers in APP_STORE_METADATA.md).
 - ☐ Paste "What's New (1.0.11)" and the new description line into App Store Connect (APP_STORE_METADATA.md), choose the newest build; submission needs the owner's approval.
+- ☐ Fix for the 1.0.11 review (if Apple asks for one): build from the branch `release/1.0.11` (tag `v1.0.11`, the source of build 30), e.g. `gh workflow run testflight.yml --ref release/1.0.11`, not from `main`: the Apple Watch work (branch `claude/watch-app-1281c7`: 3 new targets, `project.yml`, the privacy page) must not reach the review before the release is out. Merge the watch branch only after 1.0.11 is released.
 
 ### Draft for `docs/gizlilik.html`
 Update "Son güncelleme". In the intro, "uygulamanın bir sunucusu yoktur" becomes "uygulamanın hesap ya da kayıt tutan bir sunucusu yoktur". Add to the table:
