@@ -235,12 +235,15 @@ struct FetchStatusView: View {
         case .idle:
             EmptyView()
         case .working:
-            HStack(spacing: 6) {
+            // Stacked: a spinner in a row stretches across the watch and pushes the text aside.
+            VStack(spacing: 4) {
                 ProgressView()
                 Text("Hava durumu alınıyor…")
                     .font(.caption2)
                     .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
         case .problem(let problem):
             VStack(spacing: 6) {
