@@ -20,8 +20,9 @@ public struct OpenMeteoProvider: WeatherProvider {
     func url(for place: Place) -> URL {
         var c = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         c.queryItems = [
-            .init(name: "latitude", value: String(format: "%.4f", place.coordinate.latitude)),
-            .init(name: "longitude", value: String(format: "%.4f", place.coordinate.longitude)),
+            // Two decimals of a degree (about a kilometre): all the forecast needs, and not a precise location.
+            .init(name: "latitude", value: String(format: "%.2f", place.coordinate.latitude)),
+            .init(name: "longitude", value: String(format: "%.2f", place.coordinate.longitude)),
             .init(name: "current", value: "temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m"),
             .init(name: "hourly", value: "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset"),

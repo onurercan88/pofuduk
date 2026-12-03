@@ -74,7 +74,18 @@ final class OpenMeteoProviderTests: XCTestCase {
         _ = try await OpenMeteoProvider(http: http).fetchSnapshot(for: place)
         let url = try XCTUnwrap(http.requestedURLs.first?.absoluteString)
         XCTAssertTrue(url.contains("timezone=Europe/Istanbul"))
-        XCTAssertTrue(url.contains("latitude=40.9900"))
+        XCTAssertTrue(url.contains("latitude=40.99"))
+    }
+
+    func testTheRequestCarriesNoMoreThanTwoDecimalsOfTheLocation() async throws {
+        // A fix of a few metres: only about a kilometre leaves the device (three decimals count as a precise location).
+        var precise = place
+        precise.coordinate = Coordinate(latitude: 41.012345, longitude: 28.976543)
+        let http = StubHTTPClient(json: Fixtures.openMeteo)
+        _ = try await OpenMeteoProvider(http: http).fetchSnapshot(for: precise)
+        let url = try XCTUnwrap(http.requestedURLs.first?.absoluteString)
+        XCTAssertTrue(url.contains("latitude=41.01&longitude=28.98"), url)
+        XCTAssertFalse(url.contains("41.012") || url.contains("28.976"), url)
     }
 
     func testHTTPErrorsMap() async {

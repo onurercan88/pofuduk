@@ -26,7 +26,8 @@ public struct WeatherAPIProvider: WeatherProvider {
         var c = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         c.queryItems = [
             .init(name: "key", value: key),
-            .init(name: "q", value: String(format: "%.4f,%.4f", place.coordinate.latitude, place.coordinate.longitude)),
+            // Two decimals of a degree (about a kilometre): all the forecast needs, and not a precise location.
+            .init(name: "q", value: String(format: "%.2f,%.2f", place.coordinate.latitude, place.coordinate.longitude)),
             .init(name: "days", value: String(maxForecastDays)),
             .init(name: "aqi", value: "no"),
             .init(name: "alerts", value: "no"),
