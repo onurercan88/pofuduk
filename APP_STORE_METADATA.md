@@ -44,7 +44,7 @@ hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,ta
 • Bilgi eskiyse saat bunu açıkça yazar, eski veriyi güncelmiş gibi göstermez.
 
 ## App Privacy (nutrition label) — to confirm at submission (1.0.12)
-Watch app (1.0.12): when the watch fetches a forecast itself it sends the same 2-decimal (~1 km) coordinates to the same two services (Apple Weather, Open-Meteo); no new data type, no account, nothing to a server of ours, location only while the app is in use. Expected result: the label stays **Coarse Location**; the owner reviews it (`PRIVACY.md` has the watch rows, `docs/gizlilik.html` is already public with them).
+Watch app (1.0.12): when the watch fetches a forecast itself it sends the same 2-decimal (~1 km) coordinates to the same two services (Apple Weather, Open-Meteo); no new data type, no account, nothing to a server of ours, location only while the app is in use. Decided 2026-12-03 (owner): the label stays **Coarse Location**, nothing to change in App Store Connect. Reviewed by the owner (`PRIVACY.md` has the watch rows, `docs/gizlilik.html` is already public with them).
 
 What leaves the device (all of it only to answer the request; no account, no server of ours, no analytics, no tracking):
 - Coordinates rounded to 2 decimals (~1 km) to Apple Weather (WeatherKit) for the forecast and for the current-conditions check.
