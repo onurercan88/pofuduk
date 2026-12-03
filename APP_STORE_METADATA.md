@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.11 (next release; 1.0.0 to 1.0.10 are out) |
+| Version | 1.0.12 (next release, adds the Apple Watch app; 1.0.0 to 1.0.11 are out) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -29,6 +29,7 @@ Pofuduk, hava durumunu sana Türkçe anlatan sevimli bir bulut arkadaş.
 • Sorularını yazarak ya da sesli sorabilirsin: "Yarın hava nasıl?", "Akşam yağmur var mı?"
 • Sesi kapalıyken de her şey yazılı olarak görünür; VoiceOver ve büyük yazı desteklenir
 • "Önümüzdeki Günlerde Hava Nasıl?" ile gelecek günleri birkaç farklı tahmin modelini karşılaştırarak anlatır; sıcaklık, yağış, kar, rüzgâr, basınç ve nemi gösterir, modeller ayrışırsa bunu söyler
+• Apple Watch uygulamasıyla günün havası bileğinde: sıcaklık, hava durumu ve kısa bir cümle; kadran bilgi parçası da var. Saat, iPhone yanında olmasa da tahmini kendisi alabilir (watchOS 10 ve üzeri)
 • Hesap yok, reklam yok; tercihlerin yalnızca cihazında saklanır
 
 Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyarıları kendi tahmininden asla üretmez.
@@ -36,13 +37,15 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## What's New (1.0.11, Turkish draft, limit 4000)
-• Yeni: "Önümüzdeki Günlerde Hava Nasıl?" ekranı. Gelecek günlerin havasını birkaç farklı tahmin modelini karşılaştırarak anlatır; sıcaklık, yağış, kar, rüzgâr, basınç ve nemi grafiklerle gösterir.
-• Modeller birbirinden ayrışırsa Pofuduk bunu açıkça söyler; her modelin verisinin ne zaman hazırlandığı ekranda yazar.
-• Yağmuru daha az kaçırıyoruz: Apple'ın tahmininde görünmeyen yağış ikinci bir kaynakla da kontrol edilir ve kalan yağış miktarı söylenir.
-• Küçük düzeltmeler ve erişilebilirlik iyileştirmeleri.
+## What's New (1.0.12, Turkish draft, limit 4000)
+• Yeni: Apple Watch uygulaması. Saatinde yerin adı, sıcaklık, hava durumu ve kısa bir cümleyle günün havasını tek bakışta görürsün; kaynaklar ve Apple Weather işareti de orada.
+• Kadran bilgi parçası: Pofuduk'u saat kadranına ve Smart Stack'e ekleyebilirsin (dört kadran biçimi).
+• Saat, iPhone yanında olmasa da tahmini kendisi alır. Konum izni yalnızca saat uygulamasını kullanırken sorulur; arka planda konum istenmez.
+• Bilgi eskiyse saat bunu açıkça yazar, eski veriyi güncelmiş gibi göstermez.
 
-## App Privacy (nutrition label) — to confirm at submission (1.0.11)
+## App Privacy (nutrition label) — to confirm at submission (1.0.12)
+Watch app (1.0.12): when the watch fetches a forecast itself it sends the same 2-decimal (~1 km) coordinates to the same two services (Apple Weather, Open-Meteo); no new data type, no account, nothing to a server of ours, location only while the app is in use. Expected result: the label stays **Coarse Location**; the owner reviews it (`PRIVACY.md` has the watch rows, `docs/gizlilik.html` is already public with them).
+
 What leaves the device (all of it only to answer the request; no account, no server of ours, no analytics, no tracking):
 - Coordinates rounded to 2 decimals (~1 km) to Apple Weather (WeatherKit) for the forecast and for the current-conditions check.
 - The same coordinates to Open-Meteo: the rain check on every refresh, the place height and, on the long-range screen, up to four ensemble requests (NOAA GEFS when there are no published files, ECMWF IFS, Canada's GEM, Germany's ICON).
@@ -63,5 +66,7 @@ Choice for the label (decided 2026-12-03: **(B) Coarse Location**, published in 
 5. Travel comparison (Bursa vs İstanbul): "Yolculukta hava nasıl?"
 6. Notification settings + morning briefing: "Yağmur başlamadan haber verir"
 7. Stormy dark mode with a serious Pofuduk: "Ciddi havada ciddi uyarır"
+
+Apple Watch screenshots (1.0.12; expected to be required because the app contains a watch app, read the sizes on the version page, not guessed here): from the CI job `watch` (artifact `watch-screenshots`): first screen with the sentence, the stale state, the complication gallery. Needs the owner's OK before upload.
 
 Capture these on the CI simulator (the screenshot step already produces the demo variants). Final marketing shots must come from live data, with no "Örnek veri" badge, once licensing is settled.
