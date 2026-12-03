@@ -91,7 +91,7 @@ final class WatchComplicationTests: XCTestCase {
         XCTAssertEqual(c.temperature, "--")
         XCTAssertEqual(c.inlineText, "Pofuduk: veri yok")
         XCTAssertEqual(c.headline, "Veri yok")
-        XCTAssertEqual(c.accessibilityLabel, "Pofuduk. Pofuduk'u iPhone'unda bir kez aç.")
+        XCTAssertEqual(c.accessibilityLabel, "Pofuduk. Pofuduk'u aç.")
     }
 
     func testAccessibilityLabelIsTheWatchAppsOwn() {

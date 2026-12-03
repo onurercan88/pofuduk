@@ -75,6 +75,9 @@ jobs:
             codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q "group.$BUNDLE_ID" \
               || { echo "::error::App Group missing in $bundle"; exit 1; }
           done
+          # The watch app asks Apple Weather itself.
+          codesign -d --entitlements - --xml "$WATCH" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
+            || { echo "::error::WeatherKit entitlement missing in the watch app"; exit 1; }
 
       - name: Export IPA and verify entitlements
         run: |
@@ -108,6 +111,9 @@ jobs:
               || { echo "::error::App Group missing in the signed $bundle"; exit 1; }
           done
           echo "App Group present in the signed watch app and complication"
+          codesign -d --entitlements - --xml "$WATCH_SIGNED" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
+            || { echo "::error::WeatherKit entitlement missing in the signed watch app"; exit 1; }
+          echo "WeatherKit entitlement present in the signed watch app"
 
       - name: Upload to App Store Connect / TestFlight
         run: |

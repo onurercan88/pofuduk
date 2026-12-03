@@ -13,8 +13,20 @@ enum WatchScenario: String, CaseIterable {
     case openMeteo
     /// 3 hours old, 7 hours old, nothing received yet.
     case stale, expired, empty
+    /// The watch fetching by itself: asking for the location permission, waiting for the forecast, and an old reading
+    /// that could not be replaced.
+    case needsLocation, fetching, staleFailed
     /// Not a screen state: the complication views of fresh, old and missing data (see ComplicationGallery).
     case complications
+
+    var fetchStatus: FetchStatus {
+        switch self {
+        case .needsLocation: return .problem(.needsPermission)
+        case .fetching: return .working
+        case .staleFailed: return .problem(.forecastUnavailable)
+        default: return .idle
+        }
+    }
 
     func make() -> (glance: WatchGlance?, now: Date) {
         var calendar = Calendar(identifier: .gregorian)
@@ -49,11 +61,11 @@ enum WatchScenario: String, CaseIterable {
                 $0.crossCheckSource = .appleWeather
                 $0.place.source = .ipApproximate
             }), now)
-        case .stale:
+        case .stale, .staleFailed:
             return (glance(.rainyAfternoon, generatedAt: now.addingTimeInterval(-3 * 3600), adjust: { $0.source = .appleWeather }), now)
         case .expired:
             return (glance(.sunny, generatedAt: now.addingTimeInterval(-7 * 3600), adjust: { $0.source = .appleWeather }), now)
-        case .empty, .complications:
+        case .empty, .needsLocation, .fetching, .complications:
             return (nil, now)
         }
     }

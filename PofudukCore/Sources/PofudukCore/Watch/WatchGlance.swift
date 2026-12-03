@@ -52,9 +52,9 @@ public struct WatchGlance: Codable, Equatable, Sendable {
     public static let maxStaleAge: TimeInterval = 6 * 3600
     public static let appleLegalPage = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
     public static let disclaimer = "Tahminler bilgilendirme amaçlıdır ve kesinlik garanti edilmez."
-    /// Nothing has arrived from the iPhone yet.
-    public static let noDataMessage = "Pofuduk'u iPhone'unda bir kez aç."
-    public static let expiredMessage = "Güncel veri yok. iPhone'da Pofuduk'u aç."
+    /// Nothing has been stored yet (the watch fetches by itself when it is opened).
+    public static let noDataMessage = "Pofuduk'u aç."
+    public static let expiredMessage = "Güncel veri yok. Pofuduk'u aç."
 
     public var schemaVersion: Int
     public var placeName: String

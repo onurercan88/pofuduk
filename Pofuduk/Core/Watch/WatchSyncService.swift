@@ -5,7 +5,7 @@ import PofudukCore
 
 /// Sends the last forecast summary (`WatchGlance`) to the paired Apple Watch app.
 /// WatchConnectivity's application context keeps only the newest value, which is what the watch needs; the watch
-/// shows it (marked old when it is) and asks no weather service itself.
+/// shows it while it is fresh (marked old when it is) and fetches a forecast of its own once it is not.
 final class WatchSyncService: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchSyncService()
 

@@ -3,8 +3,10 @@ import PofudukCore
 
 /// The only screen: Pofuduk, the temperature, one short sentence, when the data is from, and the sources.
 /// It scrolls (large text sizes, the sources at the bottom). Time passes by itself: freshness is recomputed every minute.
+/// Opening it fetches a forecast of its own when the stored one (the iPhone's or an earlier own) is no longer fresh.
 struct RootView: View {
     let store: GlanceStore
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         // Read here (not inside the timeline closure) so a new glance from the iPhone redraws at once.
@@ -28,6 +30,11 @@ struct RootView: View {
                 }
             }
         }
+        .task { await store.refresh() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await store.refresh() }
+        }
     }
 
     @ViewBuilder
@@ -43,12 +50,18 @@ struct RootView: View {
         #endif
     }
 
+    /// What the watch is doing about the old or missing reading goes next to it: above an old reading, below the
+    /// character when there is none.
     @ViewBuilder
     private func screen(_ glance: WatchGlance?, now: Date) -> some View {
-        if let glance {
-            GlanceView(glance: glance, now: now)
-        } else {
-            NoDataView()
+        VStack(spacing: 8) {
+            if let glance {
+                FetchStatusView(store: store)
+                GlanceView(glance: glance, now: now)
+            } else {
+                NoDataView(showsMessage: store.fetchStatus == .idle)
+                FetchStatusView(store: store)
+            }
         }
     }
 
@@ -190,20 +203,58 @@ struct FreshnessLabel: View {
     }
 }
 
-/// Nothing has arrived from the iPhone yet.
+/// Nothing is stored yet (the first moments after the app opens, before the fetch has started or while it runs).
 struct NoDataView: View {
+    /// Off while the fetch status says what is going on.
+    let showsMessage: Bool
+
     var body: some View {
         VStack(spacing: 8) {
             CharacterView(appearance: CharacterAppearance(mood: .idle, theme: .cloudy),
                           size: 80, effectsBleed: false, showsEffects: false)
-            Text(WatchGlance.noDataMessage)
-                .font(.footnote)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if showsMessage {
+                Text(WatchGlance.noDataMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The watch fetching a forecast of its own: a short "working" line, or what went wrong with a button to try again
+/// (or to give the location permission, after Pofuduk's own explanation).
+struct FetchStatusView: View {
+    let store: GlanceStore
+
+    var body: some View {
+        switch store.fetchStatus {
+        case .idle:
+            EmptyView()
+        case .working:
+            HStack(spacing: 6) {
+                ProgressView()
+                Text("Hava durumu alınıyor…")
+                    .font(.caption2)
+                    .foregroundStyle(.white)
+            }
+            .accessibilityElement(children: .combine)
+        case .problem(let problem):
+            VStack(spacing: 6) {
+                Text(problem.message)
+                    .font(.footnote)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(problem.actionTitle) {
+                    Task { await store.refresh(userInitiated: true, askPermission: problem.asksForPermission) }
+                }
+            }
+            .padding(.horizontal, 4)
+        }
     }
 }
 

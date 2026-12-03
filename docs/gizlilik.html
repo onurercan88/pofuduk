@@ -20,7 +20,8 @@
 <tr><td>Seçtiğin il/ilçe</td><td>Konum izni vermezsen ya da başka bir yer seçersen</td><td>Cihazında</td><td>Yukarıdaki hava durumu sağlayıcıları</td></tr>
 <tr><td>Mikrofon ve konuşma</td><td>Yalnızca mikrofon düğmesine bastığında, sesli sorunu anlamak için</td><td>Saklanmaz</td><td>Mümkünse cihazda işlenir; değilse Apple'ın konuşma tanıma hizmeti kullanılır</td></tr>
 <tr><td>Bildirim tercihleri</td><td>Bildirimleri açarsan, yağmur ve sabah bildirimlerini planlamak için</td><td>Cihazında</td><td>Paylaşılmaz</td></tr>
-<tr><td>Apple Watch uygulaması: son tahminin özeti (yer adı, sıcaklık, hava durumu, kısa bir cümle, saatler, kaynaklar; koordinat yok)</td><td>Yalnızca Pofuduk'un saat uygulamasını kurduysan; hava durumunu saatinde göstermek için</td><td>Eşleşmiş saatinde, saat uygulaması ile kadran bilgi parçasının (complication) paylaştığı bir alanda; her güncellemede yenilenir</td><td>Yalnızca iPhone'undan kendi saatine gider; sunucu yoktur. Saat konum kullanmaz ve hiçbir hava durumu hizmetine kendisi bağlanmaz; yalnızca Apple Weather işareti görseli Apple'dan yüklenir (iPhone'daki gibi)</td></tr>
+<tr><td>Apple Watch uygulaması: son tahminin özeti (yer adı, sıcaklık, hava durumu, kısa bir cümle, saatler, kaynaklar; koordinat yok)</td><td>Yalnızca Pofuduk'un saat uygulamasını kurduysan; hava durumunu saatinde göstermek için</td><td>Eşleşmiş saatinde, saat uygulaması ile kadran bilgi parçasının (complication) paylaştığı bir alanda; her güncellemede yenilenir</td><td>iPhone'undan kendi saatine gider (sunucu yoktur). iPhone'dan gelen tahmin eskiyse saat tahmini kendisi de alır (aşağıdaki satır). Apple Weather işareti görseli Apple'dan yüklenir (iPhone'daki gibi)</td></tr>
+<tr><td>Apple Watch uygulaması: saatinin konumu ve son kullanılan yer (yaklaşık 1 km)</td><td>Yalnızca saat uygulamasını açıp konum izni verirsen ve yalnızca uygulamayı kullanırken; arka planda konum istenmez</td><td>Saatinde; son kullanılan yer (koordinatlar yaklaşık 1 km'ye yuvarlanır) arka plandaki tazeleme için saklanır</td><td>Yalnızca hava durumu sağlayıcılarına (Apple Weather ve yağış kontrolü için Open-Meteo), yaklaşık 1 km'ye yuvarlanmış koordinatlarla; iPhone'daki gibi. Sunucumuz yoktur</td></tr>
 <tr><td>Tercihler ve önbellekteki tahminler</td><td>Uygulamanın çalışması için</td><td>Cihazında</td><td>Paylaşılmaz</td></tr>
 </tbody>
 </table>
@@ -28,13 +29,13 @@
 <h2>Arka planda</h2>
 <p>Pofuduk arka planda konumunu istemez. Bildirimler için, en son kullanılan yerin (yaklaşık 1 km) tahmini zaman zaman tazelenir. Cihaz konumunu o an bulamazsa, son 12 saat içinde kullanılan bu yer "Son bilinen konum" etiketiyle gösterilir; bu bilgi yalnızca cihazında kalır.</p>
 
-<p>Pofuduk'un Apple Watch uygulaması kuruluysa, bildirimler kapalı olsa bile aynı yerin (yaklaşık 1 km) tahmini arka planda zaman zaman tazelenir; böylece saatinde eski bilgi görmezsin. Saat, tahmini yalnızca iPhone'undan alır ve bilgi eskiyse bunu açıkça yazar.</p>
+<p>Pofuduk'un Apple Watch uygulaması kuruluysa, bildirimler kapalı olsa bile aynı yerin (yaklaşık 1 km) tahmini arka planda zaman zaman tazelenir; böylece saatinde eski bilgi görmezsin. Saat, iPhone'undan gelen tahmin eskiyse tahmini kendisi alır; bunun için arka planda yeni konum istemez, son kullandığı yeri (yaklaşık 1 km) kullanır. Bilgi eskiyse bunu açıkça yazar.</p>
 
 <h2>Üçüncü taraf hizmetleri</h2>
 <p>Hava durumu tahmini Apple Weather'dan (WeatherKit) gelir; Apple'ın gizlilik politikası: <a href="https://www.apple.com/legal/privacy/">apple.com/legal/privacy</a>. Yağış kontrolü ve yedek tahmin için Open-Meteo da kullanılır: <a href="https://open-meteo.com/en/terms">open-meteo.com/en/terms</a>. Bu sağlayıcılara yalnızca yuvarlanmış koordinatlar gönderilir; adın, hesabın ya da cihaz kimliğin gönderilmez.</p>
 
 <h2>Verilerini silmek</h2>
-<p>Ayarlar › Gizlilik › "Verilerimi sil" seçeneği cihazdaki önbelleği, seçtiğin yeri, bildirim ve kişiselleştirme ayarlarını siler. Uygulamayı silmek de tüm verileri kaldırır.</p>
+<p>Ayarlar › Gizlilik › "Verilerimi sil" seçeneği cihazdaki önbelleği, seçtiğin yeri, bildirim ve kişiselleştirme ayarlarını siler; Apple Watch uygulaman varsa saatindeki özeti, önbelleği ve son kullanılan yeri de saatinden kaldırır. Uygulamayı silmek de tüm verileri kaldırır.</p>
 
 <p>Saat uygulamasında ve kadran bilgi parçasında gösterilen son özet de aynı seçenekle silinir.</p>
 
