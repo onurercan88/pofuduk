@@ -139,8 +139,14 @@ private struct LongRangeReportView: View {
                     if analysis.isDemo {
                         Badge(text: "Örnek veri — gerçek tahmin değil")
                     } else {
-                        Text("NOAA GEFS, \(report.availableMembers) senaryo. Model çalıştırması: \(stamp(report.run.referenceTime))")
-                            .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
+                        // Each model has its own run: they start at different hours and one may be a day behind.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Model çalıştırmaları (yerel saat):")
+                            ForEach(analysis.modelRuns) { item in
+                                Text("\(item.name), \(item.members) senaryo: \(stamp(item.run))\(item.isOld ? " · eski" : "")")
+                            }
+                        }
+                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
                     }
                     if report.isStale || report.isCachedFallback {
                         Badge(text: "Güncel olmayan veri", systemImage: "clock.badge.exclamationmark")

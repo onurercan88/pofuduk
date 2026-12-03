@@ -200,6 +200,27 @@ final class SeveralModelsTests: XCTestCase {
         XCTAssertTrue(sources.contains("Data Source: Environment and Climate Change Canada"), sources)
     }
 
+    func testEachModelsRunAndAgeAreListedSeparately() async throws {
+        // The GEM run is a day older than the others: 27 hours at the time of the report.
+        let dayBefore = run.addingTimeInterval(-24 * 3600)
+        let analysis = try await service(main: ReportMainProvider(run: run), second: ecmwf(run),
+                                         others: [gem(dayBefore), icon(run)])
+            .analysis(for: MockWeatherData.istanbul)
+        let runs = analysis.modelRuns
+
+        XCTAssertEqual(runs.map(\.model), [.gfsEnsemble, .ecmwfEnsemble, .gemEnsemble, .icon])
+        XCTAssertEqual(runs.map(\.name), ["NOAA GEFS", "ECMWF", "Kanada GEM", "Alman ICON"])
+        XCTAssertEqual(runs.map(\.members), [31, 51, 21, 40])
+        XCTAssertEqual(runs.map(\.run), [run, run, dayBefore, run])
+        XCTAssertEqual(runs.map(\.isOld), [false, false, true, false], "only the model more than 18 hours old")
+    }
+
+    func testAReportWithOnlyTheMainModelListsOneRun() async throws {
+        let analysis = try await service(main: ReportMainProvider(run: run), others: []).analysis(for: MockWeatherData.istanbul)
+        XCTAssertEqual(analysis.modelRuns.map(\.model), [.gfsEnsemble])
+        XCTAssertEqual(analysis.modelRuns.first?.run, run)
+    }
+
     func testTheComparisonOfTheDetailsCardUsesTheSameLines() async throws {
         let analysis = try await service(main: ReportMainProvider(run: run), second: ecmwf(run), others: [gem(run, high: 14)])
             .analysis(for: MockWeatherData.istanbul)
