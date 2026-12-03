@@ -35,21 +35,3 @@ enum WatchBackground {
 
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
 }
-
-extension WeatherCondition {
-    func symbolName(isDay: Bool = true) -> String {
-        switch self {
-        case .clear: return isDay ? "sun.max.fill" : "moon.stars.fill"
-        case .partlyCloudy: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
-        case .cloudy: return "cloud.fill"
-        case .fog: return "cloud.fog.fill"
-        case .drizzle: return "cloud.drizzle.fill"
-        case .rain: return "cloud.rain.fill"
-        case .heavyRain: return "cloud.heavyrain.fill"
-        case .thunderstorm: return "cloud.bolt.rain.fill"
-        case .snow: return "cloud.snow.fill"
-        case .sleet: return "cloud.sleet.fill"
-        case .windy: return "wind"
-        }
-    }
-}

@@ -168,6 +168,8 @@ jobs:
         run: |
           APP=$(find build/Build/Products -maxdepth 2 -name PofudukWatch.app | head -n 1)
           echo "App: $APP"
+          # The complication (WidgetKit extension) must be inside the watch app.
+          test -d "$APP/PlugIns/PofudukWatchWidget.appex" || { echo "::error::Complication extension missing from the watch app"; exit 1; }
           mkdir -p watch-screenshots
           xcrun simctl boot "$WATCH_ID" 2>/dev/null || true
           xcrun simctl bootstatus "$WATCH_ID" -b
@@ -188,6 +190,11 @@ jobs:
           # Largest text size (first screen, then the sentence)
           SUFFIX=-largetext shoot rainyAfternoon -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
           SUFFIX=-largetext-summary shoot rainyAfternoon -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL -pofuduk.watchScrollTo summary
+          # The complication views (circular, corner, rectangular, inline) for fresh, old, too old and missing data
+          shoot complications
+          SUFFIX=-stale shoot complications -pofuduk.watchScrollTo gallery-stale
+          SUFFIX=-expired shoot complications -pofuduk.watchScrollTo gallery-expired
+          SUFFIX=-nodata shoot complications -pofuduk.watchScrollTo gallery-nodata
           ls -la watch-screenshots
       - uses: actions/upload-artifact@v4
         if: always()

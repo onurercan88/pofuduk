@@ -62,8 +62,17 @@ targets:
       - PofudukWatch
       # The cloud character is shared with the iPhone app (it only needs SwiftUI and PofudukCore).
       - Pofuduk/Character
+      # Shared with the complication: the stored summary's location and the complication views.
+      - PofudukWatchShared
     dependencies:
       - package: PofudukCore
+      # The watch-face complication (WidgetKit), embedded in the watch app.
+      - target: PofudukWatchWidget
+    # App Group: the watch app stores the last summary where the complication can read it (same device only).
+    entitlements:
+      path: PofudukWatch/PofudukWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(APP_BUNDLE_ID)]
     info:
       path: PofudukWatch/Info.plist
       properties:
@@ -75,6 +84,7 @@ targets:
         WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
         WKRunsIndependentlyOfCompanionApp: false
         ITSAppUsesNonExemptEncryption: false
+        PofudukAppGroup: group.$(APP_BUNDLE_ID)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp
@@ -83,6 +93,34 @@ targets:
         # Embedded in the iPhone app; without this the archive would hold two top-level apps.
         SKIP_INSTALL: YES
         ENABLE_PREVIEWS: YES
+  # The watch-face complication: reads the summary the watch app stored (App Group). No request, no location.
+  PofudukWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - PofudukWatchWidget
+      - PofudukWatchShared
+    dependencies:
+      - package: PofudukCore
+    entitlements:
+      path: PofudukWatchWidget/PofudukWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(APP_BUNDLE_ID)]
+    info:
+      path: PofudukWatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Pofuduk
+        CFBundleDevelopmentRegion: tr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        PofudukAppGroup: group.$(APP_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp.widget
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
   PofudukTests:
     type: bundle.unit-test
     platform: iOS

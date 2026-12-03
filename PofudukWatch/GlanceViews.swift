@@ -15,11 +15,7 @@ struct RootView: View {
                 WatchBackground.gradient(for: backgroundTheme(glance, now)).ignoresSafeArea()
                 ScrollViewReader { proxy in
                     ScrollView {
-                        if let glance {
-                            GlanceView(glance: glance, now: now)
-                        } else {
-                            NoDataView()
-                        }
+                        content(glance, now: now)
                     }
                     #if DEBUG
                     // CI screenshots of the parts below the fold: `-pofuduk.watchScrollTo summary` or `sources`.
@@ -31,6 +27,28 @@ struct RootView: View {
                     #endif
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ glance: WatchGlance?, now: Date) -> some View {
+        #if DEBUG
+        if store.showsComplicationGallery {
+            ComplicationGallery()
+        } else {
+            screen(glance, now: now)
+        }
+        #else
+        screen(glance, now: now)
+        #endif
+    }
+
+    @ViewBuilder
+    private func screen(_ glance: WatchGlance?, now: Date) -> some View {
+        if let glance {
+            GlanceView(glance: glance, now: now)
+        } else {
+            NoDataView()
         }
     }
 
