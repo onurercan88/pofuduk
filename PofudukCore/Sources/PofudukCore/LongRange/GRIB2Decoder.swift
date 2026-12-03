@@ -185,8 +185,9 @@ public enum GRIB2Decoder {
             product.forecastHour = unsigned(s, 18, 4)
             product.surfaceType = Int(s[22])
             // All bits set = missing (surfaces without a value).
-            let scaled = unsigned(s, 24, 4)
-            product.surfaceValue = scaled == 0xFFFF_FFFF ? 0 : Double(signed(s, 24, 4)) / pow(10, Double(signed(s, 23, 1)))
+            // (UInt32: the Apple Watch is built for arm64_32, where `Int` is 32 bits and 0xFFFF_FFFF doesn't fit.)
+            let scaled = UInt32(truncatingIfNeeded: unsigned(s, 24, 4))
+            product.surfaceValue = scaled == .max ? 0 : Double(signed(s, 24, 4)) / pow(10, Double(signed(s, 23, 1)))
             product.ensembleType = Int(s[34])
             product.perturbationNumber = Int(s[35])
             product.ensembleSize = Int(s[36])

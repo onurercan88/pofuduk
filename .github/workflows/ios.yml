@@ -136,6 +136,13 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build             -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1             | grep -E "error:|warning: .*Pofuduk|\*\* BUILD" | head -n 100
+      - name: Build the watch app for the watch itself (arm64_32)
+        # The real watch has a 32-bit Int: code that only compiles with a 64-bit Int fails here, not on the simulator.
+        # (TestFlight archived the watch for the device and stopped at one such literal.)
+        run: |
+          xcodebuild -showsdks | grep -q -- "-sdk watchos[0-9]" || xcodebuild -downloadPlatform watchOS
+          set -o pipefail
+          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build-device -destination 'generic/platform=watchOS' CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|\*\* BUILD" | head -n 100
       - name: Pick or create a watch simulator
         run: |
           xcodebuild -version
