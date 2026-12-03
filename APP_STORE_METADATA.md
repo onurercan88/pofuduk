@@ -49,7 +49,7 @@ What leaves the device (all of it only to answer the request; no account, no ser
 - Open-Meteo as fallback forecast (when Apple Weather fails) and WeatherAPI (only with a key, none ships) sent 4 decimals until 2026-12-03; both now send 2 decimals (`OpenMeteoProvider`, `WeatherAPIProvider`; Apple counts 3 or more decimals as *Precise Location*), so no precise location leaves the device.
 - The IP address is seen by GitHub (the published file of the long-range screen, with the grid square) and by Open-Meteo.
 
-Choice for the label (the owner decides, in App Store Connect):
+Choice for the label (decided 2026-12-03: **(B) Coarse Location**, published in App Store Connect the same day; the owner decides any change):
 - (A) "Data Not Collected": the developer collects nothing. Defensible, but Apple's definition of collection also covers third-party partners that keep data longer than the request needs, and we have **not checked** how long Open-Meteo or GitHub keep requests.
 - (B) Declare **Coarse Location**: purpose App Functionality, not linked to the user, not used for tracking. The cautious reading, nothing else changes. Recommended unless the retention of Open-Meteo is checked.
 - Tracking: **no** either way. Privacy policy URL: https://onurercan88.github.io/pofuduk/gizlilik.html (publish the page of the branch `release-docs` together with the release).
