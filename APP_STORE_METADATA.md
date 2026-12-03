@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.0 |
+| Version | 1.0.11 (next release; 1.0.0 to 1.0.10 are out) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -28,6 +28,7 @@ Pofuduk, hava durumunu sana Türkçe anlatan sevimli bir bulut arkadaş.
 • "Pofuduk Günaydın" ile güne hava özetiyle başlarsın
 • Sorularını yazarak ya da sesli sorabilirsin: "Yarın hava nasıl?", "Akşam yağmur var mı?"
 • Sesi kapalıyken de her şey yazılı olarak görünür; VoiceOver ve büyük yazı desteklenir
+• "Önümüzdeki Günlerde Hava Nasıl?" ile gelecek günleri birkaç farklı tahmin modelini karşılaştırarak anlatır; sıcaklık, yağış, kar, rüzgâr, basınç ve nemi gösterir, modeller ayrışırsa bunu söyler
 • Hesap yok, reklam yok; tercihlerin yalnızca cihazında saklanır
 
 Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyarıları kendi tahmininden asla üretmez.
@@ -35,9 +36,23 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## App Privacy (nutrition label) — to confirm at submission
-- Data collected by the developer: **none**. Rounded coordinates are sent to Apple Weather (WeatherKit) or the Open-Meteo fallback only to answer the request in real time; there is no account, no server and no analytics.
-- Tracking: **no**.
+## What's New (1.0.11, Turkish draft, limit 4000)
+• Yeni: "Önümüzdeki Günlerde Hava Nasıl?" ekranı. Gelecek günlerin havasını birkaç farklı tahmin modelini karşılaştırarak anlatır; sıcaklık, yağış, kar, rüzgâr, basınç ve nemi grafiklerle gösterir.
+• Modeller birbirinden ayrışırsa Pofuduk bunu açıkça söyler; her modelin verisinin ne zaman hazırlandığı ekranda yazar.
+• Yağmuru daha az kaçırıyoruz: Apple'ın tahmininde görünmeyen yağış ikinci bir kaynakla da kontrol edilir ve kalan yağış miktarı söylenir.
+• Küçük düzeltmeler ve erişilebilirlik iyileştirmeleri.
+
+## App Privacy (nutrition label) — to confirm at submission (1.0.11)
+What leaves the device (all of it only to answer the request; no account, no server of ours, no analytics, no tracking):
+- Coordinates rounded to 2 decimals (~1 km) to Apple Weather (WeatherKit) for the forecast and for the current-conditions check.
+- The same coordinates to Open-Meteo: the rain check on every refresh, the place height and, on the long-range screen, up to four ensemble requests (NOAA GEFS when there are no published files, ECMWF IFS, Canada's GEM, Germany's ICON).
+- Open-Meteo as fallback forecast (when Apple Weather fails) and WeatherAPI (only with a key, none ships) sent 4 decimals until 2026-12-03; both now send 2 decimals (`OpenMeteoProvider`, `WeatherAPIProvider`; Apple counts 3 or more decimals as *Precise Location*), so no precise location leaves the device.
+- The IP address is seen by GitHub (the published file of the long-range screen, with the grid square) and by Open-Meteo.
+
+Choice for the label (the owner decides, in App Store Connect):
+- (A) "Data Not Collected": the developer collects nothing. Defensible, but Apple's definition of collection also covers third-party partners that keep data longer than the request needs, and we have **not checked** how long Open-Meteo or GitHub keep requests.
+- (B) Declare **Coarse Location**: purpose App Functionality, not linked to the user, not used for tracking. The cautious reading, nothing else changes. Recommended unless the retention of Open-Meteo is checked.
+- Tracking: **no** either way. Privacy policy URL: https://onurercan88.github.io/pofuduk/gizlilik.html (publish the page of the branch `release-docs` together with the release).
 - ⚠ Re-check if a backend is introduced (coarse location + push token would then be "collected").
 
 ## Screenshot plan (6.7" + 6.1", light; one dark)

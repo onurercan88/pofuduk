@@ -46,7 +46,12 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 - ☐ Publish the text below to `docs/` (1.0.10 is approved and out of review; pushing `docs/` goes live at once, so only together with the release that has the screen).
 - ☐ Re-check the App Store privacy answers: the developer still receives nothing, but GitHub sees the IP address and grid square, Open-Meteo the ~1 km coordinates (two requests per report).
 - ✅ Copernicus notice and disclaimer compared with the licence PDF (2026-12-01): art. 6(b) word for word; art. 6(c) as a translation, which the licence allows.
-- ☐ Try the screen on a real device (TestFlight, needs the owner's approval).
+- ☐ Try the screen on a real device (TestFlight, needs the owner's approval): build 29 or later; the header with the four model runs at large text, the shortened reliability text, the humidity chart, Turkish voice, VoiceOver.
+- ☐ Release steps for the pages: they are on the branch `release-docs` (not pushed; it carries the privacy and support pages with GEM, ICON and ECMWF). Merge it into `main` (a normal merge: `main` has moved on) and push it together with the release.
+- ☐ Since 2026-12-03 a report makes up to four Open-Meteo requests (GEFS when there are no published files, ECMWF, GEM, ICON), not two: the numbers in the items above are older.
+- ☐ Compare the ECCC and DWD licence texts with the licence pages (the summaries came from a helper on 2026-12-02): ECCC "Environment and Climate Change Canada Data Services End-use Licence", DWD CC BY 4.0 ("Source: Deutscher Wetterdienst", "Based on data from …").
+- ✅ Open-Meteo (fallback forecast) and WeatherAPI sent 4 decimals of the location: both round to 2 decimals since 2026-12-03 (tests). Still to choose in App Store Connect: "Data Not Collected" or "Coarse Location" (draft answers in APP_STORE_METADATA.md).
+- ☐ Paste "What's New (1.0.11)" and the new description line into App Store Connect (APP_STORE_METADATA.md), choose the newest build; submission needs the owner's approval.
 
 ### Draft for `docs/gizlilik.html`
 Update "Son güncelleme". In the intro, "uygulamanın bir sunucusu yoktur" becomes "uygulamanın hesap ya da kayıt tutan bir sunucusu yoktur". Add to the table:
