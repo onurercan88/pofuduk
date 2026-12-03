@@ -67,6 +67,6 @@ Choice for the label (decided 2026-12-03: **(B) Coarse Location**, published in 
 6. Notification settings + morning briefing: "Yağmur başlamadan haber verir"
 7. Stormy dark mode with a serious Pofuduk: "Ciddi havada ciddi uyarır"
 
-Apple Watch screenshots (1.0.12; the version page has an Apple Watch tab, 0 of 10 uploaded; accepted sizes 410×502, 422×514, 416×496, 396×484, 368×448, 312×390; whether they are mandatory is not known): the CI screenshots are 416×496, from the CI job `watch` (artifact `watch-screenshots`): first screen with the sentence, the stale state, the complication gallery. Needs the owner's OK before upload.
+Apple Watch screenshots (1.0.12; the version page has an Apple Watch tab, 0 of 10 uploaded; accepted sizes 410×502, 422×514, 416×496, 396×484, 368×448, 312×390; whether they are mandatory is not known): the CI screenshots are 416×496, from the CI job `watch` (artifact `watch-screenshots`): first screen with the sentence, the stale state, the complication gallery. Uploaded 2026-12-03 to 1.0.12 (3 shots: `watch-apple`, `watch-apple-summary`, `watch-stale-summary`; the other CI scenarios carry the "Örnek veri" badge and the complication gallery is a debug screen, so they were left out). Live-data shots from a real watch are still the goal once licensing is settled.
 
 Capture these on the CI simulator (the screenshot step already produces the demo variants). Final marketing shots must come from live data, with no "Örnek veri" badge, once licensing is settled.
