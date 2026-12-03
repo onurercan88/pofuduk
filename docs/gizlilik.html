@@ -9,15 +9,18 @@
 <nav><a href="./">Pofuduk</a><a href="destek.html">Destek</a><a href="gizlilik.html">Gizlilik</a></nav>
 <div class="card">
 <h1>Gizlilik Politikası</h1>
-<p class="muted">Son güncelleme: 30 Kasım 2026</p>
+<p class="muted">Son güncelleme: 2 Aralık 2026</p>
 
-<p>Pofuduk hesap istemez, reklam göstermez, seni takip etmez ve hiçbir veriyi satmaz. Geliştirici olarak senden kişisel veri toplamıyoruz; uygulamanın bir sunucusu yoktur. Aşağıda hangi bilginin ne zaman, neden kullanıldığı ve nereye gittiği yazıyor.</p>
+<p>Pofuduk hesap istemez, reklam göstermez, seni takip etmez ve hiçbir veriyi satmaz. Geliştirici olarak senden kişisel veri toplamıyoruz; uygulamanın hesap ya da kayıt tutan bir sunucusu yoktur. Aşağıda hangi bilginin ne zaman, neden kullanıldığı ve nereye gittiği yazıyor.</p>
 
 <table>
 <thead><tr><th>Bilgi</th><th>Ne zaman ve neden</th><th>Nerede saklanır</th><th>Kiminle paylaşılır</th></tr></thead>
 <tbody>
 <tr><td>Konum (yaklaşık 1 km'ye yuvarlanmış)</td><td>Yalnızca uygulamayı kullanırken ve izin verdiysen; bulunduğun yerin hava durumunu almak için</td><td>Son seçilen yer yalnızca cihazında</td><td>Tahmin için Apple Weather'a (WeatherKit); yağışı ikinci bir kaynaktan kontrol etmek ve Apple'a ulaşılamazsa yedek tahmin almak için Open-Meteo'ya gönderilir</td></tr>
 <tr><td>Seçtiğin il/ilçe</td><td>Konum izni vermezsen ya da başka bir yer seçersen</td><td>Cihazında</td><td>Yukarıdaki hava durumu sağlayıcıları</td></tr>
+<tr><td>Uzun vadeli tahmin: yerin yaklaşık 50 km'lik ızgara karesi</td><td>Yalnızca "Önümüzdeki Günlerde Hava Nasıl?" ekranını açtığında, o karenin tahmin dosyasını indirmek için</td><td>İndirilen dosya cihazında</td><td>Dosyalar GitHub'da durur; GitHub IP adresini ve istenen kareyi görür. Koordinatın, adın ya da cihaz kimliğin gönderilmez</td></tr>
+<tr><td>Konum (yaklaşık 1 km, iki ondalık), uzun vadeli tahmin için</td><td>Aynı ekranda: yayınlanmış dosya yoksa ya da eskiyse NOAA GEFS tahmini için; kar ve modellerin karşılaştırılması için ECMWF IFS, Kanada GEM ve Alman ICON tahminleri için her seferinde</td><td>Alınan tahmin cihazında</td><td>Open-Meteo'ya gönderilir (model başına bir istek: en çok dört, NOAA GEFS, ECMWF IFS, Kanada GEM ve Alman ICON); Open-Meteo IP adresini görür</td></tr>
+<tr><td>Konum (yaklaşık 1 km), yükseklik için</td><td>Aynı ekranda, sıcaklığı yerin yüksekliğine göre düzeltmek için</td><td>Yükseklik değeri cihazında</td><td>Open-Meteo'ya gönderilir</td></tr>
 <tr><td>Mikrofon ve konuşma</td><td>Yalnızca mikrofon düğmesine bastığında, sesli sorunu anlamak için</td><td>Saklanmaz</td><td>Mümkünse cihazda işlenir; değilse Apple'ın konuşma tanıma hizmeti kullanılır</td></tr>
 <tr><td>Bildirim tercihleri</td><td>Bildirimleri açarsan, yağmur ve sabah bildirimlerini planlamak için</td><td>Cihazında</td><td>Paylaşılmaz</td></tr>
 <tr><td>Apple Watch uygulaması: son tahminin özeti (yer adı, sıcaklık, hava durumu, kısa bir cümle, saatler, kaynaklar; koordinat yok)</td><td>Yalnızca Pofuduk'un saat uygulamasını kurduysan; hava durumunu saatinde göstermek için</td><td>Eşleşmiş saatinde, saat uygulaması ile kadran bilgi parçasının (complication) paylaştığı bir alanda; her güncellemede yenilenir</td><td>iPhone'undan kendi saatine gider (sunucu yoktur). iPhone'dan gelen tahmin eskiyse saat tahmini kendisi de alır (aşağıdaki satır). Apple Weather işareti görseli Apple'dan yüklenir (iPhone'daki gibi)</td></tr>
@@ -33,6 +36,7 @@
 
 <h2>Üçüncü taraf hizmetleri</h2>
 <p>Hava durumu tahmini Apple Weather'dan (WeatherKit) gelir; Apple'ın gizlilik politikası: <a href="https://www.apple.com/legal/privacy/">apple.com/legal/privacy</a>. Yağış kontrolü ve yedek tahmin için Open-Meteo da kullanılır: <a href="https://open-meteo.com/en/terms">open-meteo.com/en/terms</a>. Bu sağlayıcılara yalnızca yuvarlanmış koordinatlar gönderilir; adın, hesabın ya da cihaz kimliğin gönderilmez.</p>
+<p>Uzun vadeli tahmin NOAA/NCEP GEFS topluluk modelinden hazırlanır; ECMWF IFS (kar için de), Kanada GEM ve Alman ICON yalnızca karşılaştırma için kullanılır; veri Open-Meteo.com ve GitHub üzerinden alınır: <a href="https://open-meteo.com/en/terms">Open-Meteo şartları</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub gizlilik bildirimi</a>.</p>
 
 <h2>Verilerini silmek</h2>
 <p>Ayarlar › Gizlilik › "Verilerimi sil" seçeneği cihazdaki önbelleği, seçtiğin yeri, bildirim ve kişiselleştirme ayarlarını siler; Apple Watch uygulaman varsa saatindeki özeti, önbelleği ve son kullanılan yeri de saatinden kaldırır. Uygulamayı silmek de tüm verileri kaldırır.</p>

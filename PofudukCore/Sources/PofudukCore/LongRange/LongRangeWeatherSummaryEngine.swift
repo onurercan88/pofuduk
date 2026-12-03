@@ -506,54 +506,66 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
             lines.append("Bu değerlendirme NOAA'nın \(report.availableMembers) senaryoluk topluluk tahminine dayanıyor.")
         }
         var compared: [String] = []
-        if comparesSecond, let second { compared.append("\(ForecastModelID.ecmwfEnsemble.turkishName) (\(second.members) senaryo)") }
-        compared += report.otherModels.map { "\($0.model.turkishName) (\($0.members) senaryo)" }
-        lines.append("NOAA'nın tahminini sıcaklık ve yağışta \(join(compared)) tahminleriyle karşılaştırdım.")
+        if comparesSecond { compared.append(ForecastModelID.ecmwfEnsemble.turkishName) }
+        compared += report.otherModels.map { $0.model.turkishName }
+        lines.append("Sıcaklık ve yağışı ayrıca \(join(compared)) ile karşılaştırdım.")
         if second != nil && !comparesSecond {
             lines.append("ECMWF ile ortak gün yetersiz olduğu için karşılaştıramadım.")
         }
         return lines
     }
 
-    /// Several models: per period each one's highs against the main model's, then the days on which a model sees rain
-    /// where the main one doesn't, and whether the models agree on the whole.
+    /// Several models, kept short because it is also read aloud: per period one sentence on the highs against the main
+    /// model's (everyone agrees: one figure; otherwise only the models that differ are named), one on the days on which
+    /// a model sees rain where the main one doesn't, and whether the models agree on the whole.
     private func severalComparisons(_ comparisons: [ModelComparison], _ report: EnsembleReport) -> [String] {
         let engine = ModelComparisonEngine()
         var lines: [String] = []
         var allAgree = true
         for period in ForecastPeriod.allCases {
-            var parts: [String] = []
+            var entries: [(name: String, agreement: ModelAgreement, mean: Double)] = []
             var firsts: [Int] = [], lasts: [Int] = []
             for comparison in comparisons {
                 let days = comparison.days.filter { period.dayNumbers.contains($0.dayNumber) && $0.highDifference != nil }
                 guard let first = days.map(\.dayNumber).min(), let last = days.map(\.dayNumber).max() else { continue }
                 let differences = days.compactMap(\.highDifference).map { abs($0) }
                 let mean = differences.reduce(0, +) / Double(differences.count)
-                let agreement = engine.agreement(meanDifference: mean)
-                if agreement != .agree { allAgree = false }
                 firsts.append(first)
                 lasts.append(last)
-                parts.append("\(comparison.second.turkishName) \(agreementPhrase(agreement)) (ortalama fark \(degrees(mean)) derece)")
+                entries.append((comparison.second.turkishName, engine.agreement(meanDifference: mean), mean))
             }
             guard let first = firsts.min(), let last = lasts.max() else { continue }
-            lines.append("\(comparedDays(period, first, last)): en yüksek sıcaklıkta NOAA'ya göre \(join(parts)).")
+            let title = comparedDays(period, first, last)
+            let apart = entries.filter { $0.agreement != .agree }
+            if !apart.isEmpty { allAgree = false }
+            if apart.isEmpty && entries.count > 1 {
+                let widest = entries.map(\.mean).max() ?? 0
+                lines.append("\(title): en yüksek sıcaklıkta tüm modeller NOAA ile uyumlu (ortalama fark en çok \(degrees(widest)) derece).")
+            } else {
+                let parts = (apart.isEmpty ? entries : apart).map {
+                    "\($0.name) \(agreementPhrase($0.agreement)) (ortalama fark \(degrees($0.mean)) derece)"
+                }
+                let rest = !apart.isEmpty && entries.count > apart.count ? ", diğerleri uyumlu" : ""
+                lines.append("\(title): en yüksek sıcaklıkta NOAA'ya göre \(join(parts))\(rest).")
+            }
         }
         var clashes: [String] = []
         for comparison in comparisons {
             let days = comparison.days.filter { engine.rainClash($0) }
             guard !days.isEmpty else { continue }
-            clashes.append("\(capitalized(dayList(days.map { ($0.dayNumber, $0.date) }, report.timeZone))) için \(comparison.second.turkishName) yağış konusunda NOAA'dan ayrışıyor: biri yağış bekliyor, diğeri beklemiyor.")
+            clashes.append("\(comparison.second.turkishName) (\(dayList(days.map { ($0.dayNumber, $0.date) }, report.timeZone)))")
         }
         if !clashes.isEmpty {
-            lines += clashes
+            lines.append("Yağışta NOAA'dan ayrışanlar: \(join(clashes)); biri yağış beklerken öteki beklemiyor.")
             allAgree = false
         } else if comparisons.contains(where: { $0.days.filter { $0.mainRainChance != nil && $0.secondRainChance != nil }.count >= engine.settings.minimumDays }) {
             lines.append("Yağışlı ve kuru günlerde modeller genel olarak aynı yönde.")
         }
         if !lines.isEmpty {
-            let names = join(([report.model] + comparisons.map(\.second)).map(\.turkishName))
+            let counts = ["", "Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi"]
+            let count = comparisons.count + 1
             lines.append(allAgree
-                ? "\(names) birbirine yakın tahminler veriyor."
+                ? "\(count < counts.count ? counts[count] : String(count)) model birbirine yakın tahminler veriyor."
                 : "Modellerin ayrıştığı günlerde tahmine daha temkinli yaklaşmak iyi olur.")
         }
         return lines

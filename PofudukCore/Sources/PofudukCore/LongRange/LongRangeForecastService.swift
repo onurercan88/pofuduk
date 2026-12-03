@@ -99,6 +99,43 @@ public struct LongRangeAnalysis: Equatable, Sendable {
     }
 }
 
+/// A model the report rests on or was compared with, and the start of the model run its numbers belong to: the
+/// models run at different hours and one may be a day behind another.
+public struct LongRangeModelRun: Equatable, Sendable, Identifiable {
+    public var model: ForecastModelID
+    public var members: Int
+    public var run: Date
+    /// Older than the age from which the report warns about old data (18 hours).
+    public var isOld: Bool
+    public var id: ForecastModelID { model }
+
+    /// The name on the screen.
+    public var name: String {
+        switch model {
+        case .gfsEnsemble: return "NOAA GEFS"
+        case .ecmwfEnsemble: return "ECMWF"
+        case .gemEnsemble: return "Kanada GEM"
+        case .icon: return "Alman ICON"
+        case .wetterzentrale: return "Wetterzentrale"
+        }
+    }
+}
+
+extension LongRangeAnalysis {
+    /// The main model first, then the second one and the others as they were compared.
+    public var modelRuns: [LongRangeModelRun] {
+        let warnAge = EnsembleAnalysisSettings().staleRunAge
+        func entry(_ model: ForecastModelID, _ members: Int, _ run: ForecastRun) -> LongRangeModelRun {
+            LongRangeModelRun(model: model, members: members, run: run.referenceTime,
+                              isOld: report.generatedAt.timeIntervalSince(run.referenceTime) > warnAge)
+        }
+        var runs = [entry(report.model, report.availableMembers, report.run)]
+        if let second = report.secondModel { runs.append(entry(second.model, second.members, second.run)) }
+        runs += report.otherModels.map { entry($0.model, $0.members, $0.run) }
+        return runs
+    }
+}
+
 public protocol LongRangeForecasting: Sendable {
     func analysis(for place: Place) async throws -> LongRangeAnalysis
 }
