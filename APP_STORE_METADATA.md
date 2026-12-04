@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.12 (next release, adds the Apple Watch app; 1.0.0 to 1.0.11 are out) |
+| Version | 1.0.13 (in App Review since 2026-12-04, build 33; 1.0.0 to 1.0.12 are out, 1.0.12 added the Apple Watch app) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -36,6 +36,11 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
+
+## What's New (1.0.13, Turkish, owner-approved 2026-12-04, limit 4000)
+• Çok hafif yağışlar artık "yağmurlu" yerine "çisentili" olarak gösterilir; yağmayan havayı olduğundan kötü göstermiyoruz.
+• Uygulamayı uzun süre kullanmadan açtığında konumun bulunması daha güvenilir: izin verilmişken tekrar sorulması ya da "Konumunu bulamadım" denmesi azaltıldı.
+• Küçük düzeltmeler.
 
 ## What's New (1.0.12, Turkish draft, limit 4000)
 • Yeni: Apple Watch uygulaması. Saatinde yerin adı, sıcaklık, hava durumu ve kısa bir cümleyle günün havasını tek bakışta görürsün; kaynaklar ve Apple Weather işareti de orada.
