@@ -141,6 +141,7 @@ _Last updated: 2026-12-01_
 ### Device feedback (2026-11-19)
 - [x] Cloudy weather showed the rainy character: look now = weather now (+ rain within 1 h); words keep the rest-of-day outlook (`outlookTheme`)
 - [x] "Cloudy" while raining: Open-Meteo current precipitation amount overrides a dry weather code
+- [x] 2026-12-04 "Yağmurlu" while it was not raining (Küçükçekmece, code 61 with 0.03 mm): a rain code with < 0.1 mm now shows drizzle at most (tests; not released, not committed yet). Apple's own "now" was not visible, so a wrong Apple label would not change.
 - [x] Default speech ~7% faster
 - [x] Time-of-day briefing: afternoon = rest of day, evening/night = tonight's low + tomorrow
 - [x] Lip sync from the spoken word's letters (`LipSync`); storm = umbrella hat + nervous (not angry) face; windy = kite

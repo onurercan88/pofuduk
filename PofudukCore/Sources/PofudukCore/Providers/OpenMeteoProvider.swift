@@ -100,10 +100,15 @@ public struct OpenMeteoProvider: WeatherProvider {
     }
 
     /// The current weather code can say "cloudy" while the model's current precipitation amount
-    /// (sum of the preceding 15 minutes) shows it is raining. Measured amount wins over the code.
+    /// (sum of the preceding 15 minutes) shows it is raining. Measured amount wins over the code,
+    /// in both directions: a "rain" code with under 0.1 mm measured is shown as drizzle at most
+    /// (seen 2026-12-04: code 61 with 0.03 mm, nothing fell outside).
     static func currentCondition(wmo code: Int?, precipitationMm: Double?) -> WeatherCondition {
         let fromCode = condition(wmo: code)
-        guard !fromCode.isPrecipitation, let mm = precipitationMm, mm >= 0.1 else { return fromCode }
+        guard let mm = precipitationMm else { return fromCode }
+        let measurable = 0.1
+        if fromCode == .rain, mm < measurable { return .drizzle }
+        guard !fromCode.isPrecipitation, mm >= measurable else { return fromCode }
         return mm < 0.5 ? .drizzle : .rain
     }
 

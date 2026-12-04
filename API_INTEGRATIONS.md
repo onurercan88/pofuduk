@@ -19,6 +19,7 @@ Precipitation second opinion (2026-11-30): an Apple Weather forecast is also che
 - A free, ad-free release without in-app purchases very likely counts as non-commercial; confirm with info@open-meteo.com before submission. Once ads, subscriptions or a paid version are added: buy the "API Standard" plan (separate endpoint plus key) or self-host.
 - Observed 2026-11-14: requests from GitHub's shared macOS runners timed out (−1001), while the same request from a home connection worked. Don't depend on Open-Meteo from shared or cloud IPs.
 - `current=` has no `uv_index` → the current UV is taken from the current hour's hourly value.
+- "Now" condition (`OpenMeteoProvider.currentCondition`): the measured `current.precipitation` (sum of the preceding 15 min) beats the weather code both ways. A dry code with ≥ 0.1 mm becomes drizzle (< 0.5) or rain; a rain code (61/63/80/81) with < 0.1 mm becomes drizzle at most (2026-12-04: code 61 with 0.03 mm showed "yağmurlu" while nothing fell). Heavy rain, storm and snow codes are never downgraded; an unknown amount leaves the code as is. The second-opinion merge uses this same value.
 - Times are local ISO strings in the requested `timezone`. They are parsed with `LocalTimeParser` in the place's time zone, which handles DST correctly.
 
 ## Apple Weather (WeatherKit) — primary forecast + "now" cross-check

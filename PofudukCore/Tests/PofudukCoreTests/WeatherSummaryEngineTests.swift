@@ -65,6 +65,26 @@ final class WeatherSummaryEngineTests: XCTestCase {
         XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 95, precipitationMm: 4), .thunderstorm)
     }
 
+    func testOpenMeteoRainCodeWithTinyAmountIsOnlyDrizzle() {
+        // 2026-12-04, Küçükçekmece: code 61 with 0.03 mm in 15 minutes, nothing fell outside.
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 61, precipitationMm: 0.03), .drizzle)
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 61, precipitationMm: 0), .drizzle)
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 61, precipitationMm: 0.1), .rain)
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 63, precipitationMm: 1.5), .rain)
+        // Amount unknown: the code stands. Heavier kinds and drizzle codes are never downgraded.
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 61, precipitationMm: nil), .rain)
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 65, precipitationMm: 0), .heavyRain)
+        XCTAssertEqual(OpenMeteoProvider.currentCondition(wmo: 51, precipitationMm: 0), .drizzle)
+    }
+
+    func testTinyOpenMeteoRainDoesNotMakeAppleCloudyNowRainy() {
+        let at = TestClock.date(hour: 12)
+        let observation = CurrentConditionsObservation(
+            condition: OpenMeteoProvider.currentCondition(wmo: 61, precipitationMm: 0.03), observedAt: at)
+        let merged = CurrentConditionsReconciler.reconcile(cloudyNow(at), with: observation, now: at)
+        XCTAssertEqual(merged.condition, .drizzle)
+    }
+
     func testHeavyPrecipitationRequiresAmounts() {
         let hourly = TestClock.hours { i, t in
             HourlyForecast(time: t, temperature: 18, condition: i == 12 ? .rain : .cloudy,
