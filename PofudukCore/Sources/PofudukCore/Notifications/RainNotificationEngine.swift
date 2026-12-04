@@ -51,9 +51,12 @@ public struct RainNotificationEngine: Sendable {
                 guard event > now else { return nil }
                 return max(event.addingTimeInterval(-lead), now.addingTimeInterval(60))
             }
-            func when(_ event: Date) -> String {
+            /// "Yaklaşık 30 dakika içinde" only when the notification goes out right away. The text is fixed when the
+            /// notification is planned, so one that fires later (`lead` before the event) would be wrong by the lead
+            /// time when it arrives; it names the clock time instead, which stays true (same as Android).
+            func when(_ event: Date, firing fire: Date) -> String {
                 let minutes = Int((event.timeIntervalSince(now) / 60).rounded())
-                if minutes <= 90 { return "Yaklaşık \(max(5, (minutes + 4) / 5 * 5)) dakika içinde" }
+                if minutes <= 90, fire.timeIntervalSince(now) <= 120 { return "Yaklaşık \(max(5, (minutes + 4) / 5 * 5)) dakika içinde" }
                 return "Saat \(TurkishFormatting.clockTime(event, timeZone: tz)) civarında"
             }
 
@@ -62,7 +65,7 @@ public struct RainNotificationEngine: Sendable {
             t.likelyPrecipitationProbability = preferences.rainProbabilityThreshold
             if let p = WeatherSummaryEngine(thresholds: t).precipitationOutlook(in: hours), p.isLikely, let fire = fireDate(for: p.start) {
                 let prob = p.maxProbability.map { " (olasılık %\($0))" } ?? ""
-                let w = when(p.start)
+                let w = when(p.start, firing: fire)
                 switch (p.kind, p.intensity) {
                 case (.thunderstorm, _):
                     planned.append(PlannedNotification(id: key(.severeWeather, p.start), category: .severeWeather, fireDate: fire,
@@ -85,7 +88,7 @@ public struct RainNotificationEngine: Sendable {
                let fire = fireDate(for: h.time) {
                 let speed = Int(max(h.windSpeedKmh ?? 0, h.windGustKmh ?? 0).rounded())
                 planned.append(PlannedNotification(id: key(.strongWind, h.time), category: .strongWind, fireDate: fire,
-                    title: "Kuvvetli rüzgâr", body: "\(when(h.time)) \(place) rüzgâr saatte \(speed) kilometreye kadar çıkabilir. Dışarı çıkarken dikkatli ol. \(source)",
+                    title: "Kuvvetli rüzgâr", body: "\(when(h.time, firing: fire)) \(place) rüzgâr saatte \(speed) kilometreye kadar çıkabilir. Dışarı çıkarken dikkatli ol. \(source)",
                     isTimeSensitive: false))
             }
 

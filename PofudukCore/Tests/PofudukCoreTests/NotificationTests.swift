@@ -28,6 +28,15 @@ final class RainNotificationEngineTests: XCTestCase {
         XCTAssertTrue(n.body.contains("Kaynak: Open-Meteo.com tahmini"), "Source must be stated")
     }
 
+    func testLaterNotificationNamesTheClockTimeNotMinutes() throws {
+        // Rain at 15.00 is 90 minutes away, but the notice goes out at 14.30: "90 dakika içinde" would be wrong on arrival.
+        let plan = engine.plan(snapshot: rainAt(15), preferences: prefs, log: InMemoryNotificationLog(), now: now)
+        let n = try XCTUnwrap(plan.first)
+        XCTAssertEqual(n.fireDate, TestClock.date(hour: 14, minute: 30))
+        XCTAssertTrue(n.body.hasPrefix("Saat 15.00 civarında İstanbul'da yağmur bekleniyor"), n.body)
+        XCTAssertFalse(n.body.contains("dakika içinde"), n.body)
+    }
+
     func testLeadTimeIsRespected() throws {
         let plan = engine.plan(snapshot: rainAt(17), preferences: prefs, log: InMemoryNotificationLog(), now: now)
         XCTAssertEqual(plan.first?.fireDate, TestClock.date(hour: 16, minute: 30))
