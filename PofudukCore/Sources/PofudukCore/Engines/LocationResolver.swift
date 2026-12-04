@@ -38,23 +38,33 @@ public struct LocationResolver: Sendable {
             case .denied, .restricted: return .needsUserChoice(.permissionDenied)
             case .servicesDisabled: return .needsUserChoice(.servicesDisabled)
             case .authorized:
-                do {
-                    var place = try await gps()
-                    place.source = .gps
+                return await resolveFromDevice(preference: preference, gps: gps, now: now)
+            }
+        }
+    }
+
+    /// Device fix with one retry. After a long idle the first attempt often fails (cold start) and the second
+    /// works, which is what "Tekrar dene" and re-opening the app did by hand. A recent last-known place is
+    /// used right away instead of retrying; only when there is none does the retry run.
+    private func resolveFromDevice(preference: LocationPreference, gps: () async throws -> Place,
+                                   now: Date) async -> LocationResolution {
+        for _ in 1...2 {
+            do {
+                var place = try await gps()
+                place.source = .gps
+                return .resolved(place)
+            } catch LocationError.permissionDenied {
+                return .needsUserChoice(.permissionDenied)
+            } catch {
+                if let last = preference.lastPlace, last.source == .gps, let at = preference.lastPlaceAt,
+                   now.timeIntervalSince(at) >= 0, now.timeIntervalSince(at) <= Self.lastKnownMaxAge {
+                    var place = last
+                    place.source = .lastKnown
                     return .resolved(place)
-                } catch LocationError.permissionDenied {
-                    return .needsUserChoice(.permissionDenied)
-                } catch {
-                    if let last = preference.lastPlace, last.source == .gps, let at = preference.lastPlaceAt,
-                       now.timeIntervalSince(at) >= 0, now.timeIntervalSince(at) <= Self.lastKnownMaxAge {
-                        var place = last
-                        place.source = .lastKnown
-                        return .resolved(place)
-                    }
-                    return .needsUserChoice(.gpsUnavailable)
                 }
             }
         }
+        return .needsUserChoice(.gpsUnavailable)
     }
 }
 

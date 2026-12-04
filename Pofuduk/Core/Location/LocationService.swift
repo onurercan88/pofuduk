@@ -41,9 +41,16 @@ final class LocationService: LocationServicing {
         if let provider = ipProvider {
             ip = { try await provider.currentPlace() }
         }
+        // Only the device mode depends on the permission; the others must not wait for it.
+        let permission: LocationPermission
+        if preference.mode == .automatic {
+            permission = await device.settledPermission()
+        } else {
+            permission = device.permission
+        }
         let result = await resolver.resolve(
             preference: preference,
-            permission: device.permission,
+            permission: permission,
             gps: { try await device.currentPlace() },
             ip: ip)
         // A last-known fallback must not refresh its own timestamp (it would never expire).

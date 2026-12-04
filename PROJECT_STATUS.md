@@ -142,6 +142,7 @@ _Last updated: 2026-12-01_
 - [x] Cloudy weather showed the rainy character: look now = weather now (+ rain within 1 h); words keep the rest-of-day outlook (`outlookTheme`)
 - [x] "Cloudy" while raining: Open-Meteo current precipitation amount overrides a dry weather code
 - [x] 2026-12-04 "Yağmurlu" while it was not raining (Küçükçekmece, code 61 with 0.03 mm): a rain code with < 0.1 mm now shows drizzle at most (tests; not released, not committed yet). Apple's own "now" was not visible, so a wrong Apple label would not change.
+- [x] 2026-12-04 Owner report: after a long idle Pofuduk asks "Neredesin?" or says "Konumunu bulamadım" although location is allowed; closing and re-opening fixes it. Code review, not reproduced: (a) `LocationResolver` tries the device fix a second time before "Konumunu bulamadım" (only when no last-known place within 12 h; tests; the watch shares it, so its failing foreground fetch can take up to 24 s); (b) `CoreLocationProvider.settledPermission()` waits up to 1.5 s for iOS to report the real permission before the explanation is shown (iPhone only; the watch still reads `device.permission` directly). Not committed or released; needs a device check after a long idle (CI only compiles).
 - [x] Default speech ~7% faster
 - [x] Time-of-day briefing: afternoon = rest of day, evening/night = tonight's low + tomorrow
 - [x] Lip sync from the spoken word's letters (`LipSync`); storm = umbrella hat + nervous (not angry) face; windy = kite

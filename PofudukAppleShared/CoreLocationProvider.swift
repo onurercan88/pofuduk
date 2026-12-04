@@ -21,6 +21,19 @@ final class CoreLocationProvider: NSObject {
 
     var permission: LocationPermission { Self.map(manager.authorizationStatus) }
 
+    /// Right after launch iOS may still report "not determined" although the permission was given, which
+    /// made Pofuduk ask "Neredesin?" again. Wait briefly for the real status; a truly undecided user
+    /// (first launch only) just sees the explanation a moment later.
+    static let permissionSettleTime: Duration = .milliseconds(1500)
+
+    func settledPermission() async -> LocationPermission {
+        let start = ContinuousClock.now
+        while manager.authorizationStatus == .notDetermined, ContinuousClock.now - start < Self.permissionSettleTime {
+            guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { break }
+        }
+        return permission
+    }
+
     /// Shows the system prompt only if undecided; must be called after Pofuduk's own explanation.
     func requestWhenInUse() async -> LocationPermission {
         guard manager.authorizationStatus == .notDetermined else { return permission }

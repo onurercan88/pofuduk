@@ -54,6 +54,43 @@ final class LocationResolverTests: XCTestCase {
         XCTAssertEqual(r, .needsUserChoice(.gpsUnavailable))
     }
 
+    /// After a long idle the first fix often fails (cold start): one more attempt runs before "Konumunu bulamadım".
+    func testFirstFixFailsSecondWorks() async {
+        let counter = Counter()
+        let place = gpsPlace
+        let r = await resolver.resolve(
+            preference: LocationPreference(mode: .automatic), permission: .authorized,
+            gps: { counter.gps += 1; if counter.gps == 1 { throw LocationError.unavailable }; return place }, ip: nil)
+        guard case .resolved(let resolved) = r else { return XCTFail("\(r)") }
+        XCTAssertEqual(resolved.source, .gps)
+        XCTAssertEqual(counter.gps, 2)
+    }
+
+    func testBothFixesFailGivesGpsUnavailableAfterTwoAttempts() async {
+        let counter = Counter()
+        let r = await resolve(.automatic, .authorized, gpsFails: LocationError.unavailable, counter: counter)
+        XCTAssertEqual(r, .needsUserChoice(.gpsUnavailable))
+        XCTAssertEqual(counter.gps, 2)
+    }
+
+    func testRecentLastKnownPlaceAndDeniedPermissionDoNotRetry() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var last = gpsPlace
+        last.source = .gps
+        let counter = Counter()
+        let recent = await resolver.resolve(
+            preference: LocationPreference(lastPlace: last, lastPlaceAt: now.addingTimeInterval(-3600)),
+            permission: .authorized, gps: { counter.gps += 1; throw LocationError.unavailable }, ip: nil, now: now)
+        guard case .resolved(let place) = recent else { return XCTFail("\(recent)") }
+        XCTAssertEqual(place.source, .lastKnown)
+        XCTAssertEqual(counter.gps, 1)
+
+        counter.gps = 0
+        let denied = await resolve(.automatic, .authorized, gpsFails: LocationError.permissionDenied, counter: counter)
+        XCTAssertEqual(denied, .needsUserChoice(.permissionDenied))
+        XCTAssertEqual(counter.gps, 1)
+    }
+
     /// A failed fix falls back to the last GPS place if it is recent (labelled), never to an old or non-GPS one.
     func testFailedFixUsesRecentLastKnownPlace() async {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
