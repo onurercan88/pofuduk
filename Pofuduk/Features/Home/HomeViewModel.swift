@@ -457,6 +457,7 @@ final class HomeViewModel {
             switch await container.location.resolve() {
             case .resolved(let resolved):
                 place = resolved
+                locationPrompt = nil   // a sheet left from an earlier failure (see `sceneDidBecomeActive`)
             case .needsPermissionExplanation:
                 enterNeedsLocation(.explanation)
                 return
@@ -520,6 +521,14 @@ final class HomeViewModel {
     func sceneDidBecomeActive() async {
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
+        // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from
+        // iOS Settings, tries the location again instead of waiting for the app to be closed and reopened. The
+        // explanation sheet is left alone: the system prompt above it also makes the scene inactive and active.
+        if hasAppeared, demoScenario == nil, loadState == .needsLocation, case .issue(let issue)? = locationPrompt,
+           issue == .permissionDenied || issue == .servicesDisabled || issue == .gpsUnavailable {
+            await load(autoSpeak: true, greetSleepily: false)
+            return
+        }
         guard hasAppeared, demoScenario == nil, loadState != .loading,
               let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) else { return }
         await load(autoSpeak: true, greetSleepily: false)

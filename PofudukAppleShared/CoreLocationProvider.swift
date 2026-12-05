@@ -135,8 +135,22 @@ extension CoreLocationProvider: CLLocationManagerDelegate {
         let code = (error as? CLError)?.code
         // "Unable to retrieve a location right away": Core Location keeps trying, so keep waiting.
         guard code != .locationUnknown else { return }
+        let status = manager.authorizationStatus
         Task { @MainActor in
-            self.finish(.failure(code == .denied ? LocationError.permissionDenied : LocationError.unavailable))
+            self.finish(.failure(Self.failure(code: code, status: status)))
+        }
+    }
+}
+
+extension CoreLocationProvider {
+    /// Core Location can report `denied` for a moment although the permission is on (seen after a long idle):
+    /// that is a failed fix to retry, not the user's "no" ("Konum izni verilmedi" with no way out). Only
+    /// an authorization status that really is denied or restricted counts as a refused permission.
+    nonisolated static func failure(code: CLError.Code?, status: CLAuthorizationStatus) -> LocationError {
+        guard code == .denied else { return .unavailable }
+        switch map(status) {
+        case .denied, .restricted: return .permissionDenied
+        default: return .unavailable
         }
     }
 }

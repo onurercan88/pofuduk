@@ -442,6 +442,39 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.locationPrompt, .issue(.permissionDenied))
     }
 
+    func testComingBackToTheAppAfterALocationFailureTriesAgain() async {
+        let location = StubLocationService(.needsUserChoice(.permissionDenied))
+        let vm = makeLiveViewModel(location: location)
+        await vm.onAppear()
+        XCTAssertEqual(vm.locationPrompt, .issue(.permissionDenied))
+        // The permission is fine after all (back from iOS Settings, or the failure was momentary).
+        location.resolution = .resolved(MockWeatherData.istanbul)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertNil(vm.locationPrompt, "The failure sheet goes away once the place is found")
+        XCTAssertEqual(vm.snapshot?.place.name, MockWeatherData.istanbul.name)
+    }
+
+    func testComingBackWithTheSameFailureKeepsTheSheet() async {
+        let location = StubLocationService(.needsUserChoice(.permissionDenied))
+        let vm = makeLiveViewModel(location: location)
+        await vm.onAppear()
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .needsLocation)
+        XCTAssertEqual(vm.locationPrompt, .issue(.permissionDenied))
+    }
+
+    func testExplanationSheetIsNotReloadedWhenTheSystemPromptClosesIt() async {
+        // The system permission prompt makes the scene inactive and active again: that must not start a second load.
+        let location = StubLocationService(.needsPermissionExplanation)
+        let vm = makeLiveViewModel(location: location)
+        await vm.onAppear()
+        location.resolution = .resolved(MockWeatherData.istanbul)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .needsLocation)
+        XCTAssertEqual(vm.locationPrompt, .explanation)
+    }
+
     func testManualCitySelectionLoadsWeatherForThatCity() async {
         let vm = makeLiveViewModel(location: StubLocationService(.needsUserChoice(.permissionDenied)))
         await vm.onAppear()
