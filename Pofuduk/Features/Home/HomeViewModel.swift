@@ -31,6 +31,9 @@ final class HomeViewModel {
     /// If speech hasn't started by then (synthesizer dropped the utterances), show the text instead of
     /// leaving "Pofuduk konuşmaya hazırlanıyor…" on screen forever.
     var speechStartTimeout: Duration = .seconds(4)
+    /// With the last known place on screen (the device fix failed), the fix is tried once more after this pause.
+    var locationRetryDelay: Duration = .seconds(3)
+    @ObservationIgnored private var locationRetryTask: Task<Void, Never>?
     @ObservationIgnored private var speechStartWatchdog: Task<Void, Never>?
     /// A long answer is told in parts: the parts still to come, and the task that starts the next one after
     /// a short pause (cancelled by stopping, a new answer, reloading or turning the sound off).
@@ -445,6 +448,7 @@ final class HomeViewModel {
     // MARK: - Loading
 
     private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false) async {
+        locationRetryTask?.cancel()
         container.speech.stop()
         cancelNarration()
         spoken = nil
@@ -495,6 +499,7 @@ final class HomeViewModel {
                 isMorningBriefing = false
             }
             loadState = .loaded
+            if place.source == .lastKnown { scheduleLocationRetry() }
         } catch {
             snapshot = nil
             analysis = nil
@@ -529,9 +534,39 @@ final class HomeViewModel {
             await load(autoSpeak: true, greetSleepily: false)
             return
         }
-        guard hasAppeared, demoScenario == nil, loadState != .loading,
-              let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) else { return }
-        await load(autoSpeak: true, greetSleepily: false)
+        guard hasAppeared, demoScenario == nil, loadState != .loading else { return }
+        if let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) {
+            await load(autoSpeak: true, greetSleepily: false)
+        } else if isLastKnownLocation {
+            await retryLocation()   // the badge says the last fix failed: coming back is a good moment to try again
+        }
+    }
+
+    /// The badge "Son bilinen konum" means the device fix failed. After a long idle the first attempt often fails and
+    /// the next one works (what pulling down or reopening the app did by hand), so try once more on its own.
+    private func scheduleLocationRetry() {
+        locationRetryTask?.cancel()
+        locationRetryTask = Task { [weak self] in
+            guard let delay = self?.locationRetryDelay else { return }
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await self?.retryLocation()
+        }
+    }
+
+    /// A found place in the same district only drops the badge (no reload, so a briefing being spoken is not
+    /// interrupted); a different place loads its forecast. A failed attempt leaves everything as it is.
+    private func retryLocation() async {
+        guard demoScenario == nil, loadState == .loaded, isLastKnownLocation else { return }
+        guard case .resolved(let found) = await container.location.resolve(), found.source == .gps else { return }
+        // The user may have pulled to refresh or chosen a city while the fix was running.
+        guard loadState == .loaded, let current = snapshot?.place, current.source == .lastKnown else { return }
+        if found.name == current.name, found.district == current.district {
+            snapshot?.place.source = .gps
+        } else {
+            locationRetryTask = nil   // this may be running inside that task: the load must not cancel itself
+            await load(autoSpeak: false, greetSleepily: false)
+        }
     }
 
     /// No weather is shown or spoken until the user decides how to share their location.

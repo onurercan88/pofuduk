@@ -513,6 +513,54 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isApproximateLocation)
     }
 
+    func testLastKnownLocationIsRetriedOnItsOwn() async {
+        var last = MockWeatherData.istanbul
+        last.source = .lastKnown
+        let location = StubLocationService(.resolved(last))
+        let vm = makeLiveViewModel(location: location)
+        vm.locationRetryDelay = .milliseconds(200)
+        await vm.onAppear()
+        XCTAssertTrue(vm.isLastKnownLocation)
+        var found = MockWeatherData.istanbul
+        found.source = .gps
+        location.resolution = .resolved(found)   // the second attempt works
+        for _ in 0..<100 where vm.isLastKnownLocation { try? await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(vm.isLastKnownLocation, "The badge goes away without asking the user to pull down")
+        XCTAssertEqual(vm.loadState, .loaded)
+    }
+
+    func testComingBackWithLastKnownLocationTriesAgain() async {
+        var last = MockWeatherData.istanbul
+        last.source = .lastKnown
+        let location = StubLocationService(.resolved(last))
+        let vm = makeLiveViewModel(location: location)
+        vm.locationRetryDelay = .seconds(60)   // only the foreground path counts here
+        await vm.onAppear()
+        await vm.sceneDidBecomeActive()
+        XCTAssertTrue(vm.isLastKnownLocation, "Still no fix: the badge stays")
+        var found = MockWeatherData.istanbul
+        found.source = .gps
+        location.resolution = .resolved(found)
+        await vm.sceneDidBecomeActive()
+        XCTAssertFalse(vm.isLastKnownLocation)
+        XCTAssertEqual(vm.loadState, .loaded)
+    }
+
+    func testRetryThatFindsAnotherPlaceLoadsItsForecast() async {
+        var last = MockWeatherData.istanbul
+        last.source = .lastKnown
+        let location = StubLocationService(.resolved(last))
+        let vm = makeLiveViewModel(location: location)
+        vm.locationRetryDelay = .seconds(60)
+        await vm.onAppear()
+        var ankara = TurkishProvinces.search("Ankara")[0].place
+        ankara.source = .gps
+        location.resolution = .resolved(ankara)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.snapshot?.place.name, "Ankara")
+        XCTAssertFalse(vm.isLastKnownLocation)
+    }
+
     private func makeViewModel(speech: PreviewSpeechService, hour: Int = 15,
                                demo: MockWeatherData.Scenario? = .rainyAfternoon) -> HomeViewModel {
         var calendar = Calendar(identifier: .gregorian)
