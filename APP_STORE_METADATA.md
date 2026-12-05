@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.13 (build 33; sent to App Review 2026-12-04, live by 2026-12-05; 1.0.0 to 1.0.12 are out, 1.0.12 added the Apple Watch app) |
+| Version | 1.0.14 (build 35; sent to App Review 2026-12-06, waiting for review; 1.0.0 to 1.0.13 are out, 1.0.13 live by 2026-12-05) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -36,6 +36,11 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
+
+## What's New (1.0.14, Turkish, owner-approved 2026-12-06, limit 4000)
+• Yağmur ve rüzgar bildirimleri düzeltildi: bildirim sonradan geldiğinde "yaklaşık 30 dakika içinde" gibi geçmişte kalan bir süre yerine "saat 15.00 civarında" gibi net bir saat yazar.
+• Konum izni verilmişken çıkan yanlış "Konum izni verilmedi" ekranı düzeltildi. Konum bulunamazsa uygulama son bilinen yeri gösterirken konumu kendiliğinden yeniden dener, uygulamaya her dönüşünde de tekrar dener.
+• Küçük düzeltmeler.
 
 ## What's New (1.0.13, Turkish, owner-approved 2026-12-04, limit 4000)
 • Çok hafif yağışlar artık "yağmurlu" yerine "çisentili" olarak gösterilir; yağmayan havayı olduğundan kötü göstermiyoruz.
