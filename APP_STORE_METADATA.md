@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.13 (in App Review since 2026-12-04, build 33; 1.0.0 to 1.0.12 are out, 1.0.12 added the Apple Watch app) |
+| Version | 1.0.13 (build 33; sent to App Review 2026-12-04, live by 2026-12-05; 1.0.0 to 1.0.12 are out, 1.0.12 added the Apple Watch app) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
