@@ -49,6 +49,9 @@ struct HomeView: View {
                     if viewModel.snapshot != nil {
                         TravelCard { viewModel.showTravel = true }
                     }
+                    if viewModel.offersTraffic {
+                        TrafficCard { viewModel.showTraffic = true }
+                    }
                     if let advice = viewModel.briefing?.advice, !advice.isEmpty {
                         AdviceSection(items: advice)
                     }
@@ -120,6 +123,10 @@ struct HomeView: View {
             Color.clear
                 .sheet(isPresented: $viewModel.showTravel) {
                     TravelWeatherView(viewModel: viewModel.travel)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showTraffic) {
+                    TrafficView(viewModel: viewModel.traffic)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showLongRange) {
