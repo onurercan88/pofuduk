@@ -59,7 +59,7 @@ struct LongRangeForecastView: View {
                             // A border shape, not a clip: at large text sizes a clip cuts the label's corners.
                             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
                             .accessibilityHint("Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür.")
-                            LongRangeReportView(analysis: analysis)
+                            LongRangeReportView(analysis: analysis, nextDays: viewModel.nextDays)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -79,12 +79,15 @@ struct LongRangeForecastView: View {
 
 private struct LongRangeReportView: View {
     let analysis: LongRangeAnalysis
+    /// The three days after tomorrow, drawn under the overview; nil hides the card.
+    let nextDays: DayOutlookSeries?
 
     private var report: EnsembleReport { analysis.report }
 
     var body: some View {
         header
         card(.overview)
+        if let nextDays { NextDaysOutlookCard(series: nextDays) }
         if analysis.days.contains(where: { $0.high != nil }) { TemperatureChartCard(analysis: analysis) }
         if analysis.days.contains(where: { $0.rainChance != nil }) {
             ShareChartCard(analysis: analysis, title: "Yağış grafiği", share: \.rainChance, spoken: "yağışlı",
@@ -620,6 +623,7 @@ private struct EnsembleDetailsCard: View {
 #Preview("Demo") {
     let viewModel = LongRangeViewModel()
     viewModel.place = { MockWeatherData.istanbul }
+    viewModel.snapshot = { MockWeatherData.snapshot(.rainyAfternoon, now: Date()) }
     viewModel.service = { LongRangeForecastService.demo(now: { Date() }) }
     return LongRangeForecastView(viewModel: viewModel)
 }

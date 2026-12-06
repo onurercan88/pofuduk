@@ -13,6 +13,9 @@ public struct WeatherThresholds: Equatable, Sendable {
     public var heavyRainMmPerHour: Double = 7.6
     /// Sustained wind (km/h) considered strong.
     public var strongWindKmh: Double = 40
+    /// Wind (km/h) from which it is "orta" (Beaufort 4) and from which "çok kuvvetli" (Beaufort 8, gale); shown on day cards.
+    public var moderateWindKmh: Double = 20
+    public var veryStrongWindKmh: Double = 60
     /// Gust (km/h) considered strong.
     public var strongGustKmh: Double = 60
     /// UV index considered high.

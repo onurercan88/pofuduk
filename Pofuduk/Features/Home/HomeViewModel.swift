@@ -109,6 +109,8 @@ final class HomeViewModel {
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
         travel.origin = { [weak self] in self?.snapshot?.place }
         longRange.place = { [weak self] in self?.snapshot?.place }
+        longRange.snapshot = { [weak self] in self?.snapshot }
+        longRange.now = container.now
         longRange.service = { [weak self] in
             guard let self else { return nil }
             return self.container.longRangeService(demo: self.demoScenario != nil, snowy: self.demoScenario == .snowy)
@@ -116,6 +118,7 @@ final class HomeViewModel {
         travel.demoScenario = { [weak self] in self?.demoScenario }
         travel.onSpeak = { [weak self] briefing in self?.present(briefing) }
         conversation.currentPlace = { [weak self] in self?.snapshot?.place }
+        conversation.snapshot = { [weak self] in self?.snapshot }
         conversation.demoScenario = { [weak self] in self?.demoScenario }
         conversation.onAnswer = { [weak self] answer in self?.present(answer) }
         conversation.willListen = { [weak self] in self?.stop() }
@@ -151,11 +154,15 @@ final class HomeViewModel {
     func clothing(dayOffset: Int) -> ClothingRecommendation? {
         guard let snapshot else { return nil }
         if dayOffset == 0 { return clothingToday }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = snapshot.place.timeZone
-        let now = container.now()
-        guard let day = calendar.date(byAdding: .day, value: dayOffset, to: now) else { return nil }
-        return ClothingRecommendationEngine().recommend(for: snapshot, day: day, now: now)
+        return ClothingRecommendationEngine().recommend(for: snapshot, dayOffset: dayOffset, now: container.now())
+    }
+
+    /// Which day the clothing sheet opens on (the sheet's picker switches between today and tomorrow).
+    private(set) var clothingSheetDay = 0
+
+    func openClothing(dayOffset: Int) {
+        clothingSheetDay = dayOffset
+        showClothing = true
     }
 
     func speakClothing(_ rec: ClothingRecommendation) {
@@ -304,12 +311,9 @@ final class HomeViewModel {
         return Array(snapshot.hourly.filter { $0.time > start }.prefix(12))
     }
 
-    var tomorrow: DailyForecast? {
+    var tomorrow: DayOutlook? {
         guard let snapshot else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = snapshot.place.timeZone
-        guard let date = calendar.date(byAdding: .day, value: 1, to: container.now()) else { return nil }
-        return snapshot.daily.first { calendar.isDate($0.date, inSameDayAs: date) }
+        return DayOutlookEngine().tomorrow(in: snapshot, now: container.now())
     }
 
     var activeWarnings: [OfficialWarning] {

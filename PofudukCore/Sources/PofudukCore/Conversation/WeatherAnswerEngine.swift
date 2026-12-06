@@ -13,6 +13,7 @@ public struct WeatherAnswerEngine: Sendable {
     }
 
     public func answer(_ query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date) -> Briefing {
+        if let reply = smallTalk(for: query) { return reply }
         let tz = snapshot.place.timeZone
         let requested = dates.days(for: query.date, now: now, timeZone: tz)
         let covered = dates.covered(requested, in: snapshot)
@@ -40,8 +41,25 @@ public struct WeatherAnswerEngine: Sendable {
         return Briefing(sentences: sentences, restingMood: mood(for: query.topic, theme: theme), theme: theme)
     }
 
+    /// Questions that need no forecast: a greeting, thanks, or something that is not about the weather.
+    /// nil for a weather question. The app asks this first, so no forecast is fetched for these.
+    public func smallTalk(for query: ResolvedQuery) -> Briefing? {
+        switch query.topic {
+        case .greeting:
+            return Briefing(sentences: ["Merhaba! Ben Pofuduk.", "Hava durumuyla ilgili merak ettiğini sorabilirsin."],
+                            restingMood: .happy, theme: .cloudy)
+        case .thanks:
+            return Briefing(sentences: ["Rica ederim!", "Başka bir şey merak edersen sor."], restingMood: .happy, theme: .cloudy)
+        case .unknown:
+            return didNotUnderstand()
+        default:
+            return nil
+        }
+    }
+
     public func didNotUnderstand() -> Briefing {
-        Briefing(sentences: ["Bunu tam anlayamadım.", "Örneğin \"Yarın hava nasıl?\" ya da \"Akşam yağmur var mı?\" diye sorabilirsin."],
+        Briefing(sentences: ["Bunu anlayamadım; ben hava durumuyla ilgili soruları cevaplayabiliyorum.",
+                             "Örneğin \"Yarın hava nasıl?\" ya da \"Akşam yağmur var mı?\" diye sorabilirsin."],
                  restingMood: .thinking, theme: .cloudy)
     }
 
@@ -115,7 +133,12 @@ public struct WeatherAnswerEngine: Sendable {
     private func answer(_ topic: WeatherTopic, _ c: DayContext) -> [String] {
         switch topic {
         // `.longRange` is answered from the long-range report by the app; here it only falls back to the day.
-        case .overview, .travel, .longRange: return overview(c)
+        // Small talk never gets here: `answer(_:snapshot:now:)` replies to it first.
+        case .overview, .travel, .longRange, .greeting, .thanks, .unknown: return overview(c)
+        case .feelsLike: return [feelsLike(c) ?? noData(c)]
+        case .humidity: return [humidity(c) ?? noData(c)]
+        case .sun: return [sun(c) ?? noData(c)]
+        case .fog: return [fog(c)]
         case .temperature: return [temperature(c) ?? noData(c)]
         case .rain, .rainTiming: return rain(c, timing: topic == .rainTiming)
         case .umbrella: return umbrella(c)
@@ -313,6 +336,60 @@ public struct WeatherAnswerEngine: Sendable {
         if uv >= thresholds.highUVIndex { return "\(c.label) UV indeksi \(level) seviyesine çıkıyor; güneş kremi kullanmanı öneririm." }
         if uv >= 3 { return "\(c.label) UV indeksi \(level), orta seviyede. Uzun süre güneşte kalacaksan güneş kremi iyi olur." }
         return "\(c.label) UV indeksi \(level), düşük seviyede."
+    }
+
+    /// "Hava kaç gibi hissettirecek?": now, or the range of the felt temperature over the asked hours.
+    private func feelsLike(_ c: DayContext) -> String? {
+        if c.isToday, c.dayPart == nil, !c.multiDay {
+            let current = c.snapshot.current
+            let actual = TurkishFormatting.temperature(current.temperature)
+            if abs(current.feelsLike - current.temperature) < 1 {
+                return "\(c.place) şu an hava \(actual); hissedilen sıcaklık da buna yakın."
+            }
+            return "\(c.place) şu an hava \(actual) ama \(TurkishFormatting.temperature(current.feelsLike)) gibi hissediliyor."
+        }
+        let felt = c.hours.compactMap(\.feelsLike)
+        guard let lo = felt.min(), let hi = felt.max() else { return nil }
+        return range(prefix: "\(c.label) \(c.place) hissedilen sıcaklık", lo, hi)
+    }
+
+    /// Humidity is only known for now; a day or hour later is said not to be known.
+    private func humidity(_ c: DayContext) -> String? {
+        guard c.isToday, c.dayPart == nil, !c.multiDay, c.snapshot.current.humidity > 0 else { return nil }
+        let value = c.snapshot.current.humidity
+        var text = "\(c.place) şu an nem yüzde \(value)."
+        if value >= 80 { text += " Hava bunaltıcı hissettirebilir." } else if value <= 30 { text += " Hava oldukça kuru." }
+        return text
+    }
+
+    /// Sunrise and sunset of the day, from the daily forecast.
+    private func sun(_ c: DayContext) -> String? {
+        guard let day = c.daily else { return nil }
+        let tz = c.snapshot.place.timeZone
+        let prefix = "\(c.label) \(c.place)"
+        switch (day.sunrise, day.sunset) {
+        case let (rise?, set?):
+            return "\(prefix) gün doğumu saat \(TurkishFormatting.clockTime(rise, timeZone: tz)), gün batımı saat \(TurkishFormatting.clockTime(set, timeZone: tz))."
+        case let (rise?, nil):
+            return "\(prefix) gün doğumu saat \(TurkishFormatting.clockTime(rise, timeZone: tz))."
+        case let (nil, set?):
+            return "\(prefix) gün batımı saat \(TurkishFormatting.clockTime(set, timeZone: tz))."
+        case (nil, nil):
+            return nil
+        }
+    }
+
+    private func fog(_ c: DayContext) -> String {
+        let tz = c.snapshot.place.timeZone
+        let foggy = c.hours.filter { $0.condition == .fog }
+        if let first = foggy.first, let last = foggy.last {
+            let start = TurkishFormatting.clockTime(first.time, timeZone: tz)
+            let end = TurkishFormatting.clockTime(last.time, timeZone: tz)
+            return first.time == last.time ? "\(c.label) saat \(start) civarında sis bekleniyor."
+                : "\(c.label) saat \(start) ile \(end) arasında sis bekleniyor."
+        }
+        if !c.hours.isEmpty { return "\(c.label) sis beklenmiyor." }
+        return c.daily?.condition == .fog ? "\(c.label) sisli bir hava bekleniyor." : noData(c)
     }
 
     private func clothing(_ c: DayContext) -> [String] {

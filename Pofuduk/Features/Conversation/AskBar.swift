@@ -13,10 +13,10 @@ struct AskBar: View {
                     .foregroundStyle(PofudukColor.inkSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if focused && conversation.inputText.isEmpty {
+            if (focused || conversation.lastQuestionNotUnderstood) && conversation.inputText.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
-                        ForEach(ConversationViewModel.suggestions, id: \.self) { s in
+                        ForEach(conversation.suggestions, id: \.self) { s in
                             Button(s) { conversation.inputText = s; Task { await conversation.send() } }
                                 .font(PofudukFont.caption.weight(.semibold))
                                 .padding(.horizontal, 12).padding(.vertical, 7)

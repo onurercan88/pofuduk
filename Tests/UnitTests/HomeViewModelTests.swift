@@ -80,6 +80,31 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(vm.spoken?.fullText.hasPrefix("Yarın") == true, vm.spoken?.fullText ?? "")
     }
 
+    func testQuestionAboutSomethingElseIsSaidNotUnderstoodAndKeepsTheConversation() async {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        await vm.onAppear()
+        await vm.conversation.ask("Yarın hava nasıl?")
+        await vm.conversation.ask("Futbol maçı kaç kaç bitti?")
+        XCTAssertEqual(vm.spoken?.restingMood, .thinking)
+        XCTAssertTrue(vm.spoken?.fullText.contains("anlayamadım") == true, vm.spoken?.fullText ?? "")
+        XCTAssertFalse(vm.spoken?.fullText.contains("derece") == true, "no guessed weather overview")
+        XCTAssertTrue(vm.conversation.lastQuestionNotUnderstood)
+        XCTAssertFalse(vm.conversation.suggestions.isEmpty)
+        await vm.conversation.ask("Peki yağmur var mı?")
+        XCTAssertFalse(vm.conversation.lastQuestionNotUnderstood)
+        XCTAssertTrue(vm.spoken?.fullText.hasPrefix("Yarın") == true, "still about tomorrow: \(vm.spoken?.fullText ?? "")")
+    }
+
+    func testSuggestionsFollowTheLastQuestion() async {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        await vm.onAppear()
+        XCTAssertEqual(vm.conversation.suggestions.last, "Detaylı hava analizini anlat.")
+        await vm.conversation.ask("Şemsiye gerekir mi?")
+        XCTAssertFalse(vm.conversation.suggestions.contains("Şemsiye gerekir mi?"))
+        vm.conversation.clearHistory()
+        XCTAssertNil(vm.conversation.lastTopic)
+    }
+
     func testClothingRecommendationIsAvailableAndSpeakable() async throws {
         let speech = PreviewSpeechService()
         let vm = makeDemoViewModel(speech: speech)
@@ -89,6 +114,19 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertNotNil(vm.clothing(dayOffset: 1), "Demo data covers tomorrow")
         vm.speakClothing(today)
         XCTAssertEqual(speech.spokenSentences, today.sentences)
+    }
+
+    func testTomorrowCardHasWindAndTheClothingSheetOpensOnTheChosenDay() async throws {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        await vm.onAppear()
+        let tomorrow = try XCTUnwrap(vm.tomorrow)
+        XCTAssertNotNil(tomorrow.windValueText, "Demo data has wind for tomorrow")
+        XCTAssertNotNil(vm.clothing(dayOffset: 1))
+        vm.openClothing(dayOffset: 1)
+        XCTAssertTrue(vm.showClothing)
+        XCTAssertEqual(vm.clothingSheetDay, 1)
+        XCTAssertNotNil(vm.clothing(dayOffset: 0), "today's advice stays reachable")
+        XCTAssertEqual(vm.longRange.nextDays?.days.count, 3, "demo forecast covers the 3 days after tomorrow")
     }
 
     // MARK: - Notifications

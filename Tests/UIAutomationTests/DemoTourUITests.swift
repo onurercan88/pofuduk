@@ -50,12 +50,12 @@ final class DemoTourUITests: XCTestCase {
         ask("Peki yağmur var mı?", wait: 7)
         ask("Bugün ne giysem?", wait: 8)
 
-        // 4. "Bugün Ne Giysem?" screen.
-        let clothing = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Bugün Ne Giysem'")).firstMatch
+        // 4. "Yarın Ne Giysem?" card opens the screen on tomorrow; the picker shows today.
+        let clothing = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Yarın Ne Giysem'")).firstMatch
         scrollTo(clothing)
         tap(clothing)
         pause(5)
-        tap(app.buttons["Yarın"])
+        tap(app.buttons["Bugün"])
         pause(4)
         tap(app.buttons["Kapat"])
         pause(1)

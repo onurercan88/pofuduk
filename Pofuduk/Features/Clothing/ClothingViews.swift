@@ -1,8 +1,9 @@
 import SwiftUI
 import PofudukCore
 
-/// Home card: "Bugün Ne Giysem?"
+/// Home card: "Yarın Ne Giysem?"; the sheet it opens has both days.
 struct ClothingCard: View {
+    let title: String
     let recommendation: ClothingRecommendation
     let onOpen: () -> Void
 
@@ -11,7 +12,7 @@ struct ClothingCard: View {
             SoftCard {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Bugün Ne Giysem?").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+                        Text(title).font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(PofudukColor.inkSecondary)
                     }
@@ -40,7 +41,17 @@ struct ClothingDetailView: View {
     let onSpeak: (ClothingRecommendation) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var dayOffset = 0
+    @State private var dayOffset: Int
+
+    /// `initialDayOffset`: 0 opens on today, 1 on tomorrow (the home card is about tomorrow); the picker switches.
+    init(theme: WeatherTheme, initialDayOffset: Int = 0,
+         recommendationFor: @escaping (Int) -> ClothingRecommendation?,
+         onSpeak: @escaping (ClothingRecommendation) -> Void) {
+        self.theme = theme
+        self.recommendationFor = recommendationFor
+        self.onSpeak = onSpeak
+        _dayOffset = State(initialValue: initialDayOffset)
+    }
 
     private let columns = [GridItem(.adaptive(minimum: 140), spacing: 12)]
 
@@ -107,7 +118,7 @@ struct ClothingDetailView: View {
                 }
                 .padding(20)
             }
-            .navigationTitle("Bugün Ne Giysem?")
+            .navigationTitle("Ne Giysem?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } } }
         }

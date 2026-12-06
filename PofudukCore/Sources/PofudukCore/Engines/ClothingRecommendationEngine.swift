@@ -72,6 +72,14 @@ public struct ClothingRecommendationEngine: Sendable {
         self.summary = WeatherSummaryEngine(thresholds: thresholds)
     }
 
+    /// Advice for today (0), tomorrow (1) or a later local day of the place; nil when the hourly forecast doesn't reach it.
+    public func recommend(for snapshot: WeatherSnapshot, dayOffset: Int, now: Date) -> ClothingRecommendation? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = snapshot.place.timeZone
+        guard let day = calendar.date(byAdding: .day, value: dayOffset, to: now) else { return nil }
+        return recommend(for: snapshot, day: day, now: now)
+    }
+
     /// `day`: any time on the wanted local day (default: today). Returns nil when the forecast lacks hourly data
     /// for that day — never guesses.
     public func recommend(for snapshot: WeatherSnapshot, day: Date? = nil, now: Date) -> ClothingRecommendation? {
