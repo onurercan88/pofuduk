@@ -55,6 +55,13 @@ final class HomeViewModel {
     var showTravel = false
     var showLongRange = false
     let longRange: LongRangeViewModel
+    var showTraffic = false
+    let traffic: TrafficViewModel
+    /// The "Yol Durumu" card: a live, precise place with districts around it (not in demo mode).
+    var offersTraffic: Bool {
+        guard !isDemoMode, let place = snapshot?.place else { return false }
+        return traffic.isAvailable(for: place)
+    }
     var showWarnings = false
     var showSettings = false
     private(set) var preferences: UserPreferences
@@ -106,7 +113,9 @@ final class HomeViewModel {
                                                   recognizer: container.speechRecognizer, now: container.now)
         self.travel = TravelWeatherViewModel(service: TravelWeatherService(container: container), now: container.now)
         self.longRange = LongRangeViewModel()
+        self.traffic = TrafficViewModel(defaults: defaults, now: container.now)
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
+        traffic.place = { [weak self] in self?.snapshot?.place }
         travel.origin = { [weak self] in self?.snapshot?.place }
         longRange.place = { [weak self] in self?.snapshot?.place }
         longRange.service = { [weak self] in
@@ -212,6 +221,7 @@ final class HomeViewModel {
         defaults.removeObject(forKey: Self.soundKey)
         conversation.clearHistory()
         longRange.reset()
+        traffic.reset()
         spoken = nil
         showSettings = false
         await load(autoSpeak: false, greetSleepily: false, forceRefresh: true)

@@ -42,17 +42,20 @@ public enum NearbyDestinations {
 
     /// `names` are places to leave out whatever their distance (the user's own district and city: the GPS
     /// point can lie several km from the district's centre). The far ring stops at `farMaximumKm`, so it
-    /// holds the districts around, not provinces a few hours away.
+    /// holds the districts around, not provinces a few hours away. `maximumKm` also limits the near ring: with
+    /// no district list outside İstanbul, the three nearest provinces can be a few hours away, which is no
+    /// "nearby" drive (the screen then has nothing to show).
     public static func pick(from origin: Coordinate,
                             candidates: [DestinationPoint] = defaultCandidates,
                             excluding names: [String] = [],
                             nearCount: Int = 3, farCount: Int = 3,
-                            farMinimumKm: Double = 25, farMaximumKm: Double = 75) -> [NearbyDestination] {
+                            farMinimumKm: Double = 25, farMaximumKm: Double = 75,
+                            maximumKm: Double = .infinity) -> [NearbyDestination] {
         let excluded = Set(names.map(TurkishProvinces.normalize))
         let ranked = candidates
             .filter { $0.isReachableByRoad && !excluded.contains(TurkishProvinces.normalize($0.name)) }
             .map { Ranked(point: $0, km: distanceKm(origin, $0.coordinate), bearing: bearingDegrees(from: origin, to: $0.coordinate)) }
-            .filter { $0.km > sameAreaKm }
+            .filter { $0.km > sameAreaKm && $0.km <= maximumKm }
             .sorted { $0.km < $1.km }
 
         let near = Array(ranked.prefix(max(0, nearCount)))

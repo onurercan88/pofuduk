@@ -125,4 +125,17 @@ final class TrafficNearbyDestinationsTests: XCTestCase {
         XCTAssertFalse(result.isEmpty)
         XCTAssertFalse(result.contains { $0.name == "Ankara" })
     }
+
+    func testAMaximumDistanceAlsoLimitsTheNearRing() {
+        // Ankara has no district list: only Kırıkkale (about 57 km) lies within 75 km, the other provinces are
+        // a few hours away.
+        let ankara = Coordinate(latitude: 39.93, longitude: 32.86)
+        XCTAssertEqual(NearbyDestinations.pick(from: ankara, maximumKm: 75).map(\.name), ["Kırıkkale"])
+        XCTAssertTrue(NearbyDestinations.pick(from: ankara, maximumKm: 40).isEmpty)
+        // İstanbul keeps its districts.
+        let kucukcekmece = Coordinate(latitude: 41.037, longitude: 28.781)
+        let result = NearbyDestinations.pick(from: kucukcekmece, excluding: ["Küçükçekmece", "İstanbul"], maximumKm: 75)
+        XCTAssertEqual(result.count, 6)
+        XCTAssertTrue(result.allSatisfy { $0.straightLineKm <= 75 })
+    }
 }

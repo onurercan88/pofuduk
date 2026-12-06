@@ -37,11 +37,17 @@ public struct TrafficReading: Equatable, Sendable {
         return nowSeconds / baselineSeconds
     }
 
-    /// First guesses (under 15 % extra: free, under 40 %: moderate); to be tuned with real measurements.
+    /// Extra time below which the road is called free whatever the ratio (a short drive 3 min slower is no jam).
+    public static let freeBelowDelaySeconds = 300.0
+    /// Extra time a "yoğun" needs (a 40 % longer drive that is only 6 min slower is "hafif yoğun").
+    public static let heavyFromDelaySeconds = 480.0
+
+    /// First guesses from three phone measurements (free: under 15 % or 5 min extra; heavy: from 40 % and 8 min
+    /// extra, otherwise moderate); to be tuned with more measurements.
     public var level: TrafficLevel? {
-        guard let ratio else { return nil }
-        if ratio < 1.15 { return .free }
-        if ratio < 1.4 { return .moderate }
+        guard let ratio, let delaySeconds else { return nil }
+        if ratio < 1.15 || delaySeconds < Self.freeBelowDelaySeconds { return .free }
+        if ratio < 1.4 || delaySeconds < Self.heavyFromDelaySeconds { return .moderate }
         return .heavy
     }
 
