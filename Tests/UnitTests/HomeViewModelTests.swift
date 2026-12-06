@@ -649,6 +649,23 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.track.status, .finished)
     }
 
+    func testMouthPaceFollowsTheGapBetweenSpokenWords() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        await vm.onAppear()
+        let length = vm.track.sentences[0].split(separator: " ").first.map { $0.utf16.count } ?? 1
+        let range = PofudukCore.TextRange(location: 0, length: length)
+        speech.onEvent?(.willSpeak(range, sentence: 0))
+        let first = vm.speechCue?.secondsPerLetter
+        try? await Task.sleep(for: .milliseconds(5))   // the next word follows almost at once: a quick voice
+        speech.onEvent?(.willSpeak(range, sentence: 0))
+        XCTAssertNotNil(first)
+        XCTAssertLessThan(vm.speechCue?.secondsPerLetter ?? .infinity, first ?? 0)
+        // A stop forgets the word, so a later word never measures across the pause.
+        speech.onEvent?(.cancelled)
+        XCTAssertNil(vm.speechCue)
+    }
+
     // MARK: - Long-range narration ("Detaylı hava analizini anlat.")
 
     private let narrationTitles = ["Genel hava görünümü.", "İlk üç gün.", "Dördüncü günden yedinci güne kadar.",

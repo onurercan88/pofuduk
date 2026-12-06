@@ -64,6 +64,8 @@ final class HomeViewModel {
     private var tapCount = 0
     /// Word being spoken (wall-clock start, matched against the character's animation clock).
     private(set) var speechCue: SpokenWordCue?
+    /// Speed of the voice, learned from the word callbacks (the lip sync's time per letter).
+    @ObservationIgnored private var speechPace = SpeechPace()
 
     /// Style/length come from the user's preferences; facts never depend on them.
     var personality: CharacterPersonalityEngine {
@@ -594,8 +596,15 @@ final class HomeViewModel {
         case .started(let i): track.didStart(sentenceAt: i)
         case .willSpeak(let range, let i):
             track.willSpeak(range, sentenceAt: i)
+            let now = Date()
+            // The mouth keeps pace with the real voice: the gap between two words of one sentence tells its speed
+            // (a cue left over from another sentence, a pause or a stop is cleared, so it never counts).
+            speechPace.setRate(preferences.clampedSpeechRate)
+            if let spoken = speechCue {
+                speechPace.observe(word: spoken.word, startedAt: spoken.startedAt, nextStartedAt: now)
+            }
             speechCue = Self.word(in: track.sentences, sentence: i, range: range).map {
-                SpokenWordCue(word: $0, startedAt: Date(), rateMultiplier: preferences.clampedSpeechRate)
+                SpokenWordCue(word: $0, startedAt: now, secondsPerLetter: speechPace.secondsPerLetter)
             }
         case .finished(let i):
             track.didFinish(sentenceAt: i)
