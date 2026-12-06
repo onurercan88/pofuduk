@@ -12,6 +12,8 @@ final class WeatherQueryService {
     }
 
     func answer(_ query: ResolvedQuery, currentPlace: Place?, demoScenario: MockWeatherData.Scenario?) async -> Briefing {
+        // A greeting, thanks or a question that is not about the weather needs no forecast (and no network).
+        if let reply = engine.smallTalk(for: query) { return reply }
         if query.topic == .travel {
             return await travelAnswer(query, currentPlace: currentPlace, demoScenario: demoScenario)
         }

@@ -36,11 +36,12 @@ struct HomeView: View {
                     if !viewModel.upcomingHours.isEmpty, let place = viewModel.snapshot?.place {
                         HourlyTimeline(hours: viewModel.upcomingHours, timeZone: place.timeZone)
                     }
-                    if let clothing = viewModel.clothingToday, viewModel.snapshot != nil {
-                        ClothingCard(recommendation: clothing) { viewModel.showClothing = true }
-                    }
                     if let tomorrow = viewModel.tomorrow {
                         TomorrowCard(day: tomorrow)
+                    }
+                    // Tomorrow's advice right under tomorrow's weather; today's is one tap away in the sheet ("Bugün").
+                    if let clothing = viewModel.clothing(dayOffset: 1) {
+                        ClothingCard(title: "Yarın Ne Giysem?", recommendation: clothing) { viewModel.openClothing(dayOffset: 1) }
                     }
                     if viewModel.snapshot != nil {
                         LongRangeCard { viewModel.showLongRange = true }
@@ -126,7 +127,7 @@ struct HomeView: View {
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showClothing) {
-                    ClothingDetailView(theme: viewModel.appearance.theme,
+                    ClothingDetailView(theme: viewModel.appearance.theme, initialDayOffset: viewModel.clothingSheetDay,
                                        recommendationFor: { viewModel.clothing(dayOffset: $0) },
                                        onSpeak: { viewModel.speakClothing($0) })
                 }

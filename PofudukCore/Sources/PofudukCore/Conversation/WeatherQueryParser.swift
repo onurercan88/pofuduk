@@ -16,10 +16,46 @@ public struct WeatherQueryParser: Sendable {
         let date = parseDate(tokens: tokens, has: has)
         let dayPart = parseDayPart(tokens: tokens, has: has)
         let province = parseProvince(tokens: tokens)
-        let topic = parseTopic(has: has)
+        let (topic, hasTopic) = resolveTopic(tokens: tokens, date: date, has: has)
         let followUpMarker = tokens.first.map { ["peki", "ya", "o", "bir", "ayrica"].contains($0) } ?? false
         let isFollowUp = followUpMarker || (date == nil && province == nil)
-        return WeatherIntent(topic: topic, date: date, dayPart: dayPart, province: province, isFollowUp: isFollowUp)
+        return WeatherIntent(topic: topic, date: date, dayPart: dayPart, province: province, isFollowUp: isFollowUp,
+                             hasTopic: hasTopic)
+    }
+
+    // MARK: - Recognition
+
+    /// Words that only say *when*, *where* or that it is a question; they carry no topic of their own.
+    private static let structureWords: Set<String> = [
+        "peki", "ya", "ayrica", "bir", "o", "bu", "su", "an", "ve", "ne", "nasil", "olacak", "olur", "mi", "mu", "var", "yok",
+        "kac", "icin", "de", "da", "te", "ta", "saat", "yarin", "yarindan", "bugun", "simdi", "aksam", "sabah", "gece", "ogle",
+        "oglen", "ogleden", "sonra", "obur", "gun", "gunu", "gunler", "ertesi", "hafta", "sonu", "sonunda", "haftasonu",
+        "haftasonunda"]
+    /// "hava" in any case form: a question about "hava" is a weather question. Exact words, so "havale" is not one.
+    private static let weatherWords: Set<String> = ["hava", "havalar", "havasi", "havanin", "havada", "havayi", "havaya",
+                                                    "havalarin", "havadan"]
+    private static let weekdayNames = ["pazar", "pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi"]
+
+    /// The topic, and whether the question named one. Nothing matched and nothing else is left over: it is a bare
+    /// "Peki akşam?" (an overview unless the conversation says otherwise). Something is left over: not understood.
+    private func resolveTopic(tokens: [String], date: DateReference?, has: (String...) -> Bool) -> (WeatherTopic, Bool) {
+        if let topic = parseTopic(date: date, has: has) { return (topic, true) }
+        if tokens.contains(where: { Self.weatherWords.contains($0) }) { return (.overview, true) }
+        if has("merhaba", "meraba", "selam", "gunaydin", "iyi aksamlar", "iyi gunler", "iyi geceler", "hos geldin") {
+            return (.greeting, true)
+        }
+        if has("tesekkur", "sag ol", "sagol", "eyvallah", "saol") { return (.thanks, true) }
+        let bare = !tokens.isEmpty && tokens.allSatisfy(isStructural)
+        return bare ? (.overview, false) : (.unknown, true)
+    }
+
+    private func isStructural(_ token: String) -> Bool {
+        if Self.structureWords.contains(token) || token.first?.isNumber == true { return true }
+        if Self.weekdayNames.contains(where: { token.hasPrefix($0) }) { return true }
+        return TurkishProvinces.all.contains { province in
+            let name = TurkishProvinces.normalize(province.name)
+            return token.hasPrefix(name) && Self.caseSuffixes.contains(String(token.dropFirst(name.count)))
+        }
     }
 
     // MARK: - Date
@@ -96,21 +132,35 @@ public struct WeatherQueryParser: Sendable {
 
     // MARK: - Topic
 
-    private func parseTopic(has: (String...) -> Bool) -> WeatherTopic {
+    private func parseTopic(date: DateReference?, has: (String...) -> Bool) -> WeatherTopic? {
         // Explicit phrases only: "Önümüzdeki günlerde yağmur var mı?" is still a rain question.
         if has("detayli hava analiz", "detayli analiz", "uzun vadeli", "uzun vade", "onumuzdeki gunlerde hava") {
             return .longRange
         }
-        let rainWords = has("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag")
-        if rainWords && has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar") { return .rainTiming }
+        let rainWords = has("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag", "dolu ",
+                            "simsek", "yildirim", "gok gurult")
+        let rainEnds = has("duracak", "dinecek", "biter", "bitecek", "kesilecek", "durur", "dinmesi", "sona erecek", "sona erer")
+        if rainWords && (rainEnds || has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")) { return .rainTiming }
         if has("semsiye") { return .umbrella }
-        if has("giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter") { return .clothing }
+        // Laundry and the car wash are rain questions.
+        if has("camasir", "araba yika", "arabami yika", "oto yika") { return .rain }
+        if has("giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter",
+               "usur", "usuyec", "bunalt", "terle") { return .clothing }
+        if has("gun dogumu", "gun batimi", "gundogumu", "gunbatimi", "gunes dogacak", "gunes batacak", "gunes dogar",
+               "gunes batar", "gunes ne zaman", "gunes kacta", "kararir", "kararacak") { return .sun }
         if has("gunes kremi", "krem", "uv") { return .uv }
-        if has("disari", "cikabilir", "yuruyus", "piknik") { return .goingOut }
+        if has("disari", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak", "bisiklet", "spor ",
+               "gezmek", "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil", "bahce") { return .goingOut }
         if rainWords { return .rain }
         if has("ruzgar", "firtina", "esinti") { return .wind }
+        if has("sis var", "sisli", "sis olacak", "sis ola", "sis mi") { return .fog }
+        if has("hissedil", "hissedecek", "hissettir", "hissi") { return .feelsLike }
+        if has("nem") { return .humidity }
         if has("derece", "sicaklik", "soguk", "sicak", "serin", "isi") { return .temperature }
         if has("gidece", "gidiyor", "gitmek", "gitcem", "yolculuk", "seyahat", "tatil", "ziyaret") { return .travel }
-        return .overview
+        // Last, so a question about rain this week stays a rain question. Pressure is only in that report.
+        if date != .weekend, has("bu hafta", "haftalik", "hafta boyunca", "onumuzdeki hafta", "haftaya", "gelecek hafta",
+                                 "onumuzdeki gunler", "basinc") { return .longRange }
+        return nil
     }
 }

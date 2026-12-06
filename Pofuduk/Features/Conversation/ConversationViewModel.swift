@@ -18,10 +18,19 @@ final class ConversationViewModel {
     private(set) var isListening = false
     private(set) var microphoneMessage: String?
 
-    static let suggestions = ["Yarın hava nasıl?", "Şemsiye gerekir mi?", "Bugün ne giysem?", "Akşam yağmur var mı?",
-                              "Detaylı hava analizini anlat."]
+    /// The last question could not be matched to anything: the suggestions stay visible under the answer then.
+    private(set) var lastQuestionNotUnderstood = false
+    /// Topic of the previous question: its own suggestion is not offered again.
+    private(set) var lastTopic: WeatherTopic?
+
+    /// Questions worth asking now: time of day and forecast decide (Core: `QuestionSuggestionEngine`).
+    var suggestions: [String] {
+        QuestionSuggestionEngine().suggestions(now: now(), timeZone: currentPlace()?.timeZone ?? .current,
+                                               snapshot: snapshot(), lastTopic: lastTopic)
+    }
 
     // Wiring set by HomeViewModel.
+    @ObservationIgnored var snapshot: () -> WeatherSnapshot? = { nil }
     @ObservationIgnored var currentPlace: () -> Place? = { nil }
     @ObservationIgnored var demoScenario: () -> MockWeatherData.Scenario? = { nil }
     @ObservationIgnored var onAnswer: (Briefing) -> Void = { _ in }
@@ -52,6 +61,8 @@ final class ConversationViewModel {
         history.append(Message(fromUser: true, text: text))
         isThinking = true
         let query = manager.interpret(text, now: now())
+        lastQuestionNotUnderstood = query.topic == .unknown
+        lastTopic = query.topic.isSmallTalk ? lastTopic : query.topic
         let answer = await service.answer(query, currentPlace: currentPlace(), demoScenario: demoScenario())
         isThinking = false
         history.append(Message(fromUser: false, text: answer.fullText))
@@ -64,6 +75,8 @@ final class ConversationViewModel {
     func clearHistory() {
         history = []
         inputText = ""
+        lastTopic = nil
+        lastQuestionNotUnderstood = false
         manager.reset()
     }
 

@@ -15,6 +15,14 @@ final class LongRangeViewModel {
     private(set) var state: State = .loading
     var place: () -> Place? = { nil }
     var service: () -> LongRangeForecasting? = { nil }
+    /// The regular forecast on the home screen: it already holds the days right after tomorrow.
+    var snapshot: () -> WeatherSnapshot? = { nil }
+    var now: () -> Date = { Date() }
+
+    /// The 3 days after tomorrow, from the regular forecast (no extra request); nil when it doesn't reach them.
+    var nextDays: DayOutlookSeries? {
+        snapshot().flatMap { DayOutlookEngine().daysAfterTomorrow(in: $0, now: now()) }
+    }
     /// Set by the home screen, which owns speech and subtitles: it tells the report part by part.
     @ObservationIgnored var onNarrate: (Briefing) -> Void = { _ in }
 

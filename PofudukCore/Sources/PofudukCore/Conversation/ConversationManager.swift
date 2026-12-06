@@ -10,7 +10,9 @@ public struct WeatherIntentResolver: Sendable {
         let date = intent.date ?? (inherit ? context!.date : .today)
         let dayPart = intent.dayPart ?? (inherit && intent.date == nil ? context!.dayPart : nil)
         let province = intent.province ?? (inherit ? context!.province : nil)
-        return ResolvedQuery(topic: intent.topic, date: date, dayPart: dayPart, province: province)
+        // "Yağmur var mı?" → "Peki akşam?": the evening is asked about the rain, not about the weather in general.
+        let topic = inherit && !intent.hasTopic ? context!.topic : intent.topic
+        return ResolvedQuery(topic: topic, date: date, dayPart: dayPart, province: province)
     }
 }
 
@@ -27,8 +29,11 @@ public struct ConversationManager: Sendable {
     public mutating func interpret(_ text: String, now: Date) -> ResolvedQuery {
         if let t = contextTime, now.timeIntervalSince(t) > contextLifetime { context = nil }
         let query = resolver.resolve(parser.parse(text), context: context)
-        context = query
-        contextTime = now
+        // A greeting or an unmatched question must not wipe out what "Peki akşam?" would refer to.
+        if !query.topic.isSmallTalk {
+            context = query
+            contextTime = now
+        }
         return query
     }
 

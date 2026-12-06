@@ -1,0 +1,202 @@
+import XCTest
+@testable import PofudukCore
+
+final class DayOutlookTests: XCTestCase {
+    let engine = DayOutlookEngine()
+    let zone = TestClock.istanbul
+
+    private func local(_ month: Int, _ day: Int, hour: Int = 0) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+    }
+
+    private func daily(_ month: Int, _ day: Int, low: Double = 5, high: Double = 12, condition: WeatherCondition = .cloudy,
+                       chance: Int? = nil, mm: Double? = nil, wind: Double? = nil) -> DailyForecast {
+        DailyForecast(date: local(month, day), minTemperature: low, maxTemperature: high, condition: condition,
+                      precipitationProbability: chance, precipitationSumMm: mm, maxWindKmh: wind)
+    }
+
+    private func snapshot(_ days: [DailyForecast], now: Date) -> WeatherSnapshot {
+        TestClock.snapshot(hourly: [], now: now, daily: days)
+    }
+
+    // MARK: Wind and rain
+
+    func testWindLevelBands() {
+        XCTAssertEqual(engine.windLevel(0), .light)
+        XCTAssertEqual(engine.windLevel(19.9), .light)
+        XCTAssertEqual(engine.windLevel(20), .moderate)
+        XCTAssertEqual(engine.windLevel(39.9), .moderate)
+        XCTAssertEqual(engine.windLevel(40), .strong, "same boundary as the strong-wind warnings")
+        XCTAssertEqual(engine.windLevel(60), .veryStrong)
+        XCTAssertLessThan(WindLevel.light, .veryStrong)
+    }
+
+    func testOutlookCarriesWindAndRain() {
+        let day = engine.outlook(for: daily(12, 7, low: 4.4, high: 11.6, condition: .rain, chance: 80, mm: 6, wind: 44.4), timeZone: zone)
+        XCTAssertEqual(day.wind, .strong)
+        XCTAssertEqual(day.windValueText, "44 km/sa")
+        XCTAssertEqual(day.windLevelText, "kuvvetli")
+        XCTAssertEqual(day.rain, .likely)
+        XCTAssertEqual(day.rainChance, 80)
+        XCTAssertEqual(day.dayMonth, "7 Aralık")
+        XCTAssertEqual(day.weekday, "Pazartesi")
+    }
+
+    func testNoWindDataMeansNoWindText() {
+        let day = engine.outlook(for: daily(12, 7, wind: nil), timeZone: zone)
+        XCTAssertNil(day.wind)
+        XCTAssertNil(day.windValueText)
+        XCTAssertFalse(day.accessibilityLabel(title: "Yarın").contains("rüzgâr"), "never makes up wind")
+    }
+
+    func testRainExpectationUsesTheSameRulesAsTheBriefing() {
+        XCTAssertEqual(engine.outlook(for: daily(12, 7, chance: 40, mm: 2), timeZone: zone).rain, .possible)
+        XCTAssertEqual(engine.outlook(for: daily(12, 7, chance: 10), timeZone: zone).rain, .none)
+        // A high chance with ~0 mm and no wet condition is not a wet day.
+        XCTAssertEqual(engine.outlook(for: daily(12, 7, chance: 70, mm: 0), timeZone: zone).rain, .none)
+    }
+
+    func testAccessibilityLabelIsOneCompleteSentence() {
+        let day = engine.outlook(for: daily(12, 8, low: 5, high: 12.4, condition: .partlyCloudy, chance: 30, wind: 25), timeZone: zone)
+        XCTAssertEqual(day.accessibilityLabel(title: "8 Aralık Salı"),
+                       "8 Aralık Salı, parçalı bulutlu, en yüksek 12 derece, en düşük 5 derece, yağış ihtimali yüzde 30, rüzgâr orta, saatte 25 kilometreye kadar")
+        let cold = engine.outlook(for: daily(12, 8, low: -4, high: 0, wind: 5), timeZone: zone)
+        XCTAssertTrue(cold.accessibilityLabel(title: "Yarın").contains("en düşük eksi 4 derece"))
+    }
+
+    // MARK: Which days
+
+    func testDaysAfterTomorrowAreThe8th9thAnd10thOnThe6th() throws {
+        let now = local(12, 6, hour: 9)
+        let s = snapshot((6...10).map { daily(12, $0) }, now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        XCTAssertEqual(series.days.map(\.dayMonth), ["8 Aralık", "9 Aralık", "10 Aralık"])
+        XCTAssertEqual(series.days.map(\.weekday), ["Salı", "Çarşamba", "Perşembe"])
+        XCTAssertEqual(series.title, "8 – 9 – 10 Aralık")
+        XCTAssertEqual(series.spokenTitle, "8, 9 ve 10 Aralık")
+        XCTAssertEqual(engine.tomorrow(in: s, now: now)?.dayMonth, "7 Aralık")
+    }
+
+    func testLateEveningStillCountsFromTodaysDate() throws {
+        let now = local(12, 6, hour: 23)
+        let s = snapshot((6...10).map { daily(12, $0) }, now: now)
+        XCTAssertEqual(try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now)).days.first?.dayMonth, "8 Aralık")
+    }
+
+    func testShortForecastGivesOnlyTheDaysItHas() throws {
+        // WeatherAPI's free plan: today, tomorrow and one more day.
+        let now = local(12, 6, hour: 9)
+        let s = snapshot((6...8).map { daily(12, $0) }, now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        XCTAssertEqual(series.days.map(\.dayMonth), ["8 Aralık"])
+        XCTAssertEqual(series.title, "8 Aralık")
+        XCTAssertEqual(series.spokenTitle, "8 Aralık")
+        // Nothing beyond tomorrow: no card at all.
+        let tiny = snapshot((6...7).map { daily(12, $0) }, now: now)
+        XCTAssertNil(engine.daysAfterTomorrow(in: tiny, now: now))
+        XCTAssertNil(engine.tomorrow(in: snapshot([daily(12, 6)], now: now), now: now))
+    }
+
+    func testMissingMiddleDayIsSkippedNotInvented() throws {
+        let now = local(12, 6, hour: 9)
+        let s = snapshot([daily(12, 6), daily(12, 7), daily(12, 8), daily(12, 10)], now: now)
+        XCTAssertEqual(try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now)).days.map(\.dayMonth), ["8 Aralık", "10 Aralık"])
+    }
+
+    func testTitleAcrossAMonthChange() throws {
+        let now = local(11, 28, hour: 9)
+        let s = snapshot([(11, 28), (11, 29), (11, 30), (12, 1), (12, 2)].map { daily($0.0, $0.1) }, now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        XCTAssertEqual(series.title, "30 Kasım – 1 – 2 Aralık")
+        XCTAssertEqual(series.spokenTitle, "30 Kasım, 1 ve 2 Aralık")
+    }
+
+    func testCountParameterAndTimeZone() throws {
+        let now = local(12, 6, hour: 9)
+        let s = snapshot((6...10).map { daily(12, $0) }, now: now)
+        XCTAssertEqual(engine.daysAfterTomorrow(in: s, now: now, count: 2)?.days.count, 2)
+        XCTAssertNil(engine.daysAfterTomorrow(in: s, now: now, count: 0))
+        // The place's day decides, not the phone's: 23:30 on the 6th in Istanbul is still the 6th.
+        let late = local(12, 6, hour: 23).addingTimeInterval(1800)
+        XCTAssertEqual(engine.tomorrow(in: s, now: late)?.dayMonth, "7 Aralık")
+    }
+
+    // MARK: Temperature bars
+
+    func testScaleIsSharedAndNeverTooTight() throws {
+        let now = local(12, 6, hour: 9)
+        let s = snapshot([daily(12, 6), daily(12, 7),
+                          daily(12, 8, low: 4.2, high: 9.7), daily(12, 9, low: 6, high: 14.1), daily(12, 10, low: 2, high: 8)], now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        XCTAssertEqual(series.scale, 2...15)
+        let coldest = series.bar(for: series.days[2])
+        XCTAssertEqual(coldest.lowerBound, 0, accuracy: 1e-9)
+        let warmest = series.bar(for: series.days[1])
+        XCTAssertEqual(warmest.upperBound, (14.1 - 2) / 13, accuracy: 1e-9)
+        XCTAssertGreaterThan(warmest.upperBound, coldest.upperBound, "a warmer day is drawn higher")
+
+        // A mild stretch: the scale widens to at least 6 degrees instead of stretching 1 degree over the whole bar.
+        let mild = snapshot([daily(12, 6), daily(12, 7), daily(12, 8, low: 9, high: 11)], now: now)
+        let narrow = try XCTUnwrap(engine.daysAfterTomorrow(in: mild, now: now))
+        XCTAssertGreaterThanOrEqual(narrow.scale.upperBound - narrow.scale.lowerBound, DayOutlookEngine.minimumScaleSpan)
+        XCTAssertLessThan(narrow.bar(for: narrow.days[0]).upperBound - narrow.bar(for: narrow.days[0]).lowerBound, 0.5)
+    }
+
+    func testBarIsNeverThinnerThanASliverAndStaysInsideTheScale() throws {
+        let now = local(12, 6, hour: 9)
+        let s = snapshot([daily(12, 6), daily(12, 7), daily(12, 8, low: 10, high: 10), daily(12, 9, low: 0, high: 20)], now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        for day in series.days {
+            let bar = series.bar(for: day)
+            XCTAssertGreaterThanOrEqual(bar.upperBound - bar.lowerBound, DayOutlookEngine.minimumBarFraction - 1e-9)
+            XCTAssertGreaterThanOrEqual(bar.lowerBound, 0)
+            XCTAssertLessThanOrEqual(bar.upperBound, 1 + 1e-9)
+        }
+    }
+
+    func testBelowZeroScale() throws {
+        let now = local(12, 6, hour: 9)
+        let s = snapshot([daily(12, 6), daily(12, 7), daily(12, 8, low: -7.5, high: -1.2)], now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        XCTAssertEqual(series.scale.lowerBound, -8)
+        XCTAssertGreaterThanOrEqual(series.scale.upperBound - series.scale.lowerBound, DayOutlookEngine.minimumScaleSpan)
+    }
+}
+
+final class ClothingByDayTests: XCTestCase {
+    let engine = ClothingRecommendationEngine()
+    let now = TestClock.date(hour: 8)
+
+    /// Today cold, tomorrow hot, so the two pieces of advice cannot be mixed up.
+    private func snapshot() -> WeatherSnapshot {
+        TestClock.snapshot(hourly: TestClock.hours(72) { i, t in
+            let tomorrow = (24..<48).contains(i)
+            let temp = tomorrow ? 31.0 : 6.0
+            return HourlyForecast(time: t, temperature: temp, feelsLike: temp, condition: .clear,
+                                  precipitationProbability: 0, precipitationMm: 0, windSpeedKmh: 8, uvIndex: 3)
+        }, now: now)
+    }
+
+    func testOffsetZeroIsTodayAndOffsetOneIsTomorrow() throws {
+        let s = snapshot()
+        let today = try XCTUnwrap(engine.recommend(for: s, dayOffset: 0, now: now))
+        XCTAssertEqual(today, engine.recommend(for: s, now: now), "today's advice is unchanged")
+        XCTAssertTrue(today.briefingSentence.hasPrefix("Bugün"))
+        let tomorrow = try XCTUnwrap(engine.recommend(for: s, dayOffset: 1, now: now))
+        XCTAssertTrue(tomorrow.briefingSentence.hasPrefix("Yarın"), tomorrow.briefingSentence)
+        XCTAssertTrue(tomorrow.summary.contains("Yarın"), tomorrow.summary)
+        XCTAssertFalse(tomorrow.summary.contains("Bugün"), tomorrow.summary)
+        XCTAssertNotEqual(tomorrow.items, today.items)
+        XCTAssertTrue(tomorrow.items.contains { $0.id == "lightClothes" })
+        XCTAssertTrue(today.items.contains { $0.id == "coat" })
+    }
+
+    func testLaterDaysAreLabelledNeutrallyAndMissingDaysGiveNil() throws {
+        let s = snapshot()
+        XCTAssertTrue(try XCTUnwrap(engine.recommend(for: s, dayOffset: 2, now: now)).briefingSentence.hasPrefix("O gün"))
+        XCTAssertNil(engine.recommend(for: s, dayOffset: 3, now: now), "no hourly data for that day")
+        XCTAssertNil(engine.recommend(for: TestClock.snapshot(hourly: [], now: now), dayOffset: 1, now: now))
+    }
+}

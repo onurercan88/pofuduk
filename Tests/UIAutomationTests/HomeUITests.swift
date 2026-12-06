@@ -79,11 +79,11 @@ final class HomeUITests: XCTestCase {
 
     func testClothingAndTravelScreensOpen() {
         let app = launchDemo()
-        openSheet("Bugün Ne Giysem", barTitle: "Bugün Ne Giysem?", in: app)
+        openSheet("Yarın Ne Giysem", barTitle: "Ne Giysem?", in: app)
         app.buttons["Kapat"].tap()
         // The home screen can't be touched until the sheet has gone.
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
-                                             object: app.navigationBars["Bugün Ne Giysem?"])
+                                             object: app.navigationBars["Ne Giysem?"])
         let closed = XCTWaiter().wait(for: [gone], timeout: 8) == .completed
         if !closed { saveFailure(app) }
         XCTAssertTrue(closed, "the clothing sheet did not close")

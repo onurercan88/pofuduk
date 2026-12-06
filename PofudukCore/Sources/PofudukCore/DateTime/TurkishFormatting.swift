@@ -35,6 +35,21 @@ public enum TurkishFormatting {
         return "\(c.day ?? 1) \(month) \(weekday)"
     }
 
+    /// "8 Aralık"
+    public static func dayMonth(_ date: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.day, .month], from: date)
+        return "\(c.day ?? 1) \(monthNames[(c.month ?? 1) - 1])"
+    }
+
+    /// "Salı"
+    public static func weekday(_ date: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return weekdayNames[(calendar.component(.weekday, from: date)) - 1]
+    }
+
     public static func conditionName(_ condition: WeatherCondition, isDay: Bool = true) -> String {
         switch condition {
         case .clear: return isDay ? "güneşli" : "açık"

@@ -151,30 +151,46 @@ struct HourlyTimeline: View {
 }
 
 struct TomorrowCard: View {
-    let day: DailyForecast
+    let day: DayOutlook
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         SoftCard {
-            HStack(spacing: 14) {
-                Image(systemName: day.condition.symbolName())
-                    .symbolRenderingMode(.multicolor)
-                    .font(.largeTitle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Yarın").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                    Text(TurkishFormatting.conditionName(day.condition).sentenceCased)
-                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(TurkishFormatting.shortTemperature(day.maxTemperature)) / \(TurkishFormatting.shortTemperature(day.minTemperature))")
-                        .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                    if let p = day.precipitationProbability, p >= 20 {
-                        Label("%\(p)", systemImage: "drop.fill").font(PofudukFont.caption).foregroundStyle(PofudukColor.accent)
+            VStack(alignment: .leading, spacing: 10) {
+                // At the largest text sizes the temperature drops below the name instead of squeezing beside it.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 14))
+                layout {
+                    HStack(spacing: 14) {
+                        Image(systemName: day.condition.symbolName())
+                            .symbolRenderingMode(.multicolor)
+                            .font(.largeTitle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Yarın").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+                            Text(TurkishFormatting.conditionName(day.condition).sentenceCased)
+                                .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                        }
                     }
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                        Text("\(TurkishFormatting.shortTemperature(day.high)) / \(TurkishFormatting.shortTemperature(day.low))")
+                            .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+                        if let p = day.rainChance, p >= 20 {
+                            Label("%\(p)", systemImage: "drop.fill").font(PofudukFont.caption).foregroundStyle(PofudukColor.accent)
+                        }
+                    }
+                }
+                if let value = day.windValueText, let level = day.windLevelText {
+                    // The strength is a word as well as a number, and a stronger wind is drawn bolder.
+                    Label("Rüzgâr: \(level) · \(value)", systemImage: "wind")
+                        .font(PofudukFont.caption.weight((day.wind ?? .light) >= .strong ? .bold : .medium))
+                        .foregroundStyle((day.wind ?? .light) >= .strong ? PofudukColor.ink : PofudukColor.inkSecondary)
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(day.accessibilityLabel(title: "Yarın"))
     }
 }
 
