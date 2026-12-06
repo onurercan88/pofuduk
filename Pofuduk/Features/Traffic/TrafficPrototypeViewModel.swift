@@ -47,7 +47,9 @@ final class TrafficPrototypeViewModel {
         measuredAt = start
         nightDeparture = night
         note = nil
-        rows = NearbyDestinations.pick(from: place.coordinate).map { Row(destination: $0) }
+        // The GPS point can be several km from the district's centre, so the own district is left out by name.
+        let ownNames = [place.district, place.name, place.province].compactMap { $0 }
+        rows = NearbyDestinations.pick(from: place.coordinate, excluding: ownNames).map { Row(destination: $0) }
 
         for index in rows.indices {
             let target = rows[index].destination.coordinate

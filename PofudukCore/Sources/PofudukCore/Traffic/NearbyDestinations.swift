@@ -4,10 +4,17 @@ import Foundation
 public struct DestinationPoint: Equatable, Sendable {
     public let name: String
     public let coordinate: Coordinate
+    /// A province's centre rather than a district's: used for the far ring only when too few districts fit,
+    /// because a province across the sea (Yalova) is close in a straight line and far by road.
+    public let isProvinceCentre: Bool
+    /// `false` for a place a car cannot drive to (the Princes' Islands); it is never picked.
+    public let isReachableByRoad: Bool
 
-    public init(name: String, coordinate: Coordinate) {
+    public init(name: String, coordinate: Coordinate, isProvinceCentre: Bool = false, isReachableByRoad: Bool = true) {
         self.name = name
         self.coordinate = coordinate
+        self.isProvinceCentre = isProvinceCentre
+        self.isReachableByRoad = isReachableByRoad
     }
 }
 
@@ -29,13 +36,21 @@ public enum NearbyDestinations {
 
     /// İstanbul's districts plus the provinces' centres (İstanbul itself left out, its districts are listed).
     public static let defaultCandidates: [DestinationPoint] = IstanbulDistricts.all
-        + TurkishProvinces.all.filter { $0.plate != 34 }.map { DestinationPoint(name: $0.name, coordinate: $0.coordinate) }
+        + TurkishProvinces.all.filter { $0.plate != 34 }.map {
+            DestinationPoint(name: $0.name, coordinate: $0.coordinate, isProvinceCentre: true)
+        }
 
+    /// `names` are places to leave out whatever their distance (the user's own district and city: the GPS
+    /// point can lie several km from the district's centre). The far ring stops at `farMaximumKm`, so it
+    /// holds the districts around, not provinces a few hours away.
     public static func pick(from origin: Coordinate,
                             candidates: [DestinationPoint] = defaultCandidates,
+                            excluding names: [String] = [],
                             nearCount: Int = 3, farCount: Int = 3,
-                            farMinimumKm: Double = 25, farMaximumKm: Double = 110) -> [NearbyDestination] {
+                            farMinimumKm: Double = 25, farMaximumKm: Double = 75) -> [NearbyDestination] {
+        let excluded = Set(names.map(TurkishProvinces.normalize))
         let ranked = candidates
+            .filter { $0.isReachableByRoad && !excluded.contains(TurkishProvinces.normalize($0.name)) }
             .map { Ranked(point: $0, km: distanceKm(origin, $0.coordinate), bearing: bearingDegrees(from: origin, to: $0.coordinate)) }
             .filter { $0.km > sameAreaKm }
             .sorted { $0.km < $1.km }
@@ -43,24 +58,32 @@ public enum NearbyDestinations {
         let near = Array(ranked.prefix(max(0, nearCount)))
         // The far ring starts well beyond the nearby one, so the two rings do not run into each other.
         let lowerBound = max(farMinimumKm, (near.last?.km ?? 0) * 1.5)
-        var pool = Array(ranked.dropFirst(near.count)).filter { $0.km >= lowerBound && $0.km <= farMaximumKm }
+        let pool = Array(ranked.dropFirst(near.count)).filter { $0.km >= lowerBound && $0.km <= farMaximumKm }
 
+        // Districts first; province centres only fill what the districts leave open.
         var far: [Ranked] = []
-        while far.count < max(0, farCount), !pool.isEmpty {
+        takeSpread(from: pool.filter { !$0.point.isProvinceCentre }, into: &far, upTo: max(0, farCount))
+        takeSpread(from: pool.filter { $0.point.isProvinceCentre }, into: &far, upTo: max(0, farCount))
+
+        return near.map { $0.destination(isFar: false) } + far.map { $0.destination(isFar: true) }
+    }
+
+    /// Adds entries of `candidates` (sorted by distance) to `chosen` until it holds `limit`, each time the one
+    /// whose direction differs most from those already chosen; on a tie the nearer one.
+    private static func takeSpread(from candidates: [Ranked], into chosen: inout [Ranked], upTo limit: Int) {
+        var pool = candidates
+        while chosen.count < limit, !pool.isEmpty {
             var bestIndex = 0
             var bestGap = -1.0
             for (index, entry) in pool.enumerated() {
-                // The pool is sorted by distance, so on a tie the nearer place stays.
-                let gap = far.map { angularGap(entry.bearing, $0.bearing) }.min() ?? 0
+                let gap = chosen.map { angularGap(entry.bearing, $0.bearing) }.min() ?? 0
                 if gap > bestGap + 1e-9 {
                     bestGap = gap
                     bestIndex = index
                 }
             }
-            far.append(pool.remove(at: bestIndex))
+            chosen.append(pool.remove(at: bestIndex))
         }
-
-        return near.map { $0.destination(isFar: false) } + far.map { $0.destination(isFar: true) }
     }
 
     /// Great-circle distance in kilometres (haversine).

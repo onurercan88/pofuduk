@@ -5,7 +5,9 @@ import Foundation
 /// A catalogue of all Turkish districts is not part of the prototype.
 public enum IstanbulDistricts {
     public static let all: [DestinationPoint] = raw.map {
-        DestinationPoint(name: $0.0, coordinate: Coordinate(latitude: $0.1, longitude: $0.2))
+        // Adalar (the Princes' Islands) has no road: a drive time cannot be asked for.
+        DestinationPoint(name: $0.0, coordinate: Coordinate(latitude: $0.1, longitude: $0.2),
+                         isReachableByRoad: $0.0 != "Adalar")
     }
 
     private static let raw: [(String, Double, Double)] = [
