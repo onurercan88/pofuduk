@@ -3,7 +3,7 @@ import PofudukCore
 
 /// "Yarından Sonraki Günler": the 3 days after tomorrow as three columns, from the regular daily forecast.
 /// Each column: date, condition icon, a low…high temperature bar on one shared scale, rain chance and wind.
-/// At accessibility text sizes the columns become rows. VoiceOver reads one sentence per day.
+/// At the largest text sizes the columns become rows. VoiceOver reads one sentence per day.
 struct NextDaysOutlookCard: View {
     let series: DayOutlookSeries
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -19,7 +19,8 @@ struct NextDaysOutlookCard: View {
                         .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                         .accessibilityLabel(series.spokenTitle)
                 }
-                if typeSize.isAccessibilitySize {
+                // Three narrow columns hold the text up to xxLarge; from xxxLarge on, one row per day.
+                if typeSize >= .xxxLarge {
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(series.days) { day in DayRow(day: day) }
                     }
@@ -55,8 +56,8 @@ private struct DayFacts: View {
         }
         .font(PofudukFont.caption)
         .labelStyle(CompactLabelStyle())
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -81,8 +82,8 @@ private struct DayColumn: View {
                 Text(day.weekday).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                 Text(day.dayMonth).font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             Image(systemName: day.condition.symbolName())
                 .symbolRenderingMode(.multicolor)
                 .font(.title)
