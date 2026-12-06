@@ -65,3 +65,13 @@ Place height for the temperature correction: Open-Meteo elevation API (`/v1/elev
 
 ## Geocoding
 - Apple `CLGeocoder` / MapKit search (no key) for manual city and destination selection (Phase 4/9).
+
+## Traffic times to nearby districts (research 2026-12-06, prototype on branch `claude/traffic-eta-prototype`, not released)
+Idea (user feedback): from the current district show drive times with traffic to 3 near and 3 farther districts ("Küçükçekmece → Bakırköy yoğun, 45 dk"). Sources checked from official pages:
+- **Apple MapKit `MKDirections.calculateETA`** (on device, no key, no server, free): the pages do **not** say the time carries live traffic (`MKRoute.expectedTravelTime` says "ideal conditions"); no free-flow time field; `departureDate` exists but its effect for cars is not stated; throttling per device (`MKError.loadingThrottled`), no numbers. Needs a phone test: the prototype asks three ways (no date, departure now, departure 03:00 next night) and shows the differences. iOS only.
+- Apple Maps Server API `/v1/etas`: returns expected and static time, 25,000 calls/day per team, but needs a JWT signed with a private key, so it needs a server of ours (the key cannot ship in the app).
+- Google Routes Compute Route Matrix (TRAFFIC_AWARE = Pro SKU): `duration` and `staticDuration` per element, 10 USD per 1,000 elements, 5,000 free/month; one refresh of 6 places = 6 elements (about 0.06 USD); no congestion-level field; Google advises a proxy for client calls, key restriction for Routes API from an app was not confirmed.
+- TomTom Matrix Routing v2: Türkiye listed with real-time traffic, `trafficDelayInSeconds` gives the free-flow gap, 2,500 free requests/month (cell-based billing likely), commercial use of the free tier and key locking not stated. HERE: pricing pages could not be read. İBB open data: no documented real-time API (only a daily min/max traffic index, İstanbul only). Not checked: Waze, Yandex, KGM.
+- Apple Developer Program License Agreement's Maps section was **not read**: check it before a release (no navigation / route optimisation).
+- Privacy if shipped: only district-centre coordinates (not the GPS fix) need to go to the provider; add a row to PRIVACY.md, `docs/gizlilik.html` and the App Store answers. Android has no MapKit equivalent: a keyed provider behind a proxy (the "backend proxy" above) would be needed there.
+- Prototype: Core `NearbyDestinations` (picks the near and far rings), `TrafficReading` (ratio to the night time → akıcı / hafif yoğun / yoğun; thresholds are guesses), `IstanbulDistricts` (39 hand-rounded centres; no all-Turkey district catalogue yet); app screen Settings › Trafik denemesi (`Pofuduk/Features/Traffic`).

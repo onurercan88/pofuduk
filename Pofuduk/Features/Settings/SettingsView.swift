@@ -115,6 +115,13 @@ struct SettingsView: View {
                     LabeledContent("Sürüm", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-")
                     Text("Pofuduk, hava durumunu Türkçe anlatan sevimli bir bulut arkadaş.").font(.footnote)
                 }
+
+                // Prototype branch only (claude/traffic-eta-prototype); not part of a release.
+                Section {
+                    NavigationLink("Trafik denemesi") {
+                        TrafficPrototypeView(place: viewModel.snapshot?.place)
+                    }
+                }
             }
             .navigationTitle("Ayarlar")
             .navigationBarTitleDisplayMode(.inline)
