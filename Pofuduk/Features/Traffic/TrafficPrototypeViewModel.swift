@@ -4,16 +4,18 @@ import Observation
 import PofudukCore
 
 /// Prototype: asks Apple Maps for the drive time to a few nearby and farther places three ways (no departure
-/// date, departure now, departure at 03:00 the next night) so a phone test shows whether the times carry live
-/// traffic and whether the night-time one can stand in for "no traffic".
+/// date, departure at 03:00 the next night, and now with toll roads avoided) so a phone test shows whether
+/// the times carry live traffic, whether the night-time one can stand in for "no traffic", and how much the
+/// fastest route depends on toll roads.
 /// Not annotated `@MainActor` as a whole so a view can create it as `@State`; `run` hops to the main actor.
 @Observable
 final class TrafficPrototypeViewModel {
     struct Row: Identifiable {
         let destination: NearbyDestination
         var now: TrafficETAService.Estimate?
-        var nowWithDate: TrafficETAService.Estimate?
         var night: TrafficETAService.Estimate?
+        /// Now, with toll roads avoided.
+        var nowNoToll: TrafficETAService.Estimate?
         var error: String?
 
         var id: String { destination.id }
@@ -55,8 +57,9 @@ final class TrafficPrototypeViewModel {
             let target = rows[index].destination.coordinate
             do {
                 rows[index].now = try await service.estimate(from: place.coordinate, to: target, departure: nil)
-                rows[index].nowWithDate = try await service.estimate(from: place.coordinate, to: target, departure: start)
                 rows[index].night = try await service.estimate(from: place.coordinate, to: target, departure: night)
+                rows[index].nowNoToll = try await service.estimate(from: place.coordinate, to: target, departure: nil,
+                                                                   avoidingTolls: true)
             } catch {
                 rows[index].error = Self.describe(error)
                 if (error as? MKError)?.code == .loadingThrottled {
@@ -80,7 +83,7 @@ final class TrafficPrototypeViewModel {
         for row in rows {
             lines.append("")
             lines.append("\(row.destination.name) (\(row.destination.isFar ? "uzak" : "yakın"), düz \(Int(row.destination.straightLineKm.rounded())) km)")
-            lines.append("  tarihsiz: \(row.now.durationText) · kalkış şimdi: \(row.nowWithDate.durationText) · gece: \(row.night.durationText)")
+            lines.append("  tarihsiz: \(row.now.durationText) · gece: \(row.night.durationText) · ücretli yol yok: \(row.nowNoToll.durationAndDistanceText)")
             if let reading = row.reading {
                 var detail = "  yol \(Int(reading.distanceKm.rounded())) km · ort. \(Int(reading.averageSpeedKmh.rounded())) km/sa"
                 if let level = reading.level, let delay = reading.delaySeconds {

@@ -60,8 +60,8 @@ private struct TrafficRowView: View {
             Text(error).foregroundStyle(.red)
         } else {
             LabeledContent("Şimdi (tarihsiz)", value: row.now.durationText)
-            LabeledContent("Kalkış = şimdi", value: row.nowWithDate.durationText)
             LabeledContent("Gece 03:00 kalkışı", value: row.night.durationText)
+            LabeledContent("Şimdi, ücretli yol yok", value: row.nowNoToll.durationAndDistanceText)
             if let reading = row.reading {
                 LabeledContent("Yol · ortalama hız",
                                value: "\(Int(reading.distanceKm.rounded())) km · \(Int(reading.averageSpeedKmh.rounded())) km/sa")
