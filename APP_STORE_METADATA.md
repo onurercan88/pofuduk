@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.14 (build 35; sent to App Review 2026-12-06, waiting for review; 1.0.0 to 1.0.13 are out, 1.0.13 live by 2026-12-05) |
+| Version | 1.0.14 (build 36; sent to App Review 2026-12-06, waiting for review; build 35 was withdrawn and replaced by it; 1.0.0 to 1.0.13 are out, 1.0.13 live by 2026-12-05) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
