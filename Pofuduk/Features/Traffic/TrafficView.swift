@@ -73,31 +73,34 @@ private struct TrafficRow: View {
     let row: TrafficViewModel.Row
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        // Name and time on the first line, the comment and the distance on the second, so the comment gets the
+        // whole width ("hafif yoğun · normalden 5 dk uzun" wrapped when the time sat in a column beside it).
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(row.destination.name).font(.headline).foregroundStyle(PofudukColor.ink)
+                Spacer(minLength: 8)
                 if let entry = row.entry {
+                    Text(entry.timeText).font(.title3.weight(.semibold)).foregroundStyle(PofudukColor.ink)
+                } else if row.errorText == nil {
+                    ProgressView()
+                }
+            }
+            if let entry = row.entry {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     if let comment = entry.comment {
                         HStack(spacing: 6) {
                             Circle().fill(color(entry.level)).frame(width: 8, height: 8).accessibilityHidden(true)
                             Text(comment).font(.subheadline).foregroundStyle(PofudukColor.ink)
                         }
                     }
-                    if let tollNote = entry.tollNote {
-                        Text(tollNote).font(.caption).foregroundStyle(.secondary)
-                    }
-                } else if let error = row.errorText {
-                    Text(error).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 8)
-            if let entry = row.entry {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(entry.timeText).font(.title3.weight(.semibold)).foregroundStyle(PofudukColor.ink)
+                    Spacer(minLength: 8)
                     Text(entry.distanceText).font(.caption).foregroundStyle(.secondary)
                 }
-            } else if row.errorText == nil {
-                ProgressView()
+                if let tollNote = entry.tollNote {
+                    Text(tollNote).font(.caption).foregroundStyle(.secondary)
+                }
+            } else if let error = row.errorText {
+                Text(error).font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .ignore)

@@ -27,6 +27,15 @@ final class TrafficEntryTests: XCTestCase {
         XCTAssertEqual(TrafficReading(nowSeconds: 3600, baselineSeconds: 3300, distanceKm: 60).level, .free)    // 1.09×, +5 min
     }
 
+    func testTwentyMinutesOfExtraTimeIsAlwaysAJam() {
+        // Tuzla at 19:58: 1 h 17 now, 56 min at night (1.375×, +21 min).
+        XCTAssertEqual(entry(now: 77 * 60, night: 56 * 60, km: 62).level, .heavy)
+        XCTAssertEqual(entry(now: 77 * 60, night: 56 * 60, km: 62).comment, "yoğun · normalden 21 dk uzun")
+        // 19 min extra at 1.32× is still "hafif yoğun"; exactly 20 min at 1.33× is a jam.
+        XCTAssertEqual(TrafficReading(nowSeconds: 4740, baselineSeconds: 3600, distanceKm: 60).level, .moderate)
+        XCTAssertEqual(TrafficReading(nowSeconds: 4800, baselineSeconds: 3600, distanceKm: 60).level, .heavy)
+    }
+
     func testAJamNamesTheExtraTime() {
         // Tuzla: 1 h 26 now, 55 min at night.
         let e = entry(now: 86 * 60, night: 55 * 60, km: 66)
