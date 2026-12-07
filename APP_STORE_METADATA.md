@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.14 (build 36; sent to App Review 2026-12-06, waiting for review; build 35 was withdrawn and replaced by it; 1.0.0 to 1.0.13 are out, 1.0.13 live by 2026-12-05) |
+| Version | 1.0.14 (build 36) is "Ready for Distribution" (App Store Connect, seen 2026-12-07). Next: 1.0.15 (not created there yet; see below) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -36,6 +36,22 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
+
+## 1.0.15 preparation (2026-12-07; not submitted)
+**Maps terms** (DPLA Attachment 6, effective 2026-10-01): §2.4 allows Map Data (traffic, coordinates) only beside the Apple map; §2.5 allows storing it only temporarily. Owner chose (2026-12-07) to add a map: "Yol Durumu" and the district search results now show one (`TrafficMap`), only the chosen place's names are stored, old drive times are deleted after 7 days. **Needs CI and a phone check before submission.** Not changed: the shipped place search (travel, location picker) lists Apple search results without a map.
+
+What's New (Turkish draft, not yet approved):
+• Yeni: Yol Durumu. Gideceğin il ve ilçeyi seç, şu anki trafiğe göre ne kadar sürede varacağını gör. İstanbul'da yakın ilçelerin süreleri hazır gelir; ücretsiz yol belirgin farklıysa onu da yazar.
+• "Yarın" kartında artık rüzgâr da var; altındaki "Yarın Ne Giysem?" yarının kıyafet önerisini açıyor.
+• "Önümüzdeki Günlerde Hava Nasıl?" ekranında yarından sonraki üç gün yan yana.
+• "Pofuduk'a sor" daha çok soruyu anlıyor: hissedilen sıcaklık, nem, gün doğumu ve batımı, sis, çamaşır, koşu, mangal ve daha fazlası.
+• Kar anlatımı düzeltildi, hava durumu ikonları daha net, uzun vadeli anlatımda günler tarihiyle söyleniyor.
+
+Description: the line starting `"Bugün Ne Giysem?"` now reads `• "Ne Giysem?" ile bugün ve yarın için kıyafet önerir ve nedenini açıklar`. With "Yol Durumu": description bullet `• "Yol Durumu" ile gideceğin yere şu anki trafikte ne kadar sürede varacağını gösterir`; keyword `trafik` (95 of 100).
+
+App Review note (add): `"Yol Durumu" shows Apple Maps drive times between places in Turkey (the app is sold in Turkey only). From outside Turkey, first tap the place name at the top of the home screen and choose İstanbul, then open the "Yol Durumu" card.`
+
+App Privacy: no change (Coarse Location). Apple's app privacy page: "You are not responsible for disclosing data collected by Apple" (MapKit). `docs/gizlilik.html` has the traffic row (date set to 7 Aralık; goes live on push).
 
 ## What's New (1.0.14, Turkish, owner-approved 2026-12-06, limit 4000)
 • Yağmur ve rüzgar bildirimleri düzeltildi: bildirim sonradan geldiğinde "yaklaşık 30 dakika içinde" gibi geçmişte kalan bir süre yerine "saat 15.00 civarında" gibi net bir saat yazar.

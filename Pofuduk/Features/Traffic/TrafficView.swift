@@ -29,24 +29,32 @@ struct TrafficCard: View {
 struct TrafficView: View {
     @Bindable var viewModel: TrafficViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isPickingDestination = false
 
     var body: some View {
         NavigationStack {
-            List {
-                if let origin = viewModel.originName {
-                    Section { LabeledContent("Çıkış", value: origin) }
+            // The map stays above the list: the drive times are only shown beside it.
+            VStack(spacing: 0) {
+                if let origin = viewModel.origin {
+                    TrafficMap(origin: origin, pins: pins)
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 160 : 220)
                 }
-                if let note = viewModel.note {
-                    Section { Text(note).foregroundStyle(.secondary) }
-                }
-                rowsSection(title: "Yakında", rows: viewModel.rows.filter { !$0.destination.isFar })
-                rowsSection(title: "Biraz daha uzakta", rows: viewModel.rows.filter { $0.destination.isFar })
-                chosenSection
+                List {
+                    if let origin = viewModel.originName {
+                        Section { LabeledContent("Çıkış", value: origin) }
+                    }
+                    if let note = viewModel.note {
+                        Section { Text(note).foregroundStyle(.secondary) }
+                    }
+                    rowsSection(title: "Yakında", rows: viewModel.rows.filter { !$0.destination.isFar })
+                    rowsSection(title: "Biraz daha uzakta", rows: viewModel.rows.filter { $0.destination.isFar })
+                    chosenSection
 
-                Section {
-                    Text("Süreler Apple Haritalar'ın şu anki trafiğe göre tahminidir; yolda farklı çıkabilir. “Normalden” gece yarısı sürüşüne göre uzamayı anlatır. Süreleri alabilmek için konumun yaklaşık 500 metreye yuvarlanmış hali ile ilçe merkezlerinin ya da seçtiğin yerin koordinatları Apple Haritalar'a gönderilir; ilçe ararken yazdığın metin de Apple'a gider.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Section {
+                        Text("Süreler Apple Haritalar'ın şu anki trafiğe göre tahminidir; yolda farklı çıkabilir. “Normalden” gece yarısı sürüşüne göre uzamayı anlatır. Süreleri ve haritayı alabilmek için konumun yaklaşık 500 metreye yuvarlanmış hali ile ilçe merkezlerinin ya da seçtiğin yerin koordinatları Apple Haritalar'a gönderilir; ilçe ararken yazdığın metin de Apple'a gider.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
             }
             .sheet(isPresented: $isPickingDestination) {
@@ -64,11 +72,29 @@ struct TrafficView: View {
         }
     }
 
+    private var pins: [TrafficMap.Pin] {
+        var pins = viewModel.rows.map {
+            TrafficMap.Pin(id: $0.id, name: $0.destination.name, coordinate: $0.destination.coordinate)
+        }
+        if let row = viewModel.chosenRow {
+            pins.append(TrafficMap.Pin(id: "chosen-\(row.id)", name: row.destination.name,
+                                       coordinate: row.destination.coordinate, isChosen: true))
+        }
+        return pins
+    }
+
     /// The place the user chooses by province and district, below the ones picked for them.
     private var chosenSection: some View {
         Section("Gideceğin yer") {
             if let row = viewModel.chosenRow {
                 TrafficRow(row: row)
+            } else if let chosen = viewModel.chosen, viewModel.origin != nil {
+                if viewModel.chosenIsMissing {
+                    Text("\(chosen.title) şu an bulunamadı. “Yenile”ye bas ya da başka yer seç.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    LabeledContent(chosen.title) { ProgressView() }
+                }
             }
             Button { isPickingDestination = true } label: {
                 Label(viewModel.chosen == nil ? "İl ve ilçe seç" : "Başka yer seç", systemImage: "mappin.and.ellipse")

@@ -148,6 +148,15 @@ final class TrafficBaselinesTests: XCTestCase {
         XCTAssertFalse(String(decoding: data ?? Data(), as: UTF8.self).contains("Tuzla"))
     }
 
+    func testPruningSaysWhetherAnythingWasDeleted() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var baselines = TrafficBaselines()
+        baselines.store(3300, for: TrafficBaselines.key(origin: origin, destinationID: "Tuzla"), now: now)
+        XCTAssertFalse(baselines.prune(now: now.addingTimeInterval(7 * day)))
+        XCTAssertTrue(baselines.prune(now: now.addingTimeInterval(7 * day + 1)))
+        XCTAssertEqual(baselines, TrafficBaselines())
+    }
+
     func testTheStartIsRoundedToAboutHalfAKilometre() {
         let snapped = TrafficBaselines.snapped(origin)
         XCTAssertEqual(snapped.latitude, 41.035, accuracy: 1e-9)

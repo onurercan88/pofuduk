@@ -115,8 +115,17 @@ public struct TrafficBaselines: Codable, Equatable, Sendable {
     }
 
     public mutating func store(_ seconds: Double, for key: String, now: Date) {
-        items = items.filter { now.timeIntervalSince($0.value.savedAt) <= Self.maxAge }
+        prune(now: now)
         items[key] = Item(seconds: seconds, savedAt: now)
+    }
+
+    /// Deletes what is older than `maxAge` (Apple's terms let its drive times be kept only for a while). True when
+    /// something was deleted.
+    @discardableResult
+    public mutating func prune(now: Date) -> Bool {
+        let count = items.count
+        items = items.filter { now.timeIntervalSince($0.value.savedAt) <= Self.maxAge }
+        return items.count != count
     }
 
     private static func snap(_ value: Double) -> Double {

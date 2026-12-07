@@ -35,24 +35,37 @@ private struct TripDistrictList: View {
 
     private var builtIn: [TripDestination] { TripDestination.builtInDistricts(of: province) }
 
+    /// The search results on the map. They come from Apple Maps, so they are only listed beside its map.
+    private var pins: [TrafficMap.Pin] {
+        guard builtIn.isEmpty, query.count >= 2 else { return [] }
+        return found.map {
+            TrafficMap.Pin(id: $0.title, name: $0.district ?? $0.province, coordinate: $0.coordinate)
+        }
+    }
+
     var body: some View {
-        List {
-            Section {
-                row("İl merkezi", TripDestination(province: province))
+        VStack(spacing: 0) {
+            if !pins.isEmpty {
+                TrafficMap(pins: pins).frame(height: 180)
             }
-            Section("İlçeler") {
-                if !builtIn.isEmpty {
-                    let wanted = TurkishProvinces.normalize(query)
-                    ForEach(builtIn.filter { wanted.isEmpty || TurkishProvinces.normalize($0.title).hasPrefix(wanted) },
-                            id: \.title) { row($0.district ?? $0.province, $0) }
-                } else if query.count < 2 {
-                    Text("İlçenin adını yaz; Apple Haritalar'da aranır.").foregroundStyle(.secondary)
-                } else if isSearching {
-                    ProgressView()
-                } else if found.isEmpty {
-                    Text("Sonuç bulunamadı").foregroundStyle(.secondary)
-                } else {
-                    ForEach(found, id: \.title) { row($0.district ?? $0.province, $0) }
+            List {
+                Section {
+                    row("İl merkezi", TripDestination(province: province))
+                }
+                Section("İlçeler") {
+                    if !builtIn.isEmpty {
+                        let wanted = TurkishProvinces.normalize(query)
+                        ForEach(builtIn.filter { wanted.isEmpty || TurkishProvinces.normalize($0.title).hasPrefix(wanted) },
+                                id: \.title) { row($0.district ?? $0.province, $0) }
+                    } else if query.count < 2 {
+                        Text("İlçenin adını yaz; Apple Haritalar'da aranır.").foregroundStyle(.secondary)
+                    } else if isSearching {
+                        ProgressView()
+                    } else if found.isEmpty {
+                        Text("Sonuç bulunamadı").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(found, id: \.title) { row($0.district ?? $0.province, $0) }
+                    }
                 }
             }
         }

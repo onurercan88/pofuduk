@@ -27,10 +27,14 @@ final class TrafficViewModel {
     private(set) var rows: [Row] = []
     private(set) var isLoading = false
     private(set) var originName: String?
+    /// The rounded start the drives are asked from, for the map.
+    private(set) var origin: Coordinate?
     private(set) var note: String?
-    /// The place the user chose to drive to (kept on the device) and its drive.
-    private(set) var chosen: TripDestination?
+    /// The place the user chose to drive to (its names are kept on the device) and its drive.
+    private(set) var chosen: TripDestination.Saved?
     private(set) var chosenRow: Row?
+    /// The chosen district could not be found in Apple Maps again.
+    private(set) var chosenIsMissing = false
 
     @ObservationIgnored var place: () -> Place? = { nil }
     @ObservationIgnored private let service = TrafficETAService()
@@ -39,6 +43,8 @@ final class TrafficViewModel {
     @ObservationIgnored private var baselines: TrafficBaselines
     @ObservationIgnored private var loadedAt: Date?
     @ObservationIgnored private var loadedFor: Coordinate?
+    /// The chosen place with its coordinate, held only while the app runs.
+    @ObservationIgnored private var located: TripDestination?
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.defaults = defaults
@@ -46,19 +52,21 @@ final class TrafficViewModel {
         self.baselines = defaults.data(forKey: Self.baselinesKey)
             .flatMap { try? JSONDecoder().decode(TrafficBaselines.self, from: $0) } ?? TrafficBaselines()
         self.chosen = defaults.data(forKey: Self.destinationKey)
-            .flatMap { try? JSONDecoder().decode(TripDestination.self, from: $0) }
+            .flatMap { try? JSONDecoder().decode(TripDestination.Saved.self, from: $0) }
+        // Apple's terms: its drive times are deleted when old, and the coordinate that test builds 45 and 46
+        // stored with the chosen place is written over.
+        if baselines.prune(now: now()) { saveBaselines() }
+        if chosen != nil { saveChosen() }
     }
 
     /// Sets (or with nil removes) the place the user is driving to and asks for its drive.
     func choose(_ destination: TripDestination?) {
-        chosen = destination
+        chosen = destination?.saved
+        located = destination
         chosenRow = nil
+        chosenIsMissing = false
         if rows.isEmpty, destination != nil { note = nil }
-        if let data = destination.flatMap({ try? JSONEncoder().encode($0) }) {
-            defaults.set(data, forKey: Self.destinationKey)
-        } else {
-            defaults.removeObject(forKey: Self.destinationKey)
-        }
+        saveChosen()
         Task { await loadChosen() }
     }
 
@@ -79,6 +87,7 @@ final class TrafficViewModel {
         guard !isLoading else { return }
         guard let place = place() else {
             rows = []
+            self.origin = nil
             chosenRow = nil
             note = "Önce ana ekranda bir konum bul."
             return
@@ -90,6 +99,7 @@ final class TrafficViewModel {
         let origin = TrafficBaselines.snapped(place.coordinate)
         let night = TrafficTiming.nextNight(after: start, timeZone: place.timeZone)
         originName = place.displayName
+        self.origin = origin
         note = nil
         loadedFor = place.coordinate
         rows = destinations(for: place).map { Row(destination: $0) }
@@ -120,18 +130,36 @@ final class TrafficViewModel {
             chosenRow = nil
             return
         }
+        chosenIsMissing = false
+        let found = await locate(chosen)
+        // Another place may have been chosen while Apple Maps was answering (here and below).
+        guard self.chosen == chosen else { return }
+        guard let destination = found else {
+            chosenRow = nil
+            chosenIsMissing = true
+            return
+        }
+        located = destination
         let start = now()
         let origin = TrafficBaselines.snapped(place.coordinate)
         let night = TrafficTiming.nextNight(after: start, timeZone: place.timeZone)
-        var row = Row(destination: chosen.destination(from: origin))
+        var row = Row(destination: destination.destination(from: origin))
         chosenRow = row
         do {
             row.entry = try await entry(for: row.destination, from: origin, night: night, now: start)
         } catch {
             row.errorText = Self.describe(error)
         }
-        // Another place may have been chosen while Apple Maps was answering.
         if self.chosen == chosen { chosenRow = row }
+    }
+
+    /// The saved place with its coordinate: from memory, from the app's own lists, or searched for again.
+    private func locate(_ saved: TripDestination.Saved) async -> TripDestination? {
+        if let located, located.saved == saved { return located }
+        if let own = TripDestination.restore(saved) { return own }
+        guard let district = saved.district else { return nil }
+        let places = await PlaceSearch.search("\(district), \(saved.province)")
+        return TripDestination.restore(saved, from: places)
     }
 
     /// The drive now, the night-time drive it is compared with and, for the far ones, the drive without tolls.
@@ -154,13 +182,28 @@ final class TrafficViewModel {
         rows = []
         note = nil
         originName = nil
+        origin = nil
         loadedAt = nil
         loadedFor = nil
         baselines = TrafficBaselines()
         defaults.removeObject(forKey: Self.baselinesKey)
         chosen = nil
+        located = nil
         chosenRow = nil
+        chosenIsMissing = false
         defaults.removeObject(forKey: Self.destinationKey)
+    }
+
+    private func saveChosen() {
+        if let data = chosen.flatMap({ try? JSONEncoder().encode($0) }) {
+            defaults.set(data, forKey: Self.destinationKey)
+        } else {
+            defaults.removeObject(forKey: Self.destinationKey)
+        }
+    }
+
+    private func saveBaselines() {
+        if let data = try? JSONEncoder().encode(baselines) { defaults.set(data, forKey: Self.baselinesKey) }
     }
 
     private func destinations(for place: Place) -> [NearbyDestination] {
@@ -177,7 +220,7 @@ final class TrafficViewModel {
         guard let estimate = try? await service.estimate(from: origin, to: destination.coordinate, departure: night)
         else { return nil }
         baselines.store(estimate.seconds, for: key, now: now)
-        if let data = try? JSONEncoder().encode(baselines) { defaults.set(data, forKey: Self.baselinesKey) }
+        saveBaselines()
         return estimate.seconds
     }
 
