@@ -12,7 +12,7 @@ struct TrafficCard: View {
                     Text("🚗").font(.title).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Yol Durumu").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                        Text("Yakındaki ilçelere ve seçtiğin yere şimdiki sürüş süreleri").font(PofudukFont.caption)
+                        Text("Gideceğin yere şimdiki trafikle sürüş süresi").font(PofudukFont.caption)
                             .foregroundStyle(PofudukColor.inkSecondary)
                     }
                     .multilineTextAlignment(.leading)

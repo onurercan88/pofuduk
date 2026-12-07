@@ -53,6 +53,7 @@ final class TrafficViewModel {
     func choose(_ destination: TripDestination?) {
         chosen = destination
         chosenRow = nil
+        if rows.isEmpty, destination != nil { note = nil }
         if let data = destination.flatMap({ try? JSONEncoder().encode($0) }) {
             defaults.set(data, forKey: Self.destinationKey)
         } else {
@@ -61,15 +62,15 @@ final class TrafficViewModel {
         Task { await loadChosen() }
     }
 
-    /// The screen is offered only where there is something to show: a precise place (not an IP-based guess)
-    /// with districts around it (for now İstanbul's).
+    /// Offered for any precise place (not an IP-based guess): the user can choose where to go from anywhere.
+    /// Nearby drives are listed only where there are places to list (for now around İstanbul).
     func isAvailable(for place: Place) -> Bool {
-        place.source != .ipApproximate && !destinations(for: place).isEmpty
+        place.source != .ipApproximate
     }
 
     /// Asks again unless the same place was loaded a moment ago.
     func loadIfNeeded() async {
-        if let loadedAt, let loadedFor, loadedFor == place()?.coordinate, !rows.isEmpty,
+        if let loadedAt, let loadedFor, loadedFor == place()?.coordinate, !rows.isEmpty || chosenRow?.entry != nil,
            now().timeIntervalSince(loadedAt) < Self.freshSeconds { return }
         await load()
     }
@@ -92,7 +93,7 @@ final class TrafficViewModel {
         note = nil
         loadedFor = place.coordinate
         rows = destinations(for: place).map { Row(destination: $0) }
-        if rows.isEmpty { note = "Bu konumun çevresinde gösterilecek yer bulunamadı." }
+        if rows.isEmpty, chosen == nil { note = "Gideceğin yeri aşağıdan il ve ilçe seçerek ekle." }
 
         for index in rows.indices {
             if Task.isCancelled { return }

@@ -57,7 +57,7 @@ final class HomeViewModel {
     let longRange: LongRangeViewModel
     var showTraffic = false
     let traffic: TrafficViewModel
-    /// The "Yol Durumu" card: a live, precise place with districts around it (not in demo mode).
+    /// The "Yol Durumu" card: a live, precise place, anywhere (not in demo mode).
     var offersTraffic: Bool {
         guard !isDemoMode, let place = snapshot?.place else { return false }
         return traffic.isAvailable(for: place)
