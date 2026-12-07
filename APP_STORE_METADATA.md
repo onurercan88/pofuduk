@@ -37,13 +37,13 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.15 preparation (2026-12-07; not submitted)
-**In App Store Connect (2026-12-07):** version 1.0.15 created and saved, "Prepare for Submission": What's New, description, keywords (`trafik`) and the review note below, as approved by the owner; release settings as before (automatic, all users, rating kept). **No build attached, not submitted.** Build 48 is not to be used: its CI failed the home accessibility audit (run 47819332056, "Tüm metin" and Dynamic Type); attach the next green build.
+## 1.0.15 (submitted 2026-12-07: Waiting for Review)
+**In App Store Connect (2026-12-07):** version 1.0.15 created and saved, "Prepare for Submission": What's New, description, keywords (`trafik`) and the review note below, as approved by the owner; release settings as before (automatic, all users, rating kept). **Build 52 submitted 2026-12-07 on the owner's approval**; releases automatically to all users once approved. iOS CI on `0ef9863` (run 47863636463): app and core passed; watch got no runner (green on `a49d48c`; no watch files changed since). Build 48 failed the home accessibility audit and build 51 holds the temporary voice test: never use them.
 **Maps terms** (DPLA Attachment 6, effective 2026-10-01): §2.4 allows Map Data (traffic, coordinates) only beside the Apple map; §2.5 allows storing it only temporarily. Owner chose (2026-12-07) to add a map: "Yol Durumu" and the district search results now show one (`TrafficMap`), only the chosen place's names are stored, old drive times are deleted after 7 days. Checked on a phone by the owner (build 47). Not changed: the shipped place search (travel, location picker) lists Apple search results without a map.
 
-What's New (Turkish draft, not yet approved):
+What's New (Turkish, owner-approved 2026-12-07, saved in App Store Connect):
 • Yeni: Yol Durumu. Gideceğin il ve ilçeyi seç, şu anki trafiğe göre ne kadar sürede varacağını gör. İstanbul'da yakın ilçelerin süreleri hazır gelir; ücretsiz yol belirgin farklıysa onu da yazar.
-• "Yarın" kartında artık rüzgâr da var; altındaki "Yarın Ne Giysem?" yarının kıyafet önerisini açıyor.
+• "Yarın" kartı günü Gece, Sabah, Öğle ve Akşam olarak ayrı ayrı gösteriyor, rüzgârı da yazıyor; altındaki "Yarın Ne Giysem?" yarının kıyafet önerisini açıyor.
 • "Önümüzdeki Günlerde Hava Nasıl?" ekranında yarından sonraki üç gün yan yana.
 • "Pofuduk'a sor" daha çok soruyu anlıyor: hissedilen sıcaklık, nem, gün doğumu ve batımı, sis, çamaşır, koşu, mangal ve daha fazlası.
 • Ses tuşları artık konuşma balonunun içinde; "Pofuduk'a sor" alanının altında kalmıyor.
