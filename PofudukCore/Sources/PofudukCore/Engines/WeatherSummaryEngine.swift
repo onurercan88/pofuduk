@@ -138,7 +138,13 @@ public struct WeatherSummaryEngine: Sendable {
         let minT = today?.minTemperature ?? todayHours.map(\.temperature).min()
         let maxT = today?.maxTemperature ?? todayHours.map(\.temperature).max()
 
-        let precipitation = precipitationOutlook(in: remaining, dayEnd: dayEnd)
+        var precipitation = precipitationOutlook(in: remaining, dayEnd: dayEnd)
+        // A period that is already running is named after what is falling now: never "hava karlı" and then
+        // "yağmur ihtimali" because most of the following hours say rain.
+        if snapshot.current.condition == .snow, let running = precipitation, running.start <= now,
+           running.kind != .thunderstorm {
+            precipitation?.kind = .snow
+        }
         let wind = windOutlook(current: snapshot.current, hours: remaining)
         let uvValues = remaining.compactMap(\.uvIndex) + [snapshot.current.uvIndex, today?.uvIndexMax].compactMap { $0 }
         let uvMax = uvValues.max()
