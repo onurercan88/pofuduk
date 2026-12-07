@@ -130,23 +130,28 @@ struct TomorrowCard: View {
                     : AnyLayout(HStackLayout(spacing: 14))
                 layout {
                     HStack(spacing: 14) {
-                        WeatherIcon(condition: day.condition)
-                            .font(.largeTitle)
+                        // With the four parts below, one big icon would paint the whole day with one of them.
+                        if day.parts.isEmpty {
+                            WeatherIcon(condition: day.condition)
+                                .font(.largeTitle)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Yarın").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                            Text(TurkishFormatting.conditionName(day.condition).sentenceCased)
+                            Text(day.headline)
                                 .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if !typeSize.isAccessibilitySize { Spacer() }
                     VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                         Text("\(TurkishFormatting.shortTemperature(day.high)) / \(TurkishFormatting.shortTemperature(day.low))")
                             .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                        if let p = day.rainChance, p >= 20 {
+                        if day.parts.isEmpty, let p = day.rainChance, p >= 20 {
                             Label("%\(p)", systemImage: "drop.fill").font(PofudukFont.caption).foregroundStyle(PofudukColor.accent)
                         }
                     }
                 }
+                if !day.parts.isEmpty { partsGrid }
                 if let value = day.windValueText, let level = day.windLevelText {
                     // The strength is a word as well as a number, and a stronger wind is drawn bolder.
                     Label("Rüzgâr: \(level) · \(value)", systemImage: "wind")
@@ -157,6 +162,45 @@ struct TomorrowCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(day.accessibilityLabel(title: "Yarın"))
+    }
+
+    /// Night, morning, afternoon, evening: four across, two across with larger text, one under another at the
+    /// accessibility sizes, so no word is broken.
+    private var partsGrid: some View {
+        let across = typeSize.isAccessibilitySize ? 1 : (typeSize > .xLarge ? 2 : 4)
+        return VStack(spacing: 6) {
+            ForEach(Array(stride(from: 0, to: day.parts.count, by: across)), id: \.self) { start in
+                HStack(spacing: 6) {
+                    ForEach(day.parts[start..<min(start + across, day.parts.count)]) { part in
+                        cell(part)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)  // the cells of a row are equally tall
+            }
+        }
+    }
+
+    private func cell(_ part: DayQuarter) -> some View {
+        VStack(spacing: 4) {
+            Text(part.slot.turkishName).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+            WeatherIcon(condition: part.condition, isDay: part.isDay)
+                .font(.title3)
+                .frame(minHeight: 26)
+            Text(TurkishFormatting.shortTemperature(part.temperature))
+                .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+            Text(part.shortName)
+                .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
+                .multilineTextAlignment(.center)
+            if let p = part.rainChance, p >= 20 {
+                Text("%\(p)").font(PofudukFont.caption).foregroundStyle(PofudukColor.accent)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // A lighter box than the card, not a tinted one: the tint took the small text under 4.5:1 on grey skies.
+        .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PofudukColor.accent.opacity(0.18), lineWidth: 1))
     }
 }
 

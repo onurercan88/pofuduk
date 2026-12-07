@@ -20,6 +20,54 @@ public enum RainExpectation: Sendable {
     case none, possible, likely
 }
 
+/// A quarter of a day, as the "Yarın" card draws it.
+public struct DayQuarter: Equatable, Sendable, Identifiable {
+    /// 00–06, 06–12, 12–18, 18–24 in the place's time zone.
+    public enum Slot: Int, CaseIterable, Sendable {
+        case night, morning, afternoon, evening
+
+        public var turkishName: String {
+            switch self {
+            case .night: return "Gece"
+            case .morning: return "Sabah"
+            case .afternoon: return "Öğle"
+            case .evening: return "Akşam"
+            }
+        }
+
+        /// "Öğlen kar" reads as speech; "Öğle" is the column's name.
+        var adverb: String { self == .afternoon ? "öğlen" : turkishName.lowercased(with: Locale(identifier: "tr_TR")) }
+    }
+
+    public var id: Slot { slot }
+    public var slot: Slot
+    /// What falls in this part if anything does in any of its hours; otherwise the sky of most of them.
+    public var condition: WeatherCondition
+    /// Average of the part's hours.
+    public var temperature: Double
+    /// The highest hourly chance (0...100) in the part; nil when the source gives none.
+    public var rainChance: Int?
+    /// Daylight in the middle of the part (sun or moon).
+    public var isDay: Bool
+
+    /// One or two words under the icon.
+    public var shortName: String {
+        switch condition {
+        case .clear: return isDay ? "Güneşli" : "Açık"
+        case .partlyCloudy: return "Parçalı"
+        case .cloudy: return "Bulutlu"
+        case .fog: return "Sisli"
+        case .drizzle: return "Çisenti"
+        case .rain: return "Yağmurlu"
+        case .heavyRain: return "Sağanak"
+        case .thunderstorm: return "Gök gürültülü"
+        case .snow: return "Karlı"
+        case .sleet: return "Karla karışık"
+        case .windy: return "Rüzgârlı"
+        }
+    }
+}
+
 /// One day of the regular forecast, ready to draw: tomorrow's card and the "yarından sonraki günler" columns.
 public struct DayOutlook: Equatable, Sendable, Identifiable {
     public var id: Date { date }
@@ -34,6 +82,43 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
     /// Strongest sustained wind of the day; nil when the source gives none.
     public var windKmh: Double?
     public var wind: WindLevel?
+    /// Night, morning, afternoon and evening; only for tomorrow, and empty unless the hours cover all four.
+    public var parts: [DayQuarter] = []
+
+    /// The line under "Yarın": when something falls, not only that it does ("Sabah kar", "Gün boyu yağmur").
+    public var headline: String {
+        let wholeDay = TurkishFormatting.conditionName(condition)
+        guard !parts.isEmpty else { return Self.sentenceCased(wholeDay) }
+
+        // Neighbouring parts with the same thing falling are said together.
+        var groups: [(noun: String, slots: [DayQuarter.Slot])] = []
+        for part in parts {
+            guard let noun = CharacterPersonalityEngine.precipitationNoun(part.condition) else { continue }
+            if let last = groups.last, last.noun == noun {
+                groups[groups.count - 1].slots.append(part.slot)
+            } else {
+                groups.append((noun, [part.slot]))
+            }
+        }
+        guard let first = groups.first else {
+            // The day as a whole is wet but no hour says when: only a chance, not a time.
+            guard let noun = CharacterPersonalityEngine.precipitationNoun(condition) else { return Self.sentenceCased(wholeDay) }
+            return Self.sentenceCased("\(noun) ihtimali var")
+        }
+        if groups.count == 1, first.slots.count == parts.count { return "Gün boyu \(first.noun)" }
+
+        let said = groups.map { group in
+            let names = group.slots.map(\.adverb)
+            let when = names.count == 1 ? names[0]
+                : names.dropLast().joined(separator: ", ") + " ve " + names[names.count - 1]
+            return "\(when) \(group.noun)"
+        }
+        return Self.sentenceCased(said.joined(separator: ", "))
+    }
+
+    private static func sentenceCased(_ text: String) -> String {
+        text.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + text.dropFirst()
+    }
 
     /// "8 Aralık"
     public var dayMonth: String { TurkishFormatting.dayMonth(date, timeZone: timeZone) }
@@ -47,13 +132,18 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
 
     /// One combined sentence-ish label for VoiceOver, e.g. "8 Aralık Salı, bulutlu, en yüksek 12 derece, …".
     public func accessibilityLabel(title: String) -> String {
-        var parts = [title, TurkishFormatting.conditionName(condition),
-                     "en yüksek \(TurkishFormatting.temperature(high))", "en düşük \(TurkishFormatting.temperature(low))"]
-        if let rainChance { parts.append("yağış ihtimali yüzde \(rainChance)") }
-        if let windKmh, let wind {
-            parts.append("rüzgâr \(wind.turkishName), saatte \(Int(windKmh.rounded())) kilometreye kadar")
+        var said = [title, parts.isEmpty ? TurkishFormatting.conditionName(condition) : headline,
+                    "en yüksek \(TurkishFormatting.temperature(high))", "en düşük \(TurkishFormatting.temperature(low))"]
+        if parts.isEmpty, let rainChance { said.append("yağış ihtimali yüzde \(rainChance)") }
+        for part in parts {
+            said.append("\(part.slot.turkishName) \(TurkishFormatting.conditionName(part.condition, isDay: part.isDay))")
+            said.append(TurkishFormatting.temperature(part.temperature))
+            if let chance = part.rainChance, chance >= 20 { said.append("yağış ihtimali yüzde \(chance)") }
         }
-        return parts.joined(separator: ", ")
+        if let windKmh, let wind {
+            said.append("rüzgâr \(wind.turkishName), saatte \(Int(windKmh.rounded())) kilometreye kadar")
+        }
+        return said.joined(separator: ", ")
     }
 }
 
@@ -106,9 +196,51 @@ public struct DayOutlookEngine: Sendable {
         return kmh >= thresholds.moderateWindKmh ? .moderate : .light
     }
 
-    /// Tomorrow in the place's time zone; nil when the forecast doesn't reach it.
+    /// Tomorrow in the place's time zone, with its four parts; nil when the forecast doesn't reach it.
     public func tomorrow(in snapshot: WeatherSnapshot, now: Date) -> DayOutlook? {
-        days(in: snapshot, now: now, offsets: 1...1)?.days.first
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = snapshot.place.timeZone
+        guard let target = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
+              let forecast = snapshot.daily.first(where: { calendar.isDate($0.date, inSameDayAs: target) })
+        else { return nil }
+        var day = outlook(for: forecast, timeZone: snapshot.place.timeZone)
+        day.parts = parts(of: forecast, hourly: snapshot.hourly, calendar: calendar)
+        return day
+    }
+
+    /// All four or none: a part without hours is never filled in from the others.
+    private func parts(of day: DailyForecast, hourly: [HourlyForecast], calendar: Calendar) -> [DayQuarter] {
+        let hours = hourly.filter { calendar.isDate($0.time, inSameDayAs: day.date) }
+        let bySlot = Dictionary(grouping: hours) { calendar.component(.hour, from: $0.time) / 6 }
+        let found: [DayQuarter] = DayQuarter.Slot.allCases.compactMap { slot in
+            guard let hours = bySlot[slot.rawValue] else { return nil }
+            let middle = calendar.startOfDay(for: day.date).addingTimeInterval(Double(slot.rawValue * 6 + 3) * 3600)
+            let isDay: Bool
+            if let sunrise = day.sunrise, let sunset = day.sunset {
+                isDay = middle >= sunrise && middle < sunset
+            } else {
+                isDay = slot == .morning || slot == .afternoon
+            }
+            return DayQuarter(slot: slot, condition: Self.condition(of: hours.map(\.condition)),
+                           temperature: hours.map(\.temperature).reduce(0, +) / Double(hours.count),
+                           rainChance: hours.compactMap(\.precipitationProbability).max(), isDay: isDay)
+        }
+        return found.count == DayQuarter.Slot.allCases.count ? found : []
+    }
+
+    /// Anything falling beats the sky, and the most notable kind beats the others. Without it, the condition of
+    /// most hours; a tie goes to the cloudier one.
+    static func condition(of conditions: [WeatherCondition]) -> WeatherCondition {
+        let notable: [WeatherCondition] = [.drizzle, .rain, .heavyRain, .sleet, .snow, .thunderstorm]
+        if let falling = notable.last(where: conditions.contains) { return falling }
+        let cloudier: [WeatherCondition] = [.clear, .windy, .partlyCloudy, .cloudy, .fog]
+        var best = WeatherCondition.cloudy
+        var bestCount = 0
+        for sky in cloudier {
+            let count = conditions.filter { $0 == sky }.count
+            if count > 0, count >= bestCount { (best, bestCount) = (sky, count) }
+        }
+        return best
     }
 
     /// The `count` days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık). Only days the forecast really has:

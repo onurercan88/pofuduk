@@ -100,6 +100,23 @@ final class SecondOpinionTests: XCTestCase {
         XCTAssertEqual(merged.daily[0].condition, .cloudy)
     }
 
+    /// The "Yarın" card shows tomorrow evening on its own, more than 24 hours ahead in the morning.
+    func testTomorrowEveningIsCheckedAndTheDayAfterIsNot() {
+        func snapshot(_ source: WeatherDataSource, wet: Set<Int>) -> WeatherSnapshot {
+            let hours = TestClock.hours(72) { index, time in
+                HourlyForecast(time: time, temperature: 2, condition: wet.contains(index) ? .snow : .cloudy,
+                               precipitationProbability: wet.contains(index) ? 70 : 5,
+                               precipitationMm: wet.contains(index) ? 1 : 0)
+            }
+            return TestClock.snapshot(hourly: hours, now: now, source: source)
+        }
+        // Hour 46 is tomorrow 22:00, hour 49 the day after at 01:00.
+        let merged = PrecipitationMerger.merge(snapshot(.appleWeather, wet: []),
+                                               with: snapshot(.openMeteo, wet: [46, 49]), now: now)
+        XCTAssertEqual(merged.hourly[46].condition, .snow)
+        XCTAssertEqual(merged.hourly[49].condition, .cloudy)
+    }
+
     func testRunningPeriodIsNamedAfterTheSnowFallingNow() {
         let snapshot = cold(.appleWeather, current: .snow, day: .rain,
                             hours: [9: (.snow, 70), 10: (.rain, 70), 11: (.rain, 70)])

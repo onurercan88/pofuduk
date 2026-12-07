@@ -6,15 +6,17 @@ import Foundation
 /// type: where the second source says snow and the primary one has rain or drizzle, it is snow
 /// (a thunderstorm stays a thunderstorm).
 public enum PrecipitationMerger {
-    /// Hours from the current one that are checked (the rest of today and the coming night).
-    public static let horizon: TimeInterval = 24 * 3600
-
+    /// Checked: the hours from the current one to the end of tomorrow, so that tomorrow's parts on the
+    /// "Yarın" card and the day as a whole say the same.
     public static func merge(_ primary: WeatherSnapshot, with second: WeatherSnapshot, now: Date,
                              thresholds: WeatherThresholds = .default) -> WeatherSnapshot {
         let engine = WeatherSummaryEngine(thresholds: thresholds)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = primary.place.timeZone
         let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(24 * 3600)
+        let checkedUntil = calendar.date(byAdding: .day, value: 2, to: today) ?? today.addingTimeInterval(48 * 3600)
         var result = primary
         var used = false
 
@@ -32,7 +34,7 @@ public enum PrecipitationMerger {
         var added: [Date: (mm: Double, probability: Int, condition: WeatherCondition)] = [:]
         for index in result.hourly.indices {
             var hour = result.hourly[index]
-            guard hour.time >= hourStart, hour.time < hourStart.addingTimeInterval(horizon),
+            guard hour.time >= hourStart, hour.time < checkedUntil,
                   let other = second.hourly.first(where: { abs($0.time.timeIntervalSince(hour.time)) < 1 })
             else { continue }
             // Snow: the second source says so, or it is snowing now and this is the current hour.
@@ -76,7 +78,7 @@ public enum PrecipitationMerger {
         }
 
         // The same for the day as a whole, for the days the hourly check reaches (today and tomorrow).
-        let checkedDays = [now, now.addingTimeInterval(horizon)]
+        let checkedDays = [today, tomorrow]
         for index in result.daily.indices {
             let day = result.daily[index]
             guard day.condition.isPrecipitation, day.condition != .snow, day.condition != .thunderstorm,
