@@ -145,6 +145,20 @@ public struct DailyForecast: Equatable, Codable, Sendable, Identifiable {
     }
 }
 
+extension Array where Element == DailyForecast {
+    /// Whether the sun is up at `date` (sun or moon in the picture): between that day's sunrise and sunset,
+    /// 06–18 when the source gives none.
+    public func isDaylight(at date: Date, timeZone: TimeZone) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        if let day = first(where: { calendar.isDate($0.date, inSameDayAs: date) }),
+           let sunrise = day.sunrise, let sunset = day.sunset {
+            return date >= sunrise && date < sunset
+        }
+        return (6..<18).contains(calendar.component(.hour, from: date))
+    }
+}
+
 public enum WeatherDataSource: String, Codable, Sendable {
     case weatherAPI, openMeteo
     /// Apple Weather (WeatherKit). Only cross-checks current conditions; never the forecast source.

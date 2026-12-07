@@ -190,14 +190,15 @@ public struct ClothingRecommendationEngine: Sendable {
     private func mainAdvice(coldFL: Double, warmFL: Double, layers: Bool, label: String, hasLeadIn: Bool) -> String {
         let core = coreAdvice(coldFL)
         let text: String
-        if layers { text = "Katmanlı giyinmek iyi olur; \(core)." }
+        // "Katmanlı giyinmek iyi olur; … bere iyi olur" said the same words twice.
+        if layers { text = "Katmanlı giyin; \(core)." }
         else { text = hasLeadIn ? "\(core)." : "\(label) \(core)." }
         return text.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + text.dropFirst()
     }
 
     /// One self-contained sentence for the main briefing (no umbrella/UV repetition).
     func briefingSentence(coldFL: Double, layers: Bool, label: String) -> String {
-        layers ? "\(label) katmanlı giyinmek iyi olur; \(coreAdvice(coldFL))." : "\(label) \(coreAdvice(coldFL))."
+        layers ? "\(label) katmanlı giyin; \(coreAdvice(coldFL))." : "\(label) \(coreAdvice(coldFL))."
     }
 
     func coreAdvice(_ coldFL: Double) -> String {

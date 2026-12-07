@@ -74,7 +74,13 @@ struct HomeHeader: View {
 
 struct HourlyTimeline: View {
     let hours: [HourlyForecast]
+    /// For the sunrise and sunset times: no sun after dark.
+    let daily: [DailyForecast]
     let timeZone: TimeZone
+
+    private func isDay(_ hour: HourlyForecast) -> Bool {
+        daily.isDaylight(at: hour.time.addingTimeInterval(1800), timeZone: timeZone)
+    }
 
     var body: some View {
         SoftCard(padding: 14) {
@@ -87,7 +93,7 @@ struct HourlyTimeline: View {
                                 Text(index == 0 ? "Şimdi" : TurkishFormatting.clockTime(hour.time, timeZone: timeZone))
                                     .font(PofudukFont.caption)
                                     .foregroundStyle(PofudukColor.inkSecondary)
-                                WeatherIcon(condition: hour.condition)
+                                WeatherIcon(condition: hour.condition, isDay: isDay(hour))
                                     .font(.title3)
                                     .frame(height: 26)
                                 Text(TurkishFormatting.shortTemperature(hour.temperature))
@@ -111,7 +117,7 @@ struct HourlyTimeline: View {
 
     private func accessibilityText(_ hour: HourlyForecast, isNow: Bool) -> String {
         let time = isNow ? "Şimdi" : "Saat \(TurkishFormatting.clockTime(hour.time, timeZone: timeZone))"
-        var text = "\(time), \(TurkishFormatting.temperature(hour.temperature)), \(TurkishFormatting.conditionName(hour.condition))"
+        var text = "\(time), \(TurkishFormatting.temperature(hour.temperature)), \(TurkishFormatting.conditionName(hour.condition, isDay: isDay(hour)))"
         if let p = hour.precipitationProbability, p >= 20 { text += ", yağış ihtimali yüzde \(p)" }
         return text
     }

@@ -34,8 +34,9 @@ struct HomeView: View {
                                    onShowTranscript: { viewModel.showTranscript = true })
                         .padding(.top, 4)
 
-                    if !viewModel.upcomingHours.isEmpty, let place = viewModel.snapshot?.place {
-                        HourlyTimeline(hours: viewModel.upcomingHours, timeZone: place.timeZone)
+                    if !viewModel.upcomingHours.isEmpty, let snapshot = viewModel.snapshot {
+                        HourlyTimeline(hours: viewModel.upcomingHours, daily: snapshot.daily,
+                                       timeZone: snapshot.place.timeZone)
                     }
                     if let tomorrow = viewModel.tomorrow {
                         TomorrowCard(day: tomorrow)

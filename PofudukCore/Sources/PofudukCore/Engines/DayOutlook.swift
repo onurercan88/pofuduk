@@ -49,6 +49,8 @@ public struct DayQuarter: Equatable, Sendable, Identifiable {
     public var rainChance: Int?
     /// Daylight in the middle of the part (sun or moon).
     public var isDay: Bool
+    /// What falls here is likely, not only possible; false in a dry part.
+    public var isLikely: Bool
 
     /// One or two words under the icon.
     public var shortName: String {
@@ -85,19 +87,21 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
     /// Night, morning, afternoon and evening; only for tomorrow, and empty unless the hours cover all four.
     public var parts: [DayQuarter] = []
 
-    /// The line under "Yarın": when something falls, not only that it does ("Sabah kar", "Gün boyu yağmur").
+    /// The line under "Yarın": when something falls, not only that it does ("Sabah kar", "Gün boyu yağmur"),
+    /// and "ihtimali" when it is only possible.
     public var headline: String {
         let wholeDay = TurkishFormatting.conditionName(condition)
         guard !parts.isEmpty else { return Self.sentenceCased(wholeDay) }
 
-        // Neighbouring parts with the same thing falling are said together.
-        var groups: [(noun: String, slots: [DayQuarter.Slot])] = []
+        // Neighbouring parts with the same thing falling are said together, as likely as the likeliest of them.
+        var groups: [(noun: String, slots: [DayQuarter.Slot], isLikely: Bool)] = []
         for part in parts {
             guard let noun = CharacterPersonalityEngine.precipitationNoun(part.condition) else { continue }
             if let last = groups.last, last.noun == noun {
                 groups[groups.count - 1].slots.append(part.slot)
+                groups[groups.count - 1].isLikely = last.isLikely || part.isLikely
             } else {
-                groups.append((noun, [part.slot]))
+                groups.append((noun, [part.slot], part.isLikely))
             }
         }
         guard let first = groups.first else {
@@ -105,13 +109,14 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
             guard let noun = CharacterPersonalityEngine.precipitationNoun(condition) else { return Self.sentenceCased(wholeDay) }
             return Self.sentenceCased("\(noun) ihtimali var")
         }
-        if groups.count == 1, first.slots.count == parts.count { return "Gün boyu \(first.noun)" }
+        func what(_ noun: String, _ isLikely: Bool) -> String { isLikely ? noun : "\(noun) ihtimali" }
+        if groups.count == 1, first.slots.count == parts.count { return "Gün boyu \(what(first.noun, first.isLikely))" }
 
         let said = groups.map { group in
             let names = group.slots.map(\.adverb)
             let when = names.count == 1 ? names[0]
                 : names.dropLast().joined(separator: ", ") + " ve " + names[names.count - 1]
-            return "\(when) \(group.noun)"
+            return "\(when) \(what(group.noun, group.isLikely))"
         }
         return Self.sentenceCased(said.joined(separator: ", "))
     }
@@ -187,7 +192,8 @@ public struct DayOutlookEngine: Sendable {
         return DayOutlook(date: day.date, timeZone: timeZone, condition: day.condition,
                           low: day.minTemperature, high: day.maxTemperature,
                           rainChance: day.precipitationProbability, rain: rain,
-                          windKmh: day.maxWindKmh, wind: day.maxWindKmh.map(windLevel))
+                          // The word is chosen from the number the card shows: 19.6 reads "20", which is "orta".
+                          windKmh: day.maxWindKmh, wind: day.maxWindKmh.map { windLevel($0.rounded()) })
     }
 
     public func windLevel(_ kmh: Double) -> WindLevel {
@@ -212,18 +218,17 @@ public struct DayOutlookEngine: Sendable {
     private func parts(of day: DailyForecast, hourly: [HourlyForecast], calendar: Calendar) -> [DayQuarter] {
         let hours = hourly.filter { calendar.isDate($0.time, inSameDayAs: day.date) }
         let bySlot = Dictionary(grouping: hours) { calendar.component(.hour, from: $0.time) / 6 }
+        let rain = WeatherSummaryEngine(thresholds: thresholds)
         let found: [DayQuarter] = DayQuarter.Slot.allCases.compactMap { slot in
             guard let hours = bySlot[slot.rawValue] else { return nil }
             let middle = calendar.startOfDay(for: day.date).addingTimeInterval(Double(slot.rawValue * 6 + 3) * 3600)
-            let isDay: Bool
-            if let sunrise = day.sunrise, let sunset = day.sunset {
-                isDay = middle >= sunrise && middle < sunset
-            } else {
-                isDay = slot == .morning || slot == .afternoon
+            let isLikely = hours.contains {
+                $0.condition.isPrecipitation && rain.effectiveProbability($0) >= thresholds.likelyPrecipitationProbability
             }
             return DayQuarter(slot: slot, condition: Self.condition(of: hours.map(\.condition)),
-                           temperature: hours.map(\.temperature).reduce(0, +) / Double(hours.count),
-                           rainChance: hours.compactMap(\.precipitationProbability).max(), isDay: isDay)
+                              temperature: hours.map(\.temperature).reduce(0, +) / Double(hours.count),
+                              rainChance: hours.compactMap(\.precipitationProbability).max(),
+                              isDay: [day].isDaylight(at: middle, timeZone: calendar.timeZone), isLikely: isLikely)
         }
         return found.count == DayQuarter.Slot.allCases.count ? found : []
     }

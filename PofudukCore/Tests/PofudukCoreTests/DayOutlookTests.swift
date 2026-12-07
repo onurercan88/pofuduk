@@ -44,6 +44,14 @@ final class DayOutlookTests: XCTestCase {
         XCTAssertEqual(day.weekday, "Pazartesi")
     }
 
+    /// Phone screenshot: "Rüzgâr: hafif · 20 km/sa".
+    func testWindWordFollowsTheShownNumber() {
+        let up = engine.outlook(for: daily(12, 7, wind: 19.6), timeZone: zone)
+        XCTAssertEqual([up.windValueText, up.windLevelText], ["20 km/sa", "orta"])
+        let down = engine.outlook(for: daily(12, 7, wind: 19.4), timeZone: zone)
+        XCTAssertEqual([down.windValueText, down.windLevelText], ["19 km/sa", "hafif"])
+    }
+
     func testNoWindDataMeansNoWindText() {
         let day = engine.outlook(for: daily(12, 7, wind: nil), timeZone: zone)
         XCTAssertNil(day.wind)
@@ -69,13 +77,13 @@ final class DayOutlookTests: XCTestCase {
     // MARK: Tomorrow's four parts
 
     /// Today the 6th at 16:00. Tomorrow is cloudy and 2°, except the hours given.
-    private func tomorrow(_ special: [Int: WeatherCondition], day: WeatherCondition = .snow,
+    private func tomorrow(_ special: [Int: WeatherCondition], day: WeatherCondition = .snow, chance: Int = 70,
                           sunrise: Date? = nil, sunset: Date? = nil, hours: Range<Int> = 0..<24) throws -> DayOutlook {
         let now = local(12, 6, hour: 16)
         let hourly = hours.map { hour in
             let condition = special[hour] ?? .cloudy
             return HourlyForecast(time: local(12, 7, hour: hour), temperature: Double(hour / 6 + 1), condition: condition,
-                                  precipitationProbability: condition.isPrecipitation ? 55 : 5)
+                                  precipitationProbability: condition.isPrecipitation ? chance : 5)
         }
         var forecast = daily(12, 7, low: 1, high: 5, condition: day, chance: 55, wind: 20)
         forecast.sunrise = sunrise
@@ -91,11 +99,11 @@ final class DayOutlookTests: XCTestCase {
         XCTAssertEqual(day.parts.map(\.condition), [.cloudy, .snow, .clear, .cloudy])
         XCTAssertEqual(day.parts.map(\.shortName), ["Bulutlu", "Karlı", "Güneşli", "Bulutlu"])
         XCTAssertEqual(day.parts.map(\.temperature), [1, 2, 3, 4])
-        XCTAssertEqual(day.parts.map(\.rainChance), [5, 55, 5, 5])
+        XCTAssertEqual(day.parts.map(\.rainChance), [5, 70, 5, 5])
         XCTAssertEqual(day.headline, "Sabah kar")
         XCTAssertEqual(day.accessibilityLabel(title: "Yarın"),
                        "Yarın, Sabah kar, en yüksek 5 derece, en düşük 1 derece, Gece bulutlu, 1 derece, "
-                       + "Sabah karlı, 2 derece, yağış ihtimali yüzde 55, Öğle güneşli, 3 derece, Akşam bulutlu, 4 derece, "
+                       + "Sabah karlı, 2 derece, yağış ihtimali yüzde 70, Öğle güneşli, 3 derece, Akşam bulutlu, 4 derece, "
                        + "rüzgâr orta, saatte 20 kilometreye kadar")
     }
 
@@ -107,6 +115,25 @@ final class DayOutlookTests: XCTestCase {
         XCTAssertEqual(try tomorrow([:], day: .cloudy).headline, "Bulutlu")
         // The day is called wet but no hour is: a chance, without a time.
         XCTAssertEqual(try tomorrow([:], day: .rain).headline, "Yağmur ihtimali var")
+    }
+
+    /// Phone screenshot: "Sabah kar" with a 32 % chance.
+    func testAPossibleSnowIsCalledAChance() throws {
+        XCTAssertEqual(try tomorrow([6: .snow, 7: .snow], chance: 32).headline, "Sabah kar ihtimali")
+        XCTAssertEqual(try tomorrow([2: .snow, 8: .snow, 14: .snow, 20: .snow], chance: 59).headline, "Gün boyu kar ihtimali")
+        XCTAssertEqual(try tomorrow([6: .snow], chance: 60).headline, "Sabah kar", "60 % is where the app says likely")
+    }
+
+    func testSunIsUpBetweenSunriseAndSunset() {
+        var day = daily(12, 7)
+        day.sunrise = local(12, 7, hour: 8)
+        day.sunset = local(12, 7, hour: 17).addingTimeInterval(40 * 60)
+        func isUp(_ days: [DailyForecast], _ hour: Int) -> Bool {
+            days.isDaylight(at: local(12, 7, hour: hour).addingTimeInterval(1800), timeZone: zone)
+        }
+        // The hourly strip asks for the middle of each hour: 17.30 is still light, 18.30 is not.
+        XCTAssertEqual([7, 8, 17, 18, 20].map { isUp([day], $0) }, [false, true, true, false, false])
+        XCTAssertEqual([5, 6, 17, 18].map { isUp([daily(12, 7)], $0) }, [false, true, true, false], "no sun times: 06–18")
     }
 
     func testMostNotableFallingKindAndMostCommonSky() {

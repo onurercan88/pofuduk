@@ -63,6 +63,22 @@ final class ClothingRecommendationEngineTests: XCTestCase {
         XCTAssertTrue(r.reasons.contains { $0.contains("gün içinde fark büyük") })
     }
 
+    /// Phone screenshot: "Yarın katmanlı giyinmek iyi olur; kalın bir mont, atkı, eldiven ve bere iyi olur."
+    func testColdLayeredAdviceDoesNotRepeatItsWords() throws {
+        let s = snap { i, t in
+            let h = i % 24
+            let temp = h < 11 ? -2.0 : (h < 18 ? 12.0 : 0.0)
+            return HourlyForecast(time: t, temperature: temp, feelsLike: temp, condition: .clear,
+                                  precipitationProbability: 0, precipitationMm: 0, windSpeedKmh: 5)
+        }
+        let r = try XCTUnwrap(engine.recommend(for: s, dayOffset: 1, now: now))
+        XCTAssertTrue(r.suggestsLayers)
+        for text in [r.summary, r.briefingSentence] {
+            XCTAssertTrue(text.lowercased().contains("katmanlı giyin; kalın bir mont, atkı, eldiven ve bere iyi olur."), text)
+            XCTAssertEqual(text.components(separatedBy: "iyi olur").count - 1, 1, text)
+        }
+    }
+
     func testMildDayIsNotNoteworthy() throws {
         let s = snap { _, t in HourlyForecast(time: t, temperature: 22, feelsLike: 22, condition: .clear,
                                                precipitationProbability: 0, precipitationMm: 0, windSpeedKmh: 8, uvIndex: 3) }
