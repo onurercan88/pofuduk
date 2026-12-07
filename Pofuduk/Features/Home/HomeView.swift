@@ -164,10 +164,13 @@ struct HomeView: View {
                         .foregroundStyle(PofudukColor.ink)
                         .contentTransition(.numericText())
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(TurkishFormatting.conditionName(current.condition, isDay: current.isDay).sentenceCased,
-                              systemImage: current.condition.symbolName(isDay: current.isDay))
-                            .symbolRenderingMode(.multicolor)
-                            .font(PofudukFont.headline)
+                        Label {
+                            Text(TurkishFormatting.conditionName(current.condition, isDay: current.isDay).sentenceCased)
+                        } icon: {
+                            WeatherIcon(condition: current.condition, isDay: current.isDay)
+                                .accessibilityHidden(true)
+                        }
+                        .font(PofudukFont.headline)
                         Text("Hissedilen \(TurkishFormatting.shortTemperature(current.feelsLike))")
                             .font(PofudukFont.caption)
                             .foregroundStyle(PofudukColor.inkSecondary)

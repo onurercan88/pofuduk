@@ -84,8 +84,7 @@ private struct DayColumn: View {
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            Image(systemName: day.condition.symbolName())
-                .symbolRenderingMode(.multicolor)
+            WeatherIcon(condition: day.condition)
                 .font(.title)
                 .padding(.vertical, 2)
             Text(TurkishFormatting.shortTemperature(day.high))
@@ -109,8 +108,7 @@ private struct DayRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                Image(systemName: day.condition.symbolName())
-                    .symbolRenderingMode(.multicolor)
+                WeatherIcon(condition: day.condition)
                     .font(.title)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(day.dayMonth) \(day.weekday)").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)

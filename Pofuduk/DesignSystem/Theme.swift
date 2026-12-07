@@ -16,6 +16,12 @@ enum PofudukColor {
     static let accent = Color(light: .init(red: 0.36, green: 0.32, blue: 0.82), dark: .init(red: 0.67, green: 0.64, blue: 1.0))
     static let highlight = Color(light: .init(red: 1.0, green: 0.86, blue: 0.45), dark: .init(red: 0.98, green: 0.80, blue: 0.35))
 
+    // Weather symbols: dark enough to read on the light cards, light enough on the dark ones.
+    static let iconCloud = Color(light: .init(red: 0.50, green: 0.55, blue: 0.71), dark: .init(red: 0.86, green: 0.88, blue: 0.96))
+    static let iconRain = Color(light: .init(red: 0.14, green: 0.43, blue: 0.89), dark: .init(red: 0.45, green: 0.70, blue: 1.0))
+    static let iconSnow = Color(light: .init(red: 0.03, green: 0.52, blue: 0.80), dark: .init(red: 0.62, green: 0.89, blue: 1.0))
+    static let iconSun = Color(light: .init(red: 0.93, green: 0.57, blue: 0.0), dark: .init(red: 1.0, green: 0.81, blue: 0.25))
+
     // Character palette
     static let cloudTop = Color(red: 1.0, green: 1.0, blue: 1.0)
     static let cloudBottom = Color(red: 0.86, green: 0.88, blue: 1.0)
@@ -101,5 +107,32 @@ extension WeatherCondition {
         case .sleet: return "cloud.sleet.fill"
         case .windy: return "wind"
         }
+    }
+
+    /// Colours of the symbol's layers: the cloud first, then what hangs on it (drops, flakes, sun, moon).
+    func iconColors(isDay: Bool = true) -> (Color, Color, Color) {
+        let cloud = PofudukColor.iconCloud
+        switch self {
+        case .clear: return isDay ? (PofudukColor.iconSun, PofudukColor.iconSun, PofudukColor.iconSun)
+            : (PofudukColor.accent, PofudukColor.iconSun, PofudukColor.iconSun)
+        case .partlyCloudy: return (cloud, isDay ? PofudukColor.iconSun : PofudukColor.accent, cloud)
+        case .cloudy, .fog, .windy: return (cloud, cloud, cloud)
+        case .drizzle, .rain, .heavyRain, .thunderstorm: return (cloud, PofudukColor.iconRain, PofudukColor.iconRain)
+        case .snow, .sleet: return (cloud, PofudukColor.iconSnow, PofudukColor.iconSnow)
+        }
+    }
+}
+
+/// A weather symbol that can be read on the light cards. Apple's multicolour symbols paint clouds and snow
+/// white, which disappears on white (phone screenshot: "Yarın · Karlı" with next to nothing beside it).
+struct WeatherIcon: View {
+    let condition: WeatherCondition
+    var isDay = true
+
+    var body: some View {
+        let colors = condition.iconColors(isDay: isDay)
+        Image(systemName: condition.symbolName(isDay: isDay))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(colors.0, colors.1, colors.2)
     }
 }

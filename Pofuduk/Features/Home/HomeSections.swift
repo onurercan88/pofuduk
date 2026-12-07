@@ -119,8 +119,7 @@ struct HourlyTimeline: View {
                                 Text(index == 0 ? "Şimdi" : TurkishFormatting.clockTime(hour.time, timeZone: timeZone))
                                     .font(PofudukFont.caption)
                                     .foregroundStyle(PofudukColor.inkSecondary)
-                                Image(systemName: hour.condition.symbolName())
-                                    .symbolRenderingMode(.multicolor)
+                                WeatherIcon(condition: hour.condition)
                                     .font(.title3)
                                     .frame(height: 26)
                                 Text(TurkishFormatting.shortTemperature(hour.temperature))
@@ -163,8 +162,7 @@ struct TomorrowCard: View {
                     : AnyLayout(HStackLayout(spacing: 14))
                 layout {
                     HStack(spacing: 14) {
-                        Image(systemName: day.condition.symbolName())
-                            .symbolRenderingMode(.multicolor)
+                        WeatherIcon(condition: day.condition)
                             .font(.largeTitle)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Yarın").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)

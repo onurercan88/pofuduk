@@ -120,7 +120,7 @@ struct TravelDayRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: day.condition.symbolName()).symbolRenderingMode(.multicolor).font(.title3).frame(width: 30)
+            WeatherIcon(condition: day.condition).font(.title3).frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(TurkishFormatting.longDate(day.date, timeZone: timeZone)).font(.subheadline.weight(.semibold))
                 if let originMax = day.originMaxTemperature, let originName {
