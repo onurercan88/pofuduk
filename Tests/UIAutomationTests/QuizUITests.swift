@@ -89,6 +89,8 @@ final class QuizUITests: XCTestCase {
 
     /// Apple's accessibility audit on the start and the question screen.
     func testQuizAccessibilityAudit() throws {
+        // Both screens are audited even when the first has a finding: one CI run shows them all.
+        continueAfterFailure = true
         let app = launchQuiz()
         shoot(app, "start")
         try audit(app, "start")

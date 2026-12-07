@@ -237,7 +237,7 @@ _Last updated: 2026-12-07_
 - [x] 165 questions (50/40/35/25/15); each source page was fetched and holds the quoted supporting sentence (0 problems). `weather.gov` (NOAA's weather service) counts as NOAA.
 - [x] Core rules + tests: 623 core tests pass (4 skipped, live) on Windows. History in `UserDefaults` (no SwiftData in the project).
 - [x] Screens, home card, voice, speech rules for the questions' signs/units, app unit + UI tests written.
-- [ ] **iOS build and app/UI tests never run** (needs a push of `main`).
+- [ ] CI run 47889025341 (`c044ff4`): core and watch green, app builds; 85 app/UI tests passed, 1 skipped, 2 accessibility audits failed: the quiz statistics rows (fixed, not yet pushed) and the home date line ("Contrast failed", seen once before on 2026-12-02, code untouched). The quiz question screen has not been audited yet.
 - [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
 - [ ] Before a TestFlight upload: `MARKETING_VERSION` 1.0.16. Before release: add the quiz to `docs/gizlilik.html` if wanted, store text.
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).

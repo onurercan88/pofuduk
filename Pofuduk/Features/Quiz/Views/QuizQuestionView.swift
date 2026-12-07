@@ -69,19 +69,16 @@ struct QuizQuestionView: View {
 /// "Soru 4 / 15", the level and the points of this round.
 struct QuizHeader: View {
     let session: QuizSession
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The same texts in both arrangements: swapping them out fails the text size audit.
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         VStack(spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    number
-                    Spacer()
-                    score
-                }
-                VStack(spacing: 4) {
-                    number
-                    score
-                }
+            layout {
+                number.frame(maxWidth: .infinity, alignment: large ? .center : .leading)
+                score
             }
             Badge(text: "\(session.current.difficultyLevel.turkishName) · "
                 + "\(QuizTexts.number(QuizScoringEngine.points(for: session.current.difficultyLevel))) puan",

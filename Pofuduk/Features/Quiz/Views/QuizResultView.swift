@@ -36,24 +36,22 @@ struct QuizSuccessView: View {
     }
 }
 
-/// Name and value pairs; the value goes under the name when they don't fit side by side (large text).
+/// Name and value pairs; the value goes under the name at accessibility text sizes.
 struct QuizStatRows: View {
     let rows: [QuizResultViewModel.Row]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The same texts in both arrangements: swapping them out fails the text size audit.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         SoftCard {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(rows) { row in
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            Text(row.title)
-                            Spacer()
-                            Text(row.value).fontWeight(.bold)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
-                            Text(row.value).fontWeight(.bold)
-                        }
+                    layout {
+                        Text(row.title).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(row.value).fontWeight(.bold)
                     }
                     .font(PofudukFont.body)
                     .foregroundStyle(PofudukColor.ink)
