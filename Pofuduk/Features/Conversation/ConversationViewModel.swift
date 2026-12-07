@@ -58,6 +58,11 @@ final class ConversationViewModel {
     }
 
     func ask(_ text: String) async {
+        // TEMPORARY, see `VoiceTest`: not a weather question and not part of the conversation.
+        if let test = VoiceTest.briefing(for: text) {
+            onAnswer(test)
+            return
+        }
         history.append(Message(fromUser: true, text: text))
         isThinking = true
         let query = manager.interpret(text, now: now())
