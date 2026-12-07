@@ -9,8 +9,10 @@ final class HomeViewModelTests: XCTestCase {
     }
 
     struct DemoLikeRepository: WeatherRepository {
+        /// The forecast starts here; a test with its own clock passes the same time to the container.
+        var now = Date()
         func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
-            var s = MockWeatherData.snapshot(.sunny, now: Date(), place: place)
+            var s = MockWeatherData.snapshot(.sunny, now: now, place: place)
             s.source = .openMeteo
             return s
         }
@@ -456,10 +458,12 @@ final class HomeViewModelTests: XCTestCase {
     }
 
     private func makeLiveViewModel(location: StubLocationService,
-                                   repository: WeatherRepository = DemoLikeRepository()) -> HomeViewModel {
+                                   repository: WeatherRepository = DemoLikeRepository(),
+                                   now: @escaping () -> Date = { Date() }) -> HomeViewModel {
         let defaults = UserDefaults(suiteName: "HomeViewModelTests")!
         defaults.removePersistentDomain(forName: "HomeViewModelTests")
-        let container = DependencyContainer(speech: PreviewSpeechService(), location: location, liveRepository: repository)
+        let container = DependencyContainer(speech: PreviewSpeechService(), location: location, liveRepository: repository,
+                                            now: now)
         return HomeViewModel(container: container, defaults: defaults)
     }
 
@@ -555,7 +559,13 @@ final class HomeViewModelTests: XCTestCase {
         var last = MockWeatherData.istanbul
         last.source = .lastKnown
         let location = StubLocationService(.resolved(last))
-        let vm = makeLiveViewModel(location: location)
+        // Always an afternoon in the place's time zone. In the morning (5-11) `load` waits 1.3 s before `onAppear`
+        // returns; the retry then runs inside that wait, before the test has set the second fix, and never again.
+        // That made this test fail on CI runs in the morning and pass in the evening.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = last.timeZone
+        let afternoon = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: Date())!
+        let vm = makeLiveViewModel(location: location, repository: DemoLikeRepository(now: afternoon), now: { afternoon })
         vm.locationRetryDelay = .milliseconds(200)
         await vm.onAppear()
         XCTAssertTrue(vm.isLastKnownLocation)
