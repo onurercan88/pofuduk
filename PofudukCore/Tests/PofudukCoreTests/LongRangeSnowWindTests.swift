@@ -162,7 +162,7 @@ final class ExtraVariableSummaryTests: XCTestCase {
             }
         }))
         let all = text(result)
-        XCTAssertTrue(text(result, .overview).contains("Kar yağışı beklenen günler: bugün, yarın, çarşamba ve perşembe."), text(result, .overview))
+        XCTAssertTrue(text(result, .overview).contains("Kar yağışı beklenen günler: bugün, yarın, 2 Aralık Çarşamba ve 3 Aralık Perşembe."), text(result, .overview))
         XCTAssertTrue(text(result, .firstDays).contains("kar yağışı bekleniyor, gün boyunca sürebilir."), text(result, .firstDays))
         XCTAssertFalse(text(result, .firstDays).contains("milimetre"), "water would read as an amount of snow")
         XCTAssertTrue(text(result, .firstDays).contains("O günün sonunda model yerde yaklaşık 8 santimetre kar gösteriyor."))
@@ -220,7 +220,7 @@ final class ExtraVariableSummaryTests: XCTestCase {
         }))
         let wind = text(result, .wind)
         XCTAssertTrue(wind.contains("Rüzgâr bugün kuvvetli: saatte yaklaşık 50 kilometre hıza çıkabilir."), wind)
-        XCTAssertTrue(wind.contains("Rüzgârın kuvvetli olduğu günler: bugün, yarın, çarşamba ve perşembe."), wind)
+        XCTAssertTrue(wind.contains("Rüzgârın kuvvetli olduğu günler: bugün, yarın, 2 Aralık Çarşamba ve 3 Aralık Perşembe."), wind)
         XCTAssertTrue(wind.contains("Rüzgâr ağırlıklı olarak batıdan esiyor."), wind)
         XCTAssertTrue(wind.contains("Rüzgâr hamlesi bilgisi yok"), wind)
         XCTAssertTrue(text(result, .advice).contains("Rüzgârlı günlerde hissedilen sıcaklık daha düşük olabilir."), text(result, .advice))
