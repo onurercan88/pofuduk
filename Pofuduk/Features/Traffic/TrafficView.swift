@@ -12,7 +12,7 @@ struct TrafficCard: View {
                     Text("🚗").font(.title).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Yol Durumu").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                        Text("Yakındaki ilçelere şimdiki sürüş süreleri").font(PofudukFont.caption)
+                        Text("Yakındaki ilçelere ve seçtiğin yere şimdiki sürüş süreleri").font(PofudukFont.caption)
                             .foregroundStyle(PofudukColor.inkSecondary)
                     }
                     .multilineTextAlignment(.leading)
@@ -29,6 +29,7 @@ struct TrafficCard: View {
 struct TrafficView: View {
     @Bindable var viewModel: TrafficViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var isPickingDestination = false
 
     var body: some View {
         NavigationStack {
@@ -41,11 +42,15 @@ struct TrafficView: View {
                 }
                 rowsSection(title: "Yakında", rows: viewModel.rows.filter { !$0.destination.isFar })
                 rowsSection(title: "Biraz daha uzakta", rows: viewModel.rows.filter { $0.destination.isFar })
+                chosenSection
 
                 Section {
-                    Text("Süreler Apple Haritalar'ın şu anki trafiğe göre tahminidir; yolda farklı çıkabilir. “Normalden” gece yarısı sürüşüne göre uzamayı anlatır. Süreleri alabilmek için konumun yaklaşık 500 metreye yuvarlanmış hali ve ilçe merkezlerinin koordinatları Apple Haritalar'a gönderilir.")
+                    Text("Süreler Apple Haritalar'ın şu anki trafiğe göre tahminidir; yolda farklı çıkabilir. “Normalden” gece yarısı sürüşüne göre uzamayı anlatır. Süreleri alabilmek için konumun yaklaşık 500 metreye yuvarlanmış hali ile ilçe merkezlerinin ya da seçtiğin yerin koordinatları Apple Haritalar'a gönderilir; ilçe ararken yazdığın metin de Apple'a gider.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+            }
+            .sheet(isPresented: $isPickingDestination) {
+                TripDestinationPicker { viewModel.choose($0) }
             }
             .navigationTitle("Yol Durumu")
             .navigationBarTitleDisplayMode(.inline)
@@ -56,6 +61,21 @@ struct TrafficView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } }
             }
             .task { await viewModel.loadIfNeeded() }
+        }
+    }
+
+    /// The place the user chooses by province and district, below the ones picked for them.
+    private var chosenSection: some View {
+        Section("Gideceğin yer") {
+            if let row = viewModel.chosenRow {
+                TrafficRow(row: row)
+            }
+            Button { isPickingDestination = true } label: {
+                Label(viewModel.chosen == nil ? "İl ve ilçe seç" : "Başka yer seç", systemImage: "mappin.and.ellipse")
+            }
+            if viewModel.chosen != nil {
+                Button("Seçimi kaldır", role: .destructive) { viewModel.choose(nil) }
+            }
         }
     }
 

@@ -18,6 +18,7 @@ final class TrafficViewModel {
     }
 
     static let baselinesKey = "pofuduk.trafficBaselines"
+    static let destinationKey = "pofuduk.trafficDestination"
     /// No place farther away than this (straight line) is shown.
     static let maximumKm = 75.0
     /// Opening the screen again within this time shows the drives again instead of asking Apple Maps once more.
@@ -27,6 +28,9 @@ final class TrafficViewModel {
     private(set) var isLoading = false
     private(set) var originName: String?
     private(set) var note: String?
+    /// The place the user chose to drive to (kept on the device) and its drive.
+    private(set) var chosen: TripDestination?
+    private(set) var chosenRow: Row?
 
     @ObservationIgnored var place: () -> Place? = { nil }
     @ObservationIgnored private let service = TrafficETAService()
@@ -41,6 +45,20 @@ final class TrafficViewModel {
         self.now = now
         self.baselines = defaults.data(forKey: Self.baselinesKey)
             .flatMap { try? JSONDecoder().decode(TrafficBaselines.self, from: $0) } ?? TrafficBaselines()
+        self.chosen = defaults.data(forKey: Self.destinationKey)
+            .flatMap { try? JSONDecoder().decode(TripDestination.self, from: $0) }
+    }
+
+    /// Sets (or with nil removes) the place the user is driving to and asks for its drive.
+    func choose(_ destination: TripDestination?) {
+        chosen = destination
+        chosenRow = nil
+        if let data = destination.flatMap({ try? JSONEncoder().encode($0) }) {
+            defaults.set(data, forKey: Self.destinationKey)
+        } else {
+            defaults.removeObject(forKey: Self.destinationKey)
+        }
+        Task { await loadChosen() }
     }
 
     /// The screen is offered only where there is something to show: a precise place (not an IP-based guess)
@@ -60,6 +78,7 @@ final class TrafficViewModel {
         guard !isLoading else { return }
         guard let place = place() else {
             rows = []
+            chosenRow = nil
             note = "Önce ana ekranda bir konum bul."
             return
         }
@@ -79,16 +98,7 @@ final class TrafficViewModel {
             if Task.isCancelled { return }
             let destination = rows[index].destination
             do {
-                let fastest = try await service.estimate(from: origin, to: destination.coordinate, departure: nil)
-                let baseline = await baselineSeconds(from: origin, to: destination, night: night, now: start)
-                var tollFree: TrafficRouteTime?
-                if destination.isFar {
-                    let estimate = try? await service.estimate(from: origin, to: destination.coordinate, departure: nil,
-                                                               avoidingTolls: true)
-                    tollFree = estimate.map(Self.routeTime)
-                }
-                rows[index].entry = TrafficEntry(destination: destination, fastest: Self.routeTime(fastest),
-                                                 baselineSeconds: baseline, tollFree: tollFree)
+                rows[index].entry = try await entry(for: destination, from: origin, night: night, now: start)
             } catch {
                 if Task.isCancelled { return }
                 rows[index].errorText = Self.describe(error)
@@ -99,7 +109,43 @@ final class TrafficViewModel {
             }
             try? await Task.sleep(for: .milliseconds(300))
         }
+        await loadChosen()
         loadedAt = now()
+    }
+
+    /// The drive to the chosen place, if there is one.
+    func loadChosen() async {
+        guard let chosen, let place = place() else {
+            chosenRow = nil
+            return
+        }
+        let start = now()
+        let origin = TrafficBaselines.snapped(place.coordinate)
+        let night = TrafficTiming.nextNight(after: start, timeZone: place.timeZone)
+        var row = Row(destination: chosen.destination(from: origin))
+        chosenRow = row
+        do {
+            row.entry = try await entry(for: row.destination, from: origin, night: night, now: start)
+        } catch {
+            row.errorText = Self.describe(error)
+        }
+        // Another place may have been chosen while Apple Maps was answering.
+        if self.chosen == chosen { chosenRow = row }
+    }
+
+    /// The drive now, the night-time drive it is compared with and, for the far ones, the drive without tolls.
+    private func entry(for destination: NearbyDestination, from origin: Coordinate, night: Date,
+                       now: Date) async throws -> TrafficEntry {
+        let fastest = try await service.estimate(from: origin, to: destination.coordinate, departure: nil)
+        let baseline = await baselineSeconds(from: origin, to: destination, night: night, now: now)
+        var tollFree: TrafficRouteTime?
+        if destination.isFar {
+            let estimate = try? await service.estimate(from: origin, to: destination.coordinate, departure: nil,
+                                                       avoidingTolls: true)
+            tollFree = estimate.map(Self.routeTime)
+        }
+        return TrafficEntry(destination: destination, fastest: Self.routeTime(fastest),
+                            baselineSeconds: baseline, tollFree: tollFree)
     }
 
     /// "Verilerimi sil".
@@ -111,6 +157,9 @@ final class TrafficViewModel {
         loadedFor = nil
         baselines = TrafficBaselines()
         defaults.removeObject(forKey: Self.baselinesKey)
+        chosen = nil
+        chosenRow = nil
+        defaults.removeObject(forKey: Self.destinationKey)
     }
 
     private func destinations(for place: Place) -> [NearbyDestination] {

@@ -42,14 +42,15 @@ public struct TrafficReading: Equatable, Sendable {
     /// Extra time a "yoğun" needs (a 40 % longer drive that is only 6 min slower is "hafif yoğun").
     public static let heavyFromDelaySeconds = 480.0
 
-    /// Extra time from which it is a jam whatever the ratio (21 min on a 56 min drive is 1.38× and still a jam).
-    public static let alwaysHeavyFromDelaySeconds = 1200.0
+    /// Extra time that is never "akıcı": a jam when it is also 15 % longer or more (21 min on a 56 min drive is
+    /// 1.38×), "hafif yoğun" on a long drive where it is a small share (25 min on a drive of five hours).
+    public static let longDelaySeconds = 1200.0
 
     /// First guesses from the phone measurements (free: under 15 % or 5 min extra; heavy: from 40 % and 8 min
-    /// extra, or 20 min extra whatever the ratio; otherwise moderate); to be tuned with more measurements.
+    /// extra, or 20 min and 15 %; otherwise moderate); to be tuned with more measurements.
     public var level: TrafficLevel? {
         guard let ratio, let delaySeconds else { return nil }
-        if delaySeconds >= Self.alwaysHeavyFromDelaySeconds { return .heavy }
+        if delaySeconds >= Self.longDelaySeconds { return ratio >= 1.15 ? .heavy : .moderate }
         if ratio < 1.15 || delaySeconds < Self.freeBelowDelaySeconds { return .free }
         if ratio < 1.4 || delaySeconds < Self.heavyFromDelaySeconds { return .moderate }
         return .heavy
