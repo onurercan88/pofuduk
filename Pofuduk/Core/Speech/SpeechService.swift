@@ -135,13 +135,7 @@ final class SpeechService: NSObject, SpeechServicing {
         let utterances = sentences.enumerated().map { index, sentence -> AVSpeechUtterance in
             // Subtitles keep the written form; the voice gets the speech-friendly one ("14.00" → "14").
             let spoken = SpeechTextNormalizer.spoken(sentence)
-            var utterance = AVSpeechUtterance(string: spoken.text)
-            if let ipa = VoiceTest.ipa(for: sentence) {  // TEMPORARY, goes with `VoiceTest`
-                let marked = NSMutableAttributedString(string: spoken.text)
-                marked.addAttribute(NSAttributedString.Key(rawValue: AVSpeechSynthesisIPANotationAttribute),
-                                    value: ipa.notation, range: (spoken.text as NSString).range(of: ipa.word))
-                utterance = AVSpeechUtterance(attributedString: marked)
-            }
+            let utterance = AVSpeechUtterance(string: spoken.text)
             utterance.voice = voice
             utterance.rate = rate
             utterance.pitchMultiplier = pitch

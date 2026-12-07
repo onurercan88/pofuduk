@@ -47,6 +47,20 @@ public enum SpeechTextNormalizer {
         },
         Rule(regex: try! NSRegularExpression(pattern: #"\bUV\b"#)) { _, _ in "ultraviyole" },
         Rule(regex: try! NSRegularExpression(pattern: #"\bMGM\b"#)) { _, _ in "Meteoroloji" },
+        // Snow was read as "kâr" (profit, soft k and a): "kâr bekleniyor", "kâr ihtimali" are finance talk. The
+        // voice reads it right when the words around it are about snow ("kar yağacak": checked on the owner's
+        // phone, where other spellings did not help), so it gets them. Only in front of words that mislead it.
+        Rule(regex: try! NSRegularExpression(
+            pattern: #"\b[Kk]ar(?=\s+(?:ihtimali|bekleniyor|beklenen|beklendiği|var|başlaması|olabilir|ara|bilgisi|değerleri|ise|ve\s+rüzgâr)\b)"#
+        )) { m, s in "\(s.substring(with: m.range)) yağışı" },
+        // "santimetre kar gösteriyor" is the depth on the ground, not snowfall.
+        Rule(regex: try! NSRegularExpression(pattern: #"\b[Kk]ar(?=\s+gösteriyor\b)"#)) { m, s in
+            "\(s.substring(with: m.range)) örtüsü"
+        },
+        // "kârlı" is profitable.
+        Rule(regex: try! NSRegularExpression(pattern: #"\b[Kk]arlı\b"#)) { m, s in
+            "\(s.substring(with: m.range).prefix(3)) yağışlı"
+        },
     ]
 
     public static func spoken(_ sentence: String) -> SpokenText {

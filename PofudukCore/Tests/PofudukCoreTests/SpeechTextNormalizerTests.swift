@@ -11,7 +11,7 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(SpeechTextNormalizer.spoken("Saat 14.00 civarında yağmur başlaması bekleniyor.").text,
                        "Saat 14 civarında yağmur başlaması bekleniyor.")
         XCTAssertEqual(SpeechTextNormalizer.spoken("Saat 09.30 sonrasında kar ihtimali.").text,
-                       "Saat 9 30 sonrasında kar ihtimali.")
+                       "Saat 9 30 sonrasında kar yağışı ihtimali.")
         XCTAssertEqual(SpeechTextNormalizer.spoken("Yarın saat 07.00'ye kadar").text, "Yarın saat 7'ye kadar")
     }
 
@@ -22,6 +22,40 @@ final class SpeechTextNormalizerTests: XCTestCase {
                        "Bölgen için Meteoroloji tarafından uyarı yayımlanmış.")
         // Only whole words.
         XCTAssertEqual(SpeechTextNormalizer.spoken("UVA ve MGMX").text, "UVA ve MGMX")
+    }
+
+    /// Phone report: snow was read as "kâr" (profit).
+    func testSnowIsSaidWithWordsThatMakeItSnow() {
+        func said(_ text: String) -> String { SpeechTextNormalizer.spoken(text).text }
+        XCTAssertEqual(said("Yarın kar bekleniyor."), "Yarın kar yağışı bekleniyor.")
+        XCTAssertEqual(said("Şu sıralar kar var."), "Şu sıralar kar yağışı var.")
+        XCTAssertEqual(said("Şu anki kar ara verebilir."), "Şu anki kar yağışı ara verebilir.")
+        XCTAssertEqual(said("Kar ve rüzgâr değerleri"), "Kar yağışı ve rüzgâr değerleri")
+        XCTAssertEqual(said("; kar ihtimali var ama kesin değil."), "; kar yağışı ihtimali var ama kesin değil.")
+        XCTAssertEqual(said("Kar beklendiği için bot iyi olur."), "Kar yağışı beklendiği için bot iyi olur.")
+        XCTAssertEqual(said("Hava karlı. Karlı bir gün."), "Hava kar yağışlı. Kar yağışlı bir gün.")
+        XCTAssertEqual(said("Yerde 8 santimetre kar gösteriyor."), "Yerde 8 santimetre kar örtüsü gösteriyor.")
+        // Already clear, or another word.
+        for text in ["Kar yağışı bekleniyor.", "Yarın kar yağacak.", "Karla karışık yağmur bekleniyor.",
+                     "Yağmur mu kar mı olacağı belli değil.", "Karar senin.", "Karışık bir gün var."] {
+            XCTAssertEqual(said(text), text)
+        }
+        // The added word keeps the written one highlighted, and what follows stays in step.
+        let subtitle = "Şu sıralar kar var."
+        let spoken = SpeechTextNormalizer.spoken(subtitle)
+        XCTAssertEqual(spoken.subtitleRange(for: range(of: "yağışı", in: spoken.text)), range(of: "kar", in: subtitle))
+        XCTAssertEqual(spoken.subtitleRange(for: range(of: "var", in: spoken.text)), range(of: "var", in: subtitle))
+    }
+
+    /// Whatever the app says on a snowy day.
+    func testTheSnowyBriefingLeavesNoBareSnowWord() throws {
+        let now = TestClock.date(hour: 8)
+        let analysis = WeatherSummaryEngine().analyze(MockWeatherData.snapshot(.snowy, now: now), now: now)
+        let sentences = CharacterPersonalityEngine().briefing(for: analysis).sentences
+        let spoken = sentences.map { SpeechTextNormalizer.spoken($0).text }.joined(separator: " ")
+        let bare = try NSRegularExpression(pattern: #"\b[Kk]ar(?:lı)?\b(?!\s+(?:yağ|örtüsü|olarak|mı)\w*)"#)
+        XCTAssertTrue(spoken.contains("kar yağış"), spoken)
+        XCTAssertNil(bare.firstMatch(in: spoken, range: NSRange(location: 0, length: (spoken as NSString).length)), spoken)
     }
 
     func testTextWithoutRulesIsUnchanged() {
