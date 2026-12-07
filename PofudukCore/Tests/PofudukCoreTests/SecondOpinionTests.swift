@@ -52,6 +52,60 @@ final class SecondOpinionTests: XCTestCase {
         XCTAssertEqual(merged, primary)
     }
 
+    /// A cold morning: the given condition and chance per hour of the day, other hours dry and cloudy.
+    private func cold(_ source: WeatherDataSource, current: WeatherCondition, day: WeatherCondition,
+                      hours wet: [Int: (WeatherCondition, Int)], observedAt: Date? = nil) -> WeatherSnapshot {
+        let hours = TestClock.hours { index, time in
+            let entry = wet[index]
+            return HourlyForecast(time: time, temperature: 2, condition: entry?.0 ?? .cloudy,
+                                  precipitationProbability: entry?.1 ?? 5, precipitationMm: entry == nil ? 0 : 0.4)
+        }
+        let today = DailyForecast(date: TestClock.date(hour: 0), minTemperature: 1, maxTemperature: 4,
+                                  condition: day, precipitationProbability: 50, precipitationSumMm: 1)
+        let weather = CurrentWeather(time: observedAt ?? now, temperature: 2, feelsLike: -7, condition: current,
+                                     humidity: 84, windSpeedKmh: 27)
+        return TestClock.snapshot(hourly: hours, current: weather, now: now, daily: [today], source: source)
+    }
+
+    /// Phone report, Küçükçekmece: "hava karlı", then "yağmur ihtimali yüzde 49".
+    func testSnowFromTheSecondSourceIsSnowEverywhere() {
+        let apple = cold(.appleWeather, current: .drizzle, day: .drizzle,
+                         hours: [9: (.drizzle, 49), 10: (.drizzle, 44), 11: (.drizzle, 35)])
+        let openMeteo = cold(.openMeteo, current: .snow, day: .snow,
+                             hours: [9: (.rain, 70), 10: (.snow, 60), 11: (.snow, 45)])
+        let merged = PrecipitationMerger.merge(apple, with: openMeteo, now: now)
+        XCTAssertEqual(merged.current.condition, .snow)
+        XCTAssertEqual(merged.hourly[9].condition, .snow, "It is snowing now, so the current hour is snow")
+        XCTAssertEqual(merged.hourly[10].condition, .snow)
+        XCTAssertEqual(merged.hourly[11].condition, .snow)
+        XCTAssertEqual(merged.hourly[10].precipitationProbability, 44, "Only the type changes")
+        XCTAssertEqual(merged.daily[0].condition, .snow)
+        XCTAssertEqual(merged.crossCheckSource, .openMeteo)
+
+        let analysis = WeatherSummaryEngine().analyze(merged, now: now)
+        XCTAssertEqual(analysis.precipitation?.kind, .snow)
+        let said = CharacterPersonalityEngine().precipitationSentences(analysis).joined(separator: " ")
+        XCTAssertTrue(said.contains("kar ihtimali yüzde 49"), said)
+        XCTAssertFalse(said.contains("yağmur"), said)
+    }
+
+    func testSecondSourceSnowKeepsThunderstormsDryHoursAndOldObservations() {
+        let apple = cold(.appleWeather, current: .rain, day: .cloudy, hours: [10: (.thunderstorm, 70)])
+        let openMeteo = cold(.openMeteo, current: .snow, day: .snow, hours: [10: (.snow, 60), 12: (.snow, 20)],
+                             observedAt: now.addingTimeInterval(-3600))
+        let merged = PrecipitationMerger.merge(apple, with: openMeteo, now: now)
+        XCTAssertEqual(merged.current.condition, .rain, "An hour-old reading says nothing about now")
+        XCTAssertEqual(merged.hourly[10].condition, .thunderstorm)
+        XCTAssertEqual(merged.hourly[12].condition, .cloudy, "A 20 % chance does not add snow to a dry hour")
+        XCTAssertEqual(merged.daily[0].condition, .cloudy)
+    }
+
+    func testRunningPeriodIsNamedAfterTheSnowFallingNow() {
+        let snapshot = cold(.appleWeather, current: .snow, day: .rain,
+                            hours: [9: (.snow, 70), 10: (.rain, 70), 11: (.rain, 70)])
+        XCTAssertEqual(WeatherSummaryEngine().analyze(snapshot, now: now).precipitation?.kind, .snow)
+    }
+
     func testRepositoryChecksOnlyAppleAndSurvivesFailure() async throws {
         let fixed = now
         let wet = forecast(.openMeteo, wet: [10: 2])

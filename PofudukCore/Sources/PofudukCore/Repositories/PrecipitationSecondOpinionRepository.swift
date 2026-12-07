@@ -2,7 +2,9 @@ import Foundation
 
 /// Adds precipitation a second forecast model sees but the primary one misses.
 /// Rule: precipitation reported by either source wins; the second source never removes any, and
-/// temperatures, wind and everything else stay from the primary forecast.
+/// temperatures, wind and everything else stay from the primary forecast. Snow is the one difference of
+/// type: where the second source says snow and the primary one has rain or drizzle, it is snow
+/// (a thunderstorm stays a thunderstorm).
 public enum PrecipitationMerger {
     /// Hours from the current one that are checked (the rest of today and the coming night).
     public static let horizon: TimeInterval = 24 * 3600
@@ -17,7 +19,11 @@ public enum PrecipitationMerger {
         var used = false
 
         let observation = CurrentConditionsObservation(condition: second.current.condition, observedAt: second.current.time)
-        let current = CurrentConditionsReconciler.reconcile(primary.current, with: observation, now: now)
+        var current = CurrentConditionsReconciler.reconcile(primary.current, with: observation, now: now)
+        if second.current.condition == .snow, current.condition != .thunderstorm,
+           abs(now.timeIntervalSince(second.current.time)) <= CurrentConditionsReconciler.maxObservationAge {
+            current.condition = .snow
+        }
         if current != primary.current {
             result.current = current
             used = true
@@ -27,11 +33,23 @@ public enum PrecipitationMerger {
         for index in result.hourly.indices {
             var hour = result.hourly[index]
             guard hour.time >= hourStart, hour.time < hourStart.addingTimeInterval(horizon),
-                  !engine.isWetCandidate(hour),
-                  let other = second.hourly.first(where: { abs($0.time.timeIntervalSince(hour.time)) < 1 }),
-                  engine.isWetCandidate(other),
-                  other.condition.isPrecipitation || (other.precipitationMm ?? 0) >= thresholds.minimumWetHourMm
+                  let other = second.hourly.first(where: { abs($0.time.timeIntervalSince(hour.time)) < 1 })
             else { continue }
+            // Snow: the second source says so, or it is snowing now and this is the current hour.
+            let snow = other.condition == .snow || (current.condition == .snow && hour.time == hourStart)
+            func nameSnow() {
+                guard snow, hour.condition != .snow, hour.condition != .thunderstorm,
+                      hour.condition.isPrecipitation || engine.isWetCandidate(hour) else { return }
+                hour.condition = .snow
+                result.hourly[index] = hour
+                used = true
+            }
+            guard !engine.isWetCandidate(hour), engine.isWetCandidate(other),
+                  other.condition.isPrecipitation || (other.precipitationMm ?? 0) >= thresholds.minimumWetHourMm
+            else {
+                nameSnow()
+                continue
+            }
             let extra = max(0, (other.precipitationMm ?? 0) - (hour.precipitationMm ?? 0))
             hour.precipitationProbability = max(hour.precipitationProbability ?? 0, engine.effectiveProbability(other))
             hour.precipitationMm = max(hour.precipitationMm ?? 0, other.precipitationMm ?? 0)
@@ -41,6 +59,7 @@ public enum PrecipitationMerger {
             }
             result.hourly[index] = hour
             used = true
+            nameSnow()
 
             let day = calendar.startOfDay(for: hour.time)
             let entry = added[day] ?? (0, 0, hour.condition)
@@ -54,6 +73,18 @@ public enum PrecipitationMerger {
             result.daily[index].precipitationProbability = max(result.daily[index].precipitationProbability ?? 0, extra.probability)
             result.daily[index].precipitationSumMm = (result.daily[index].precipitationSumMm ?? 0) + extra.mm
             if !result.daily[index].condition.isPrecipitation { result.daily[index].condition = extra.condition }
+        }
+
+        // The same for the day as a whole, for the days the hourly check reaches (today and tomorrow).
+        let checkedDays = [now, now.addingTimeInterval(horizon)]
+        for index in result.daily.indices {
+            let day = result.daily[index]
+            guard day.condition.isPrecipitation, day.condition != .snow, day.condition != .thunderstorm,
+                  checkedDays.contains(where: { calendar.isDate($0, inSameDayAs: day.date) }),
+                  second.daily.contains(where: { calendar.isDate($0.date, inSameDayAs: day.date) && $0.condition == .snow })
+            else { continue }
+            result.daily[index].condition = .snow
+            used = true
         }
 
         // Only credited (and attributed in the UI) when its data is actually shown.
