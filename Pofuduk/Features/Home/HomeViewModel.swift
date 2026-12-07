@@ -64,6 +64,9 @@ final class HomeViewModel {
     }
     var showWarnings = false
     var showSettings = false
+    /// The quiz covers the screen; the home voice stays quiet while it does.
+    var showQuiz = false
+    private(set) var quiz: QuizViewModel?
     private(set) var preferences: UserPreferences
     /// Fun reaction to a tap while not speaking (nil when none is playing).
     private(set) var tapReaction: TapReactionPlayback?
@@ -172,6 +175,12 @@ final class HomeViewModel {
     func openClothing(dayOffset: Int) {
         clothingSheetDay = dayOffset
         showClothing = true
+    }
+
+    func openQuiz() {
+        stop()
+        quiz = container.makeQuizViewModel(defaults: defaults)
+        showQuiz = true
     }
 
     func speakClothing(_ rec: ClothingRecommendation) {
@@ -343,6 +352,7 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openClothing"), clothingToday != nil { showClothing = true }
         if defaults.bool(forKey: "pofuduk.openSettings") { showSettings = true }
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
+        if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
         // Promo recordings (reel-draft.yml): `-pofuduk.ask "Yarın hava nasıl?"` asks right after the briefing
         // starts; `-pofuduk.autoTap YES` taps the character every 2.2 s (sound off, so taps react, not pause).
         if let question = defaults.string(forKey: "pofuduk.ask"), !question.isEmpty {
@@ -419,7 +429,7 @@ final class HomeViewModel {
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
         track.load(sentences)
-        if isSoundOn, container.speech.hasTurkishVoice {
+        if isSoundOn, !showQuiz, container.speech.hasTurkishVoice {
             container.speech.speak(sentences, rate: speechRate)
             startSpeechWatchdog()
         } else {
@@ -540,6 +550,8 @@ final class HomeViewModel {
 
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
+        // Nothing starts talking over a quiz.
+        guard !showQuiz else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from

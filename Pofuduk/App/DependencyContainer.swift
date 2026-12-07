@@ -13,6 +13,9 @@ final class DependencyContainer {
     let now: () -> Date
     let notifications: NotificationCoordinator
     let preferencesStore: UserPreferencesStore
+    let quizHistoryStore: QuizHistoryStore
+    /// Tests and previews hand in their own speech: the quiz then gets a silent one too.
+    private let usesInjectedSpeech: Bool
     /// Non-nil = start in clearly labelled demo mode (previews, tests, CI screenshots).
     let initialDemoScenario: MockWeatherData.Scenario?
     private let liveRepository: WeatherRepository
@@ -46,6 +49,7 @@ final class DependencyContainer {
          location: LocationServicing? = nil,
          notifications: NotificationCoordinator? = nil,
          preferencesStore: UserPreferencesStore? = nil,
+         quizHistoryStore: QuizHistoryStore? = nil,
          alertRepository: WeatherAlertRepository? = nil,
          summaryEngine: WeatherSummaryEngine = WeatherSummaryEngine(),
          personality: CharacterPersonalityEngine = CharacterPersonalityEngine(),
@@ -56,6 +60,8 @@ final class DependencyContainer {
         let keychain = KeychainSecretStore()
         keychain.seedFromEnvironmentInDebug()
         let http = URLSessionHTTPClient()
+        usesInjectedSpeech = speech != nil
+        self.quizHistoryStore = quizHistoryStore ?? UserDefaultsQuizHistoryStore()
         self.speech = speech ?? SpeechService()
         self.speechRecognizer = speechRecognizer ?? SpeechRecognitionService()
         self.location = location ?? LocationService(ipProvider: Self.makeIPProvider(keychain: keychain, http: http))
@@ -147,7 +153,7 @@ final class DependencyContainer {
     }
 
     /// "Verilerimi sil": cached forecasts (including long-range data and place heights), location choice and last place, notification + morning settings
-    /// and delivery log (pending notifications cancelled), personalization and sound preference, and the summary the Apple Watch stored.
+    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, and the summary the Apple Watch stored.
     /// The developer API key in the Keychain is not user data and is kept.
     func deleteAllData() async {
         await cacheStore.removeAll()
@@ -157,6 +163,29 @@ final class DependencyContainer {
         await notifications.reset()
         preferencesStore.clear()
         UserDefaults.standard.removeObject(forKey: "pofuduk.soundOn")
+        quizHistoryStore.clear()
+        UserDefaults.standard.removeObject(forKey: QuizViewModel.readKey)
+        UserDefaults.standard.removeObject(forKey: QuizViewModel.feedbackKey)
+    }
+
+    /// The quiz speaks with a synthesizer of its own, so it never touches the home screen's subtitles.
+    func makeQuizViewModel(defaults: UserDefaults = .standard) -> QuizViewModel {
+        let voice: SpeechServicing = usesInjectedSpeech ? PreviewSpeechService() : SpeechService()
+        let preferences = preferencesStore.load()
+        voice.setVoice(preferences.voiceIdentifier)
+        voice.setPitch(preferences.voiceTone.pitchMultiplier)
+        var seed: UInt64?
+        var marksCorrectOption = false
+        #if DEBUG
+        // UI tests: a repeatable game, and options that say which one is right.
+        seed = defaults.string(forKey: "pofuduk.quizSeed").flatMap { UInt64($0) }
+        marksCorrectOption = defaults.bool(forKey: "pofuduk.quizMarkCorrect")
+        #endif
+        let quiz = QuizViewModel(bank: try? QuizResources.loadBank(), historyStore: quizHistoryStore, speech: voice,
+                                 rate: SpeechService.defaultRate * Float(preferences.clampedSpeechRate),
+                                 defaults: defaults, seed: seed)
+        quiz.marksCorrectOption = marksCorrectOption
+        return quiz
     }
 
     /// Authorized MGM CAP feed URL from Info.plist (`MGMWarningFeedURL`). Empty until MGM grants written

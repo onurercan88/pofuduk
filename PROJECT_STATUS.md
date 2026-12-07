@@ -1,6 +1,6 @@
 # Pofuduk — Project Status
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Environment
 - Dev machine: Windows 11, no Xcode. Swift 6.4.2 → `PofudukCore` builds and tests here (`scripts\swift-core.cmd test`); console demo with live data via `.\scripts\pofuduk.cmd Ankara --ses` (Turkish voice "Microsoft Tolga").
@@ -232,6 +232,15 @@ _Last updated: 2026-12-06_
 - [x] "Önümüzdeki Günler": under the overview a "Yarından Sonraki Günler" card, 3 columns (date, icon, low…high bar on one scale, rain %, wind) for the 3 days after tomorrow, from the regular daily forecast (no extra request): Apple 7 days, Open-Meteo 5, WeatherAPI free plan 3 (then only 1 column). Rows instead of columns at accessibility text sizes; one VoiceOver sentence per day.
 - [x] 487 core tests pass (4 skipped, live), new: `DayOutlookTests`, `ClothingByDayTests`. The iOS part (views, 1 VM test, 2 UI tests renamed to "Yarın Ne Giysem"/"Ne Giysem?") is **unverified until CI runs after the push**; not seen on a screen yet.
 - [x] "Pofuduk'a sor" widened, rule-based (owner chose (c) on 2026-12-06; no LLM, no server, privacy unchanged): a question with nothing matched is now `.unknown` ("Bunu anlayamadım; ben hava durumuyla ilgili soruları cevaplayabiliyorum" + chips kept visible, no forecast fetched, context kept) instead of a guessed weather overview; greetings/thanks; new topics `feelsLike`, `humidity` (now only), `sun` (sunrise/sunset), `fog`; more phrasings (rain end "ne zaman duracak", thunder/hail, laundry and car wash, running/cycling/barbecue/beach, "üşür müyüm", "bu hafta"/pressure → long report); a bare "Peki akşam?" keeps the previous topic. Chips now come from `QuestionSuggestionEngine` (time of day, rain now/later, wind, UV, fog, weekend; the question just asked is left out; every chip is parse-tested). 510 core tests pass (4 skipped); the app part (service, ask bar, 2 VM tests) is **unverified until CI**. Not done: (d) on-device model layer (only if wanted later; needs Mac checks in the notes).
+
+## Meteorology quiz — "Pofuduk Meteoroloji Bilgi Yarışması" (2026-12-07; committed on `main`, next version after 1.0.15)
+- [x] 165 questions (50/40/35/25/15); each source page was fetched and holds the quoted supporting sentence (0 problems). `weather.gov` (NOAA's weather service) counts as NOAA.
+- [x] Core rules + tests: 623 core tests pass (4 skipped, live) on Windows. History in `UserDefaults` (no SwiftData in the project).
+- [x] Screens, home card, voice, speech rules for the questions' signs/units, app unit + UI tests written.
+- [ ] **iOS build and app/UI tests never run** (needs a push of `main`).
+- [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
+- [ ] Before a TestFlight upload: `MARKETING_VERSION` 1.0.16. Before release: add the quiz to `docs/gizlilik.html` if wanted, store text.
+- [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

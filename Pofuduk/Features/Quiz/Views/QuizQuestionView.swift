@@ -1,0 +1,128 @@
+import SwiftUI
+import PofudukCore
+
+/// A question being asked: Pofuduk, the countdown, the four options and the joker.
+struct QuizQuestionView: View {
+    let viewModel: QuizViewModel
+    let session: QuizSession
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                QuizHeader(session: session)
+                if session.isFinalQuestion { QuizFinalBanner() }
+
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    QuizMascotView(appearance: viewModel.appearance, urgency: viewModel.urgency, size: 96,
+                                   accessibilityText: "Pofuduk cevabını bekliyor")
+                    QuizCountdownView(viewModel: viewModel)
+                }
+
+                QuizBubble(track: viewModel.track, message: session.jokerUsed && viewModel.isCheeringJoker
+                    ? QuizTexts.jokerMessage : nil)
+
+                SoftCard {
+                    Text(session.current.question)
+                        .font(PofudukFont.title)
+                        .foregroundStyle(PofudukColor.ink)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.isHeader)
+                }
+
+                ForEach(Array(session.current.options.enumerated()), id: \.element.id) { position, option in
+                    if !session.removedOptionIds.contains(option.id) {
+                        Button { viewModel.choose(option.id) } label: {
+                            QuizOptionRow(letter: QuizTexts.letter(position), text: option.text)
+                        }
+                        .buttonStyle(SquishButtonStyle())
+                        .accessibilityIdentifier(identifier(for: option))
+                    }
+                }
+
+                Button { viewModel.useJoker() } label: {
+                    Label(session.jokerUsed ? QuizTexts.jokerSpent : QuizTexts.jokerAvailable,
+                          systemImage: session.jokerUsed ? "checkmark.seal" : "circle.lefthalf.filled")
+                }
+                .buttonStyle(QuizSecondaryButtonStyle())
+                .disabled(!session.canUseJoker)
+                .opacity(session.jokerUsed ? 0.65 : 1)
+                .accessibilityIdentifier("quiz-joker")
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        // The countdown starts once the question is on screen (a redraw does not restart it).
+        .onAppear { viewModel.questionAppeared() }
+    }
+
+    private func identifier(for option: QuizAnswer) -> String {
+        guard viewModel.marksCorrectOption else { return "quiz-option" }
+        return option.id == session.current.correctOptionId ? "quiz-correct" : "quiz-wrong"
+    }
+}
+
+/// "Soru 4 / 15", the level and the points of this round.
+struct QuizHeader: View {
+    let session: QuizSession
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    number
+                    Spacer()
+                    score
+                }
+                VStack(spacing: 4) {
+                    number
+                    score
+                }
+            }
+            Badge(text: "\(session.current.difficultyLevel.turkishName) · "
+                + "\(QuizTexts.number(QuizScoringEngine.points(for: session.current.difficultyLevel))) puan",
+                  systemImage: session.isFinalQuestion ? "star.fill" : "chart.bar.fill")
+        }
+    }
+
+    private var number: some View {
+        Text("Soru \(session.number) / \(session.questions.count)")
+            .font(PofudukFont.headline)
+            .foregroundStyle(PofudukColor.ink)
+    }
+
+    private var score: some View {
+        Text("Puan: \(QuizTexts.number(session.score))")
+            .font(PofudukFont.headline)
+            .foregroundStyle(PofudukColor.ink)
+    }
+}
+
+/// The last question looks like an occasion.
+struct QuizFinalBanner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let gold = Color(red: 1.0, green: 0.84, blue: 0.36)
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sparkles")
+            Text("FİNAL")
+            Image(systemName: "sparkles")
+        }
+        .font(.system(.title, design: .rounded).weight(.heavy))
+        .foregroundStyle(Color(red: 0.14, green: 0.10, blue: 0.02))
+        .padding(.horizontal, 26)
+        .padding(.vertical, 8)
+        .background(gold, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .phaseAnimator(reduceMotion ? [1.0] : [1.0, 1.07]) { banner, scale in
+            banner.scaleEffect(scale).shadow(color: gold.opacity(scale > 1 ? 0.9 : 0.4), radius: scale > 1 ? 18 : 8)
+        } animation: { _ in .easeInOut(duration: 0.8) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Final sorusu")
+        .accessibilityAddTraits(.isHeader)
+    }
+}

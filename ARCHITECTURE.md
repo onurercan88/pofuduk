@@ -11,6 +11,7 @@ PofudukCore/          Swift Package: pure Foundation. Builds and tests on macOS,
   Mock/               Deterministic sample data — previews, tests, labelled demo mode only
   LongRange/          Ensemble long-range analysis (GRIB2, NOAA GEFS) — see LONG_RANGE_FORECAST.md
   Watch/              WatchGlance: the summary the Apple Watch shows (DTO, short Turkish sentence, freshness rule, source credits)
+  Quiz/               Meteorology quiz rules (bank, selection, countdown, scoring, joker, history) — see "Quiz"
 Pofuduk/              iOS app (SwiftUI, MVVM), generated Xcode project via XcodeGen (project.yml)
 PofudukWatch/         Apple Watch app (watchOS 10+, companion embedded in the iPhone app); shares Pofuduk/Character
 PofudukAppleShared/   Apple Weather provider, device location and the forecast stack, compiled into both the iPhone and the watch app
@@ -60,6 +61,12 @@ Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► Root
 - Bundle IDs: iPhone `$(APP_BUNDLE_ID)`, watch `$(APP_BUNDLE_ID).watchkitapp`; `testflight.yml` sets `APP_BUNDLE_ID` (not `PRODUCT_BUNDLE_IDENTIFIER`, which hits every target).
 - CI: job `watch` in `ios.yml` builds scheme `PofudukWatch` (simulator and the real watch, `arm64_32`: 32-bit `Int`) and saves a screenshot of every state (`-pofuduk.watchScenario`, DEBUG only) as artifact `watch-screenshots`.
 - **Complication** (WidgetKit, `PofudukWatchWidget`, embedded in the watch app, `.accessoryCircular/Rectangular/Inline/Corner`, decided 2026-12-03): reads the glance the watch app stored in the **App Group** `group.$(APP_BUNDLE_ID)` (`PofudukWatchShared/SharedGlance`; same device only), makes no request, no location. Content and the timeline are in Core (`WatchComplicationContent`, `WatchTimelinePlan`, tested): entries at "now", the end of the 30-minute window (shown as old: clock icon + "Eski veri · 11.40") and `expiredFrom` (6 h / new day: "Güncel veri yok"), so it never shows an old reading as current even if a reload is late. The watch app calls `WidgetCenter.reloadTimelines` after each stored/cleared glance and handles `.backgroundTask(.watchConnectivity)` so a summary sent while it was not running is stored. Tapping opens the watch app (Apple Weather mark + legal link + sources are there; a widget can't load the mark image). CI shows the views in a DEBUG gallery (`-pofuduk.watchScenario complications`); real faces are checked on a watch. Needs the App Group registered for the watch app and the extension (`<APP_BUNDLE_ID>.watchkitapp.widget`); `testflight.yml` signs the nested bundles ad hoc with their entitlements (inside out) and checks the group in the archive and in the signed IPA.
+
+## Quiz ("Bilgi Yarışması", 2026-12-07)
+- Rules are values in `PofudukCore/Quiz` (`QuizSession` takes the time as an argument; the countdown is computed from timestamps). Screens, the ticker, voice and VoiceOver handling are in `Pofuduk/Features/Quiz/` (`QuizViewModel`).
+- Questions: five JSON files in `Pofuduk/Features/Quiz/Resources/` (50/40/35/25/15), in the app bundle only (not a package resource, so the watch app stays small); `QuizBankTests` reads and checks them on Windows. Every question names the page it was checked against.
+- History: `Codable` in `UserDefaults` behind `QuizHistoryStore` (the project has no SwiftData).
+- The quiz speaks with its own `SpeechService`, so it never touches the home subtitles.
 
 ## Required engines (spec §28) — status in PROJECT_STATUS.md
 WeatherSummaryEngine, ClothingRecommendationEngine, WeatherQueryParser, WeatherIntentResolver, WeatherAlertMatcher, CharacterPersonalityEngine, LocationResolver, TravelWeatherSummaryEngine, RainNotificationEngine, MorningBriefingEngine, ForecastDateResolver, WeatherProviderFallbackEngine. All engines live in `PofudukCore/Engines`.

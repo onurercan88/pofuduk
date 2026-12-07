@@ -77,6 +77,21 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(spoken.subtitleRange(for: range(of: "yükseliyor", in: spoken.text)), range(of: "yükseliyor", in: subtitle))
     }
 
+    func testQuizSignsAndUnitsAreWrittenOut() {
+        let cases = [
+            "−5 °C ile 12 − 13": "eksi 5 °C ile 12 eksi 13",
+            "500 hPa'da CAPE 1800 J/kg, hız 60 m/s'dir.": "500 hektopaskal'da CAPE 1800 jul bölü kilogram, hız 60 metre bölü saniye'dir.",
+            "√(2×CAPE) ≈ 5-6 × Δx": "karekök (2çarpıCAPE) yaklaşık 5-6 çarpı delta x",
+            "Birim 10⁻⁵ s⁻¹, θe": "Birim 10 üzeri eksi 5 bölü saniye, teta e",
+        ]
+        for (written, said) in cases {
+            XCTAssertEqual(SpeechTextNormalizer.spoken(written).text, said)
+        }
+        let subtitle = "Hava −5 °C olur."
+        let spoken = SpeechTextNormalizer.spoken(subtitle)
+        XCTAssertEqual(spoken.subtitleRange(for: range(of: "olur", in: spoken.text)), range(of: "olur", in: subtitle))
+    }
+
     func testPreferencesFromOlderVersionKeepTheirValues() throws {
         // Saved before `voiceTone` existed.
         let old = #"{"style":"playful","briefingLength":"short","speechRateMultiplier":1.1,"subtitleSize":"large"}"#

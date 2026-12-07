@@ -61,7 +61,28 @@ public enum SpeechTextNormalizer {
         Rule(regex: try! NSRegularExpression(pattern: #"\b[Kk]arlı\b"#)) { m, s in
             "\(s.substring(with: m.range).prefix(3)) yağışlı"
         },
+    ] + symbolRules
+
+    /// Signs and units of the quiz questions, written out so a voice cannot skip a minus or spell a unit.
+    private static let symbolRules: [Rule] = [
+        // The real minus sign only; a hyphen stays as it is ("5-6" is a range).
+        Rule(regex: try! NSRegularExpression(pattern: #"−(?=\d)"#)) { _, _ in "eksi " },
+        Rule(regex: try! NSRegularExpression(pattern: #"−(?!\d)"#)) { _, _ in "eksi" },
+        word(#"\bhPa\b"#, "hektopaskal"),
+        word(#"\bJ/kg\b"#, "jul bölü kilogram"),
+        word(#"\bm/s\b"#, "metre bölü saniye"),
+        word(#"\bθe\b"#, "teta e"),
+        word("⁻⁵", " üzeri eksi 5"),
+        word(#"\bs⁻¹"#, "bölü saniye"),
+        word("×", "çarpı"),
+        word("≈", "yaklaşık"),
+        word("√", "karekök "),
+        word("Δ", "delta "),
     ]
+
+    private static func word(_ pattern: String, _ spoken: String) -> Rule {
+        Rule(regex: try! NSRegularExpression(pattern: pattern)) { _, _ in spoken }
+    }
 
     public static func spoken(_ sentence: String) -> SpokenText {
         let ns = sentence as NSString

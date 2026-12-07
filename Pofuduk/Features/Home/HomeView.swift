@@ -104,6 +104,9 @@ struct HomeView: View {
         .sheet(isPresented: $viewModel.showTranscript) {
             TranscriptSheet(sentences: viewModel.track.sentences, size: viewModel.preferences.subtitleSize)
         }
+        .fullScreenCover(isPresented: $viewModel.showQuiz) {
+            if let quiz = viewModel.quiz { QuizView(viewModel: quiz) }
+        }
         .background {
             // Separate anchors so the location sheets never compete with the transcript sheet.
             Color.clear
