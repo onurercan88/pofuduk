@@ -657,7 +657,8 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         return ", özellikle \(join(names)) saatlerinde"
     }
 
-    /// "bugün", "yarın", a weekday within the week, a date after it.
+    /// "bugün", "yarın", the date with its weekday within the week ("13 Aralık Pazar": a bare "pazar" read on a
+    /// Monday sounds like yesterday), the date alone after it.
     private func name(_ dayNumber: Int, _ date: Date, _ zone: TimeZone) -> String {
         switch dayNumber {
         case 1: return "bugün"
@@ -665,12 +666,13 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         case 3...7:
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = zone
-            return TurkishFormatting.weekdayNames[calendar.component(.weekday, from: date) - 1].lowercased(with: Self.turkish)
+            let weekday = TurkishFormatting.weekdayNames[calendar.component(.weekday, from: date) - 1]
+            return "\(dayAndMonth(date, zone)) \(weekday)"
         default: return dayAndMonth(date, zone)
         }
     }
 
-    /// "yarın", "perşembe günü", "bugün, yarın ve perşembe günü", "cuma ve pazar günleri".
+    /// "yarın", "10 Aralık Perşembe günü", "bugün, yarın ve 10 Aralık Perşembe günü".
     private func dayList(_ days: [(number: Int, date: Date)], _ zone: TimeZone) -> String {
         let text = join(days.map { name($0.number, $0.date, zone) })
         switch days.filter({ $0.number > 2 }).count {

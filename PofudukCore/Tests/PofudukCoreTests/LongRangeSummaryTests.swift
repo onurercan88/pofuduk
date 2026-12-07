@@ -96,18 +96,19 @@ final class LongRangeSummaryTests: XCTestCase {
         let result = summary(report)
         XCTAssertTrue(text(result, .overview).contains("Sıcaklıklar düşme eğiliminde: gündüz en yüksek değer 20 dereceden 10 dereceye doğru iniyor."),
                       text(result, .overview))
-        XCTAssertTrue(text(result, .overview).contains("Perşembe günü sıcaklık bir önceki güne göre yaklaşık 6 derece düşüyor."),
+        XCTAssertTrue(text(result, .overview).contains("3 Aralık Perşembe günü sıcaklık bir önceki güne göre yaklaşık 6 derece düşüyor."),
                       text(result, .overview))
         XCTAssertTrue(text(result, .midRange).contains("giderek düşüyor"))
     }
 
     func testRainArrivingLater() {
         let result = summary(report(days: 7, weather(rain: { step, _ in step >= 12 && step < 20 ? 2 : 0 })))
-        XCTAssertTrue(text(result, .overview).contains("Yağış sinyalinin güçlü olduğu günler: perşembe ve cuma."),
+        // The report is read on Monday 30 November: a bare "pazar" would sound like yesterday.
+        XCTAssertTrue(text(result, .overview).contains("Yağış sinyalinin güçlü olduğu günler: 3 Aralık Perşembe ve 4 Aralık Cuma."),
                       text(result, .overview))
         XCTAssertTrue(text(result, .overview).contains("dördüncü günden itibaren artıyor"))
-        XCTAssertTrue(text(result, .midRange).contains("Perşembe ve cuma günleri yağış bekleniyor."), text(result, .midRange))
-        XCTAssertTrue(text(result, .advice).contains("Açık hava planı için bugün, yarın, çarşamba, cumartesi ve pazar günleri daha uygun görünüyor."),
+        XCTAssertTrue(text(result, .midRange).contains("3 Aralık Perşembe ve 4 Aralık Cuma günleri yağış bekleniyor."), text(result, .midRange))
+        XCTAssertTrue(text(result, .advice).contains("Açık hava planı için bugün, yarın, 2 Aralık Çarşamba, 5 Aralık Cumartesi ve 6 Aralık Pazar günleri daha uygun görünüyor."),
                       text(result, .advice))
     }
 
