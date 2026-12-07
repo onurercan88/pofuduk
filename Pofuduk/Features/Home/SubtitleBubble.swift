@@ -1,10 +1,16 @@
 import SwiftUI
 import PofudukCore
 
-/// Speech bubble showing exactly the sentence being spoken, with the current word highlighted.
+/// Speech bubble showing exactly the sentence being spoken, with the current word highlighted, and the speech
+/// controls under it (as a row of their own below the bubble they ended up behind the ask bar).
 struct SubtitleBubble: View {
     let track: SubtitleTrack
     var size: SubtitleSize = .standard
+    /// There is a briefing to play again.
+    var canReplay = false
+    var voiceMissing = false
+    let onStop: () -> Void
+    let onTogglePause: () -> Void
     let onShowTranscript: () -> Void
 
     /// Dynamic-Type text styles, so the user's iOS text size still applies on top.
@@ -21,7 +27,7 @@ struct SubtitleBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             Group {
                 if let sentence = track.currentSentence {
                     Text(highlighted(sentence))
@@ -39,28 +45,69 @@ struct SubtitleBubble: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: track.currentIndex)
+            .accessibilityHint("Konuşmanın tamamını görmek için Tüm metin düğmesini kullan.")
 
-            HStack {
-                progressDots
-                Spacer()
-                Button(action: onShowTranscript) {
-                    Label("Tüm metin", systemImage: "text.alignleft")
-                        .font(PofudukFont.caption)
-                }
-                .foregroundStyle(PofudukColor.accent)
-                .disabled(track.sentences.isEmpty)
+            footer
+
+            if voiceMissing {
+                Text("Türkçe ses bulunamadı; altyazılar gösteriliyor.")
+                    .font(PofudukFont.caption)
+                    .foregroundStyle(PofudukColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(18)
+        .padding([.top, .horizontal], 18)
+        .padding(.bottom, 12)
         .background(alignment: .top) {
             BubbleShape()
                 .fill(PofudukColor.surfaceStrong)
                 .overlay(BubbleShape().stroke(PofudukColor.surfaceStroke, lineWidth: 1))
                 .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(track.currentSentence ?? "Altyazı")
-        .accessibilityHint("Konuşmanın tamamını görmek için Tüm metin düğmesini kullan.")
+    }
+
+    /// One row; the dots move under the buttons when they don't fit (many sentences, large text).
+    private var footer: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                playbackButtons
+                Spacer(minLength: 8)
+                progressDots
+                Spacer(minLength: 8)
+                transcriptButton
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    playbackButtons
+                    Spacer(minLength: 8)
+                    transcriptButton
+                }
+                progressDots
+            }
+        }
+    }
+
+    private var playbackButtons: some View {
+        HStack(spacing: 10) {
+            RoundIconButton(systemImage: "stop.fill", label: "Durdur", isEnabled: track.isActive, compact: true,
+                            action: onStop)
+            RoundIconButton(systemImage: track.status == .speaking ? "pause.fill" : (track.status == .paused ? "play.fill" : "arrow.counterclockwise"),
+                            label: track.status == .speaking ? "Duraklat" : (track.status == .paused ? "Devam et" : "Tekrar dinle"),
+                            prominent: true, isEnabled: canReplay, compact: true, action: onTogglePause)
+        }
+    }
+
+    private var transcriptButton: some View {
+        Button(action: onShowTranscript) {
+            Label("Tüm metin", systemImage: "text.alignleft")
+                .font(PofudukFont.caption)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(PofudukColor.accent)
+        .disabled(track.sentences.isEmpty)
+        .accessibilityLabel("Tüm metni göster")
+        .accessibilityInputLabels(["Tüm metin", "Tüm metni göster"])
     }
 
     private var progressDots: some View {

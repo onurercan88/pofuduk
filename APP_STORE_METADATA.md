@@ -38,7 +38,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
 ## 1.0.15 preparation (2026-12-07; not submitted)
-**Maps terms** (DPLA Attachment 6, effective 2026-10-01): §2.4 allows Map Data (traffic, coordinates) only beside the Apple map; §2.5 allows storing it only temporarily. Owner chose (2026-12-07) to add a map: "Yol Durumu" and the district search results now show one (`TrafficMap`), only the chosen place's names are stored, old drive times are deleted after 7 days. **Needs CI and a phone check before submission.** Not changed: the shipped place search (travel, location picker) lists Apple search results without a map.
+**Maps terms** (DPLA Attachment 6, effective 2026-10-01): §2.4 allows Map Data (traffic, coordinates) only beside the Apple map; §2.5 allows storing it only temporarily. Owner chose (2026-12-07) to add a map: "Yol Durumu" and the district search results now show one (`TrafficMap`), only the chosen place's names are stored, old drive times are deleted after 7 days. Checked on a phone by the owner (build 47). Not changed: the shipped place search (travel, location picker) lists Apple search results without a map.
 
 What's New (Turkish draft, not yet approved):
 • Yeni: Yol Durumu. Gideceğin il ve ilçeyi seç, şu anki trafiğe göre ne kadar sürede varacağını gör. İstanbul'da yakın ilçelerin süreleri hazır gelir; ücretsiz yol belirgin farklıysa onu da yazar.

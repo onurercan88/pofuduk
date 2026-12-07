@@ -28,10 +28,11 @@ struct HomeView: View {
 
                     hero
 
-                    SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize) { viewModel.showTranscript = true }
+                    SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
+                                   canReplay: viewModel.briefing != nil, voiceMissing: viewModel.voiceMissing,
+                                   onStop: { viewModel.stop() }, onTogglePause: { viewModel.togglePause() },
+                                   onShowTranscript: { viewModel.showTranscript = true })
                         .padding(.top, 4)
-
-                    PlaybackControls(viewModel: viewModel)
 
                     if !viewModel.upcomingHours.isEmpty, let place = viewModel.snapshot?.place {
                         HourlyTimeline(hours: viewModel.upcomingHours, timeZone: place.timeZone)

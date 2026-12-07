@@ -65,5 +65,7 @@ struct AskBar: View {
         .padding(.top, 8)
         .padding(.bottom, 6)
         .background(PofudukColor.surfaceStrong)
+        // A line where the page ends: cards scroll under the bar.
+        .overlay(alignment: .top) { Divider() }
     }
 }

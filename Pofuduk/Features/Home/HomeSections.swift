@@ -72,38 +72,6 @@ struct HomeHeader: View {
     }
 }
 
-struct PlaybackControls: View {
-    let viewModel: HomeViewModel
-
-    var body: some View {
-        let status = viewModel.track.status
-        HStack(spacing: 18) {
-            RoundIconButton(systemImage: "stop.fill", label: "Durdur", isEnabled: viewModel.track.isActive) {
-                viewModel.stop()
-            }
-            RoundIconButton(systemImage: status == .speaking ? "pause.fill" : (status == .paused ? "play.fill" : "arrow.counterclockwise"),
-                            label: status == .speaking ? "Duraklat" : (status == .paused ? "Devam et" : "Tekrar dinle"),
-                            prominent: true, isEnabled: viewModel.briefing != nil) {
-                viewModel.togglePause()
-            }
-            RoundIconButton(systemImage: "text.bubble.fill", label: "Tüm metni göster",
-                            isEnabled: !viewModel.track.sentences.isEmpty) {
-                viewModel.showTranscript = true
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if viewModel.voiceMissing {
-                Text("Türkçe ses bulunamadı; altyazılar gösteriliyor.")
-                    .font(PofudukFont.caption)
-                    .foregroundStyle(PofudukColor.inkSecondary)
-                    .fixedSize()
-                    .offset(y: 26)
-            }
-        }
-        .padding(.bottom, viewModel.voiceMissing ? 20 : 0)
-    }
-}
-
 struct HourlyTimeline: View {
     let hours: [HourlyForecast]
     let timeZone: TimeZone

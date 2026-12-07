@@ -20,18 +20,24 @@ struct RoundIconButton: View {
     let label: String
     var prominent = false
     var isEnabled = true
+    /// Smaller, for use inside a card: the plain one is tinted so it shows on the card.
+    var compact = false
     let action: () -> Void
+
+    private var diameter: CGFloat { compact ? 44 : (prominent ? 60 : 48) }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: prominent ? 22 : 18, weight: .semibold))
+                .font(.system(size: prominent && !compact ? 22 : 18, weight: .semibold))
                 .foregroundStyle(prominent ? Color.white : PofudukColor.ink)
-                .frame(width: prominent ? 60 : 48, height: prominent ? 60 : 48)
+                .frame(width: diameter, height: diameter)
                 .background {
                     if prominent {
                         Circle().fill(PofudukColor.accent.gradient)
-                            .shadow(color: PofudukColor.accent.opacity(0.4), radius: 10, y: 4)
+                            .shadow(color: PofudukColor.accent.opacity(0.4), radius: compact ? 5 : 10, y: compact ? 2 : 4)
+                    } else if compact {
+                        Circle().fill(PofudukColor.accent.opacity(0.14))
                     } else {
                         Circle().fill(PofudukColor.surface)
                             .overlay(Circle().strokeBorder(PofudukColor.surfaceStroke, lineWidth: 1))
