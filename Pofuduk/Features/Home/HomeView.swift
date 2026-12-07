@@ -54,6 +54,8 @@ struct HomeView: View {
                     if viewModel.offersTraffic {
                         TrafficCard { viewModel.showTraffic = true }
                     }
+                    // Needs no weather, place or network, so it is always there.
+                    QuizCard { viewModel.openQuiz() }
                     if let advice = viewModel.briefing?.advice, !advice.isEmpty {
                         AdviceSection(items: advice)
                     }
