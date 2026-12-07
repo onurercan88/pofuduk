@@ -25,6 +25,7 @@ struct SubtitleBubble: View {
         return Font.system(style, design: .rounded).weight(.semibold)
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -66,24 +67,22 @@ struct SubtitleBubble: View {
         }
     }
 
-    /// One row; the dots move under the buttons when they don't fit (many sentences, large text).
+    /// One row; at accessibility text sizes each part gets a row of its own. "Tüm metin" stays the same view in
+    /// both (`AnyLayout`) and is never cut: the accessibility audit checks that its text grows with the setting.
     private var footer: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                playbackButtons
-                Spacer(minLength: 8)
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            playbackButtons
+            // The dots give way: they are left out when the row has no room for them.
+            ViewThatFits(in: .horizontal) {
                 progressDots
-                Spacer(minLength: 8)
-                transcriptButton
+                Color.clear.frame(width: 0, height: 6)
             }
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    playbackButtons
-                    Spacer(minLength: 8)
-                    transcriptButton
-                }
-                progressDots
-            }
+            .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center)
+            transcriptButton
         }
     }
 
@@ -101,6 +100,7 @@ struct SubtitleBubble: View {
         Button(action: onShowTranscript) {
             Label("Tüm metin", systemImage: "text.alignleft")
                 .font(PofudukFont.caption)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
