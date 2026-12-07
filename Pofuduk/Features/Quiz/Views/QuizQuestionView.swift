@@ -19,7 +19,8 @@ struct QuizQuestionView: View {
                 layout {
                     QuizMascotView(appearance: viewModel.appearance, urgency: viewModel.urgency, size: 96,
                                    accessibilityText: "Pofuduk cevabını bekliyor")
-                    QuizCountdownView(viewModel: viewModel)
+                    // On a card: the warning colours are too pale for small text on the bare background.
+                    SoftCard(padding: 10) { QuizCountdownView(viewModel: viewModel) }
                 }
 
                 QuizBubble(track: viewModel.track, message: session.jokerUsed && viewModel.isCheeringJoker

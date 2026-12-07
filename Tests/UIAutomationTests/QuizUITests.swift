@@ -101,13 +101,13 @@ final class QuizUITests: XCTestCase {
 
     private func audit(_ app: XCUIApplication, _ screen: String) throws {
         do {
-            try app.performAccessibilityAudit { issue in
+            // No contrast check: it flags dark text on the white cards (run 47903591510, screenshots looked at), as
+            // on the long-range screen. ContrastTests computes the quiz's colours exactly.
+            try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
                 let label = issue.element?.label ?? "-"
                 print("AUDIT: quiz \(screen) | \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.elementType.rawValue ?? 0)")
                 // The system's navigation bar button: iOS limits how far it grows.
-                if issue.auditType == .dynamicType, issue.element?.elementType == .button, label == "Kapat" { return true }
-                // The countdown changes while it is being sampled.
-                return issue.auditType == .contrast && issue.element?.identifier == "quiz-countdown"
+                return issue.auditType == .dynamicType && issue.element?.elementType == .button && label == "Kapat"
             }
         } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
             && error.code == -56 {

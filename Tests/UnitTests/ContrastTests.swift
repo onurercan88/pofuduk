@@ -32,6 +32,29 @@ final class ContrastTests: XCTestCase {
         (max(first.luminance, second.luminance) + 0.05) / (min(first.luminance, second.luminance) + 0.05)
     }
 
+    /// The quiz: its day look (light and dark) and the night look of the final question.
+    func testQuizColoursMeetContrast() {
+        let texts = [("ink", PofudukColor.ink), ("inkSecondary", PofudukColor.inkSecondary), ("accent", PofudukColor.accent),
+                     ("success", QuizColor.success), ("warning", QuizColor.warning), ("danger", QuizColor.danger)]
+        let looks: [(WeatherTheme, ColorScheme, UIUserInterfaceStyle)] =
+            [(.cloudy, .light, .light), (.cloudy, .dark, .dark), (.night, .dark, .dark)]
+        for (theme, scheme, style) in looks {
+            for background in PofudukGradient.colors(for: theme, scheme: scheme) {
+                for (surfaceName, surface) in [("card", PofudukColor.surface), ("strong card", PofudukColor.surfaceStrong)] {
+                    let card = resolve(surface, style).over(resolve(background, style))
+                    for (name, color) in texts {
+                        XCTAssertGreaterThanOrEqual(ratio(resolve(color, style), card), 4.5,
+                                                    "\(name) on \(surfaceName), \(theme) \(scheme)")
+                    }
+                }
+                // The question number and the points sit on the background itself.
+                XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.ink, style), resolve(background, style)), 4.5)
+            }
+            XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.inkInverse, style), resolve(PofudukColor.accent, style)),
+                                        4.5, "main button, \(scheme)")
+        }
+    }
+
     func testCardTextMeetsContrastOnTheLongRangeScreen() {
         // Guards the test itself: the two looks must really resolve to different colours.
         XCTAssertNotEqual(resolve(PofudukColor.ink, .light).r, resolve(PofudukColor.ink, .dark).r)

@@ -49,14 +49,19 @@ struct QuizMascotView: View {
     }
 }
 
-/// Falling confetti for a won game and a right final answer. With Reduce Motion it stands still.
+/// Falling confetti for a won game and a right final answer. With Reduce Motion there is none: standing still,
+/// the pieces would stay on top of the text.
 struct QuizConfettiView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let colors: [Color] = [.yellow, .pink, .mint, .orange, .cyan, .purple]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
-            let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+        if !reduceMotion { confetti }
+    }
+
+    private var confetti: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
             Canvas { canvas, size in
                 for i in 0..<70 {
                     let seed = Double(i)
