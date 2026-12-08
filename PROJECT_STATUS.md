@@ -253,8 +253,9 @@ _Last updated: 2026-12-08_
 - [x] Core rules + tests on Windows. App code, unit and UI tests written.
 - [x] CI run 48066554804 (`0ab6b6a`): app builds, the game's 11 unit and 2 UI tests pass, screenshots looked at. Red only on `testHomeAccessibilityAudit` "Audit failed to complete in time", again on the rerun.
 - [x] Fixes found in those screenshots (`fb4f2df`: dark text on the filled buttons, warning and obstacles frozen behind the result, result card hiding Pofuduk): CI run 48079584102 green, all three jobs. The home audit passed with the same home screen code, so it is a runner timeout. New screenshots looked at: all three fixed.
+- [x] 2026-12-08, TestFlight (owner approved): 1.0.17 (build 56) uploaded from `3091ccf` (run 48093498065). Processing in App Store Connect not checked; not submitted to App Review.
 - [ ] On a phone: feel of swipes/arrows, difficulty, sounds, haptics, small screen, large text, VoiceOver, Reduce Motion.
-- [ ] Before release: `docs/gizlilik.html` row, store text, version number.
+- [ ] Before release: `docs/gizlilik.html` row, store text.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
