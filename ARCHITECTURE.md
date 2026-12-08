@@ -67,6 +67,7 @@ Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► Root
 - Questions: five JSON files in `Pofuduk/Features/Quiz/Resources/` (50/40/35/25/15), in the app bundle only (not a package resource, so the watch app stays small); `QuizBankTests` reads and checks them on Windows. Every question names the page it was checked against.
 - History: `Codable` in `UserDefaults` behind `QuizHistoryStore` (the project has no SwiftData).
 - The quiz speaks with its own `SpeechService`, so it never touches the home subtitles.
+- No caption bubble in the quiz: `QuizNarration` says where each spoken sentence stands on screen, and the word is marked there.
 
 ## Required engines (spec §28) — status in PROJECT_STATUS.md
 WeatherSummaryEngine, ClothingRecommendationEngine, WeatherQueryParser, WeatherIntentResolver, WeatherAlertMatcher, CharacterPersonalityEngine, LocationResolver, TravelWeatherSummaryEngine, RainNotificationEngine, MorningBriefingEngine, ForecastDateResolver, WeatherProviderFallbackEngine. All engines live in `PofudukCore/Engines`.

@@ -8,13 +8,18 @@ struct QuizCountdownView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // The warnings grow, the card does not: the options must not move while the player aims at one. The hidden
+        // texts hold the room of the largest digits and the longest, largest warning.
         VStack(spacing: 6) {
-            Text("\(viewModel.secondsLeft)")
-                .font(.system(size: viewModel.urgency == .critical ? digitSize * 1.2 : digitSize,
-                              weight: .heavy, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(color)
-                .contentTransition(.numericText(countsDown: true))
+            ZStack {
+                Text("00").font(.system(size: digitSize * 1.2, weight: .heavy, design: .rounded)).hidden()
+                Text("\(viewModel.secondsLeft)")
+                    .font(.system(size: viewModel.urgency == .critical ? digitSize * 1.2 : digitSize,
+                                  weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+                    .contentTransition(.numericText(countsDown: true))
+            }
             GeometryReader { space in
                 ZStack(alignment: .leading) {
                     Capsule().fill(PofudukColor.ink.opacity(0.15))
@@ -24,10 +29,13 @@ struct QuizCountdownView: View {
                 }
             }
             .frame(height: 12)
-            Label(warning.text, systemImage: warning.icon)
-                .font(viewModel.urgency >= .attention ? PofudukFont.headline : PofudukFont.caption)
-                .foregroundStyle(viewModel.urgency >= .halfway ? color : PofudukColor.inkSecondary)
-                .multilineTextAlignment(.center)
+            ZStack {
+                Label("Sürenin yarısı geçti", systemImage: "hourglass").font(PofudukFont.headline).hidden()
+                Label(warning.text, systemImage: warning.icon)
+                    .font(viewModel.urgency >= .attention ? PofudukFont.headline : PofudukFont.caption)
+                    .foregroundStyle(viewModel.urgency >= .halfway ? color : PofudukColor.inkSecondary)
+            }
+            .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -45,6 +53,7 @@ struct QuizCountdownView: View {
     }
 
     private var warning: (text: String, icon: String) {
+        if viewModel.isCountdownWaiting { return ("Okuma bitince başlar", "speaker.wave.2.fill") }
         switch viewModel.urgency {
         case .calm: return ("saniye", "timer")
         case .halfway: return ("Sürenin yarısı geçti", "hourglass")

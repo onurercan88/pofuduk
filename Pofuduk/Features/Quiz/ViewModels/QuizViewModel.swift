@@ -13,8 +13,10 @@ final class QuizViewModel {
     private(set) var fractionLeft = 1.0
     private(set) var urgency: QuizTimerUrgency = .calm
     private(set) var history: QuizHistory
-    /// What Pofuduk is saying right now (captions).
+    /// What Pofuduk is saying right now: the progress of the voice through `lines`.
     private(set) var track = SubtitleTrack()
+    /// The sentences being said and where each stands on screen.
+    private(set) var lines: [QuizSpokenLine] = []
     private(set) var speechCue: SpokenWordCue?
     /// Pofuduk's short happy moment after the joker.
     private(set) var isCheeringJoker = false
@@ -47,6 +49,7 @@ final class QuizViewModel {
     private var pace = SpeechPace()
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var cheer: Task<Void, Never>?
+    @ObservationIgnored private var readingGuard: Task<Void, Never>?
     /// DEBUG UI tests only: the options say which one is right.
     var marksCorrectOption = false
 
@@ -71,6 +74,8 @@ final class QuizViewModel {
     }
 
     var isAvailable: Bool { engine != nil }
+    /// Pofuduk is still reading the question.
+    var isCountdownWaiting: Bool { session?.isCountdownWaiting == true }
     /// Leaving now would lose a round.
     var isMidGame: Bool {
         guard let session else { return false }
@@ -115,17 +120,41 @@ final class QuizViewModel {
         resetClock()
     }
 
-    /// The whole question is on screen: the countdown starts (a redraw does not restart it).
+    /// The whole question is on screen. Silent, its countdown starts now; read aloud, when the reading ends.
+    /// A redraw restarts neither.
     func questionAppeared() {
         guard var game = session else { return }
-        let events = game.questionAppeared(at: now())
+        let events = game.questionAppeared(at: now(), beingRead: canSpeak(readsQuestions))
         guard !events.isEmpty else { return }
+        // Anything older stops before the countdown starts listening for the end of the voice.
+        speech.stop()
         session = game
         apply(events)
         refreshClock()
-        startTicker()
-        say(QuizTexts.spokenQuestion(number: game.number, question: game.current, options: game.visibleOptions),
+        if game.isCountdownWaiting { watchReading() } else { startTicker() }
+        say(QuizNarration.question(number: game.number, question: game.current, options: game.visibleOptions),
             if: readsQuestions)
+    }
+
+    private func startCountdown() {
+        guard var game = session, game.isCountdownWaiting else { return }
+        readingGuard?.cancel()
+        game.startCountdown(at: now())
+        session = game
+        refreshClock()
+        startTicker()
+    }
+
+    /// A voice that falls silent without saying so (no events at all) must not hold the countdown for good. The
+    /// patience grows with the sentence, for voices that report no single words.
+    private func watchReading() {
+        readingGuard?.cancel()
+        let patience = 5 + 0.15 * Double(track.currentSentence?.count ?? 0)
+        readingGuard = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(patience))
+            guard !Task.isCancelled else { return }
+            self?.startCountdown()
+        }
     }
 
     func choose(_ optionId: String) {
@@ -138,7 +167,10 @@ final class QuizViewModel {
         guard !events.isEmpty else { return }
         session = game
         apply(events)
-        say([QuizTexts.jokerMessage], if: givesVoiceFeedback)
+        // The joker ends a reading that was still going on: the countdown runs.
+        refreshClock()
+        startTicker()
+        say(QuizNarration.joker, if: givesVoiceFeedback)
         isCheeringJoker = true
         cheer?.cancel()
         cheer = Task { [weak self] in
@@ -159,8 +191,9 @@ final class QuizViewModel {
     func backToStart() {
         ticker?.cancel()
         cheer?.cancel()
-        silence()
+        readingGuard?.cancel()
         session = nil
+        silence()
         history = manager.history
     }
 
@@ -190,6 +223,8 @@ final class QuizViewModel {
     func appDidReturn() {
         change { $0.appDidReturn(at: now()) }
         refreshClock()
+        // Leaving may have started a countdown that was waiting for the reading.
+        if session?.phase == .asking, session?.timer.isRunning == true { startTicker() }
     }
 
     private func startTicker() {
@@ -244,33 +279,55 @@ final class QuizViewModel {
         let question = game.current
         switch game.phase {
         case .correct(let points):
-            let cheer = game.result?.isSuccess == true ? QuizTexts.successMessage : QuizTexts.correctMessage(points: points)
-            say([cheer] + SentenceSegmenter.split(question.explanation), if: givesVoiceFeedback)
+            say(QuizNarration.correct(points: points, isChampion: game.result?.isSuccess == true, question: question),
+                if: givesVoiceFeedback)
         case .failed:
             let message = game.result?.outcome == .timedOut ? QuizTexts.timeoutMessage : QuizTexts.wrongMessage
-            say(SentenceSegmenter.split(message) + [QuizTexts.spokenCorrectAnswer(question)]
-                + SentenceSegmenter.split(question.explanation), if: givesVoiceFeedback)
+            say(QuizNarration.failure(message: message, question: question), if: givesVoiceFeedback)
         case .asking, .completed:
             break
         }
     }
 
-    /// Speaks with captions. Silent when switched off, without a Turkish voice, or while VoiceOver is reading.
-    private func say(_ sentences: [String], if wanted: Bool) {
+    /// Silent when switched off, without a Turkish voice, or while VoiceOver is reading.
+    private func canSpeak(_ wanted: Bool) -> Bool { wanted && speech.hasTurkishVoice && !isVoiceOverRunning() }
+
+    /// Speaks, marking the words on screen.
+    private func say(_ wantedLines: [QuizSpokenLine], if wanted: Bool) {
         speech.stop()
         speechCue = nil
-        guard wanted, speech.hasTurkishVoice, !isVoiceOverRunning() else {
+        guard canSpeak(wanted) else {
+            lines = []
             track.load([])
             return
         }
-        track.load(sentences)
-        speech.speak(sentences, rate: rate)
+        lines = wantedLines
+        track.load(wantedLines.map(\.text))
+        speech.speak(wantedLines.map(\.text), rate: rate)
     }
 
     func silence() {
         speech.stop()
         speechCue = nil
+        lines = []
         track.load([])
+    }
+
+    // MARK: - Words on screen
+
+    private var spokenLine: QuizSpokenLine? {
+        guard track.isActive, let index = track.currentIndex, lines.indices.contains(index) else { return nil }
+        return lines[index]
+    }
+
+    /// Pofuduk is reading what stands at `place`.
+    func isReading(_ place: QuizSpokenLine.Place) -> Bool { spokenLine?.place == place }
+
+    /// The word of `shown` (the text at `place`) being said right now.
+    func mark(_ shown: String, at place: QuizSpokenLine.Place) -> TextRange? {
+        guard let line = spokenLine, line.place == place, track.status == .speaking,
+              let word = track.wordRange else { return nil }
+        return line.mark(word, in: shown)
     }
 
     private func handle(_ event: SpeechEvent) {
@@ -292,6 +349,18 @@ final class QuizViewModel {
             track.didStop()
             speechCue = nil
         case .voiceUnavailable: track.load([])
+        }
+        if isCountdownWaiting { followReading(event) }
+    }
+
+    /// The countdown runs once the voice is done with the question: finished, stopped, interrupted (a call pauses
+    /// it, and the quiz has no button to resume) or missing.
+    private func followReading(_ event: SpeechEvent) {
+        switch event {
+        case .started, .willSpeak, .resumed: watchReading()
+        case .finished:
+            if track.status == .finished { startCountdown() } else { watchReading() }
+        case .paused, .cancelled, .voiceUnavailable: startCountdown()
         }
     }
 }

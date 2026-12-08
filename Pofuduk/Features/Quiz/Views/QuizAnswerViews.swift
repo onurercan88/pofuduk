@@ -26,12 +26,16 @@ struct QuizCorrectView: View {
                     .font(PofudukFont.title)
                     .foregroundStyle(PofudukColor.ink)
 
-                QuizBubble(track: viewModel.track)
+                if session.result?.isSuccess == true {
+                    QuizMessageCard(text: QuizTexts.successMessage,
+                                    spokenWord: viewModel.mark(QuizTexts.successMessage, at: .message))
+                }
                 if let answer = session.current.correctAnswer,
                    let position = session.current.options.firstIndex(of: answer) {
                     QuizOptionRow(letter: QuizTexts.letter(position), text: answer.text, mark: .correct)
                 }
-                QuizExplanationCard(question: session.current)
+                QuizExplanationCard(question: session.current,
+                                    spokenWord: viewModel.mark(session.current.explanation, at: .explanation))
 
                 Button(session.isLastQuestion ? "Sonucu Gör" : "Sonraki Soru") { viewModel.next() }
                     .buttonStyle(QuizPrimaryButtonStyle())
@@ -62,7 +66,7 @@ struct QuizFailureView: View {
                         .accessibilityAddTraits(.isHeader)
                     SoftCard {
                         VStack(spacing: 8) {
-                            Text(text.message)
+                            Text(quizMarked(text.message, viewModel.mark(text.message, at: .message)))
                                 .font(PofudukFont.body)
                             if session.expiredWhileAway {
                                 Text(QuizTexts.expiredWhileAway).font(PofudukFont.body.weight(.semibold))
@@ -76,14 +80,14 @@ struct QuizFailureView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                     }
-                    QuizBubble(track: viewModel.track)
 
                     Text(session.current.question)
                         .font(PofudukFont.headline)
                         .foregroundStyle(PofudukColor.ink)
                         .multilineTextAlignment(.center)
                     answers
-                    QuizExplanationCard(question: session.current)
+                    QuizExplanationCard(question: session.current,
+                                        spokenWord: viewModel.mark(session.current.explanation, at: .explanation))
 
                     Button("Yeniden Oyna") { viewModel.startGame() }
                         .buttonStyle(QuizPrimaryButtonStyle())
@@ -99,7 +103,8 @@ struct QuizFailureView: View {
     @ViewBuilder private var answers: some View {
         ForEach(Array(session.current.options.enumerated()), id: \.element.id) { position, option in
             if option.id == session.current.correctOptionId {
-                QuizOptionRow(letter: QuizTexts.letter(position), text: option.text, mark: .correct)
+                QuizOptionRow(letter: QuizTexts.letter(position), text: option.text, mark: .correct,
+                              spokenWord: viewModel.mark(option.text, at: .option(option.id)))
             } else if option.id == session.selectedOptionId {
                 QuizOptionRow(letter: QuizTexts.letter(position), text: option.text, mark: .wrong)
             }

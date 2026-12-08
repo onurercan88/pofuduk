@@ -64,11 +64,67 @@ final class QuizViewModelTests: XCTestCase {
         XCTAssertEqual(quiz.secondsLeft, 30)
     }
 
+    func testTheWordBeingReadIsMarkedOnScreen() throws {
+        let speech = PreviewSpeechService()
+        let quiz = try makeQuiz(speech: speech)
+        quiz.startGame()
+        quiz.questionAppeared()
+        let session = try XCTUnwrap(quiz.session)
+        let option = session.current.options[0]
+
+        speech.onEvent?(.started(sentence: 2))
+        XCTAssertTrue(quiz.isReading(.option(option.id)))
+        XCTAssertFalse(quiz.isReading(.question))
+        // The first word after "A şıkkı: " is the first word of the option.
+        let first = String(option.text.prefix { $0 != " " })
+        speech.onEvent?(.willSpeak(TextRange(location: "A şıkkı: ".utf16.count, length: first.utf16.count), sentence: 2))
+        XCTAssertEqual(quiz.mark(option.text, at: .option(option.id)), TextRange(location: 0, length: first.utf16.count))
+        XCTAssertNil(quiz.mark(session.current.question, at: .question))
+
+        quiz.silence()
+        XCTAssertFalse(quiz.isReading(.option(option.id)))
+    }
+
+    func testTheCountdownWaitsForTheReading() throws {
+        let speech = PreviewSpeechService()
+        let quiz = try makeQuiz(speech: speech)
+        quiz.startGame()
+        quiz.questionAppeared()
+        XCTAssertTrue(quiz.isCountdownWaiting)
+        clock.advance(20)
+        quiz.tick()
+        XCTAssertEqual(quiz.secondsLeft, 30)
+
+        let last = speech.spokenSentences.count - 1
+        speech.onEvent?(.started(sentence: last))
+        XCTAssertTrue(quiz.isCountdownWaiting)
+        speech.onEvent?(.finished(sentence: last))
+        XCTAssertFalse(quiz.isCountdownWaiting)
+        clock.advance(5)
+        quiz.tick()
+        XCTAssertEqual(quiz.secondsLeft, 25)
+    }
+
+    func testAnInterruptedOrSilentQuestionDoesNotHoldTheCountdown() throws {
+        let speech = PreviewSpeechService()
+        let interrupted = try makeQuiz(speech: speech)
+        interrupted.startGame()
+        interrupted.questionAppeared()
+        speech.pause()
+        XCTAssertFalse(interrupted.isCountdownWaiting)
+
+        let silent = try makeQuiz(speech: PreviewSpeechService(), soundOn: false)
+        silent.startGame()
+        silent.questionAppeared()
+        XCTAssertFalse(silent.isCountdownWaiting)
+    }
+
     func testTheCountdownEndsTheRound() throws {
         let speech = PreviewSpeechService()
         let quiz = try makeQuiz(speech: speech)
         quiz.startGame()
         quiz.questionAppeared()
+        speech.stop() // the reading is cut short: the countdown runs
         clock.advance(21)
         quiz.tick()
         XCTAssertEqual(quiz.secondsLeft, 9)

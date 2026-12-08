@@ -23,11 +23,10 @@ struct QuizQuestionView: View {
                     SoftCard(padding: 10) { QuizCountdownView(viewModel: viewModel) }
                 }
 
-                QuizBubble(track: viewModel.track, message: session.jokerUsed && viewModel.isCheeringJoker
-                    ? QuizTexts.jokerMessage : nil)
-
                 SoftCard {
-                    Text(session.current.question)
+                    // Read aloud, the words are marked here and in the options; nothing is written twice.
+                    Text(quizMarked(session.current.question,
+                                    viewModel.mark(session.current.question, at: .question)))
                         .font(PofudukFont.title)
                         .foregroundStyle(PofudukColor.ink)
                         .multilineTextAlignment(.center)
@@ -38,7 +37,9 @@ struct QuizQuestionView: View {
                 ForEach(Array(session.current.options.enumerated()), id: \.element.id) { position, option in
                     if !session.removedOptionIds.contains(option.id) {
                         Button { viewModel.choose(option.id) } label: {
-                            QuizOptionRow(letter: QuizTexts.letter(position), text: option.text)
+                            QuizOptionRow(letter: QuizTexts.letter(position), text: option.text,
+                                          isBeingRead: viewModel.isReading(.option(option.id)),
+                                          spokenWord: viewModel.mark(option.text, at: .option(option.id)))
                         }
                         .buttonStyle(SquishButtonStyle())
                         .accessibilityIdentifier(identifier(for: option))
@@ -53,11 +54,17 @@ struct QuizQuestionView: View {
                 .disabled(!session.canUseJoker)
                 .opacity(session.jokerUsed ? 0.65 : 1)
                 .accessibilityIdentifier("quiz-joker")
+
+                // Last on the screen, so that its going away moves nothing.
+                if session.jokerUsed && (viewModel.isCheeringJoker || viewModel.isReading(.message)) {
+                    QuizMessageCard(text: QuizTexts.jokerMessage,
+                                    spokenWord: viewModel.mark(QuizTexts.jokerMessage, at: .message))
+                }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
-        // The countdown starts once the question is on screen (a redraw does not restart it).
+        // On screen: read aloud, or else counted down at once (a redraw restarts neither).
         .onAppear { viewModel.questionAppeared() }
     }
 

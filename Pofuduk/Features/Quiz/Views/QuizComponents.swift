@@ -39,6 +39,19 @@ struct QuizSecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// `text` with the word Pofuduk is saying marked (the home screen's marking). `word` is a UTF-16 range, as the
+/// synthesizer reports it.
+func quizMarked(_ text: String, _ word: TextRange?) -> AttributedString {
+    var marked = AttributedString(text)
+    guard let word, word.location + word.length <= text.utf16.count else { return marked }
+    let lower = String.Index(utf16Offset: word.location, in: text)
+    let upper = String.Index(utf16Offset: word.location + word.length, in: text)
+    guard let a = AttributedString.Index(lower, within: marked),
+          let b = AttributedString.Index(upper, within: marked), a < b else { return marked }
+    marked[a..<b].backgroundColor = PofudukColor.highlight.opacity(0.55)
+    return marked
+}
+
 /// One option: its letter and text, and after the answer whether it was right.
 struct QuizOptionRow: View {
     enum Mark { case plain, correct, wrong }
@@ -46,6 +59,9 @@ struct QuizOptionRow: View {
     let letter: String
     let text: String
     var mark: Mark = .plain
+    /// Pofuduk is reading this option: an outline, and the word being said.
+    var isBeingRead = false
+    var spokenWord: TextRange?
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -56,7 +72,7 @@ struct QuizOptionRow: View {
                 .frame(minWidth: 34, minHeight: 34)
                 .background(PofudukColor.ink, in: Circle())
             VStack(alignment: .leading, spacing: 4) {
-                Text(text)
+                Text(quizMarked(text, spokenWord))
                     .font(PofudukFont.body.weight(.semibold))
                     .foregroundStyle(PofudukColor.ink)
                 if mark != .plain {
@@ -72,13 +88,18 @@ struct QuizOptionRow: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Drawn inside the row: reading must not move anything under the player's finger.
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(mark == .plain ? PofudukColor.surfaceStroke : color, lineWidth: mark == .plain ? 1 : 3))
+            .strokeBorder(outline, lineWidth: mark != .plain ? 3 : isBeingRead ? 2.5 : 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
 
     private var color: Color { mark == .correct ? QuizColor.success : QuizColor.danger }
+
+    private var outline: Color {
+        mark != .plain ? color : isBeingRead ? PofudukColor.accent : PofudukColor.surfaceStroke
+    }
 
     private var spoken: String {
         let answer = "\(letter) şıkkı: \(text)"
@@ -93,6 +114,7 @@ struct QuizOptionRow: View {
 /// The short scientific explanation and where it comes from.
 struct QuizExplanationCard: View {
     let question: QuizQuestion
+    var spokenWord: TextRange?
 
     var body: some View {
         SoftCard {
@@ -100,7 +122,7 @@ struct QuizExplanationCard: View {
                 Label("Neden?", systemImage: "lightbulb.fill")
                     .font(PofudukFont.headline)
                     .foregroundStyle(PofudukColor.ink)
-                Text(question.explanation)
+                Text(quizMarked(question.explanation, spokenWord))
                     .font(PofudukFont.body)
                     .foregroundStyle(PofudukColor.ink)
                 if let link = question.sourceLink {
@@ -117,36 +139,18 @@ struct QuizExplanationCard: View {
     }
 }
 
-/// What Pofuduk says: the sentence being spoken (captions, with the current word marked), or a fixed message.
-struct QuizBubble: View {
-    let track: SubtitleTrack
-    var message: String?
+/// Words of Pofuduk's that are nowhere else on the screen (the joker, the champion).
+struct QuizMessageCard: View {
+    let text: String
+    var spokenWord: TextRange?
 
     var body: some View {
-        if let text = shown {
-            SoftCard(padding: 12) {
-                Text(text)
-                    .font(PofudukFont.body)
-                    .foregroundStyle(PofudukColor.ink)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
+        SoftCard(padding: 12) {
+            Text(quizMarked(text, spokenWord))
+                .font(PofudukFont.body)
+                .foregroundStyle(PofudukColor.ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
-    }
-
-    private var shown: AttributedString? {
-        guard track.isActive, let sentence = track.currentSentence else {
-            return message.map { AttributedString($0) }
-        }
-        var text = AttributedString(sentence)
-        // Word ranges are UTF-16 offsets, as the synthesizer reports them (same marking as the home screen).
-        guard track.status == .speaking, let range = track.wordRange,
-              range.location + range.length <= sentence.utf16.count else { return text }
-        let lower = String.Index(utf16Offset: range.location, in: sentence)
-        let upper = String.Index(utf16Offset: range.location + range.length, in: sentence)
-        guard let a = AttributedString.Index(lower, within: text),
-              let b = AttributedString.Index(upper, within: text), a < b else { return text }
-        text[a..<b].backgroundColor = PofudukColor.highlight.opacity(0.55)
-        return text
     }
 }

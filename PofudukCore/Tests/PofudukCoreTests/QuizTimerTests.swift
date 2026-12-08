@@ -105,6 +105,49 @@ final class QuizTimerTests: XCTestCase {
         XCTAssertFalse(other.expiredWhileAway)
     }
 
+    func testAQuestionBeingReadWaitsForTheReadingToEnd() {
+        var session = F.session()
+        session.startCountdown(at: F.at(0))
+        XCTAssertFalse(session.timer.isRunning, "not on screen yet")
+        XCTAssertEqual(session.questionAppeared(at: F.at(0), beingRead: true), [.questionShown(id: session.current.id)])
+        XCTAssertTrue(session.isCountdownWaiting)
+        XCTAssertTrue(session.tick(at: F.at(300)).isEmpty)
+        XCTAssertEqual(session.timer.remainingSeconds(at: F.at(300)), 30)
+
+        session.startCountdown(at: F.at(300))
+        session.startCountdown(at: F.at(320))
+        XCTAssertFalse(session.isCountdownWaiting)
+        XCTAssertEqual(session.timer.remainingSeconds(at: F.at(325)), 5, "started once, when the reading ended")
+    }
+
+    func testAnsweringOrTheJokerEndsTheWait() {
+        var answered = F.session()
+        _ = answered.questionAppeared(at: F.at(0), beingRead: true)
+        _ = answered.answer(answered.current.correctOptionId, at: F.at(4))
+        XCTAssertEqual(answered.phase, .correct(points: 100))
+        answered.advance()
+        XCTAssertFalse(answered.isCountdownWaiting, "the next question is not on screen yet")
+        _ = answered.questionAppeared(at: F.at(6), beingRead: true)
+        XCTAssertTrue(answered.isCountdownWaiting)
+
+        var helped = F.session()
+        _ = helped.questionAppeared(at: F.at(0), beingRead: true)
+        XCTAssertTrue(helped.canUseJoker)
+        var random = QuizRandom(seed: 1)
+        XCTAssertEqual(helped.useJoker(at: F.at(8), using: &random), [.jokerUsed])
+        XCTAssertEqual(helped.timer.remainingSeconds(at: F.at(18)), 20)
+    }
+
+    /// Otherwise the reading would be free time to look the answer up in another app.
+    func testLeavingDuringTheReadingStartsTheCountdown() {
+        var session = F.session()
+        _ = session.questionAppeared(at: F.at(0), beingRead: true)
+        session.appDidLeave(at: F.at(3))
+        _ = session.appDidReturn(at: F.at(60))
+        XCTAssertEqual(session.result?.outcome, .timedOut)
+        XCTAssertTrue(session.expiredWhileAway)
+    }
+
     func testUrgencySteps() {
         var timer = QuizTimerEngine(limit: 45)
         timer.start(at: F.at(0))

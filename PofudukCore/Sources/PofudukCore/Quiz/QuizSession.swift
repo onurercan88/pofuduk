@@ -40,6 +40,8 @@ public struct QuizSession: Equatable, Sendable {
 
     private var startedAt: Date?
     private var leftAt: Date?
+    /// The current question is on screen.
+    private var isShown = false
 
     /// - Parameter questions: at least one, in playing order (`MeteorologyQuizEngine.makeGame`).
     public init(questions: [QuizQuestion]) {
@@ -53,19 +55,31 @@ public struct QuizSession: Equatable, Sendable {
     public var isLastQuestion: Bool { index == questions.count - 1 }
     public var isFinalQuestion: Bool { current.difficultyLevel == .final }
     public var visibleOptions: [QuizAnswer] { current.options.filter { !removedOptionIds.contains($0.id) } }
-    public var canUseJoker: Bool { phase == .asking && !jokerUsed && timer.isRunning }
+    public var canUseJoker: Bool { phase == .asking && !jokerUsed && isShown }
+    /// The question is on screen and being read: its countdown has not started yet.
+    public var isCountdownWaiting: Bool { phase == .asking && isShown && timer.startedAt == nil }
 
     /// The question is on screen: its countdown starts (calling this again does not restart it).
-    public mutating func questionAppeared(at now: Date) -> [QuizEvent] {
-        guard phase == .asking, timer.startedAt == nil else { return [] }
-        timer.start(at: now)
+    /// - Parameter beingRead: it is about to be read aloud, so the countdown waits for `startCountdown`.
+    public mutating func questionAppeared(at now: Date, beingRead: Bool = false) -> [QuizEvent] {
+        guard phase == .asking, !isShown else { return [] }
+        isShown = true
         if startedAt == nil { startedAt = now }
+        if !beingRead { startCountdown(at: now) }
         return [.questionShown(id: current.id)]
+    }
+
+    /// The reading is over (finished, stopped or interrupted). Answering, the joker and leaving the app also end
+    /// the wait. Only the first call for a question starts the countdown.
+    public mutating func startCountdown(at now: Date) {
+        guard phase == .asking, isShown else { return }
+        timer.start(at: now)
     }
 
     /// One answer per question. After the time is up it counts as a timeout, whatever was chosen.
     public mutating func answer(_ optionId: String, at now: Date) -> [QuizEvent] {
-        guard phase == .asking, timer.isRunning, visibleOptions.contains(where: { $0.id == optionId }) else { return [] }
+        guard phase == .asking, isShown, visibleOptions.contains(where: { $0.id == optionId }) else { return [] }
+        startCountdown(at: now)
         if timer.isExpired(at: now) { return fail(.timedOut, at: now) }
         selectedOptionId = optionId
         guard optionId == current.correctOptionId else { return fail(.wrongAnswer, at: now) }
@@ -91,6 +105,7 @@ public struct QuizSession: Equatable, Sendable {
 
     public mutating func useJoker(at now: Date, using random: inout QuizRandom) -> [QuizEvent] {
         guard canUseJoker, !timer.isExpired(at: now) else { return [] }
+        startCountdown(at: now)
         removedOptionIds = FiftyFiftyJokerEngine.optionsToRemove(for: current, using: &random)
         jokerUsed = true
         return [.jokerUsed]
@@ -107,10 +122,13 @@ public struct QuizSession: Equatable, Sendable {
         timer = QuizTimerEngine(limit: current.difficultyLevel.timeLimit)
         removedOptionIds = []
         selectedOptionId = nil
+        isShown = false
         phase = .asking
     }
 
     public mutating func appDidLeave(at now: Date) {
+        // The time away counts also during the reading, which is then no time to look the answer up.
+        startCountdown(at: now)
         if leftAt == nil { leftAt = now }
     }
 
