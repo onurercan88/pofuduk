@@ -37,6 +37,18 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
+## 1.0.17 (text approved by the owner 2026-12-08; nothing entered in App Store Connect)
+Build 58 (`2ca1e9c`, TestFlight run 48140698499); against 1.0.16 the change is the mini game. Enter only after 1.0.16 is released.
+
+App Review note (added line): `"Pofuduk'un Hava Macerası" (new in 1.0.17) is a small arcade game: tap the cloud character on the home screen, then "Hadi oynayalım!" and "Başla". Swipe or use the arrow buttons to avoid the hazards and collect stars; a round lasts at most 45 seconds. No account or purchases; the game uses no weather data or location, and only the best score is stored on the device.`
+
+What's New (Turkish):
+• Yeni mini oyun: Pofuduk'un Hava Macerası. Ana ekranda Pofuduk'a dokun, davetini kabul et.
+• Sağa sola kaydırarak yıldırım, dolu, buz ve fırtına bulutlarından kaç; yıldızları ve güneşleri topla.
+• Üç canınla 45 saniye dayan. Şemsiyeyi kaparsan bir çarpmadan korunursun; en yüksek skorun saklanır.
+
+Description, new bullet: `• Pofuduk'a dokun, "Hava Macerası" mini oyununu oyna: engellerden kaç, yıldız topla, rekorunu kır`. Keywords unchanged (no room). App Privacy: no change (the best score stays on the device). `docs/gizlilik.html` has the game row (goes live on push).
+
 ## 1.0.16 (submitted 2026-12-08: Waiting for Review)
 Build 55 (`c191bde`, TestFlight run 48034361814); against 1.0.15 the only app change is the meteorology quiz. Texts below approved by the owner and submitted (2026-12-08). Release settings as before (automatic, all users, rating kept).
 

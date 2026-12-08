@@ -259,9 +259,11 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-08, owner's recordings of build 57 looked at: tap invites while speaking, no blank frame, every countdown beep, pause/resume/quit, pause button on the night screen, new hail, bubble at the first sentence. Not in them: umbrella (planned in 98% of full games, first one at 16 s in the median), victory, background music.
 - [x] 2026-12-08, after those recordings (owner approved): ice read as a gem to collect; now dark sharp splinters outlined like the hail, and the rules card names it ("Yıldırım, dolu ve buzdan kaç."). Same hit area. CI green on `2ca1e9c` (run 48122364044, third attempt: GitHub had no macOS runner before); not seen on a phone yet.
 - [x] 2026-12-08, TestFlight (owner approved): 1.0.17 (build 58) uploaded from `2ca1e9c` (run 48140698499). Processing in App Store Connect not checked; not submitted to App Review.
+- [x] 2026-12-08: owner tried build 58 on the phone and reported the test successful (no item-by-item list, so the two phone checks below stay open).
 - [ ] On a phone: other apps' music returns to full volume after a game.
 - [ ] On a phone: feel of swipes/arrows, difficulty, sounds, haptics, small screen, large text, VoiceOver, Reduce Motion.
-- [ ] Before release: `docs/gizlilik.html` row, store text.
+- [x] 2026-12-08: `docs/gizlilik.html` row and the 1.0.17 store text (APP_STORE_METADATA.md) approved by the owner and pushed.
+- [ ] Release: after 1.0.16 is out, create 1.0.17 and submit (owner approval).
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
