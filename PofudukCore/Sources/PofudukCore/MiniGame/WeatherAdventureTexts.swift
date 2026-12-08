@@ -16,7 +16,7 @@ public enum WeatherAdventureTexts {
     }
     public static let rules = [
         Rule(symbol: "hand.draw.fill", text: "Sağa veya sola kaydır."),
-        Rule(symbol: "bolt.fill", text: "Yıldırım ve doludan kaç."),
+        Rule(symbol: "bolt.fill", text: "Yıldırım, dolu ve buzdan kaç."),
         Rule(symbol: "star.fill", text: "Yıldız topla."),
         Rule(symbol: "umbrella.fill", text: "Şemsiye kalkanını kullan."),
         Rule(symbol: "heart.fill", text: "Üç canını koru.")

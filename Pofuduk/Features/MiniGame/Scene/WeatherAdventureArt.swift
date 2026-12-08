@@ -93,18 +93,20 @@ struct WeatherAdventureArt {
                 .frame(width: 80, height: 80)
             }
         }
+        // Sharp splinters, dark and outlined like the hail (a smooth pale lump read as a gem to collect, and a
+        // many-pointed one would read as a star).
         ice = Self.texture(80, 80) {
             ZStack {
                 IceShape()
-                    .fill(LinearGradient(colors: [Color(red: 0.9, green: 1, blue: 1), Color(red: 0.45, green: 0.82, blue: 0.92)],
+                    .fill(LinearGradient(colors: [Color(red: 0.7, green: 0.9, blue: 1), Color(red: 0.16, green: 0.38, blue: 0.68)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                IceShape().stroke(Color(red: 0.05, green: 0.46, blue: 0.62), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-                Path { p in
-                    p.move(to: CGPoint(x: 40, y: 8)); p.addLine(to: CGPoint(x: 34, y: 38)); p.addLine(to: CGPoint(x: 10, y: 44))
-                    p.move(to: CGPoint(x: 34, y: 38)); p.addLine(to: CGPoint(x: 56, y: 68))
+                IceShape().stroke(Color(red: 0.09, green: 0.15, blue: 0.4), style: StrokeStyle(lineWidth: 4, lineJoin: .miter))
+                Path { p in   // the long splinter's ridge, in the 70×70 inside the padding
+                    p.move(to: CGPoint(x: 12, y: 10)); p.addLine(to: CGPoint(x: 32, y: 30)); p.addLine(to: CGPoint(x: 58, y: 60))
                 }
                 .stroke(.white, lineWidth: 2.5)
             }
+            .padding(5)   // room for the outline's sharp corners
         }
         stormCloud = Self.texture(120, 82) {
             ZStack {
@@ -227,16 +229,22 @@ struct WeatherAdventureArt {
     }
 }
 
-/// A jagged lump of ice, drawn in 80×80.
+/// A long splinter of ice with two small ones broken off it, drawn in 80×80.
 private struct IceShape: Shape {
     func path(in rect: CGRect) -> Path {
-        let points: [(CGFloat, CGFloat)] = [(40, 4), (68, 18), (76, 48), (55, 76), (21, 71), (4, 43), (16, 13)]
+        let splinters: [[(CGFloat, CGFloat)]] = [
+            [(6, 0), (52, 20), (66, 44), (80, 80), (34, 62), (16, 36)],
+            [(52, 0), (80, 4), (68, 32)],
+            [(0, 50), (26, 64), (4, 80)]
+        ]
         var path = Path()
-        for (index, point) in points.enumerated() {
-            let next = CGPoint(x: rect.minX + point.0 / 80 * rect.width, y: rect.minY + point.1 / 80 * rect.height)
-            if index == 0 { path.move(to: next) } else { path.addLine(to: next) }
+        for points in splinters {
+            for (index, point) in points.enumerated() {
+                let next = CGPoint(x: rect.minX + point.0 / 80 * rect.width, y: rect.minY + point.1 / 80 * rect.height)
+                if index == 0 { path.move(to: next) } else { path.addLine(to: next) }
+            }
+            path.closeSubpath()
         }
-        path.closeSubpath()
         return path
     }
 }
