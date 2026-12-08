@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.14 (build 36) is "Ready for Distribution" (App Store Connect, seen 2026-12-07). Next: 1.0.15 (not created there yet; see below) |
+| Version | 1.0.15 (build 52) is "Ready for Distribution" (App Store Connect, seen 2026-12-08). Next: 1.0.16 (see below) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,19 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.15 (submitted 2026-12-07: Waiting for Review)
+## 1.0.16 (2026-12-08: saved in App Store Connect, not submitted)
+Build 55 (`c191bde`, TestFlight run 48034361814); against 1.0.15 the only app change is the meteorology quiz. The owner asked to publish it (2026-12-08); the texts below still need approval. Release settings as before (automatic, all users, rating kept).
+
+App Review note (added line): `"Bilgi Yarışması" (new in 1.0.16) is a Turkish meteorology quiz, opened from its card on the home screen. No account or purchases; the quiz results stay on the device.`
+
+What's New (Turkish):
+• Yeni: Pofuduk Meteoroloji Bilgi Yarışması. Bulutlardan jet akımlarına uzanan 15 soruluk bir turda bildiklerini sına; sorular giderek zorlaşır, 15. soru finaldir.
+• Her soruda geri sayım, her turda bir 50/50 jokeri var. Yanlış cevapta ya da süre dolunca tur biter; doğru cevabı kısa açıklaması ve kaynağıyla öğrenirsin.
+• Pofuduk soruları sesli okur ve okuduğu kelimeyi ekranda işaretler; süre okuma bitince başlar. Ses kapalıyken de oynanır.
+
+Description, new bullet: `• "Bilgi Yarışması" ile meteoroloji bilgini 15 soruluk turlarda sına; her sorunun açıklaması ve kaynağı var`. Keywords unchanged (no room). App Privacy: no change (the quiz history stays on the device). `docs/gizlilik.html` has the quiz row (goes live on push).
+
+## 1.0.15 (submitted 2026-12-07; "Ready for Distribution" seen 2026-12-08)
 **In App Store Connect (2026-12-07):** version 1.0.15 created and saved, "Prepare for Submission": What's New, description, keywords (`trafik`) and the review note below, as approved by the owner; release settings as before (automatic, all users, rating kept). **Build 52 submitted 2026-12-07 on the owner's approval**; releases automatically to all users once approved. iOS CI on `0ef9863` (run 47863636463): app and core passed; watch got no runner (green on `a49d48c`; no watch files changed since). Build 48 failed the home accessibility audit and build 51 holds the temporary voice test: never use them.
 **Maps terms** (DPLA Attachment 6, effective 2026-10-01): §2.4 allows Map Data (traffic, coordinates) only beside the Apple map; §2.5 allows storing it only temporarily. Owner chose (2026-12-07) to add a map: "Yol Durumu" and the district search results now show one (`TrafficMap`), only the chosen place's names are stored, old drive times are deleted after 7 days. Checked on a phone by the owner (build 47). Not changed: the shipped place search (travel, location picker) lists Apple search results without a map.
 
