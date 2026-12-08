@@ -240,11 +240,11 @@ _Last updated: 2026-12-07_
 - [x] CI run 47915407456 (`19d1632`): core, watch and app green (89 app/UI tests passed, quiz and home audits included). The home audit had failed twice before on the same home screen (date-line contrast, audit timeout), so it is flaky. The quiz audit leaves contrast to `ContrastTests` (the audit's findings were false alarms). "No confetti with Reduce Motion" not yet seen on a screen (the countdown card and the time-up screen look right in the owner's recording).
 - [x] Owner's recording of 1.0.16 (53), 2026-12-08: the caption bubble wrote everything twice and moved the options as it came and went. Now the words are marked on the question, options, message and explanation themselves (`QuizNarration`), and the countdown card keeps its size when its warnings grow.
 - [x] Owner decision (2026-12-08): the countdown starts when Pofuduk has finished reading (reading took about 15 of 30 s). Silent or VoiceOver: at once. Answer, joker, leaving the app or an interrupted voice also start it.
-- [x] Recording of (54): both work on the phone; the options did not move during reading, joker, warnings. Found: the "Kapat" dialog said the time was running while it waited; text changed, not yet in CI.
+- [x] Recording of (54): both work on the phone; the options did not move during reading, joker, warnings. Found: the "Kapat" dialog said the time was running while it waited; text changed (`c191bde`, CI run 48009592375 green on the 2nd try; a real-audio speech test stalled on the 1st).
 - [x] CI run 47997265879 (`7aa18db`, both changes above): core, watch and app green (92 app/UI tests passed).
 - [ ] Largest text size: the countdown scrolls out of view while reading the options (not changed).
 - [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
-- [x] TestFlight 1.0.16: (53) uploaded 2026-12-08 (run 47991921609); (54) with the two changes above (run 48004595021, `7aa18db`).
+- [x] TestFlight 1.0.16: (53) uploaded 2026-12-08 (run 47991921609); (54) with the two changes above (run 48004595021, `7aa18db`); (55) with the dialog text (run 48034361814, `c191bde`).
 - [ ] Before release: add the quiz to `docs/gizlilik.html` if wanted, store text.
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
 
