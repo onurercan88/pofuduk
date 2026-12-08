@@ -245,10 +245,10 @@ _Last updated: 2026-12-08_
 - [ ] Largest text size: the countdown scrolls out of view while reading the options (not changed).
 - [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
 - [x] TestFlight 1.0.16: (53) uploaded 2026-12-08 (run 47991921609); (54) with the two changes above (run 48004595021, `7aa18db`); (55) with the dialog text (run 48034361814, `c191bde`).
-- [x] 2026-12-08: 1.0.16 (build 55) submitted to App Review on the owner's approval, "Waiting for Review"; releases automatically once approved. Quiz row on the privacy page is live (`f5aa9c6`). 1.0.15 is "Ready for Distribution".
+- [x] 2026-12-08: 1.0.16 (build 55) submitted to App Review on the owner's approval, "Waiting for Review"; releases automatically once approved. Quiz row on the privacy page is live (`f5aa9c6`). 1.0.15 is "Ready for Distribution". Removed from review that evening and replaced by 1.0.17 (see Mini game); 1.0.16 was never released.
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
 
-## Mini game — "Pofuduk'un Hava Macerası" (2026-12-08; next version after 1.0.16) — ARCHITECTURE.md "Mini game"
+## Mini game — "Pofuduk'un Hava Macerası" (2026-12-08; version 1.0.17) — ARCHITECTURE.md "Mini game"
 - [x] Tap Pofuduk → invitation in the bubble → game in the character's place: three lanes, 45 s, lightning/hail/storm clouds/ice, gusts, stars, suns, umbrella shield, 3 lives, three difficulty steps, pause, result, best score. A second tap while invited does the old giggle. The tap invites also while he is speaking (pause/stop stay on the bubble).
 - [x] Core rules + tests on Windows. App code, unit and UI tests written.
 - [x] CI run 48066554804 (`0ab6b6a`): app builds, the game's 11 unit and 2 UI tests pass, screenshots looked at. Red only on `testHomeAccessibilityAudit` "Audit failed to complete in time", again on the rerun.
@@ -263,7 +263,7 @@ _Last updated: 2026-12-08_
 - [ ] On a phone: other apps' music returns to full volume after a game.
 - [ ] On a phone: feel of swipes/arrows, difficulty, sounds, haptics, small screen, large text, VoiceOver, Reduce Motion.
 - [x] 2026-12-08: `docs/gizlilik.html` row and the 1.0.17 store text (APP_STORE_METADATA.md) approved by the owner and pushed.
-- [ ] Release: after 1.0.16 is out, create 1.0.17 and submit (owner approval).
+- [x] 2026-12-08 22:51 (owner approved): 1.0.16 removed from review; 1.0.17 (build 58, quiz + mini game) submitted, "Waiting for Review", releases automatically once approved.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
