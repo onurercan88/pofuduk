@@ -251,8 +251,8 @@ _Last updated: 2026-12-08_
 ## Mini game — "Pofuduk'un Hava Macerası" (2026-12-08; next version after 1.0.16) — ARCHITECTURE.md "Mini game"
 - [x] Tap Pofuduk → invitation in the bubble → game in the character's place: three lanes, 45 s, lightning/hail/storm clouds/ice, gusts, stars, suns, umbrella shield, 3 lives, three difficulty steps, pause, result, best score. A second tap while invited does the old giggle.
 - [x] Core rules + tests on Windows. App code, unit and UI tests written.
-- [x] CI run 48066554804 (`0ab6b6a`): app builds, the game's 11 unit and 2 UI tests pass, screenshots looked at. Red only on `testHomeAccessibilityAudit` "Audit failed to complete in time" (a runner timeout seen before); rerun requested.
-- [ ] CI for the fixes found in those screenshots: dark text on the filled buttons, warning and obstacles frozen behind the result, result card hiding Pofuduk.
+- [x] CI run 48066554804 (`0ab6b6a`): app builds, the game's 11 unit and 2 UI tests pass, screenshots looked at. Red only on `testHomeAccessibilityAudit` "Audit failed to complete in time", again on the rerun.
+- [x] Fixes found in those screenshots (`fb4f2df`: dark text on the filled buttons, warning and obstacles frozen behind the result, result card hiding Pofuduk): CI run 48079584102 green, all three jobs. The home audit passed with the same home screen code, so it is a runner timeout. New screenshots looked at: all three fixed.
 - [ ] On a phone: feel of swipes/arrows, difficulty, sounds, haptics, small screen, large text, VoiceOver, Reduce Motion.
 - [ ] Before release: `docs/gizlilik.html` row, store text, version number.
 
