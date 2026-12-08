@@ -152,6 +152,8 @@ struct WeatherAdventureButton: View {
         Button(action: action) {
             Text(title)
                 .font(PofudukFont.headline)
+                // Set here: the card colours its text ink, which would be unreadable on the filled button.
+                .foregroundStyle(prominent ? Color.white : PofudukColor.accent)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }

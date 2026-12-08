@@ -146,10 +146,12 @@ final class WeatherAdventureScene: SKScene {
         let isStill = model.stage == .paused
         if !isStill { clock += seconds }
 
+        // After the end the sky is empty: a warning or a lump of ice frozen behind the result says nothing.
+        let isOver = model.stage == .victory || model.stage == .gameOver
         renderSky(layout, seconds: isStill || reducesMotion ? 0 : seconds, level: engine?.level ?? .easy)
         renderPofuduk(layout, engine: engine, model: model, art: art)
-        renderObjects(layout, engine: engine, art: art)
-        renderGust(layout, engine: engine)
+        renderObjects(layout, engine: isOver ? nil : engine, art: art)
+        renderGust(layout, engine: isOver ? nil : engine)
     }
 
     private func renderSky(_ layout: WeatherAdventureLayout, seconds: TimeInterval, level: WeatherAdventureLevel) {

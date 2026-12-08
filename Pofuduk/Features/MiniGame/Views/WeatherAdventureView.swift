@@ -102,6 +102,7 @@ struct WeatherAdventureView: View {
         case .gameOver, .victory:
             if let result = viewModel.result {
                 WeatherAdventureResultCard(viewModel: viewModel, result: result)
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
         case .playing, .normalHome, .invitation:
             EmptyView()

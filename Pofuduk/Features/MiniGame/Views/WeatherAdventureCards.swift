@@ -45,8 +45,13 @@ struct WeatherAdventurePauseCard: View {
 struct WeatherAdventureResultCard: View {
     let viewModel: WeatherAdventureViewModel
     let result: WeatherAdventureResult
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Short (figures in two columns, buttons side by side), so Pofuduk is seen cheering or sad below it.
+        let isLarge = typeSize.isAccessibilitySize
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: isLarge ? 1 : 2)
+        let buttons = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         WeatherAdventureCard {
             WeatherAdventureSpokenText(sentences: WeatherAdventureTexts.resultMessage(result.outcome),
                                        track: viewModel.track)
@@ -61,26 +66,27 @@ struct WeatherAdventureResultCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("game-result-score")
             if result.isNewRecord { Badge(text: WeatherAdventureTexts.newRecord, systemImage: "trophy.fill") }
-            VStack(spacing: 5) {
-                row("Yıldız", "\(result.stars)")
-                row("Güneş", "\(result.suns)")
-                row("Kalan can", "\(result.livesLeft)")
-                row("Kaybedilen can", "\(result.livesLost)")
-                row("Kullanılan kalkan", "\(result.shieldsUsed)")
-                row("Hayatta kalınan süre", "\(result.survivedSeconds) sn")
-                row("En yüksek skor", "\(result.bestScore)")
+            LazyVGrid(columns: columns, spacing: 8) {
+                figure("Yıldız", "\(result.stars)")
+                figure("Güneş", "\(result.suns)")
+                figure("Kalan can", "\(result.livesLeft)")
+                figure("Kaybedilen can", "\(result.livesLost)")
+                figure("Kullanılan kalkan", "\(result.shieldsUsed)")
+                figure("Hayatta kalınan süre", "\(result.survivedSeconds) sn")
             }
-            .font(.system(.subheadline, design: .rounded))
-            WeatherAdventureButton(title: WeatherAdventureTexts.playAgainButton) { viewModel.play() }
-            WeatherAdventureButton(title: WeatherAdventureTexts.homeButton, prominent: false) { viewModel.quit() }
+            figure("En yüksek skor", "\(result.bestScore)")
+            buttons {
+                WeatherAdventureButton(title: WeatherAdventureTexts.playAgainButton) { viewModel.play() }
+                WeatherAdventureButton(title: WeatherAdventureTexts.homeButton, prominent: false) { viewModel.quit() }
+            }
         }
     }
 
-    private func row(_ name: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(name)
-            Spacer(minLength: 8)
-            Text(value).fontWeight(.bold).monospacedDigit()
+    private func figure(_ name: String, _ value: String) -> some View {
+        VStack(spacing: 0) {
+            Text(value).font(PofudukFont.headline).monospacedDigit()
+            Text(name).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
