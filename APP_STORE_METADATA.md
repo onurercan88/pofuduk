@@ -37,8 +37,8 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.16 (2026-12-08: saved in App Store Connect, not submitted)
-Build 55 (`c191bde`, TestFlight run 48034361814); against 1.0.15 the only app change is the meteorology quiz. The owner asked to publish it (2026-12-08); the texts below still need approval. Release settings as before (automatic, all users, rating kept).
+## 1.0.16 (submitted 2026-12-08: Waiting for Review)
+Build 55 (`c191bde`, TestFlight run 48034361814); against 1.0.15 the only app change is the meteorology quiz. Texts below approved by the owner and submitted (2026-12-08). Release settings as before (automatic, all users, rating kept).
 
 App Review note (added line): `"Bilgi Yarışması" (new in 1.0.16) is a Turkish meteorology quiz, opened from its card on the home screen. No account or purchases; the quiz results stay on the device.`
 

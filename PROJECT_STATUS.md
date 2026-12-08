@@ -245,7 +245,7 @@ _Last updated: 2026-12-07_
 - [ ] Largest text size: the countdown scrolls out of view while reading the options (not changed).
 - [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
 - [x] TestFlight 1.0.16: (53) uploaded 2026-12-08 (run 47991921609); (54) with the two changes above (run 48004595021, `7aa18db`); (55) with the dialog text (run 48034361814, `c191bde`).
-- [ ] Before release: add the quiz to `docs/gizlilik.html` if wanted, store text.
+- [x] 2026-12-08: 1.0.16 (build 55) submitted to App Review on the owner's approval, "Waiting for Review"; releases automatically once approved. Quiz row on the privacy page is live (`f5aa9c6`). 1.0.15 is "Ready for Distribution".
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
 
 ## Known limitations
