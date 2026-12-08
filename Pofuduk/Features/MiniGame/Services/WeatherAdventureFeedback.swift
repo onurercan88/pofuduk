@@ -13,6 +13,12 @@ protocol WeatherAdventureFeedbackPlaying: AnyObject {
     func prepare()
     func play(_ sound: WeatherAdventureSound)
     func haptic(_ haptic: WeatherAdventureHaptic)
+    /// The game is closed.
+    func close()
+}
+
+extension WeatherAdventureFeedbackPlaying {
+    func close() {}
 }
 
 /// Effects are built in the app (`WeatherAdventureSound`) and played in the ambient category, so they follow the
@@ -41,6 +47,16 @@ final class WeatherAdventureFeedback: WeatherAdventureFeedbackPlaying {
         guard let player = players[sound] else { return }
         player.currentTime = 0
         player.play()
+    }
+
+    /// Hands the audio back, so other apps' sound returns to full volume even if the voice's session was left open
+    /// when the effects took over. Off the main thread: closing a session can take a while.
+    func close() {
+        // First, so a voice that was just stopped does not close the session itself, on the main thread.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        DispatchQueue.global(qos: .utility).async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
     }
 
     func haptic(_ haptic: WeatherAdventureHaptic) {

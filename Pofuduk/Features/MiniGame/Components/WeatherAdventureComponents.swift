@@ -54,6 +54,8 @@ struct WeatherAdventureHUD: View {
             RoundIconButton(systemImage: "pause.fill", label: "Duraklat",
                             isEnabled: viewModel.stage == .countdown || viewModel.stage == .playing,
                             compact: true) { viewModel.pause() }
+                // The button's own tint cannot be seen on the dark night screen: the same light disc as the figures.
+                .background(PofudukColor.surfaceStrong, in: Circle())
         }
         .font(PofudukFont.headline)
         .foregroundStyle(PofudukColor.ink)

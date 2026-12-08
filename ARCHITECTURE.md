@@ -74,6 +74,7 @@ Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► Root
 - `Pofuduk/Features/MiniGame/`: `WeatherAdventureViewModel` (the one owner of the state), `WeatherAdventureScene` (SpriteKit, only draws; no SpriteKit physics), SwiftUI views for the bar, buttons and cards. The scene is made on "Hadi oynayalım!" and released on leaving.
 - Pofuduk in the scene is the app's `CharacterFigure` rendered to textures. Sound effects are synthesized in Core (no audio files). The game never uses weather data.
 - It is part of the home screen (it takes the character's place), not a sheet or page.
+- Audio session: a `SpeechService` closes it only while it is still the owner (no other voice has opened it since) and the category is still its own; the effects (`.ambient`) take over without closing it and hand it back when the game closes. Closing it right after a stop stalled the main thread and cut the first effect.
 
 ## Required engines (spec §28) — status in PROJECT_STATUS.md
 WeatherSummaryEngine, ClothingRecommendationEngine, WeatherQueryParser, WeatherIntentResolver, WeatherAlertMatcher, CharacterPersonalityEngine, LocationResolver, TravelWeatherSummaryEngine, RainNotificationEngine, MorningBriefingEngine, ForecastDateResolver, WeatherProviderFallbackEngine. All engines live in `PofudukCore/Engines`.

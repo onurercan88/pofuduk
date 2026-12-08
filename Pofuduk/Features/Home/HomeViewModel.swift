@@ -218,10 +218,10 @@ final class HomeViewModel {
                          restingMood: .happy, theme: briefing?.theme ?? .cloudy))
     }
 
-    /// Tapping Pofuduk: pause/resume while speaking; otherwise he invites you to a game. Tapped again while the
-    /// invitation is up (or while he is busy), he just has fun (`reactToTap`).
+    /// Tapping Pofuduk: he invites you to a game, also in the middle of what he is saying (the bubble's own buttons
+    /// pause, stop and replay it). Tapped again while the invitation is up (or while he is busy), he just has fun
+    /// (`reactToTap`).
     func tapCharacter() {
-        if track.isActive { togglePause(); return }
         let isBusy = isWaking || loadState == .loading || loadState == .idle
             || conversation.isListening || conversation.isThinking
         if adventure.stage == .normalHome, !isBusy { inviteToPlay(); return }
@@ -242,6 +242,7 @@ final class HomeViewModel {
         guard adventure.stage == .invitation else { return }
         present(Briefing(sentences: WeatherAdventureTexts.declined, restingMood: .happy,
                          theme: briefing?.theme ?? .cloudy))
+        spoken = nil   // "Tekrar dinle" tells the weather again (he may have been in the middle of it), not this
     }
 
     /// "Hadi oynayalım!": the home voice stops and the bubble goes back to the weather briefing.
@@ -250,7 +251,7 @@ final class HomeViewModel {
         stop()
         spoken = nil
         track.load(presentable(briefing?.sentences ?? []))
-        track.showAllWithoutAudio()
+        track.showBeginningWithoutAudio()
         tapReaction = nil
         adventure.accept(voice: preferences.voiceIdentifier, pitch: preferences.voiceTone.pitchMultiplier,
                          rate: speechRate)

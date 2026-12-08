@@ -50,4 +50,16 @@ final class SubtitleTrackTests: XCTestCase {
         XCTAssertEqual(t.status, .finished)
         XCTAssertEqual(t.spokenSentences, ["Bir.", "İki."])
     }
+
+    func testAWaitingMessageShowsFromItsBeginning() {
+        var t = SubtitleTrack(sentences: ["İyi akşamlar!", "İyi dinlenmeler."])
+        t.showBeginningWithoutAudio()
+        XCTAssertEqual(t.currentSentence, "İyi akşamlar!")
+        XCTAssertEqual(t.status, .stopped)
+        XCTAssertFalse(t.isActive)
+
+        var empty = SubtitleTrack()
+        empty.showBeginningWithoutAudio()
+        XCTAssertNil(empty.currentSentence)
+    }
 }

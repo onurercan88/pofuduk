@@ -249,11 +249,13 @@ _Last updated: 2026-12-08_
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
 
 ## Mini game — "Pofuduk'un Hava Macerası" (2026-12-08; next version after 1.0.16) — ARCHITECTURE.md "Mini game"
-- [x] Tap Pofuduk → invitation in the bubble → game in the character's place: three lanes, 45 s, lightning/hail/storm clouds/ice, gusts, stars, suns, umbrella shield, 3 lives, three difficulty steps, pause, result, best score. A second tap while invited does the old giggle.
+- [x] Tap Pofuduk → invitation in the bubble → game in the character's place: three lanes, 45 s, lightning/hail/storm clouds/ice, gusts, stars, suns, umbrella shield, 3 lives, three difficulty steps, pause, result, best score. A second tap while invited does the old giggle. The tap invites also while he is speaking (pause/stop stay on the bubble).
 - [x] Core rules + tests on Windows. App code, unit and UI tests written.
 - [x] CI run 48066554804 (`0ab6b6a`): app builds, the game's 11 unit and 2 UI tests pass, screenshots looked at. Red only on `testHomeAccessibilityAudit` "Audit failed to complete in time", again on the rerun.
 - [x] Fixes found in those screenshots (`fb4f2df`: dark text on the filled buttons, warning and obstacles frozen behind the result, result card hiding Pofuduk): CI run 48079584102 green, all three jobs. The home audit passed with the same home screen code, so it is a runner timeout. New screenshots looked at: all three fixed.
 - [x] 2026-12-08, TestFlight (owner approved): 1.0.17 (build 56) uploaded from `3091ccf` (run 48093498065). Processing in App Store Connect not checked; not submitted to App Review.
+- [x] 2026-12-08, fixes from the owner's phone recording of build 56: tap invites while speaking, bubble back at the weather's first sentence, pause button visible on the night screen, hail drawn as dark falling lumps, closing the voice's audio session no longer stalls the game's start (probable cause of the blank frame and the silent "3"). Core tests green; not yet built in CI or tried on a phone.
+- [ ] On a phone: other apps' music returns to full volume after a game.
 - [ ] On a phone: feel of swipes/arrows, difficulty, sounds, haptics, small screen, large text, VoiceOver, Reduce Motion.
 - [ ] Before release: `docs/gizlilik.html` row, store text.
 

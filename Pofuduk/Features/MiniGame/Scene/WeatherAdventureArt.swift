@@ -31,6 +31,8 @@ struct WeatherAdventureArt {
 
     /// Width of Pofuduk's picture in lane widths (the cloud itself fills about three quarters of it).
     static let pofudukSize = 1.2
+    /// How far hail's falling lines reach above the lumps, as a share of their height.
+    static let hailTail: CGFloat = 0.5
 
     init() {
         sky = Self.texture(8, 256, scale: 1) {
@@ -73,11 +75,22 @@ struct WeatherAdventureArt {
                     .frame(width: 44, height: 44)
             }
         }
-        hail = Self.texture(80, 80) {
-            ZStack {
-                Self.pellet(48).offset(x: -11, y: 12)
-                Self.pellet(36).offset(x: 19, y: -2)
-                Self.pellet(28).offset(x: -5, y: -23)
+        // Dark, hard lumps with the lines of their fall above them (pale round ones read as soap bubbles). The
+        // lumps fill the square at the bottom, which is what can hit; the lines stick out above it (`hailTail`).
+        hail = Self.texture(80, 80 * (1 + Self.hailTail)) {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottom) {
+                    Self.fallLine(26).offset(x: -22, y: 6)
+                    Self.fallLine(38).offset(x: 1, y: -2)
+                    Self.fallLine(24).offset(x: 24, y: 14)
+                }
+                .frame(width: 80, height: 80 * Self.hailTail)
+                ZStack {
+                    Self.pellet(48).offset(x: -11, y: 12)
+                    Self.pellet(36).offset(x: 19, y: -2)
+                    Self.pellet(28).offset(x: -5, y: -23)
+                }
+                .frame(width: 80, height: 80)
             }
         }
         ice = Self.texture(80, 80) {
@@ -190,10 +203,19 @@ struct WeatherAdventureArt {
 
     private static func pellet(_ diameter: CGFloat) -> some View {
         Circle()
-            .fill(LinearGradient(colors: [.white, Color(red: 0.6, green: 0.76, blue: 0.98)],
+            .fill(LinearGradient(colors: [Color(red: 0.72, green: 0.84, blue: 1), Color(red: 0.22, green: 0.35, blue: 0.68)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(Circle().stroke(Color(red: 0.24, green: 0.4, blue: 0.76), lineWidth: 3))
+            .overlay(Circle().stroke(Color(red: 0.09, green: 0.15, blue: 0.4), lineWidth: 4))
+            .overlay(Circle().fill(.white).frame(width: diameter * 0.18, height: diameter * 0.18)
+                .offset(x: -diameter * 0.18, y: -diameter * 0.18))
             .frame(width: diameter, height: diameter)
+    }
+
+    private static func fallLine(_ height: CGFloat) -> some View {
+        let ink = Color(red: 0.16, green: 0.25, blue: 0.56)
+        return Capsule()
+            .fill(LinearGradient(colors: [ink.opacity(0), ink.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+            .frame(width: 6, height: height)
     }
 
     private static func texture<Content: View>(_ width: CGFloat, _ height: CGFloat, scale: CGFloat = 3,

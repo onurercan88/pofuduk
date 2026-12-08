@@ -209,8 +209,11 @@ final class WeatherAdventureScene: SKScene {
                     continue
                 }
                 let node = flying[object.id] ?? sprite(for: object, art: art)
+                // Sprites are reused, so the anchor is set for every kind: it stays in the middle of what can hit.
+                let tail = object.kind == .hail ? WeatherAdventureArt.hailTail : 0
                 node.size = CGSize(width: layout.points(lanes: object.size.width),
-                                   height: layout.points(lanes: object.size.height))
+                                   height: layout.points(lanes: object.size.height) * (1 + tail))
+                node.anchorPoint = CGPoint(x: 0.5, y: 0.5 / (1 + tail))
                 node.position = CGPoint(x: layout.x(lane: object.x(at: time, playerLine: line)),
                                         y: layout.y(fraction: object.y(at: time, playerLine: line)))
                 node.zRotation = reducesMotion ? 0 : spin(of: object, at: time)

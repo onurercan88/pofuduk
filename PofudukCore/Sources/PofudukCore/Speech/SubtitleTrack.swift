@@ -101,6 +101,14 @@ public struct SubtitleTrack: Equatable, Sendable {
         if status != .finished { status = .stopped }
     }
 
+    /// A message waiting to be listened to again: it shows from its first sentence, not from its goodbye.
+    public mutating func showBeginningWithoutAudio() {
+        guard !sentences.isEmpty else { return }
+        currentIndex = 0
+        wordRange = nil
+        status = .stopped
+    }
+
     /// Without sound, the whole message is shown at once.
     public mutating func showAllWithoutAudio() {
         guard !sentences.isEmpty else { return }

@@ -65,6 +65,8 @@ final class SpeechService: NSObject, SpeechServicing {
     private var voice: AVSpeechSynthesisVoice?
     private var pitch: Float = VoiceTone.pofuduk.pitchMultiplier
     private var interruptionObserver: NSObjectProtocol?
+    /// Whose voice opened the shared audio session last (the home screen and the mini game each have their own).
+    private static weak var sessionOwner: SpeechService?
 
     /// Device testing: the system default sounded slow in Turkish; ~7% faster is close to everyday speech.
     /// The settings slider still scales this (0.8×–1.25×).
@@ -211,13 +213,19 @@ final class SpeechService: NSObject, SpeechServicing {
     }
 
     private func activateAudioSession() {
+        Self.sessionOwner = self
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
     }
 
+    /// Closes the session after speaking, unless someone else has it by now: another voice, the microphone or the
+    /// mini game's own sounds. Closing it then would cut them off, and it holds the main thread for about half a
+    /// second (seen on a phone: a blank screen as the game opened, and no first countdown beep).
     private func deactivateAudioSession() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        let session = AVAudioSession.sharedInstance()
+        guard Self.sessionOwner === self, session.category == .playback else { return }
+        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
     }
 
     /// The callback's `utterance` is alive here (captured), and so is every `pending` one, so equal

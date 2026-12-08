@@ -127,6 +127,7 @@ final class WeatherAdventureViewModel {
         guard session.quit() else { return }
         silence()
         speech = nil
+        feedback.close()
         scene?.releaseResources()
         scene = nil
         result = nil

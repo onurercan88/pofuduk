@@ -172,6 +172,22 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         XCTAssertNotNil(home.snapshot)
     }
 
+    func testTappingPofudukWhileHeSpeaksInvitesAndTheWeatherCanBeHeardAgain() async throws {
+        let voice = PreviewSpeechService()
+        let home = makeHome(speech: voice)
+        await home.onAppear()
+        let weather = try XCTUnwrap(home.briefing?.sentences)
+        XCTAssertTrue(home.track.isActive, "he is telling the weather")
+        home.tapCharacter()
+        XCTAssertEqual(home.adventure.stage, .invitation)
+        XCTAssertEqual(voice.spokenSentences, WeatherAdventureTexts.invitation)
+        home.declineGame()
+        XCTAssertEqual(voice.spokenSentences, WeatherAdventureTexts.declined)
+        home.stop()
+        home.playOrReplay()
+        XCTAssertEqual(voice.spokenSentences, weather)
+    }
+
     func testAcceptingKeepsTheWeatherAndStopsTheHomeVoice() async {
         let voice = PreviewSpeechService()
         let home = makeHome(speech: voice)
@@ -183,6 +199,7 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         XCTAssertEqual(home.adventure.stage, .gameReady)
         XCTAssertTrue(voice.spokenSentences.isEmpty)
         XCTAssertEqual(home.track.sentences, home.briefing?.sentences)
+        XCTAssertEqual(home.track.currentIndex, 0, "back home he is at the start of the weather, not at its goodbye")
         XCTAssertEqual(home.snapshot, weather)
         home.playOrReplay()
         XCTAssertTrue(voice.spokenSentences.isEmpty, "nothing talks over the game")
