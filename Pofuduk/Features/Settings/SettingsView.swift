@@ -122,7 +122,7 @@ struct SettingsView: View {
             .confirmationDialog("Tüm verilerin silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Verilerimi sil", role: .destructive) { Task { await viewModel.deleteAllData() } }
             } message: {
-                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme ve sohbet geçmişi silinir. Bekleyen bildirimler iptal edilir.")
+                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme, sohbet geçmişi ve oyun rekoru silinir. Bekleyen bildirimler iptal edilir.")
             }
         }
     }

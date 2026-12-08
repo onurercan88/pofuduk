@@ -67,6 +67,13 @@ final class HomeViewModel {
     /// The quiz covers the screen; the home voice stays quiet while it does.
     var showQuiz = false
     private(set) var quiz: QuizViewModel?
+    /// The mini game: the character area turns into it, on this screen. It holds the game's state.
+    let adventure: WeatherAdventureViewModel
+    /// Something is on top of the home screen (the game pauses then).
+    var isCovered: Bool {
+        showTranscript || showSettings || showWarnings || showTravel || showTraffic || showLongRange
+            || showClothing || showLocationPicker || showQuiz || locationPrompt != nil
+    }
     private(set) var preferences: UserPreferences
     /// Fun reaction to a tap while not speaking (nil when none is playing).
     private(set) var tapReaction: TapReactionPlayback?
@@ -117,6 +124,8 @@ final class HomeViewModel {
         self.travel = TravelWeatherViewModel(service: TravelWeatherService(container: container), now: container.now)
         self.longRange = LongRangeViewModel()
         self.traffic = TrafficViewModel(defaults: defaults, now: container.now)
+        self.adventure = container.makeWeatherAdventureViewModel(defaults: defaults)
+        adventure.isSoundOn = { [weak self] in self?.isSoundOn ?? false }
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
         traffic.place = { [weak self] in self?.snapshot?.place }
         travel.origin = { [weak self] in self?.snapshot?.place }
@@ -209,10 +218,47 @@ final class HomeViewModel {
                          restingMood: .happy, theme: briefing?.theme ?? .cloudy))
     }
 
-    /// Tapping Pofuduk: pause/resume while speaking; otherwise a just-for-fun reaction — glasses tossed,
-    /// umbrella played with, or a dance — with a giggle (spoken when sound is on; subtitles untouched).
+    /// Tapping Pofuduk: pause/resume while speaking; otherwise he invites you to a game. Tapped again while the
+    /// invitation is up (or while he is busy), he just has fun (`reactToTap`).
     func tapCharacter() {
         if track.isActive { togglePause(); return }
+        let isBusy = isWaking || loadState == .loading || loadState == .idle
+            || conversation.isListening || conversation.isThinking
+        if adventure.stage == .normalHome, !isBusy { inviteToPlay(); return }
+        reactToTap()
+    }
+
+    // MARK: - Mini game
+
+    private func inviteToPlay() {
+        tapReaction = nil
+        present(Briefing(sentences: WeatherAdventureTexts.invitation, restingMood: .happy,
+                         theme: briefing?.theme ?? .cloudy))
+        adventure.invite()
+    }
+
+    /// "Şimdi değil."
+    func declineGame() {
+        guard adventure.stage == .invitation else { return }
+        present(Briefing(sentences: WeatherAdventureTexts.declined, restingMood: .happy,
+                         theme: briefing?.theme ?? .cloudy))
+    }
+
+    /// "Hadi oynayalım!": the home voice stops and the bubble goes back to the weather briefing.
+    func acceptGame() {
+        guard adventure.stage == .invitation else { return }
+        stop()
+        spoken = nil
+        track.load(presentable(briefing?.sentences ?? []))
+        track.showAllWithoutAudio()
+        tapReaction = nil
+        adventure.accept(voice: preferences.voiceIdentifier, pitch: preferences.voiceTone.pitchMultiplier,
+                         rate: speechRate)
+    }
+
+    /// A just-for-fun reaction — glasses tossed, umbrella played with, or a dance — with a giggle (spoken when
+    /// sound is on; subtitles untouched).
+    func reactToTap() {
         guard tapReaction == nil else { return }
         let current = appearance
         let playback = TapReactionPlayback(reaction: .choose(for: current.theme, mood: current.mood),
@@ -229,7 +275,9 @@ final class HomeViewModel {
     /// "Verilerimi sil" — clears everything stored on this device, then starts fresh.
     func deleteAllData() async {
         container.speech.stop()
+        adventure.quit()
         await container.deleteAllData()
+        adventure.reloadBestScore()
         preferences = UserPreferences()
         container.speech.setVoice(nil)
         container.speech.setPitch(VoiceTone.pofuduk.pitchMultiplier)
@@ -249,6 +297,7 @@ final class HomeViewModel {
     func present(_ answer: Briefing) {
         container.speech.stop()
         cancelNarration()
+        adventure.decline()   // anything else said takes the invitation's place
         var first = answer
         first.followUps = []
         if !answer.followUps.isEmpty {
@@ -363,7 +412,7 @@ final class HomeViewModel {
             Task { [weak self] in
                 for _ in 0..<20 {
                     try? await Task.sleep(for: .seconds(2.2))
-                    self?.tapCharacter()
+                    self?.reactToTap()
                 }
             }
         }
@@ -429,7 +478,7 @@ final class HomeViewModel {
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
         track.load(sentences)
-        if isSoundOn, !showQuiz, container.speech.hasTurkishVoice {
+        if isSoundOn, !showQuiz, !adventure.isPanelOpen, container.speech.hasTurkishVoice {
             container.speech.speak(sentences, rate: speechRate)
             startSpeechWatchdog()
         } else {
@@ -477,6 +526,7 @@ final class HomeViewModel {
         locationRetryTask?.cancel()
         container.speech.stop()
         cancelNarration()
+        adventure.decline()
         spoken = nil
         loadState = .loading
 
@@ -550,8 +600,8 @@ final class HomeViewModel {
 
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
-        // Nothing starts talking over a quiz.
-        guard !showQuiz else { return }
+        // Nothing starts talking over a quiz or the mini game.
+        guard !showQuiz, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from

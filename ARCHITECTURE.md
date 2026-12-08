@@ -69,6 +69,12 @@ Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► Root
 - The quiz speaks with its own `SpeechService`, so it never touches the home subtitles.
 - No caption bubble in the quiz: `QuizNarration` says where each spoken sentence stands on screen, and the word is marked there.
 
+## Mini game ("Pofuduk'un Hava Macerası", 2026-12-08)
+- Rules are values in `PofudukCore/MiniGame`: `WeatherAdventureSession` (invitation → countdown → playing → result), `WeatherAdventureEngine` (time moves only through `advance(by:)`; object positions follow from the time), `WeatherAdventureSpawner` (rows by arrival time, never all three lanes, spaced so any gap can be reached; tested with a late-reacting player).
+- `Pofuduk/Features/MiniGame/`: `WeatherAdventureViewModel` (the one owner of the state), `WeatherAdventureScene` (SpriteKit, only draws; no SpriteKit physics), SwiftUI views for the bar, buttons and cards. The scene is made on "Hadi oynayalım!" and released on leaving.
+- Pofuduk in the scene is the app's `CharacterFigure` rendered to textures. Sound effects are synthesized in Core (no audio files). The game never uses weather data.
+- It is part of the home screen (it takes the character's place), not a sheet or page.
+
 ## Required engines (spec §28) — status in PROJECT_STATUS.md
 WeatherSummaryEngine, ClothingRecommendationEngine, WeatherQueryParser, WeatherIntentResolver, WeatherAlertMatcher, CharacterPersonalityEngine, LocationResolver, TravelWeatherSummaryEngine, RainNotificationEngine, MorningBriefingEngine, ForecastDateResolver, WeatherProviderFallbackEngine. All engines live in `PofudukCore/Engines`.
 

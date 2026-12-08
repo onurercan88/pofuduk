@@ -63,6 +63,8 @@ struct CharacterView: View {
 struct CharacterFigure: View {
     let appearance: CharacterAppearance
     let time: TimeInterval
+    /// false: no shadow on the ground (Pofuduk flying in the mini game).
+    var showsShadow = true
 
     /// A frozen moment with open eyes, for still renders and Reduce Motion.
     static let stillTime: TimeInterval = 1.0
@@ -95,11 +97,13 @@ struct CharacterFigure: View {
         let tossing = reaction?.kind == .tossGlasses
         ZStack {
             // Ground shadow
-            Ellipse()
-                .fill(Color.black.opacity(0.10))
-                .frame(width: 130 - motion.bob, height: 16)
-                .blur(radius: 6)
-                .offset(y: 92)
+            if showsShadow {
+                Ellipse()
+                    .fill(Color.black.opacity(0.10))
+                    .frame(width: 130 - motion.bob, height: 16)
+                    .blur(radius: 6)
+                    .offset(y: 92)
+            }
 
             ZStack {
                 if theme == .rainy {

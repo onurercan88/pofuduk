@@ -14,7 +14,8 @@ final class DependencyContainer {
     let notifications: NotificationCoordinator
     let preferencesStore: UserPreferencesStore
     let quizHistoryStore: QuizHistoryStore
-    /// Tests and previews hand in their own speech: the quiz then gets a silent one too.
+    let adventureScoreStore: WeatherAdventureScoreStore
+    /// Tests and previews hand in their own speech: the quiz and the mini game then get a silent one too.
     private let usesInjectedSpeech: Bool
     /// Non-nil = start in clearly labelled demo mode (previews, tests, CI screenshots).
     let initialDemoScenario: MockWeatherData.Scenario?
@@ -50,6 +51,7 @@ final class DependencyContainer {
          notifications: NotificationCoordinator? = nil,
          preferencesStore: UserPreferencesStore? = nil,
          quizHistoryStore: QuizHistoryStore? = nil,
+         adventureScoreStore: WeatherAdventureScoreStore? = nil,
          alertRepository: WeatherAlertRepository? = nil,
          summaryEngine: WeatherSummaryEngine = WeatherSummaryEngine(),
          personality: CharacterPersonalityEngine = CharacterPersonalityEngine(),
@@ -62,6 +64,7 @@ final class DependencyContainer {
         let http = URLSessionHTTPClient()
         usesInjectedSpeech = speech != nil
         self.quizHistoryStore = quizHistoryStore ?? UserDefaultsQuizHistoryStore()
+        self.adventureScoreStore = adventureScoreStore ?? UserDefaultsWeatherAdventureScoreStore()
         self.speech = speech ?? SpeechService()
         self.speechRecognizer = speechRecognizer ?? SpeechRecognitionService()
         self.location = location ?? LocationService(ipProvider: Self.makeIPProvider(keychain: keychain, http: http))
@@ -153,7 +156,7 @@ final class DependencyContainer {
     }
 
     /// "Verilerimi sil": cached forecasts (including long-range data and place heights), location choice and last place, notification + morning settings
-    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, and the summary the Apple Watch stored.
+    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, the mini game's best score, and the summary the Apple Watch stored.
     /// The developer API key in the Keychain is not user data and is kept.
     func deleteAllData() async {
         await cacheStore.removeAll()
@@ -164,6 +167,7 @@ final class DependencyContainer {
         preferencesStore.clear()
         UserDefaults.standard.removeObject(forKey: "pofuduk.soundOn")
         quizHistoryStore.clear()
+        adventureScoreStore.clear()
         UserDefaults.standard.removeObject(forKey: QuizViewModel.readKey)
         UserDefaults.standard.removeObject(forKey: QuizViewModel.feedbackKey)
     }
@@ -186,6 +190,26 @@ final class DependencyContainer {
                                  defaults: defaults, seed: seed)
         quiz.marksCorrectOption = marksCorrectOption
         return quiz
+    }
+
+    /// The mini game speaks with a synthesizer of its own, made only when it is opened.
+    func makeWeatherAdventureViewModel(defaults: UserDefaults = .standard) -> WeatherAdventureViewModel {
+        let isInjected = usesInjectedSpeech
+        var configuration = WeatherAdventureConfiguration.standard
+        var seed: UInt64?
+        #if DEBUG
+        // UI tests: a short, repeatable game; "forgiving" = only the first collision counts, so it is always won.
+        seed = defaults.string(forKey: "pofuduk.gameSeed").flatMap { UInt64($0) }
+        if let seconds = defaults.string(forKey: "pofuduk.gameDuration").flatMap({ Double($0) }), seconds > 0 {
+            configuration.duration = seconds
+        }
+        if defaults.bool(forKey: "pofuduk.gameForgiving") { configuration.invulnerability = 3600 }
+        #endif
+        return WeatherAdventureViewModel(configuration: configuration, scoreStore: adventureScoreStore,
+                                         makeSpeech: { () -> SpeechServicing in
+                                             isInjected ? PreviewSpeechService() : SpeechService()
+                                         },
+                                         seed: seed)
     }
 
     /// Authorized MGM CAP feed URL from Info.plist (`MGMWarningFeedURL`). Empty until MGM grants written

@@ -16,6 +16,86 @@ struct HomeView: View {
                 .ignoresSafeArea()
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: viewModel.appearance.theme)
 
+            if viewModel.adventure.isPanelOpen {
+                // The mini game takes the character's place (and the room of the cards below) on this screen.
+                WeatherAdventureView(viewModel: viewModel.adventure)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .top).combined(with: .opacity))
+            } else {
+                home
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.85), value: viewModel.adventure.isPanelOpen)
+        // The night sky is always dark, so text must use the dark-mode palette there (found by the a11y audit).
+        .environment(\.colorScheme, viewModel.appearance.theme == .night ? .dark : colorScheme)
+        .task { await viewModel.onAppear() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await viewModel.sceneDidBecomeActive() }
+            } else {
+                viewModel.adventure.appBecameInactive()
+            }
+        }
+        .onChange(of: viewModel.isCovered) { _, isCovered in
+            if isCovered { viewModel.adventure.appBecameInactive() }
+        }
+        .sheet(isPresented: $viewModel.showTranscript) {
+            TranscriptSheet(sentences: viewModel.track.sentences, size: viewModel.preferences.subtitleSize)
+        }
+        .fullScreenCover(isPresented: $viewModel.showQuiz) {
+            if let quiz = viewModel.quiz { QuizView(viewModel: quiz) }
+        }
+        .background {
+            // Separate anchors so the location sheets never compete with the transcript sheet.
+            Color.clear
+                .sheet(item: $viewModel.locationPrompt) { prompt in
+                    LocationPermissionSheet(
+                        prompt: prompt, isIPAvailable: viewModel.isIPAvailable,
+                        onAllow: { Task { await viewModel.allowDeviceLocation() } },
+                        onChooseCity: { viewModel.chooseCityInstead() },
+                        onApproximate: { Task { await viewModel.useApproximateLocation() } })
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showSettings) {
+                    SettingsView(viewModel: viewModel)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showWarnings) {
+                    WarningDetailView(warnings: viewModel.activeWarnings)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showTravel) {
+                    TravelWeatherView(viewModel: viewModel.travel)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showTraffic) {
+                    TrafficView(viewModel: viewModel.traffic)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showLongRange) {
+                    LongRangeForecastView(viewModel: viewModel.longRange)
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showClothing) {
+                    ClothingDetailView(theme: viewModel.appearance.theme, initialDayOffset: viewModel.clothingSheetDay,
+                                       recommendationFor: { viewModel.clothing(dayOffset: $0) },
+                                       onSpeak: { viewModel.speakClothing($0) })
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showLocationPicker) {
+                    LocationPickerView(
+                        isIPAvailable: viewModel.isIPAvailable,
+                        onSelect: { place in Task { await viewModel.selectPlace(place) } },
+                        onUseDevice: {
+                            viewModel.showLocationPicker = false
+                            Task { await viewModel.allowDeviceLocation() }
+                        },
+                        onApproximate: { Task { await viewModel.useApproximateLocation() } })
+                }
+        }
+    }
+
+    private var home: some View {
+        ScrollViewReader { scroller in
             ScrollView {
                 VStack(spacing: 20) {
                     HomeHeader(viewModel: viewModel)
@@ -28,11 +108,19 @@ struct HomeView: View {
 
                     hero
 
-                    SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
-                                   canReplay: viewModel.briefing != nil, voiceMissing: viewModel.voiceMissing,
-                                   onStop: { viewModel.stop() }, onTogglePause: { viewModel.togglePause() },
-                                   onShowTranscript: { viewModel.showTranscript = true })
-                        .padding(.top, 4)
+                    if viewModel.adventure.stage == .invitation {
+                        WeatherAdventureInvitationBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
+                                                         onAccept: { viewModel.acceptGame() },
+                                                         onDecline: { viewModel.declineGame() })
+                            .padding(.top, 4)
+                            .id(Self.invitationID)
+                    } else {
+                        SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
+                                       canReplay: viewModel.briefing != nil, voiceMissing: viewModel.voiceMissing,
+                                       onStop: { viewModel.stop() }, onTogglePause: { viewModel.togglePause() },
+                                       onShowTranscript: { viewModel.showTranscript = true })
+                            .padding(.top, 4)
+                    }
 
                     if !viewModel.upcomingHours.isEmpty, let snapshot = viewModel.snapshot {
                         HourlyTimeline(hours: viewModel.upcomingHours, daily: snapshot.daily,
@@ -96,68 +184,20 @@ struct HomeView: View {
                     AskBar(conversation: viewModel.conversation)
                 }
             }
-        }
-        // The night sky is always dark, so text must use the dark-mode palette there (found by the a11y audit).
-        .environment(\.colorScheme, viewModel.appearance.theme == .night ? .dark : colorScheme)
-        .task { await viewModel.onAppear() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await viewModel.sceneDidBecomeActive() } }
-        }
-        .sheet(isPresented: $viewModel.showTranscript) {
-            TranscriptSheet(sentences: viewModel.track.sentences, size: viewModel.preferences.subtitleSize)
-        }
-        .fullScreenCover(isPresented: $viewModel.showQuiz) {
-            if let quiz = viewModel.quiz { QuizView(viewModel: quiz) }
-        }
-        .background {
-            // Separate anchors so the location sheets never compete with the transcript sheet.
-            Color.clear
-                .sheet(item: $viewModel.locationPrompt) { prompt in
-                    LocationPermissionSheet(
-                        prompt: prompt, isIPAvailable: viewModel.isIPAvailable,
-                        onAllow: { Task { await viewModel.allowDeviceLocation() } },
-                        onChooseCity: { viewModel.chooseCityInstead() },
-                        onApproximate: { Task { await viewModel.useApproximateLocation() } })
+            // The answers must not stay hidden below the screen or behind the ask bar.
+            .onChange(of: viewModel.adventure.stage) { _, stage in
+                guard stage == .invitation else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(150))
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                        scroller.scrollTo(Self.invitationID)
+                    }
                 }
-            Color.clear
-                .sheet(isPresented: $viewModel.showSettings) {
-                    SettingsView(viewModel: viewModel)
-                }
-            Color.clear
-                .sheet(isPresented: $viewModel.showWarnings) {
-                    WarningDetailView(warnings: viewModel.activeWarnings)
-                }
-            Color.clear
-                .sheet(isPresented: $viewModel.showTravel) {
-                    TravelWeatherView(viewModel: viewModel.travel)
-                }
-            Color.clear
-                .sheet(isPresented: $viewModel.showTraffic) {
-                    TrafficView(viewModel: viewModel.traffic)
-                }
-            Color.clear
-                .sheet(isPresented: $viewModel.showLongRange) {
-                    LongRangeForecastView(viewModel: viewModel.longRange)
-                }
-            Color.clear
-                .sheet(isPresented: $viewModel.showClothing) {
-                    ClothingDetailView(theme: viewModel.appearance.theme, initialDayOffset: viewModel.clothingSheetDay,
-                                       recommendationFor: { viewModel.clothing(dayOffset: $0) },
-                                       onSpeak: { viewModel.speakClothing($0) })
-                }
-            Color.clear
-                .sheet(isPresented: $viewModel.showLocationPicker) {
-                    LocationPickerView(
-                        isIPAvailable: viewModel.isIPAvailable,
-                        onSelect: { place in Task { await viewModel.selectPlace(place) } },
-                        onUseDevice: {
-                            viewModel.showLocationPicker = false
-                            Task { await viewModel.allowDeviceLocation() }
-                        },
-                        onApproximate: { Task { await viewModel.useApproximateLocation() } })
-                }
+            }
         }
     }
+
+    private static let invitationID = "adventure-invitation"
 
     private var hero: some View {
         VStack(spacing: 0) {
@@ -189,6 +229,9 @@ struct HomeView: View {
             CharacterView(appearance: viewModel.appearance, size: 230)
                 .padding(.top, 8)
                 .onTapGesture { viewModel.tapCharacter() }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Mini oyun için dokun.")
+                .accessibilityIdentifier("pofuduk-character")
                 .accessibilityAction(named: "Konuşmayı başlat veya duraklat") { viewModel.togglePause() }
         }
     }

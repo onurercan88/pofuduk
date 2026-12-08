@@ -1,6 +1,6 @@
 # Pofuduk — Project Status
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 ## Environment
 - Dev machine: Windows 11, no Xcode. Swift 6.4.2 → `PofudukCore` builds and tests here (`scripts\swift-core.cmd test`); console demo with live data via `.\scripts\pofuduk.cmd Ankara --ses` (Turkish voice "Microsoft Tolga").
@@ -247,6 +247,13 @@ _Last updated: 2026-12-07_
 - [x] TestFlight 1.0.16: (53) uploaded 2026-12-08 (run 47991921609); (54) with the two changes above (run 48004595021, `7aa18db`); (55) with the dialog text (run 48034361814, `c191bde`).
 - [x] 2026-12-08: 1.0.16 (build 55) submitted to App Review on the owner's approval, "Waiting for Review"; releases automatically once approved. Quiz row on the privacy page is live (`f5aa9c6`). 1.0.15 is "Ready for Distribution".
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
+
+## Mini game — "Pofuduk'un Hava Macerası" (2026-12-08; next version after 1.0.16) — ARCHITECTURE.md "Mini game"
+- [x] Tap Pofuduk → invitation in the bubble → game in the character's place: three lanes, 45 s, lightning/hail/storm clouds/ice, gusts, stars, suns, umbrella shield, 3 lives, three difficulty steps, pause, result, best score. A second tap while invited does the old giggle.
+- [x] Core rules + tests on Windows. App code, unit and UI tests written.
+- [ ] CI (the app part has not been compiled yet: Windows).
+- [ ] On a phone: feel of swipes/arrows, difficulty, sounds, haptics, small screen, large text, VoiceOver, Reduce Motion.
+- [ ] Before release: `docs/gizlilik.html` row, store text, version number.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

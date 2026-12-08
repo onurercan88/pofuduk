@@ -309,9 +309,12 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isSoundOn)
     }
 
-    func testTappingIdleCharacterReacts() async {
+    func testASecondTapWhileInvitedReacts() async {
         let vm = makePersonalizedViewModel(speech: PreviewSpeechService(), location: StubLocationService(.resolved(MockWeatherData.istanbul)))
         await vm.onAppear()
+        vm.stop()
+        vm.tapCharacter()          // the invitation to the mini game
+        XCTAssertFalse(vm.isReacting)
         vm.stop()
         vm.tapCharacter()
         XCTAssertTrue(vm.isReacting)
@@ -325,6 +328,8 @@ final class HomeViewModelTests: XCTestCase {
         await vm.onAppear()
         vm.stop()
         vm.tapCharacter()
+        vm.stop()
+        vm.tapCharacter()
         XCTAssertEqual(vm.appearance.tapReaction?.reaction, .tossGlasses, "Sunny Pofuduk wears glasses → tosses them")
         XCTAssertEqual(speech.effects, [TapReaction.laughs[0]])
         XCTAssertFalse(vm.track.sentences.contains(TapReaction.laughs[0]), "The giggle never enters the subtitles")
@@ -335,6 +340,7 @@ final class HomeViewModelTests: XCTestCase {
         let vm = makeViewModel(speech: speech, demo: .rainyAfternoon)
         vm.toggleSound()
         await vm.onAppear()
+        vm.tapCharacter()
         vm.tapCharacter()
         XCTAssertEqual(vm.appearance.tapReaction?.reaction, .twirlUmbrella)
         XCTAssertTrue(speech.effects.isEmpty)
