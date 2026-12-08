@@ -240,7 +240,8 @@ _Last updated: 2026-12-07_
 - [x] CI run 47915407456 (`19d1632`): core, watch and app green (89 app/UI tests passed, quiz and home audits included). The home audit had failed twice before on the same home screen (date-line contrast, audit timeout), so it is flaky. The quiz audit leaves contrast to `ContrastTests` (the audit's findings were false alarms). Countdown card and "no confetti with Reduce Motion" not yet seen on a screen.
 - [ ] Largest text size: the countdown scrolls out of view while reading the options (not changed).
 - [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
-- [ ] Before a TestFlight upload: `MARKETING_VERSION` 1.0.16. Before release: add the quiz to `docs/gizlilik.html` if wanted, store text.
+- [x] TestFlight 1.0.16 (53) uploaded 2026-12-08 (run 47991921609, `630516b`); the phone test is still open.
+- [ ] Before release: add the quiz to `docs/gizlilik.html` if wanted, store text.
 - [ ] Owner decision: a lost round scores 0, so the best score can only be 0 or 7.100; proposed extra record "ulaşılan en ileri soru" (not built).
 
 ## Known limitations
