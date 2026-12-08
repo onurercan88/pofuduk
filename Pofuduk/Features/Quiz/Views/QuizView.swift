@@ -34,7 +34,8 @@ struct QuizView: View {
                 Button("Turdan Çık", role: .destructive) { dismiss() }
                 Button("Devam Et", role: .cancel) {}
             } message: {
-                Text("Bu turun puanı kaybolur. Süre işlemeye devam ediyor.")
+                // True while the question is still being read too, when the countdown has not started.
+                Text("Bu turun puanı kaybolur. Bu pencere süreyi durdurmaz.")
             }
         }
         .onChange(of: scenePhase) { _, phase in
