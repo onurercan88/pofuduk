@@ -277,7 +277,7 @@ _Last updated: 2026-12-08_
 - [x] 675 core tests green, CI green. In TestFlight as 1.0.18 (61); tried on a phone by the owner and submitted to App Review on their approval, 2026-12-10, "Waiting for Review" (releases automatically). Android: same layout pushed (a07600a), not in a Play release yet; its proxy now gives 10 days (deployed 2026-12-10).
 
 ## A number at the end of a spoken sentence (2026-12-10)
-- [x] Owner's report: "yağış ihtimali yüzde 96." was said "doksan altıncı". The spoken text (not the subtitle) now drops that full stop, or makes it a comma before another sentence (`SpeechTextNormalizer`). 676 core tests green. Not heard on a phone; not in 1.0.18. Android has the same change (`02a4269`).
+- [x] Owner's report: "yağış ihtimali yüzde 96." was said "doksan altıncı". The spoken text (not the subtitle) now drops that full stop, or makes it a comma before another sentence (`SpeechTextNormalizer`). 676 core tests green, CI green. In TestFlight as 1.0.18 (62), 2026-12-10; not heard on a phone; not in the build in App Review (61). Android has the same change (`02a4269`).
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
