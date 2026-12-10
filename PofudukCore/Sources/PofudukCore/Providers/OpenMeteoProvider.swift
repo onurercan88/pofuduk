@@ -3,7 +3,7 @@ import Foundation
 /// Open-Meteo adapter. Free API is NON-COMMERCIAL only (see API_INTEGRATIONS.md); attribution CC BY 4.0.
 public struct OpenMeteoProvider: WeatherProvider {
     public let source = WeatherDataSource.openMeteo
-    public let maxForecastDays = 7
+    public let maxForecastDays = 10
     public var cacheLifetime: TimeInterval = 30 * 60
 
     private let http: HTTPClient
@@ -27,7 +27,7 @@ public struct OpenMeteoProvider: WeatherProvider {
             .init(name: "hourly", value: "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset"),
             .init(name: "timezone", value: place.timeZoneIdentifier),
-            .init(name: "forecast_days", value: "5"),
+            .init(name: "forecast_days", value: String(maxForecastDays)),
             .init(name: "wind_speed_unit", value: "kmh")
         ]
         return c.url!

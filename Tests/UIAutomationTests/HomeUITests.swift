@@ -180,8 +180,10 @@ final class HomeUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[title].exists, "chart card \(title) is missing")
         }
         if let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
-            let snow = app.staticTexts["Kar grafiği"]
+            // The charts share one card: its button brings the snow chart into view.
+            let snow = app.buttons["Kar"]
             for _ in 0..<8 where !snow.isHittable { app.swipeUp() }
+            if snow.isHittable { snow.tap() }
             for page in 0..<3 {
                 Thread.sleep(forTimeInterval: 1)
                 let file = URL(fileURLWithPath: "\(artifacts)/longrange-snow-\(page).png")

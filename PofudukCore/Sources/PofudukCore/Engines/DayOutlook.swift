@@ -248,9 +248,9 @@ public struct DayOutlookEngine: Sendable {
         return best
     }
 
-    /// The `count` days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık). Only days the forecast really has:
-    /// a source with a shorter forecast gives fewer, none gives nil.
-    public func daysAfterTomorrow(in snapshot: WeatherSnapshot, now: Date, count: Int = 3) -> DayOutlookSeries? {
+    /// The days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık …), as far as the forecast goes unless `count`
+    /// says less. Only days the forecast really has: a source with a shorter forecast gives fewer, none gives nil.
+    public func daysAfterTomorrow(in snapshot: WeatherSnapshot, now: Date, count: Int = 14) -> DayOutlookSeries? {
         guard count > 0 else { return nil }
         return days(in: snapshot, now: now, offsets: 2...(1 + count))
     }
@@ -273,11 +273,18 @@ public struct DayOutlookEngine: Sendable {
     // MARK: - Labels and scale
 
     /// "8 – 9 – 10 Aralık"; across a month change "30 Kasım – 1 – 2 Aralık" (a month name closes each run).
-    static func title(_ days: [DayOutlook]) -> String { dayNames(days).joined(separator: " – ") }
+    /// More than three days are named by their ends: "8 – 15 Aralık".
+    static func title(_ days: [DayOutlook]) -> String { dayNames(ends(days)).joined(separator: " – ") }
 
-    /// "8, 9 ve 10 Aralık"; "30 Kasım, 1 ve 2 Aralık".
+    private static func ends(_ days: [DayOutlook]) -> [DayOutlook] {
+        guard days.count > 3, let first = days.first, let last = days.last else { return days }
+        return [first, last]
+    }
+
+    /// "8, 9 ve 10 Aralık"; "30 Kasım, 1 ve 2 Aralık"; "8 ile 15 Aralık arası".
     static func spokenTitle(_ days: [DayOutlook]) -> String {
-        let names = dayNames(days)
+        let names = dayNames(ends(days))
+        if days.count > 3 { return names.joined(separator: " ile ") + " arası" }
         guard let last = names.last else { return "" }
         return names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " ve " + last
     }

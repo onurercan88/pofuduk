@@ -60,10 +60,10 @@ final class TravelWeatherTests: XCTestCase {
     }
 
     func testPartlyCoveredTrip() {
-        let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 9, day: 17), returnDate: TestClock.date(hour: 9, day: 20),
+        let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 9, day: 22), returnDate: TestClock.date(hour: 9, day: 25),
                                                          timeZone: TestClock.istanbul)
         let summary = engine.summarize(destination: snapshot(bursa, scenario: .cloudy), origin: nil, days: days, now: now)
-        XCTAssertEqual(summary.days.count, 2)           // mock covers 5 days: 14–18
+        XCTAssertEqual(summary.days.count, 2)           // mock covers 10 days: 14–23
         XCTAssertEqual(summary.unavailableDays.count, 2)
         XCTAssertTrue(summary.briefing.fullText.contains("2 gün için tahmin henüz yayımlanmadı"))
     }

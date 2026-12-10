@@ -1,12 +1,13 @@
 import SwiftUI
 import PofudukCore
 
-/// "Yarından Sonraki Günler": the 3 days after tomorrow as three columns, from the regular daily forecast.
+/// "Yarından Sonraki Günler": every day after tomorrow the regular daily forecast has, one column each, side by
+/// side; the row scrolls sideways, so more days never make the screen longer.
 /// Each column: date, condition icon, a low…high temperature bar on one shared scale, rain chance and wind.
-/// At the largest text sizes the columns become rows. VoiceOver reads one sentence per day.
+/// The columns widen with the text size. VoiceOver reads one sentence per day.
 struct NextDaysOutlookCard: View {
     let series: DayOutlookSeries
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 92
 
     var body: some View {
         SoftCard {
@@ -19,17 +20,15 @@ struct NextDaysOutlookCard: View {
                         .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                         .accessibilityLabel(series.spokenTitle)
                 }
-                // Three narrow columns hold the text up to xxLarge; from xxxLarge on, one row per day.
-                if typeSize >= .xxxLarge {
-                    VStack(alignment: .leading, spacing: 16) {
-                        ForEach(series.days) { day in DayRow(day: day) }
-                    }
-                } else {
+                ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 8) {
-                        ForEach(series.days) { day in DayColumn(day: day, series: series) }
+                        ForEach(series.days) { day in
+                            DayColumn(day: day, series: series).frame(width: columnWidth)
+                        }
                     }
                 }
-                Text("Günlük tahmin; ilerleyen günlerde değişebilir.")
+                .accessibilityIdentifier("next-days-row")
+                Text("Günlük tahmin; ilerleyen günlerde değişebilir.\(series.days.count > 3 ? " Diğer günler için yana kaydır." : "")")
                     .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -95,39 +94,6 @@ private struct DayColumn: View {
             DayFacts(day: day)
                 .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(day.accessibilityLabel(title: accessibilityTitle(day)))
-    }
-}
-
-/// Rows for the largest text sizes: three narrow columns cannot hold them.
-private struct DayRow: View {
-    let day: DayOutlook
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                WeatherIcon(condition: day.condition)
-                    .font(.title)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(day.dayMonth) \(day.weekday)").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                    Text(TurkishFormatting.conditionName(day.condition).sentenceCased)
-                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
-                }
-            }
-            Text("\(TurkishFormatting.shortTemperature(day.high)) / \(TurkishFormatting.shortTemperature(day.low))")
-                .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-            if let chance = day.rainChance {
-                Label("%\(chance)", systemImage: "drop.fill")
-                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.accent)
-            }
-            if let value = day.windValueText, let level = day.windLevelText {
-                Label("Rüzgâr: \(level) · \(value)", systemImage: "wind")
-                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(day.accessibilityLabel(title: accessibilityTitle(day)))
     }
@@ -153,7 +119,7 @@ private struct TemperatureBar: View {
     }
 }
 
-#Preview("Üç gün") {
+#Preview("Sonraki günler") {
     let now = Date()
     let series = DayOutlookEngine().daysAfterTomorrow(in: MockWeatherData.snapshot(.rainyAfternoon, now: now), now: now)
     return ScrollView {

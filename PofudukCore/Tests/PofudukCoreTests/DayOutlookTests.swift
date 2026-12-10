@@ -170,6 +170,22 @@ final class DayOutlookTests: XCTestCase {
         XCTAssertEqual(engine.tomorrow(in: s, now: now)?.dayMonth, "7 Aralık")
     }
 
+    func testAllTheDaysTheForecastHasAreShownAndTheTitleNamesTheEnds() throws {
+        // Apple Weather: today and nine more.
+        let now = local(12, 6, hour: 9)
+        let s = snapshot((6...15).map { daily(12, $0) }, now: now)
+        let series = try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now))
+        XCTAssertEqual(series.days.count, 8)
+        XCTAssertEqual(series.title, "8 – 15 Aralık")
+        XCTAssertEqual(series.spokenTitle, "8 ile 15 Aralık arası")
+
+        let turn = local(11, 28, hour: 9)
+        let across = snapshot([(11, 28), (11, 29), (11, 30), (12, 1), (12, 2), (12, 3)].map { daily($0.0, $0.1) }, now: turn)
+        let long = try XCTUnwrap(engine.daysAfterTomorrow(in: across, now: turn))
+        XCTAssertEqual(long.title, "30 Kasım – 3 Aralık")
+        XCTAssertEqual(long.spokenTitle, "30 Kasım ile 3 Aralık arası")
+    }
+
     func testLateEveningStillCountsFromTodaysDate() throws {
         let now = local(12, 6, hour: 23)
         let s = snapshot((6...10).map { daily(12, $0) }, now: now)

@@ -7,7 +7,9 @@ import WeatherKit
 /// Any WeatherKit failure is reported as a network error so the fallback engine tries the next provider.
 struct AppleWeatherProvider: WeatherProvider {
     let source = WeatherDataSource.appleWeather
-    let maxForecastDays = 7
+    /// As far as Apple Weather goes. The hours are needed for all of them: a day's wind and rain total come from
+    /// its hours.
+    let maxForecastDays = 10
     var cacheLifetime: TimeInterval = 30 * 60
 
     func fetchSnapshot(for place: Place) async throws -> WeatherSnapshot {

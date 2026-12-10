@@ -269,7 +269,12 @@ _Last updated: 2026-12-08_
 - [x] Owner's screenshot: "A great day to go out!" came right after "thick coat, scarf, gloves, beanie". Under a sunny or dry cloudy sky with cold, cool or very hot air, Pofuduk now says both ("… güzel bir gün, ama hava soğuk.") and then what to wear (`CharacterPersonalityEngine.outing`); the rain closing says "if you go out". 670 core tests green. The Android port gets the same change in its own repo. In TestFlight as 1.0.18 (59), 2026-12-10.
 
 ## Mini game: follows the finger (2026-12-10)
-- [x] Testers' feedback: a swipe moved one lane, like a key press. Pofuduk now goes as far as the finger goes (×1.25, `dragSensitivity`) and stays there; arrows and gusts still move whole lanes. 674 core tests green. Not tried on a phone yet; Android unchanged.
+- [x] Testers' feedback: a swipe moved one lane, like a key press. Pofuduk now goes as far as the finger goes (×1.25, `dragSensitivity`) and stays there; arrows and gusts still move whole lanes. 674 core tests green. In TestFlight as 1.0.18 (60), 2026-12-10; not tried on a phone yet. Android has the same change.
+
+## "Önümüzdeki Günler" screen reorganised (2026-12-10, owner's request)
+- [x] Overview and other texts as bullet lists; one "İlk bir hafta" card (days 1–3 and 4–7); long-range, wind, atmosphere, agreement, advice and reliability open on tap (sources stay open: licence credits).
+- [x] All days after tomorrow side by side, scrolling sideways (8 with Apple Weather: its request is now 10 days; Open-Meteo 10). All charts in one card: swipe or tap a name.
+- [x] 675 core tests green. Not tried on a phone yet; Android to follow.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

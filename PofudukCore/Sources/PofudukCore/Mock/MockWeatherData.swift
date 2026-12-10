@@ -31,7 +31,8 @@ public enum MockWeatherData {
             windSpeedKmh: h.windSpeedKmh ?? 10, windGustKmh: h.windGustKmh,
             windDirectionDegrees: 200, uvIndex: h.uvIndex, isDay: (6..<19).contains(currentHour)
         )
-        let daily: [DailyForecast] = (0..<5).map { d in
+        // Ten days, as far as Apple Weather goes.
+        let daily: [DailyForecast] = (0..<10).map { d in
             let date = calendar.date(byAdding: .day, value: d, to: dayStart) ?? dayStart
             let temps = (0..<24).map { hour(scenario, index: $0, time: date).temperature + Double(d % 2) }
             let base = hour(scenario, index: 15, time: date)
