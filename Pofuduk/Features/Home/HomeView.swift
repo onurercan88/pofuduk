@@ -75,6 +75,10 @@ struct HomeView: View {
                     LongRangeForecastView(viewModel: viewModel.longRange)
                 }
             Color.clear
+                .fullScreenCover(isPresented: $viewModel.showRainMap) {
+                    RainMapView(viewModel: viewModel.rainMap)
+                }
+            Color.clear
                 .sheet(isPresented: $viewModel.showClothing) {
                     ClothingDetailView(theme: viewModel.appearance.theme, initialDayOffset: viewModel.clothingSheetDay,
                                        recommendationFor: { viewModel.clothing(dayOffset: $0) },
@@ -132,6 +136,9 @@ struct HomeView: View {
                     // Tomorrow's advice right under tomorrow's weather; today's is one tap away in the sheet ("Bugün").
                     if let clothing = viewModel.clothing(dayOffset: 1) {
                         ClothingCard(title: "Yarın Ne Giysem?", recommendation: clothing) { viewModel.openClothing(dayOffset: 1) }
+                    }
+                    if viewModel.offersRainMap {
+                        RainMapCard { viewModel.showRainMap = true }
                     }
                     if viewModel.snapshot != nil {
                         LongRangeCard { viewModel.showLongRange = true }

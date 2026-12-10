@@ -55,6 +55,13 @@ final class HomeViewModel {
     var showTravel = false
     var showLongRange = false
     let longRange: LongRangeViewModel
+    var showRainMap = false
+    let rainMap: RainMapViewModel
+    /// The "Yağış Haritası" card: only where the map reaches.
+    var offersRainMap: Bool {
+        guard let place = snapshot?.place else { return false }
+        return RainMap.coverage.contains(place.coordinate)
+    }
     var showTraffic = false
     let traffic: TrafficViewModel
     /// The "Yol Durumu" card: a live, precise place, anywhere (not in demo mode).
@@ -71,7 +78,7 @@ final class HomeViewModel {
     let adventure: WeatherAdventureViewModel
     /// Something is on top of the home screen (the game pauses then).
     var isCovered: Bool {
-        showTranscript || showSettings || showWarnings || showTravel || showTraffic || showLongRange
+        showTranscript || showSettings || showWarnings || showTravel || showTraffic || showLongRange || showRainMap
             || showClothing || showLocationPicker || showQuiz || locationPrompt != nil
     }
     private(set) var preferences: UserPreferences
@@ -123,12 +130,19 @@ final class HomeViewModel {
                                                   recognizer: container.speechRecognizer, now: container.now)
         self.travel = TravelWeatherViewModel(service: TravelWeatherService(container: container), now: container.now)
         self.longRange = LongRangeViewModel()
+        self.rainMap = RainMapViewModel()
         self.traffic = TrafficViewModel(defaults: defaults, now: container.now)
         self.adventure = container.makeWeatherAdventureViewModel(defaults: defaults)
         adventure.isSoundOn = { [weak self] in self?.isSoundOn ?? false }
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
         traffic.place = { [weak self] in self?.snapshot?.place }
         travel.origin = { [weak self] in self?.snapshot?.place }
+        rainMap.place = { [weak self] in self?.snapshot?.place }
+        rainMap.now = container.now
+        rainMap.provider = { [weak self] in
+            guard let self else { return nil }
+            return self.container.rainMapProvider(demo: self.demoScenario != nil)
+        }
         longRange.place = { [weak self] in self?.snapshot?.place }
         longRange.snapshot = { [weak self] in self?.snapshot }
         longRange.now = container.now

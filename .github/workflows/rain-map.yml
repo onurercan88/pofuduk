@@ -1,0 +1,47 @@
+name: Rain map data
+
+# Draws the newest ICON-EU run over Turkey (tools/rain-map/build_frames.py) and publishes the images to the
+# `rain-map` data branch: a single commit, replaced every time, never merged. The app reads them from there.
+on:
+  schedule:
+    # Hourly, because GitHub may delay or drop scheduled runs; nothing is built when the run is already published.
+    - cron: '20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rain-map
+
+jobs:
+  publish:
+    # Forks must not send load to DWD.
+    if: github.repository == 'onurercan88/pofuduk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the GRIB reader
+        run: pip install -r tools/rain-map/requirements.txt
+      - name: Build the newest run
+        run: |
+          python tools/rain-map/build_frames.py \
+            --out "$RUNNER_TEMP/rain-map" \
+            --published "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/rain-map/"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/rain-map" 2>/dev/null || { echo "Nothing new to publish."; exit 0; }
+          test -f v1/manifest.json
+          du -sh .
+          git init -q -b rain-map
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Rain map $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" rain-map

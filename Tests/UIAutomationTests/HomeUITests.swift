@@ -90,6 +90,15 @@ final class HomeUITests: XCTestCase {
         openSheet("Seyahat Hava Durumu", barTitle: "Seyahat Hava Durumu", in: app)
     }
 
+    func testRainMapOpensWithSampleData() {
+        let app = launchDemo()
+        openSheet("Yağış Haritası", barTitle: "Yağış Haritası", in: app)
+        XCTAssertTrue(app.sliders["Saat"].waitForExistence(timeout: 8))
+        // The sample hours play by themselves (unless the simulator reduces motion).
+        XCTAssertTrue(app.buttons["Durdur"].exists || app.buttons["Oynat"].exists)
+        XCTAssertTrue(app.buttons["Kapat"].exists)
+    }
+
     private func openLongRange(_ scenario: String = "sunny") -> XCUIApplication {
         let app = launchDemo(scenario)
         openSheet("Önümüzdeki Günlerde", barTitle: "Önümüzdeki Günler", in: app)

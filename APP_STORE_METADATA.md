@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.18 (build 61) is "Waiting for Review" (App Store Connect, 2026-12-10) |
+| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.18 (build 62) is "Waiting for Review" (App Store Connect, 2026-12-10) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -38,7 +38,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
 ## 1.0.18 (submitted 2026-12-10: Waiting for Review)
-Build 61 (`738f203`, TestFlight run 48554587758), tried on a phone by the owner, who approved the submission with the text below. Description, keywords, review note and release settings unchanged (automatic, all users, rating kept).
+Build 62 (`24a064f`, TestFlight run 48628505143): the owner reported the test as successful and asked for it to go out, so build 61 (submitted the same day with the text below) was removed from review before it was reviewed. Build 62 adds only the fix for numbers read as ordinals ("96."). What's New, description, keywords, review note and release settings unchanged (automatic, all users, rating kept).
 
 What's New (Turkish):
 • "Önümüzdeki Günlerde Hava Nasıl?" ekranı yenilendi: bilgiler maddeler halinde, ayrıntılar dokununca açılıyor.

@@ -25,6 +25,7 @@ final class DependencyContainer {
     private let cacheStore: WeatherCacheStore
     private let watchSync = WatchSyncService.shared
     private let longRange: LongRangeForecastService
+    private let rainMap: RainMapProviding
     /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
     /// missing or old. On since 2026-12-01, because the scheduled publishing never ran, so in practice this is the
     /// data source. Open-Meteo has not yet answered whether a free, ad-free app counts as non-commercial use
@@ -83,6 +84,7 @@ final class DependencyContainer {
             ? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("LongRange")
             : nil, openMeteoBackup: Self.usesOpenMeteoBackup, openMeteoECMWF: Self.usesOpenMeteoECMWF,
                                           comparisonModels: Self.comparisonModels)
+        self.rainMap = PublishedRainMapProvider(http: http)
         self.liveRepository = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(
@@ -241,6 +243,11 @@ final class DependencyContainer {
         guard demo else { return longRange }
         let fixed = now()
         return LongRangeForecastService.demo(now: { fixed }, snowy: snowy)
+    }
+
+    /// The published rain map; in demo mode, drawn sample showers.
+    func rainMapProvider(demo: Bool) -> RainMapProviding {
+        demo ? DemoRainMapProvider() : rainMap
     }
 
     func makeHomeViewModel() -> HomeViewModel {

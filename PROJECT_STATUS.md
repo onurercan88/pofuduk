@@ -274,10 +274,15 @@ _Last updated: 2026-12-08_
 ## "Önümüzdeki Günler" screen reorganised (2026-12-10, owner's request)
 - [x] Overview and other texts as bullet lists; one "İlk bir hafta" card (days 1–3 and 4–7); long-range, wind, atmosphere, agreement, advice and reliability open on tap (sources stay open: licence credits).
 - [x] All days after tomorrow side by side, scrolling sideways (8 with Apple Weather: its request is now 10 days; Open-Meteo 10). All charts in one card: swipe or tap a name.
-- [x] 675 core tests green, CI green. In TestFlight as 1.0.18 (61); tried on a phone by the owner and submitted to App Review on their approval, 2026-12-10, "Waiting for Review" (releases automatically). Android: same layout pushed (a07600a), not in a Play release yet; its proxy now gives 10 days (deployed 2026-12-10).
+- [x] 675 core tests green, CI green. In TestFlight as 1.0.18 (61); tried on a phone by the owner and submitted to App Review on their approval, 2026-12-10; replaced there by build 62 the same evening. Android: same layout pushed (a07600a), not in a Play release yet; its proxy now gives 10 days (deployed 2026-12-10).
 
 ## A number at the end of a spoken sentence (2026-12-10)
-- [x] Owner's report: "yağış ihtimali yüzde 96." was said "doksan altıncı". The spoken text (not the subtitle) now drops that full stop, or makes it a comma before another sentence (`SpeechTextNormalizer`). 676 core tests green, CI green. In TestFlight as 1.0.18 (62), 2026-12-10; not heard on a phone; not in the build in App Review (61). Android has the same change (`02a4269`).
+- [x] Owner's report: "yağış ihtimali yüzde 96." was said "doksan altıncı". The spoken text (not the subtitle) now drops that full stop, or makes it a comma before another sentence (`SpeechTextNormalizer`). 676 core tests green, CI green. 1.0.18 (62) submitted to App Review in place of 61 on the owner's request, 2026-12-10, "Waiting for Review" (releases automatically). Android has the same change (`02a4269`).
+
+## Rain map "Yağış Haritası" (2026-12-10, local, not committed)
+- [x] Owner approved the prototype ("Evet, ekleyelim"). Next 24 h of rain and snow over Turkey, hour by hour, on Apple's map; home card, play/pause, slider, legend; sample showers in demo mode. Data: DWD ICON-EU, built by `rain-map.yml` into the `rain-map` data branch (API_INTEGRATIONS.md). Privacy row and `docs/gizlilik.html` updated.
+- [x] 685 core tests green; the build script run locally on real data (19 frames, 1.9 MB). The app layer and the workflow have not run anywhere yet (CI after push).
+- [ ] Push; run the workflow once by hand; see whether the schedule fires; try on a phone. Release as 1.0.19. Android: not started.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

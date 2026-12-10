@@ -1,0 +1,4 @@
+eccodes==2.50.1
+# the binary library: on Linux the eccodes package does not bring it
+eccodeslib==2.50.0.34
+numpy==2.3.1
