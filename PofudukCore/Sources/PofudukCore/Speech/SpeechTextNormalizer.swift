@@ -45,6 +45,11 @@ public enum SpeechTextNormalizer {
             let minute = Int(s.substring(with: m.range(at: 2))) ?? 0
             return minute == 0 ? "\(hour)" : "\(hour) \(minute)"
         },
+        // In Turkish "96." is "doksan altıncı": the full stop of a sentence ending in a number goes (heard on the
+        // owner's phone: "yağış ihtimali yüzde 96."). Before another sentence it becomes a comma, to keep the pause.
+        // "15. soru" stays an ordinal: a small letter follows it.
+        word(#"(?<=\d)\.(?=\s*$)"#, ""),
+        word(#"(?<=\d)\.(?=\s+[A-ZÇĞİÖŞÜ])"#, ","),
         Rule(regex: try! NSRegularExpression(pattern: #"\bUV\b"#)) { _, _ in "ultraviyole" },
         Rule(regex: try! NSRegularExpression(pattern: #"\bMGM\b"#)) { _, _ in "Meteoroloji" },
         // Snow was read as "kâr" (profit, soft k and a): "kâr bekleniyor", "kâr ihtimali" are finance talk. The

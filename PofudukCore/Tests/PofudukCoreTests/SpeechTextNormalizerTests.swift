@@ -15,6 +15,19 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(SpeechTextNormalizer.spoken("Yarın saat 07.00'ye kadar").text, "Yarın saat 7'ye kadar")
     }
 
+    /// Phone report: "yüzde 96." was read as an ordinal, "yüzde doksan altıncı".
+    func testANumberThatEndsASentenceIsNotReadAsAnOrdinal() {
+        func said(_ text: String) -> String { SpeechTextNormalizer.spoken(text).text }
+        let subtitle = "Yarın yağış bekleniyor, ihtimali yüzde 96."
+        XCTAssertEqual(said(subtitle), "Yarın yağış bekleniyor, ihtimali yüzde 96")
+        XCTAssertEqual(said("İhtimali yüzde 40. Şemsiyeni al."), "İhtimali yüzde 40, Şemsiyeni al.")
+        XCTAssertEqual(said("Yağmur saat 21.00."), "Yağmur saat 21")
+        // Real ordinals keep their full stop.
+        for text in ["15. soru finaldir.", "8. günden sonrası yalnız eğilimdir."] { XCTAssertEqual(said(text), text) }
+        let spoken = SpeechTextNormalizer.spoken(subtitle)
+        XCTAssertEqual(spoken.subtitleRange(for: range(of: "96", in: spoken.text)), range(of: "96", in: subtitle))
+    }
+
     func testAbbreviations() {
         XCTAssertEqual(SpeechTextNormalizer.spoken("UV indeksi 7 seviyesine çıkıyor.").text,
                        "ultraviyole indeksi 7 seviyesine çıkıyor.")
