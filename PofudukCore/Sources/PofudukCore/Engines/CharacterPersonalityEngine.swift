@@ -59,12 +59,22 @@ public struct CharacterPersonalityEngine: Sendable {
             s.append("UV indeksi \(Int(uv.rounded())) seviyesine kadar çıkıyor, güneşten korunmayı unutma.")
         }
 
-        if length == .detailed, let clothing, clothing.isNoteworthy {
-            s.append(clothing.briefingSentence)
+        let wear = length == .detailed && clothing?.isNoteworthy == true ? clothing?.briefingSentence : nil
+        if !serious, !analysis.briefingTime.looksAhead,
+           let outing = outing(analysis, feelsLike: clothing?.feelsLikeRange) {
+            // "Wear gloves and a beanie." followed by "A great day to go out!" did not fit
+            // together: say both at once, then what to wear.
+            if let wear {
+                s.append("\(outing.lead).")
+                s.append(wear)
+            } else {
+                s.append("\(outing.lead); \(outing.tip).")
+            }
+        } else {
+            if let wear { s.append(wear) }
+            s.append(closing(theme: analysis.outlookTheme, serious: serious, precipitation: analysis.precipitation,
+                             briefingTime: analysis.briefingTime))
         }
-
-        s.append(closing(theme: analysis.outlookTheme, serious: serious, precipitation: analysis.precipitation,
-                         briefingTime: analysis.briefingTime))
 
         let mood: CharacterMood = serious ? .warning : restingMood(for: analysis.theme)
         return Briefing(sentences: s, restingMood: mood, theme: analysis.theme, advice: advice(for: analysis))
@@ -285,6 +295,37 @@ public struct CharacterPersonalityEngine: Sendable {
         return sentence + ". Açık alanlarda dikkatli ol."
     }
 
+    /// For a sky that invites you out while the air does not; nil when the usual closing fits.
+    /// `feelsLike` is the range the clothing advice was built on, so the two cannot disagree.
+    func outing(_ a: WeatherAnalysis, feelsLike: ClosedRange<Double>?) -> (lead: String, tip: String)? {
+        let sunny = a.outlookTheme == .sunny
+        guard sunny || (a.outlookTheme == .cloudy && a.precipitation == nil) else { return nil }
+        let rules = ClothingRules.default
+        let lowest = feelsLike?.lowerBound ?? a.current.feelsLike
+        let highest = feelsLike?.upperBound ?? a.current.feelsLike
+
+        let air: String, tip: String
+        if highest < rules.cool {
+            (air, tip) = ("soğuk", "sıkı giyin")
+        } else if lowest < rules.cool, highest < rules.mild {
+            (air, tip) = ("serin", "üzerine bir şey al")
+        } else if highest >= 32 {
+            (air, tip) = ("çok sıcak", "gölgede kalmaya ve su içmeye özen göster")
+        } else {
+            return nil
+        }
+
+        let lead: String
+        switch (sunny, style) {
+        case (true, .playful): lead = "Güneş bizimle, yürüyüş de olur; ama hava \(air)"
+        case (true, .calm): lead = "Dışarı çıkmak için uygun bir gün, ancak hava \(air)"
+        case (true, _): lead = "Dışarı çıkmak için güzel bir gün, ama hava \(air)"
+        case (false, .calm): lead = "Dışarı çıkabilirsin, ancak hava \(air)"
+        case (false, _): lead = "Dışarı çıkabilirsin, ama hava \(air)"
+        }
+        return (lead, tip)
+    }
+
     func closing(theme: WeatherTheme, serious: Bool, precipitation: PrecipitationOutlook?,
                  briefingTime: BriefingTime = .morning) -> String {
         if serious {
@@ -301,7 +342,7 @@ public struct CharacterPersonalityEngine: Sendable {
         switch (theme, style) {
         case (.rainy, .playful): return "Şemsiyeni unutma, sonra ıslanıp beni suçlama!"
         case (.rainy, .calm): return "Dışarı çıkacaksan yanına bir şemsiye almanı öneririm."
-        case (.rainy, _): return "Şemsiyeni unutma! Islanmanı hiç istemem."
+        case (.rainy, _): return "Şemsiyeni unutma! Dışarı çıkarsan ıslanmanı hiç istemem."
         case (.snowy, .calm): return "Atkını ve montunu hazırlamanı öneririm."
         case (.snowy, _): return "Ortalık beyaza bürünebilir. Atkını ve montunu hazırlamayı unutma!"
         case (.windy, .playful): return "Saçlarımız biraz dağılabilir, rüzgâr bugün oldukça hareketli!"

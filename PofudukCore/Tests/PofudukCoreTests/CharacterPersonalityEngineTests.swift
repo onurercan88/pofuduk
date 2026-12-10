@@ -141,6 +141,45 @@ final class CharacterPersonalityEngineTests: XCTestCase {
         XCTAssertTrue(text.contains("Yarın sıcaklık 9 ile 14 derece arasında; yağış bekleniyor, ihtimali yüzde 80."), text)
     }
 
+    // MARK: - Closing and what to wear
+
+    /// A dry, sunny afternoon whose air is set by `feels`, with the advice for that range.
+    private func outing(feels: ClosedRange<Double>, wear: String?) -> [String] {
+        let at = TestClock.date(hour: 14)
+        var a = summary.analyze(MockWeatherData.snapshot(.sunny, now: at), now: at)
+        a.outlookTheme = .sunny
+        a.precipitation = nil
+        a.current.feelsLike = feels.lowerBound
+        let clothing = wear.map {
+            ClothingRecommendation(sentences: [], items: [], reasons: [], suggestsLayers: false,
+                                   isNoteworthy: true, feelsLikeRange: feels, briefingSentence: $0)
+        }
+        return CharacterPersonalityEngine().briefing(for: a, clothing: clothing).sentences
+    }
+
+    /// Phone screenshot: "…kalın bir mont, atkı, eldiven ve bere iyi olur. Harika bir gün!"
+    func testColdSunnyDaySaysSoBeforeWhatToWear() {
+        let wear = "Bugün kalın bir mont, atkı, eldiven ve bere iyi olur."
+        let s = outing(feels: 2...3, wear: wear)
+        XCTAssertEqual(Array(s.suffix(2)), ["Dışarı çıkmak için güzel bir gün, ama hava soğuk.", wear])
+        XCTAssertFalse(s.joined(separator: " ").contains("Harika bir gün"))
+    }
+
+    func testClosingFollowsTheAirWhenNoClothingIsSpoken() {
+        XCTAssertEqual(outing(feels: 2...2, wear: nil).last,
+                       "Dışarı çıkmak için güzel bir gün, ama hava soğuk; sıkı giyin.")
+        XCTAssertEqual(outing(feels: 12...12, wear: nil).last, "Harika bir gün! Dışarı çıkmak için güzel bir fırsat.")
+        XCTAssertEqual(outing(feels: 18...18, wear: nil).last, "Harika bir gün! Dışarı çıkmak için güzel bir fırsat.")
+    }
+
+    func testCoolAndVeryHotDaysAreNamed() {
+        XCTAssertTrue(outing(feels: 8...12, wear: "Bugün bir mont al.").contains("Dışarı çıkmak için güzel bir gün, ama hava serin."))
+        XCTAssertTrue(outing(feels: 28...34, wear: "Bugün hafif giyin.").contains("Dışarı çıkmak için güzel bir gün, ama hava çok sıcak."))
+        // A cold morning that turns warm is still a great day.
+        XCTAssertEqual(outing(feels: 8...22, wear: "Bugün katmanlı giyin.").last,
+                       "Harika bir gün! Dışarı çıkmak için güzel bir fırsat.")
+    }
+
     func testTurkishLocative() {
         XCTAssertEqual(TurkishGrammar.locative("İstanbul"), "İstanbul'da")
         XCTAssertEqual(TurkishGrammar.locative("İzmir"), "İzmir'de")
