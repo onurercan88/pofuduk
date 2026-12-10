@@ -128,7 +128,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(vm.showClothing)
         XCTAssertEqual(vm.clothingSheetDay, 1)
         XCTAssertNotNil(vm.clothing(dayOffset: 0), "today's advice stays reachable")
-        XCTAssertEqual(vm.longRange.nextDays?.days.count, 3, "demo forecast covers the 3 days after tomorrow")
+        XCTAssertEqual(vm.longRange.nextDays?.days.count, 8, "demo forecast: today, tomorrow and 8 more days")
     }
 
     // MARK: - Notifications
