@@ -7,8 +7,8 @@ import PofudukCore
 struct WeatherAdventureView: View {
     let viewModel: WeatherAdventureViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Where the swipe that already moved Pofuduk began: one swipe, one lane.
-    @State private var handledSwipe: CGPoint?
+    /// The drag in progress: where it began and how far across Pofuduk has already followed it.
+    @State private var followed: (start: CGPoint, across: CGFloat)?
 
     private var showsArrows: Bool {
         viewModel.stage == .countdown || viewModel.stage == .playing || viewModel.stage == .paused
@@ -42,9 +42,9 @@ struct WeatherAdventureView: View {
             // Touches stop here, not on anything the scene draws.
             Color.clear
                 .contentShape(Rectangle())
-                .gesture(swipe)
+                .gesture(follow)
                 .accessibilityElement()
-                .accessibilityLabel("Oyun alanı. Şerit değiştirmek için kaydır veya ok düğmelerini kullan.")
+                .accessibilityLabel("Oyun alanı. Pofuduk'u parmağınla sürükle veya ok düğmelerini kullan.")
                 .accessibilityIdentifier("game-field")
             stageOverlay
         }
@@ -64,16 +64,16 @@ struct WeatherAdventureView: View {
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: viewModel.countdownLabel)
     }
 
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 14)
+    /// Pofuduk goes as the finger goes, from wherever it is put down, so the finger never has to cover him.
+    private var follow: some Gesture {
+        DragGesture(minimumDistance: 1)
             .onChanged { drag in
-                let across = drag.translation.width
-                guard handledSwipe != drag.startLocation, abs(across) > 22,
-                      abs(across) > abs(drag.translation.height) else { return }
-                handledSwipe = drag.startLocation
-                viewModel.move(across < 0 ? -1 : 1)
+                // Only the part not followed yet; a drag the system cancelled leaves a stale entry behind.
+                let before = followed?.start == drag.startLocation ? followed?.across ?? 0 : 0
+                followed = (drag.startLocation, drag.translation.width)
+                viewModel.drag(by: drag.translation.width - before)
             }
-            .onEnded { _ in handledSwipe = nil }
+            .onEnded { _ in followed = nil }
     }
 
     @ViewBuilder

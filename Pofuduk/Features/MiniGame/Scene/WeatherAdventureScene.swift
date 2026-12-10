@@ -179,9 +179,8 @@ final class WeatherAdventureScene: SKScene {
         pofuduk.texture = art.pofuduk(state, speaking: model.isSpeaking, time: clock)
         pofuduk.size = CGSize(width: side, height: side)
         pofuduk.position = CGPoint(x: layout.x(lane: position), y: layout.y(fraction: line) + bob)
-        // Leans into the lane he is sliding to.
-        let lean = Double(engine?.lane ?? 1) - position
-        pofuduk.zRotation = reducesMotion ? 0 : CGFloat(-lean * 0.3)
+        // Leans the way he is going.
+        pofuduk.zRotation = reducesMotion ? 0 : CGFloat(-(engine?.lean ?? 0) * 0.3)
         let protected = model.stage == .playing && (engine?.isInvulnerable ?? false)
         pofuduk.alpha = protected ? (reducesMotion || Int(clock * 10) % 2 == 0 ? 0.55 : 1) : 1
 

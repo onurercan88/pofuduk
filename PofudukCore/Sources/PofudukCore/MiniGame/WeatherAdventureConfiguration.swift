@@ -14,6 +14,10 @@ public struct WeatherAdventureConfiguration: Equatable, Sendable {
     public var pointsPerSecond = 5
     /// Time to slide from one lane to the next.
     public var laneChangeDuration: TimeInterval = 0.12
+    /// The same behind a finger, which has to feel attached.
+    public var dragFollowDuration: TimeInterval = 0.04
+    /// How far Pofuduk goes for the finger's way: a little more than 1, so a thumb reaches both edges.
+    public var dragSensitivity = 1.25
     /// Fairness: after one row of obstacles has passed, this much time to react stays before the next.
     public var reactionTime: TimeInterval = 0.4
     public var countdownStepDuration: TimeInterval = 0.8

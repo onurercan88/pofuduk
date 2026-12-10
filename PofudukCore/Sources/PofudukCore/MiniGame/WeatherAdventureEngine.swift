@@ -13,9 +13,10 @@ public struct WeatherAdventureEngine: Sendable {
     public private(set) var hasShield = false
     public private(set) var shieldsUsed = 0
     public private(set) var score: WeatherAdventureScore
-    /// The lane Pofuduk is heading for (0 left, 1 middle, 2 right).
-    public private(set) var lane = 1
-    /// Where he is right now, in lanes: slides towards `lane`.
+    /// Where Pofuduk is heading, in lanes (0 left, 1 middle, 2 right). Buttons and gusts move it a whole lane; a
+    /// finger moves it exactly as far as it goes, so it can lie between lanes.
+    public private(set) var target = 1.0
+    /// Where he is right now, in lanes: slides towards `target`.
     public private(set) var playerX = 1.0
     /// Planned and flying things; see `visibleObjects`.
     public private(set) var objects: [WeatherAdventureObject] = []
@@ -30,6 +31,10 @@ public struct WeatherAdventureEngine: Sendable {
     private var hitUntil: TimeInterval = -1
     private var happyUntil: TimeInterval = -1
     private var dodgeUntil: TimeInterval = -1
+    private var followsFinger = false
+    /// The way the finger last went, and for how long that still shows.
+    private var drift = 0.0
+    private var driftUntil: TimeInterval = -1
 
     public init(configuration: WeatherAdventureConfiguration = .standard, aspect: Double, seed: UInt64? = nil) {
         self.configuration = configuration
@@ -48,13 +53,17 @@ public struct WeatherAdventureEngine: Sendable {
     public var isInvulnerable: Bool { elapsed < invulnerableUntil }
     public var level: WeatherAdventureLevel { configuration.level(at: elapsed) }
     public var visibleObjects: [WeatherAdventureObject] { objects.filter { $0.appearsAt <= elapsed } }
+    /// The lane nearest to where he is heading.
+    public var lane: Int { Int(target.rounded()) }
+    /// -1...1: which way and how far he leans, for the drawing.
+    public var lean: Double { elapsed < driftUntil ? drift * 0.5 : min(max(target - playerX, -1), 1) }
 
     public var characterState: WeatherAdventureCharacterState {
         if let outcome { return outcome == .victory ? .victory : .gameOver }
         if elapsed < hitUntil { return .hit }
         if elapsed < happyUntil { return .happy }
         if elapsed < dodgeUntil { return .dodging }
-        if abs(Double(lane) - playerX) > 0.01 { return Double(lane) > playerX ? .movingRight : .movingLeft }
+        if abs(lean) > 0.01 { return lean > 0 ? .movingRight : .movingLeft }
         return hasShield ? .shielded : .idle
     }
 
@@ -68,18 +77,47 @@ public struct WeatherAdventureEngine: Sendable {
 
     // MARK: - Control
 
-    /// One lane to the left (-1) or right (1). False at the edge.
+    /// To the middle of the next lane to the left (-1) or right (1). False at the edge.
     @discardableResult
     public mutating func move(_ direction: Int) -> Bool {
         guard outcome == nil, direction != 0 else { return false }
-        let target = min(max(lane + direction.signum(), 0), WeatherAdventureConfiguration.laneCount - 1)
-        guard target != lane else { return false }
+        let next = direction > 0 ? (target + 1e-6).rounded(.down) + 1 : (target - 1e-6).rounded(.up) - 1
+        return slide(to: next)
+    }
+
+    /// The finger went this far across, in lanes (negative = left): Pofuduk goes with it. False when he can't.
+    @discardableResult
+    public mutating func drag(by lanes: Double) -> Bool {
+        guard outcome == nil, lanes.isFinite, head(to: target + lanes) else { return false }
+        followsFinger = true
+        drift = lanes > 0 ? 1 : -1
+        driftUntil = elapsed + 0.12
+        return true
+    }
+
+    /// A button or a gust: he takes the usual time to get there.
+    private mutating func slide(to position: Double) -> Bool {
+        guard head(to: position) else { return false }
+        followsFinger = false
+        driftUntil = -1
+        return true
+    }
+
+    /// A new heading, kept inside the field. False when it changes nothing.
+    private mutating func head(to position: Double) -> Bool {
+        let goal = min(max(position, 0), Double(WeatherAdventureConfiguration.laneCount - 1))
+        guard abs(goal - target) > 1e-6 else { return false }
         let leavingDanger = objects.contains {
-            $0.kind.isHazard && $0.lane == lane && $0.arrival - elapsed > -0.1 && $0.arrival - elapsed < 0.7
+            $0.kind.isHazard && inReach($0, of: target) && !inReach($0, of: goal)
+                && $0.arrival - elapsed > -0.1 && $0.arrival - elapsed < 0.7
         }
         if leavingDanger { dodgeUntil = elapsed + 0.45 }
-        lane = target
+        target = goal
         return true
+    }
+
+    private func inReach(_ object: WeatherAdventureObject, of position: Double) -> Bool {
+        abs(Double(object.lane) - position) < (object.size.width + WeatherAdventureCollision.playerSize.width) / 2
     }
 
     // MARK: - Time
@@ -101,15 +139,16 @@ public struct WeatherAdventureEngine: Sendable {
         if configuration.duration - elapsed < 1e-6 { elapsed = configuration.duration }
         planAhead()
 
-        let slide = seconds / max(configuration.laneChangeDuration, 0.01)
-        let target = Double(lane)
-        playerX = abs(target - playerX) <= slide ? target : playerX + (target > playerX ? slide : -slide)
+        // Fast behind a finger, but never a jump: nothing can be skipped over between two ticks.
+        let perLane = followsFinger ? configuration.dragFollowDuration : configuration.laneChangeDuration
+        let reach = seconds / max(perLane, 0.01)
+        playerX = abs(target - playerX) <= reach ? target : playerX + (target > playerX ? reach : -reach)
 
         for wind in winds {
             let warning = wind.time - configuration.windWarning
             if before < warning, elapsed >= warning { events.append(.windWarning(direction: wind.direction)) }
             if before < wind.time, elapsed >= wind.time {
-                move(wind.direction)
+                _ = slide(to: target + Double(wind.direction))
                 events.append(.windPushed(direction: wind.direction))
             }
         }

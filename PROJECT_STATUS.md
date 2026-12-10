@@ -266,7 +266,10 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-08 22:51 (owner approved): 1.0.16 removed from review; 1.0.17 (build 58, quiz + mini game) submitted, "Waiting for Review", releases automatically once approved.
 
 ## Spoken closing (2026-12-10)
-- [x] Owner's screenshot: "A great day to go out!" came right after "thick coat, scarf, gloves, beanie". Under a sunny or dry cloudy sky with cold, cool or very hot air, Pofuduk now says both ("… güzel bir gün, ama hava soğuk.") and then what to wear (`CharacterPersonalityEngine.outing`); the rain closing says "if you go out". 670 core tests green. The Android port gets the same change in its own repo.
+- [x] Owner's screenshot: "A great day to go out!" came right after "thick coat, scarf, gloves, beanie". Under a sunny or dry cloudy sky with cold, cool or very hot air, Pofuduk now says both ("… güzel bir gün, ama hava soğuk.") and then what to wear (`CharacterPersonalityEngine.outing`); the rain closing says "if you go out". 670 core tests green. The Android port gets the same change in its own repo. In TestFlight as 1.0.18 (59), 2026-12-10.
+
+## Mini game: follows the finger (2026-12-10)
+- [x] Testers' feedback: a swipe moved one lane, like a key press. Pofuduk now goes as far as the finger goes (×1.25, `dragSensitivity`) and stays there; arrows and gusts still move whole lanes. 674 core tests green. Not tried on a phone yet; Android unchanged.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

@@ -30,8 +30,12 @@ final class WeatherAdventureFlowTests: XCTestCase {
         XCTAssertEqual(session.advance(by: 0.8), [.countdown("BAŞLA!")])
         XCTAssertEqual(session.engine?.elapsed, 0, "the clock waits for the countdown")
         XCTAssertFalse(session.move(1), "no moving during the countdown")
+        XCTAssertFalse(session.drag(acrossFieldBy: 0.1), "nor with a finger")
         XCTAssertEqual(session.advance(by: 0.6), [.started])
         XCTAssertEqual(session.stage, .playing)
+        // A tenth of the field is 0.3 lanes of finger, a little more for Pofuduk.
+        XCTAssertTrue(session.drag(acrossFieldBy: -0.1))
+        XCTAssertEqual(session.engine?.target ?? 0, 0.625, accuracy: 1e-9)
         XCTAssertTrue(session.move(1))
     }
 

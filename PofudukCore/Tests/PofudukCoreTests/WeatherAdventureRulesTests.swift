@@ -177,6 +177,52 @@ final class WeatherAdventureRulesTests: XCTestCase {
         XCTAssertEqual(engine.characterState, .idle)
     }
 
+    func testAFingerMovesPofudukExactlyAsFarAsItGoes() {
+        var engine = emptyGame()
+        XCTAssertTrue(engine.drag(by: -0.3))
+        XCTAssertEqual(engine.target, 0.7, accuracy: 1e-9)
+        _ = engine.advance(by: 0.02)
+        XCTAssertEqual(engine.playerX, 0.7, accuracy: 1e-9, "he stays on the finger")
+        XCTAssertEqual(engine.characterState, .movingLeft)
+        _ = engine.advance(by: 0.2)
+        XCTAssertEqual(engine.playerX, 0.7, accuracy: 1e-9, "no snapping into a lane afterwards")
+        XCTAssertEqual(engine.characterState, .idle)
+        XCTAssertTrue(engine.drag(by: -5))
+        XCTAssertEqual(engine.target, 0)
+        XCTAssertFalse(engine.drag(by: -0.1), "already at the left edge")
+        XCTAssertFalse(engine.drag(by: .nan))
+    }
+
+    func testTheFastestFingerGoesThroughAThingNotOverIt() {
+        var engine = emptyGame()
+        engine.place(thing(.hail, id: 1, at: 1))
+        XCTAssertTrue(engine.drag(by: 1))
+        _ = engine.advance(by: 1)
+        XCTAssertEqual(engine.lives, 3)
+        XCTAssertTrue(engine.drag(by: -2))
+        _ = engine.advance(by: 0.1)
+        XCTAssertEqual(engine.lives, 2)
+    }
+
+    func testTheArrowsGoToTheNextLaneFromBetweenTwo() {
+        var engine = emptyGame()
+        engine.drag(by: 0.4)
+        XCTAssertTrue(engine.move(1))
+        XCTAssertEqual(engine.target, 2)
+        engine.drag(by: -0.6)
+        XCTAssertTrue(engine.move(-1))
+        XCTAssertEqual(engine.target, 1)
+    }
+
+    func testDraggingOutOfTheWayOfAnObstacleIsADodge() {
+        var engine = emptyGame()
+        engine.place(thing(.hail, id: 1, at: 0.5))
+        engine.drag(by: 0.3)
+        XCTAssertNotEqual(engine.characterState, .dodging, "still under it")
+        engine.drag(by: 0.3)
+        XCTAssertEqual(engine.characterState, .dodging)
+    }
+
     func testLeavingTheLaneOfAnIncomingObstacleIsADodge() {
         var engine = emptyGame()
         engine.place(thing(.hail, id: 1, at: 0.5))

@@ -107,6 +107,12 @@ final class WeatherAdventureViewModel {
         sync()
     }
 
+    /// A finger on the field went `points` further across. The scene draws it on its next frame.
+    func drag(by points: Double) {
+        guard fieldWidth > 0 else { return }
+        session.drag(acrossFieldBy: points / fieldWidth)
+    }
+
     func pause() {
         guard session.pause() else { return }
         lastFrameTime = nil

@@ -74,6 +74,14 @@ public struct WeatherAdventureSession: Sendable {
         return engine?.move(direction) ?? false
     }
 
+    /// The finger moved across the field by this share of its width (negative = left).
+    @discardableResult
+    public mutating func drag(acrossFieldBy fraction: Double) -> Bool {
+        guard stage == .playing else { return false }
+        let lanes = fraction * Double(WeatherAdventureConfiguration.laneCount) * configuration.dragSensitivity
+        return engine?.drag(by: lanes) ?? false
+    }
+
     @discardableResult
     public mutating func pause() -> Bool { go(from: [.countdown, .playing], to: .paused) }
 
