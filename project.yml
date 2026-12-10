@@ -11,7 +11,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.18"
+    MARKETING_VERSION: "1.0.19"
     CURRENT_PROJECT_VERSION: "1"
     # The iPhone app's bundle ID. The watch app's is derived from it (it must start with it), so CI sets this one
     # (testflight.yml) instead of PRODUCT_BUNDLE_IDENTIFIER, which would hit every target.

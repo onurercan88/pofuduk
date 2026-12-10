@@ -279,10 +279,10 @@ _Last updated: 2026-12-08_
 ## A number at the end of a spoken sentence (2026-12-10)
 - [x] Owner's report: "yağış ihtimali yüzde 96." was said "doksan altıncı". The spoken text (not the subtitle) now drops that full stop, or makes it a comma before another sentence (`SpeechTextNormalizer`). 676 core tests green, CI green. 1.0.18 (62) submitted to App Review in place of 61 on the owner's request, 2026-12-10, "Waiting for Review" (releases automatically). Android has the same change (`02a4269`).
 
-## Rain map "Yağış Haritası" (2026-12-10, local, not committed)
+## Rain map "Yağış Haritası" (2026-12-10, on `main`, `11cea5b`)
 - [x] Owner approved the prototype ("Evet, ekleyelim"). Next 24 h of rain and snow over Turkey, hour by hour, on Apple's map; home card, play/pause, slider, legend; sample showers in demo mode. Data: DWD ICON-EU, built by `rain-map.yml` into the `rain-map` data branch (API_INTEGRATIONS.md). Privacy row and `docs/gizlilik.html` updated.
-- [x] 685 core tests green; the build script run locally on real data (19 frames, 1.9 MB). The app layer and the workflow have not run anywhere yet (CI after push).
-- [ ] Push; run the workflow once by hand; see whether the schedule fires; try on a phone. Release as 1.0.19. Android: not started.
+- [x] 685 core tests green; CI green on `11cea5b` (core, app with UI tests, watch). The data workflow, run once by hand, published 34 frames (3.3 MB, largest 109 KB). Version 1.0.19 for TestFlight on the owner's request.
+- [ ] See whether the schedule fires (no scheduled run yet); try on a phone (map look, play smoothness). App Store submission of 1.0.19 not asked. Android: not started.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
