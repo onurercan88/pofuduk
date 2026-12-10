@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.15 (build 52) is "Ready for Distribution"; 1.0.17 (build 58) is "Waiting for Review" (App Store Connect, 2026-12-08) |
+| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.18 (build 61) is "Waiting for Review" (App Store Connect, 2026-12-10) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,17 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.17 (submitted 2026-12-08: Waiting for Review)
+## 1.0.18 (submitted 2026-12-10: Waiting for Review)
+Build 61 (`738f203`, TestFlight run 48554587758), tried on a phone by the owner, who approved the submission with the text below. Description, keywords, review note and release settings unchanged (automatic, all users, rating kept).
+
+What's New (Turkish):
+• "Önümüzdeki Günlerde Hava Nasıl?" ekranı yenilendi: bilgiler maddeler halinde, ayrıntılar dokununca açılıyor.
+• Yarından sonraki günler yan yana; sola kaydırarak 8 güne kadar bakabilirsin.
+• Tüm grafikler tek kutuda: kaydır ya da adına dokun.
+• Hava Macerası'nda Pofuduk artık parmağını takip ediyor.
+• Pofuduk'un anlatımındaki kapanış cümlesi artık daha tutarlı.
+
+## 1.0.17 (submitted 2026-12-08; "Ready for Distribution" seen 2026-12-10)
 Build 58 (`2ca1e9c`, TestFlight run 48140698499); against 1.0.16 the change is the mini game.
 
 Owner (2026-12-08): 1.0.16 was not released, so it was removed from review and its content ships with this build: What's New is the three 1.0.16 lines followed by the three below, the description has both new bullets, the review note both lines (quiz now "new in 1.0.17"; the old sentence about tapping the character playing an animation is gone, a tap now invites to the game). Release settings as before (automatic, all users, rating kept).

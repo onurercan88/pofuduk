@@ -274,7 +274,7 @@ _Last updated: 2026-12-08_
 ## "Önümüzdeki Günler" screen reorganised (2026-12-10, owner's request)
 - [x] Overview and other texts as bullet lists; one "İlk bir hafta" card (days 1–3 and 4–7); long-range, wind, atmosphere, agreement, advice and reliability open on tap (sources stay open: licence credits).
 - [x] All days after tomorrow side by side, scrolling sideways (8 with Apple Weather: its request is now 10 days; Open-Meteo 10). All charts in one card: swipe or tap a name.
-- [x] 675 core tests green, CI green. In TestFlight as 1.0.18 (61), 2026-12-10; not tried on a phone yet. Android: same layout pushed (a07600a), not in a Play release yet; its proxy now gives 10 days (deployed 2026-12-10).
+- [x] 675 core tests green, CI green. In TestFlight as 1.0.18 (61); tried on a phone by the owner and submitted to App Review on their approval, 2026-12-10, "Waiting for Review" (releases automatically). Android: same layout pushed (a07600a), not in a Play release yet; its proxy now gives 10 days (deployed 2026-12-10).
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
