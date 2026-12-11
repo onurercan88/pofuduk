@@ -1,0 +1,15 @@
+# Hourly trigger of the rain map workflow (see README.md). Secret, never in this file: GITHUB_TOKEN.
+name = "pofuduk-rain-map-trigger"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# No public address: only the cron below runs it.
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["35 * * * *"]
+
+# Failed runs show up in the dashboard. No user data passes through this Worker.
+[observability]
+enabled = true

@@ -281,8 +281,8 @@ _Last updated: 2026-12-08_
 
 ## Rain map "Yağış Haritası" (2026-12-10, on `main`, `11cea5b`)
 - [x] Owner approved the prototype ("Evet, ekleyelim"). Next 24 h of rain and snow over Turkey, hour by hour, on Apple's map; home card, play/pause, slider, legend; sample showers in demo mode. Data: DWD ICON-EU, built by `rain-map.yml` into the `rain-map` data branch (API_INTEGRATIONS.md). Privacy row and `docs/gizlilik.html` updated.
-- [x] 685 core tests green; CI green on `11cea5b` (core, app with UI tests, watch). The data workflow, run once by hand, published 34 frames (3.3 MB, largest 109 KB). Version 1.0.19 for TestFlight on the owner's request.
-- [ ] See whether the schedule fires (no scheduled run yet); try on a phone (map look, play smoothness). App Store submission of 1.0.19 not asked. Android: not started.
+- [x] 685 core tests green; CI green on `11cea5b` (core, app with UI tests, watch). The data workflow, run once by hand, published 34 frames (3.3 MB, largest 109 KB). 1.0.19 (63) uploaded to TestFlight on the owner's request (2026-12-11), processed, in the internal group "Dahili Test".
+- [ ] The GitHub schedule has not fired: hourly trigger Worker (`tools/rain-map/trigger-worker`, node tests green) deployed as `pofuduk-rain-map-trigger` on 2026-12-11; the owner stored the GitHub token (`GITHUB_TOKEN` secret); **first triggered run not yet checked**; try on a phone (map look, play smoothness). App Store submission of 1.0.19 not asked. Android: not started.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
