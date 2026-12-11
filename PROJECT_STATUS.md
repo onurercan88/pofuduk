@@ -291,6 +291,9 @@ _Last updated: 2026-12-08_
 ## "Yarın" card order (2026-12-11, owner's request)
 - [x] Sabah / Öğle / Akşam / Gece; "Gece" is now the night after tomorrow evening (00–06 of the next day). Rain only in tonight's small hours no longer makes "Yarın" rainy. Demo data spans 72 h. 705 core tests green; CI green on `043bf85`. 1.0.19 (66) uploaded to TestFlight on the owner's request (2026-12-11), in "Dahili Test"; not tried on a phone. Ported to Android 2026-12-11 (not released).
 
+## Asking about a date (2026-12-11)
+- [x] Owner's report: "26 aralık akşamı hava nasıl" got today's report (no calendar date was parsed). Now "26 Aralık", "Aralığın 26'sında", "ayın 9'unda" are read (`DateReference.calendarDay`; a date wins over a weekday word): a covered day is answered by its date, a farther one says there is no forecast yet (long-range screen offered within 16 days), one gone in the last 14 days says it has passed. 711 core tests green (4 skipped). Ported to Android. Not committed; not in 1.0.19 (66).
+
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
 - Licences: WeatherAPI terms were checked (commercial OK on the free plan). Open-Meteo's free API is non-commercial; Open-Meteo confirmed on 2026-12-02 that this free, ad-free app qualifies.

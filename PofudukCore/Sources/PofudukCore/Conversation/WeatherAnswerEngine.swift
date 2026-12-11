@@ -7,6 +7,9 @@ public struct WeatherAnswerEngine: Sendable {
     private let summary: WeatherSummaryEngine
     private let dates = ForecastDateResolver()
 
+    /// Days the long-range report covers, today included (16 days of GEFS).
+    private static let longRangeDays = 16
+
     public init(thresholds: WeatherThresholds = .default) {
         self.thresholds = thresholds
         self.summary = WeatherSummaryEngine(thresholds: thresholds)
@@ -18,18 +21,37 @@ public struct WeatherAnswerEngine: Sendable {
         let requested = dates.days(for: query.date, now: now, timeZone: tz)
         let covered = dates.covered(requested, in: snapshot)
         let theme = WeatherSummaryEngine().analyze(snapshot, now: now).theme
+        var asksADate = false
+        if case .calendarDay = query.date { asksADate = true }
+
+        if asksADate, let day = requested.first {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = tz
+            if day < calendar.startOfDay(for: now) {
+                return Briefing(sentences: ["\(TurkishFormatting.dayMonth(day, timeZone: tz)) geride kaldı.",
+                                            "Bugünü ve sonrasını sorabilirsin."], restingMood: .thinking, theme: theme)
+            }
+        }
 
         guard !covered.isEmpty else {
             let maxDays = (snapshot.daily.count > 0 ? snapshot.daily.count : 1)
-            return Briefing(sentences: [
-                "Bu tarih için henüz bir tahminim yok.",
-                "Şu an en fazla \(maxDays) günlük tahmin verebiliyorum."
-            ], restingMood: .sad, theme: theme)
+            var missing = "Bu tarih için henüz bir tahminim yok."
+            if asksADate, let day = requested.first {
+                missing = "\(TurkishFormatting.longDate(day, timeZone: tz)) için henüz bir tahminim yok."
+            }
+            var reply = [missing, "Şu an en fazla \(maxDays) günlük tahmin verebiliyorum."]
+            // The long-range screen looks further, in likelihoods; it is about the place on the home screen.
+            if asksADate, query.province == nil, let day = requested.first,
+               day.timeIntervalSince(now) < Double(Self.longRangeDays - 1) * 86_400 {
+                reply.append("Uzak günlerin olasılıklarına \"Önümüzdeki Günlerde Hava Nasıl?\" ekranından bakabilirsin.")
+            }
+            return Briefing(sentences: reply, restingMood: .sad, theme: theme)
         }
 
         var sentences: [String] = []
         for day in covered {
-            let ctx = DayContext(day: day, snapshot: snapshot, now: now, dayPart: query.dayPart, multiDay: covered.count > 1)
+            let ctx = DayContext(day: day, snapshot: snapshot, now: now, dayPart: query.dayPart, multiDay: covered.count > 1,
+                                 dated: asksADate)
             sentences.append(contentsOf: answer(query.topic, ctx))
         }
         if covered.count < requested.count {
@@ -71,6 +93,8 @@ public struct WeatherAnswerEngine: Sendable {
         let now: Date
         let dayPart: DayPart?
         let multiDay: Bool
+        /// The question named a date, so the answer does too ("16 Kasım Pazartesi").
+        var dated = false
         var calendar: Calendar {
             var c = Calendar(identifier: .gregorian)
             c.timeZone = snapshot.place.timeZone
@@ -79,7 +103,7 @@ public struct WeatherAnswerEngine: Sendable {
         var isToday: Bool { calendar.isDate(day, inSameDayAs: now) }
         /// The day alone ("Yarın", "Cumartesi"), without the part of it.
         var dayName: String {
-            DayContext(day: day, snapshot: snapshot, now: now, dayPart: nil, multiDay: multiDay).label
+            DayContext(day: day, snapshot: snapshot, now: now, dayPart: nil, multiDay: multiDay, dated: dated).label
         }
         var daily: DailyForecast? { snapshot.daily.first { calendar.isDate($0.date, inSameDayAs: day) } }
 
@@ -110,6 +134,7 @@ public struct WeatherAnswerEngine: Sendable {
             default: base = TurkishFormatting.weekdayNames[calendar.component(.weekday, from: day) - 1]
             }
             if multiDay, offset > 1 { base = TurkishFormatting.weekdayNames[calendar.component(.weekday, from: day) - 1] }
+            if dated, offset > 1 { base = TurkishFormatting.longDate(day, timeZone: calendar.timeZone) }
             if offset == 0 {
                 // Natural Turkish: "Bu sabah / Bu akşam / Bu gece" rather than "Bugün sabah".
                 switch dayPart {

@@ -6,6 +6,8 @@ public enum DateReference: Equatable, Sendable {
     case weekend
     /// Calendar weekday (1 = Sunday … 7 = Saturday); the next occurrence, today included.
     case weekday(Int)
+    /// "26 Aralık", or "ayın 26'sı" (no month): the next such day, today included.
+    case calendarDay(month: Int?, day: Int)
 }
 
 public enum DayPart: Equatable, Sendable {
