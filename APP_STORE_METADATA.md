@@ -79,7 +79,7 @@ Description, new bullet: `• "Bilgi Yarışması" ile meteoroloji bilgini 15 so
 
 What's New (Turkish, owner-approved 2026-12-07, saved in App Store Connect):
 • Yeni: Yol Durumu. Gideceğin il ve ilçeyi seç, şu anki trafiğe göre ne kadar sürede varacağını gör. İstanbul'da yakın ilçelerin süreleri hazır gelir; ücretsiz yol belirgin farklıysa onu da yazar.
-• "Yarın" kartı günü Gece, Sabah, Öğle ve Akşam olarak ayrı ayrı gösteriyor, rüzgârı da yazıyor; altındaki "Yarın Ne Giysem?" yarının kıyafet önerisini açıyor.
+• "Yarın" kartı günü Sabah, Öğle, Akşam ve Gece olarak ayrı ayrı gösteriyor, rüzgârı da yazıyor; altındaki "Yarın Ne Giysem?" yarının kıyafet önerisini açıyor.
 • "Önümüzdeki Günlerde Hava Nasıl?" ekranında yarından sonraki üç gün yan yana.
 • "Pofuduk'a sor" daha çok soruyu anlıyor: hissedilen sıcaklık, nem, gün doğumu ve batımı, sis, çamaşır, koşu, mangal ve daha fazlası.
 • Ses tuşları artık konuşma balonunun içinde; "Pofuduk'a sor" alanının altında kalmıyor.

@@ -76,13 +76,15 @@ final class DayOutlookTests: XCTestCase {
 
     // MARK: Tomorrow's four parts
 
-    /// Today the 6th at 16:00. Tomorrow is cloudy and 2°, except the hours given.
+    /// Today the 6th at 16:00. Tomorrow and the night after it are cloudy, except the hours given (counted from
+    /// tomorrow's midnight, so 24...29 are the night after). Each six hours are one degree warmer than the last.
     private func tomorrow(_ special: [Int: WeatherCondition], day: WeatherCondition = .snow, chance: Int = 70,
-                          sunrise: Date? = nil, sunset: Date? = nil, hours: Range<Int> = 0..<24) throws -> DayOutlook {
+                          sunrise: Date? = nil, sunset: Date? = nil, hours: Range<Int> = 0..<30) throws -> DayOutlook {
         let now = local(12, 6, hour: 16)
         let hourly = hours.map { hour in
             let condition = special[hour] ?? .cloudy
-            return HourlyForecast(time: local(12, 7, hour: hour), temperature: Double(hour / 6 + 1), condition: condition,
+            return HourlyForecast(time: local(12, 7, hour: 0).addingTimeInterval(Double(hour) * 3600),
+                                  temperature: Double(hour / 6 + 1), condition: condition,
                                   precipitationProbability: condition.isPrecipitation ? chance : 5)
         }
         var forecast = daily(12, 7, low: 1, high: 5, condition: day, chance: 55, wind: 20)
@@ -95,23 +97,34 @@ final class DayOutlookTests: XCTestCase {
     /// Phone report: the card said "Karlı" for a day with snow only between 6 and 8.
     func testAShortMorningSnowIsSaidForTheMorningOnly() throws {
         let day = try tomorrow([6: .snow, 7: .snow, 13: .clear, 14: .clear, 15: .clear, 16: .clear])
-        XCTAssertEqual(day.parts.map(\.slot.turkishName), ["Gece", "Sabah", "Öğle", "Akşam"])
-        XCTAssertEqual(day.parts.map(\.condition), [.cloudy, .snow, .clear, .cloudy])
-        XCTAssertEqual(day.parts.map(\.shortName), ["Bulutlu", "Karlı", "Güneşli", "Bulutlu"])
-        XCTAssertEqual(day.parts.map(\.temperature), [1, 2, 3, 4])
-        XCTAssertEqual(day.parts.map(\.rainChance), [5, 70, 5, 5])
+        XCTAssertEqual(day.parts.map(\.slot.turkishName), ["Sabah", "Öğle", "Akşam", "Gece"])
+        XCTAssertEqual(day.parts.map(\.condition), [.snow, .clear, .cloudy, .cloudy])
+        XCTAssertEqual(day.parts.map(\.shortName), ["Karlı", "Güneşli", "Bulutlu", "Bulutlu"])
+        XCTAssertEqual(day.parts.map(\.temperature), [2, 3, 4, 5])
+        XCTAssertEqual(day.parts.map(\.rainChance), [70, 5, 5, 5])
         XCTAssertEqual(day.headline, "Sabah kar")
         XCTAssertEqual(day.accessibilityLabel(title: "Yarın"),
-                       "Yarın, Sabah kar, en yüksek 5 derece, en düşük 1 derece, Gece bulutlu, 1 derece, "
+                       "Yarın, Sabah kar, en yüksek 5 derece, en düşük 1 derece, "
                        + "Sabah karlı, 2 derece, yağış ihtimali yüzde 70, Öğle güneşli, 3 derece, Akşam bulutlu, 4 derece, "
-                       + "rüzgâr orta, saatte 20 kilometreye kadar")
+                       + "Gece bulutlu, 5 derece, rüzgâr orta, saatte 20 kilometreye kadar")
+    }
+
+    func testTheNightIsTheOneAfterTheEvening() throws {
+        // 02:00 tomorrow is tonight: not on the card, and not a reason to call tomorrow rainy.
+        let tonight = try tomorrow([2: .rain], day: .rain)
+        XCTAssertEqual(tonight.parts.map(\.condition), [.cloudy, .cloudy, .cloudy, .cloudy])
+        XCTAssertEqual(tonight.headline, "Bulutlu")
+        // 02:00 the day after is tomorrow night.
+        let after = try tomorrow([26: .rain], day: .cloudy)
+        XCTAssertEqual(after.parts.map(\.condition), [.cloudy, .cloudy, .cloudy, .rain])
+        XCTAssertEqual(after.headline, "Gece yağmur")
     }
 
     func testHeadlineSaysWhenEachThingFalls() throws {
         XCTAssertEqual(try tomorrow([8: .snow, 13: .snow]).headline, "Sabah ve öğlen kar")
-        XCTAssertEqual(try tomorrow([2: .snow, 8: .snow, 20: .rain]).headline, "Gece ve sabah kar, akşam yağmur")
-        XCTAssertEqual(try tomorrow([2: .rain, 8: .rain, 20: .rain]).headline, "Gece, sabah ve akşam yağmur")
-        XCTAssertEqual(try tomorrow([2: .snow, 8: .snow, 14: .snow, 20: .snow]).headline, "Gün boyu kar")
+        XCTAssertEqual(try tomorrow([8: .snow, 20: .rain, 26: .rain]).headline, "Sabah kar, akşam ve gece yağmur")
+        XCTAssertEqual(try tomorrow([8: .rain, 20: .rain, 26: .rain]).headline, "Sabah, akşam ve gece yağmur")
+        XCTAssertEqual(try tomorrow([8: .snow, 14: .snow, 20: .snow, 26: .snow]).headline, "Gün boyu kar")
         XCTAssertEqual(try tomorrow([:], day: .cloudy).headline, "Bulutlu")
         // The day is called wet but no hour is: a chance, without a time.
         XCTAssertEqual(try tomorrow([:], day: .rain).headline, "Yağmur ihtimali var")
@@ -120,7 +133,7 @@ final class DayOutlookTests: XCTestCase {
     /// Phone screenshot: "Sabah kar" with a 32 % chance.
     func testAPossibleSnowIsCalledAChance() throws {
         XCTAssertEqual(try tomorrow([6: .snow, 7: .snow], chance: 32).headline, "Sabah kar ihtimali")
-        XCTAssertEqual(try tomorrow([2: .snow, 8: .snow, 14: .snow, 20: .snow], chance: 59).headline, "Gün boyu kar ihtimali")
+        XCTAssertEqual(try tomorrow([8: .snow, 14: .snow, 20: .snow, 26: .snow], chance: 59).headline, "Gün boyu kar ihtimali")
         XCTAssertEqual(try tomorrow([6: .snow], chance: 60).headline, "Sabah kar", "60 % is where the app says likely")
     }
 
@@ -144,10 +157,10 @@ final class DayOutlookTests: XCTestCase {
     }
 
     func testSunOrMoonFollowsTheSunTimesWhenKnown() throws {
-        XCTAssertEqual(try tomorrow([:]).parts.map(\.isDay), [false, true, true, false])
-        // A June evening: 21:00 is still light when the sun sets at 21:30.
+        XCTAssertEqual(try tomorrow([:]).parts.map(\.isDay), [true, true, false, false])
+        // A June evening: 21:00 is still light when the sun sets at 22:00.
         let late = try tomorrow([:], sunrise: local(12, 7, hour: 2), sunset: local(12, 7, hour: 22))
-        XCTAssertEqual(late.parts.map(\.isDay), [true, true, true, true])
+        XCTAssertEqual(late.parts.map(\.isDay), [true, true, true, false])
     }
 
     func testNoPartsUnlessTheHoursCoverTheWholeDay() throws {
@@ -155,6 +168,7 @@ final class DayOutlookTests: XCTestCase {
         XCTAssertTrue(day.parts.isEmpty, "the evening is not guessed")
         XCTAssertEqual(day.headline, "Karlı")
         XCTAssertTrue(day.accessibilityLabel(title: "Yarın").contains("yağış ihtimali yüzde 55"))
+        XCTAssertTrue(try tomorrow([:], hours: 0..<24).parts.isEmpty, "nor is the night after")
     }
 
     // MARK: Which days

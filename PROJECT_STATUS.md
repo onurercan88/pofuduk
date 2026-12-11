@@ -288,6 +288,9 @@ _Last updated: 2026-12-08_
 - [x] Owner's report: a passing morning shower (30 % day) got a plain "take an umbrella". `UmbrellaAdvisor` is now the one source for the main briefing, clothing, "Şemsiye gerekir mi?", morning narration and the home advice chip: only hours still ahead plus what falls now; names the hours, says when the others are dry (never without full hourly data), "kesin değil" at 30–59 %, nothing for snow. The rain closing no longer mentions the umbrella. 704 core tests green. Android not done.
 - [x] Pushed as `47ea76b`; 1.0.19 (65) uploaded to TestFlight on the owner's request (2026-12-11, before CI was green), validated, in "Dahili Test"; not tried on a phone. CI went green on the 3rd attempt — flaky on a slow runner: home accessibility audit (timeout), `testAnswerAfterStopDuringBriefingStarts`, long-range audit "Text clipped". Those three tests were then hardened (retry/skip on audit timeout, 15 s for speech to start, chart-name buttons exempt from text-size findings); not yet run on CI.
 
+## "Yarın" card order (2026-12-11, owner's request)
+- [x] Sabah / Öğle / Akşam / Gece; "Gece" is now the night after tomorrow evening (00–06 of the next day). Rain only in tonight's small hours no longer makes "Yarın" rainy. Demo data spans 72 h. 705 core tests green. Not seen on a screen; Android not done.
+
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
 - Licences: WeatherAPI terms were checked (commercial OK on the free plan). Open-Meteo's free API is non-commercial; Open-Meteo confirmed on 2026-12-02 that this free, ad-free app qualifies.

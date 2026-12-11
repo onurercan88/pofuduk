@@ -13,13 +13,14 @@ public enum MockWeatherData {
         timeZoneIdentifier: "Europe/Istanbul", source: .demo
     )
 
-    /// Builds a snapshot whose hourly data starts at local midnight of `now` and spans 48 hours.
+    /// Builds a snapshot whose hourly data starts at local midnight of `now` and spans 72 hours.
     public static func snapshot(_ scenario: Scenario, now: Date, place: Place = istanbul) -> WeatherSnapshot {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = place.timeZone
         let dayStart = calendar.startOfDay(for: now)
 
-        let hourly: [HourlyForecast] = (0..<48).map { i in
+        // Three days, as WeatherAPI gives: tomorrow's night is the day after's first hours.
+        let hourly: [HourlyForecast] = (0..<72).map { i in
             let time = dayStart.addingTimeInterval(Double(i) * 3600)
             return hour(scenario, index: i % 24, time: time)
         }

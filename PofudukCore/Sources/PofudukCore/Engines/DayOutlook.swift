@@ -20,18 +20,21 @@ public enum RainExpectation: Sendable {
     case none, possible, likely
 }
 
-/// A quarter of a day, as the "Yarın" card draws it.
+/// A quarter of a day, as the "Yarın" card draws it, in the order a day is lived.
 public struct DayQuarter: Equatable, Sendable, Identifiable {
-    /// 00–06, 06–12, 12–18, 18–24 in the place's time zone.
+    /// 06–12, 12–18, 18–24 and then 00–06 of the next day, in the place's time zone: the night follows the evening.
     public enum Slot: Int, CaseIterable, Sendable {
-        case night, morning, afternoon, evening
+        case morning, afternoon, evening, night
+
+        /// Hours after the day's midnight.
+        var startHour: Int { (rawValue + 1) * 6 }
 
         public var turkishName: String {
             switch self {
-            case .night: return "Gece"
             case .morning: return "Sabah"
             case .afternoon: return "Öğle"
             case .evening: return "Akşam"
+            case .night: return "Gece"
             }
         }
 
@@ -84,7 +87,7 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
     /// Strongest sustained wind of the day; nil when the source gives none.
     public var windKmh: Double?
     public var wind: WindLevel?
-    /// Night, morning, afternoon and evening; only for tomorrow, and empty unless the hours cover all four.
+    /// Morning, afternoon, evening and the night after; only for tomorrow, and empty unless the hours cover all four.
     public var parts: [DayQuarter] = []
 
     /// The line under "Yarın": when something falls, not only that it does ("Sabah kar", "Gün boyu yağmur"),
@@ -211,17 +214,25 @@ public struct DayOutlookEngine: Sendable {
         else { return nil }
         var day = outlook(for: forecast, timeZone: snapshot.place.timeZone)
         day.parts = parts(of: forecast, hourly: snapshot.hourly, calendar: calendar)
+        // The hours before tomorrow's morning are tonight and not on the card: when only they are wet, the day's
+        // own "rain" must not become the headline.
+        let morning = target.addingTimeInterval(Double(DayQuarter.Slot.morning.startHour) * 3600)
+        if !day.parts.isEmpty, !day.parts.contains(where: { $0.condition.isPrecipitation }),
+           snapshot.hourly.contains(where: { $0.time >= target && $0.time < morning && $0.condition.isPrecipitation }) {
+            day.condition = Self.condition(of: day.parts.map(\.condition))
+        }
         return day
     }
 
     /// All four or none: a part without hours is never filled in from the others.
     private func parts(of day: DailyForecast, hourly: [HourlyForecast], calendar: Calendar) -> [DayQuarter] {
-        let hours = hourly.filter { calendar.isDate($0.time, inSameDayAs: day.date) }
-        let bySlot = Dictionary(grouping: hours) { calendar.component(.hour, from: $0.time) / 6 }
+        let midnight = calendar.startOfDay(for: day.date)
         let rain = WeatherSummaryEngine(thresholds: thresholds)
         let found: [DayQuarter] = DayQuarter.Slot.allCases.compactMap { slot in
-            guard let hours = bySlot[slot.rawValue] else { return nil }
-            let middle = calendar.startOfDay(for: day.date).addingTimeInterval(Double(slot.rawValue * 6 + 3) * 3600)
+            let from = midnight.addingTimeInterval(Double(slot.startHour) * 3600)
+            let hours = hourly.filter { $0.time >= from && $0.time < from.addingTimeInterval(6 * 3600) }
+            guard !hours.isEmpty else { return nil }
+            let middle = from.addingTimeInterval(3 * 3600)
             let isLikely = hours.contains {
                 $0.condition.isPrecipitation && rain.effectiveProbability($0) >= thresholds.likelyPrecipitationProbability
             }

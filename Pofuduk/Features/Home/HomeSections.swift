@@ -170,7 +170,7 @@ struct TomorrowCard: View {
         .accessibilityLabel(day.accessibilityLabel(title: "Yarın"))
     }
 
-    /// Night, morning, afternoon, evening: four across, two across with larger text, one under another at the
+    /// Morning, afternoon, evening, night: four across, two across with larger text, one under another at the
     /// accessibility sizes, so no word is broken.
     private var partsGrid: some View {
         let across = typeSize.isAccessibilitySize ? 1 : (typeSize > .xLarge ? 2 : 4)
