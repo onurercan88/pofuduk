@@ -286,6 +286,7 @@ _Last updated: 2026-12-08_
 
 ## Umbrella advice from the hours (2026-12-11)
 - [x] Owner's report: a passing morning shower (30 % day) got a plain "take an umbrella". `UmbrellaAdvisor` is now the one source for the main briefing, clothing, "Şemsiye gerekir mi?", morning narration and the home advice chip: only hours still ahead plus what falls now; names the hours, says when the others are dry (never without full hourly data), "kesin değil" at 30–59 %, nothing for snow. The rain closing no longer mentions the umbrella. 704 core tests green. Android not done.
+- [x] Pushed as `47ea76b`; 1.0.19 (65) uploaded to TestFlight on the owner's request (2026-12-11, before CI was green), validated, in "Dahili Test"; not tried on a phone. CI went green on the 3rd attempt — flaky on a slow runner: home accessibility audit (timeout), `testAnswerAfterStopDuringBriefingStarts`, long-range audit "Text clipped". Those three tests were then hardened (retry/skip on audit timeout, 15 s for speech to start, chart-name buttons exempt from text-size findings); not yet run on CI.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

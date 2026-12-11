@@ -11,6 +11,9 @@ import PofudukCore
 /// for 8 s *after* the answer started, so missing it is a stall, not slowness — do not raise it or retry.
 /// Failures print the event timeline and synthesizer state so the mechanism is visible in the CI log.
 ///
+/// The wait for `.started` is generous (`startTimeout`): a lost answer never starts, so waiting longer cannot
+/// hide it, while on a slow runner a start has taken over 5 s and then played to the end (run 48737634557).
+///
 /// Those CI failures were the simulator's audio output stalling (run 44553791323: the process's very
 /// first, uninterrupted speak never started, the main actor was blocked ~13 s, `[auext] Error in
 /// destroying pipe`, later utterances "started" without a single word callback). So each test first
@@ -21,6 +24,7 @@ final class SpeechServiceTests: XCTestCase {
     private var events: [SpeechEvent] = []
     private var timeline: [String] = []
     private let start = Date()
+    private let startTimeout: TimeInterval = 15
 
     private func waitFor(_ timeout: TimeInterval, _ condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
@@ -83,7 +87,7 @@ final class SpeechServiceTests: XCTestCase {
             events.removeAll()
             mark("round \(round): briefing")
             service.speak(briefing, rate: SpeechService.defaultRate)
-            let briefingStarted = await waitFor(5) { events.contains(.started(sentence: 0)) }
+            let briefingStarted = await waitFor(startTimeout) { events.contains(.started(sentence: 0)) }
             XCTAssertTrue(briefingStarted, diagnostics(service))
 
             // Same order as HomeViewModel.present(): stop, then speak the answer immediately.
@@ -95,7 +99,7 @@ final class SpeechServiceTests: XCTestCase {
             mark("answer")
             service.speak(["Yarın hava güzel."], rate: SpeechService.defaultRate)
             XCTAssertEqual(events, [], "Already stopped: nothing more to cancel")
-            let answerStarted = await waitFor(5) { events.contains(.started(sentence: 0)) }
+            let answerStarted = await waitFor(startTimeout) { events.contains(.started(sentence: 0)) }
             XCTAssertTrue(answerStarted, "The interrupting answer must start speaking. \(diagnostics(service))")
             let answerFinished = await waitFor(8) { events.contains(.finished(sentence: 0)) || events.contains(.cancelled) }
             XCTAssertTrue(events.contains(.finished(sentence: 0)),
@@ -110,14 +114,14 @@ final class SpeechServiceTests: XCTestCase {
         try await requireWorkingAudio(service)
         mark("briefing")
         service.speak(briefing, rate: SpeechService.defaultRate)
-        let briefingStarted = await waitFor(5) { events.contains(.started(sentence: 0)) }
+        let briefingStarted = await waitFor(startTimeout) { events.contains(.started(sentence: 0)) }
         XCTAssertTrue(briefingStarted, diagnostics(service))
         events.removeAll()
         mark("answer")
         service.speak(["Kısa cevap."], rate: SpeechService.defaultRate)   // no explicit stop
         XCTAssertEqual(events, [.cancelled])   // the replaced briefing, reported synchronously
         events.removeAll()
-        let answerStarted = await waitFor(5) { events.contains(.started(sentence: 0)) }
+        let answerStarted = await waitFor(startTimeout) { events.contains(.started(sentence: 0)) }
         XCTAssertTrue(answerStarted, diagnostics(service))
         _ = await waitFor(8) { events.contains(.finished(sentence: 0)) || events.contains(.cancelled) }
         XCTAssertTrue(events.contains(.finished(sentence: 0)),
