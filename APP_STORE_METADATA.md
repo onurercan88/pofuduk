@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.18 (build 62) is "Waiting for Review" (App Store Connect, 2026-12-10) |
+| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.19 (build 66) is "Waiting for Review" (App Store Connect, 2026-12-11) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,18 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.18 (submitted 2026-12-10: Waiting for Review)
+## 1.0.19 (submitted 2026-12-11: Waiting for Review)
+Build 66 (`043bf85`). 1.0.18 was still waiting, so on the owner's approval it was removed from review and the same version page became 1.0.19. Release settings as before (automatic, all users, rating kept); App Privacy unchanged. In the store description the new bullet follows the "Yol Durumu" one: `• "Yağış Haritası" ile önümüzdeki 24 saatin yağmur ve karını Türkiye haritasında saat saat izle`
+
+What's New (Turkish, owner-approved 2026-12-11):
+• Yeni: Yağış Haritası. Türkiye üzerinde önümüzdeki 24 saatin yağmurunu ve karını saat saat izle.
+• Şemsiye önerisi saatlik tahmine bakıyor: hangi saatlerde lazım olacağını söylüyor.
+• "Yarın" kartı artık Sabah, Öğle, Akşam ve Gece sırasında.
+• then the five 1.0.18 lines below.
+
+App Review note (added line): `"Yağış Haritası" (new in 1.0.19) is a card on the home screen: the next 24 hours of rain and snow over Turkey, hour by hour, on Apple's map, built from DWD ICON-EU forecast data. No account; nothing about the user is sent to load the images.`
+
+## 1.0.18 (submitted 2026-12-10, removed from review 2026-12-11; never released)
 Build 62 (`24a064f`, TestFlight run 48628505143): the owner reported the test as successful and asked for it to go out, so build 61 (submitted the same day with the text below) was removed from review before it was reviewed. Build 62 adds only the fix for numbers read as ordinals ("96."). What's New, description, keywords, review note and release settings unchanged (automatic, all users, rating kept).
 
 What's New (Turkish):
