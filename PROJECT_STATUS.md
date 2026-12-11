@@ -281,8 +281,11 @@ _Last updated: 2026-12-08_
 
 ## Rain map "Yağış Haritası" (2026-12-10, on `main`, `11cea5b`)
 - [x] Owner approved the prototype ("Evet, ekleyelim"). Next 24 h of rain and snow over Turkey, hour by hour, on Apple's map; home card, play/pause, slider, legend; sample showers in demo mode. Data: DWD ICON-EU, built by `rain-map.yml` into the `rain-map` data branch (API_INTEGRATIONS.md). Privacy row and `docs/gizlilik.html` updated.
-- [x] 685 core tests green; CI green on `11cea5b` (core, app with UI tests, watch). The data workflow, run once by hand, published 34 frames (3.3 MB, largest 109 KB). 1.0.19 (63) uploaded to TestFlight on the owner's request (2026-12-11), processed, in the internal group "Dahili Test".
-- [ ] The GitHub schedule has not fired: hourly trigger Worker (`tools/rain-map/trigger-worker`, node tests green) deployed as `pofuduk-rain-map-trigger` on 2026-12-11; the owner stored the GitHub token (`GITHUB_TOKEN` secret, no expiration); **no run appeared at the first cron slot** (2026-12-11 08:35), being checked; try on a phone (map look, play smoothness). App Store submission of 1.0.19 not asked. Android: not started.
+- [x] 685 core tests green; CI green on `11cea5b` (core, app with UI tests, watch). The data workflow, run once by hand, published 34 frames (3.3 MB, largest 109 KB). 1.0.19 (63) uploaded to TestFlight on the owner's request (2026-12-11), processed, in the internal group "Dahili Test". Build 64 (the card right under the hourly forecast, `c390efa`, CI green) uploaded the same day.
+- [ ] The GitHub schedule has not fired: hourly trigger Worker (`tools/rain-map/trigger-worker`, node tests green) deployed as `pofuduk-rain-map-trigger` on 2026-12-11; the owner stored the GitHub token (`GITHUB_TOKEN` secret, no expiration); the first triggered run succeeded 2026-12-11 09:35 (an earlier token had read-only access; now only the repo + Actions write); try on a phone (map look, play smoothness). App Store submission of 1.0.19 not asked. Android: not started.
+
+## Umbrella advice from the hours (2026-12-11)
+- [x] Owner's report: a passing morning shower (30 % day) got a plain "take an umbrella". `UmbrellaAdvisor` is now the one source for the main briefing, clothing, "Şemsiye gerekir mi?", morning narration and the home advice chip: only hours still ahead plus what falls now; names the hours, says when the others are dry (never without full hourly data), "kesin değil" at 30–59 %, nothing for snow. The rain closing no longer mentions the umbrella. 704 core tests green. Android not done.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

@@ -21,7 +21,7 @@ final class CharacterPersonalityEngineTests: XCTestCase {
         let b = briefing(.rainyAfternoon)
         XCTAssertTrue(b.fullText.contains("Saat 14.00 civarında yağmur başlaması bekleniyor"))
         XCTAssertTrue(b.fullText.contains("Orta şiddette"))
-        XCTAssertTrue(b.fullText.contains("Şemsiye"))
+        XCTAssertTrue(b.fullText.contains("Saat 14.00 ile 18.00 arasında şemsiye"), b.fullText)
         // 09.00 is still dry: the look shows now, the words cover the afternoon rain.
         XCTAssertNotEqual(b.theme, .rainy)
     }

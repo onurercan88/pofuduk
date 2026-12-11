@@ -39,7 +39,8 @@ final class MorningBriefingTests: XCTestCase {
         XCTAssertTrue(b.fullText.contains("dereceyle başlıyoruz"), b.fullText)
         XCTAssertTrue(b.fullText.contains("Öğleden sonra sıcaklık"), b.fullText)
         XCTAssertTrue(b.fullText.contains("Ancak öğleden sonra yağmur bekleniyor."), b.fullText)
-        XCTAssertEqual(b.sentences.last, "Dışarı çıkacaksan şemsiyeni hazırla!")
+        XCTAssertTrue(b.fullText.contains("Saat 14.00 ile 18.00 arasında şemsiye"), b.fullText)
+        XCTAssertEqual(b.sentences.last, "Güzel bir gün geçirmeni dilerim!")
     }
 
     func testSunnyMorningIsCheerfulAndMentionsUV() {

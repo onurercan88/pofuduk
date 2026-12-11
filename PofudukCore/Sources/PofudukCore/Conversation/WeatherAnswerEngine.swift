@@ -77,6 +77,10 @@ public struct WeatherAnswerEngine: Sendable {
             return c
         }
         var isToday: Bool { calendar.isDate(day, inSameDayAs: now) }
+        /// The day alone ("Yarın", "Cumartesi"), without the part of it.
+        var dayName: String {
+            DayContext(day: day, snapshot: snapshot, now: now, dayPart: nil, multiDay: multiDay).label
+        }
         var daily: DailyForecast? { snapshot.daily.first { calendar.isDate($0.date, inSameDayAs: day) } }
 
         /// Hourly entries for this day/day part; for today only from the current hour on.
@@ -311,10 +315,16 @@ public struct WeatherAnswerEngine: Sendable {
             return [prob >= thresholds.possiblePrecipitationProbability
                     ? "Yanına bir şemsiye almanda fayda var." : "Şemsiyeye gerek yok gibi görünüyor."] + rainInfo
         }
-        guard let p = summary.precipitationOutlook(in: c.hours) else {
-            return [c.precipitatingNow ? "Hemen çıkacaksan şemsiye iyi olur." : "Şemsiyeye gerek yok gibi görünüyor."] + rainInfo
-        }
-        return [p.isLikely ? "Evet, şemsiye almanı öneririm." : "Kesin değil ama yanına bir şemsiye alabilirsin."] + rainInfo
+        // A part of the day says nothing about what comes after it.
+        let periodEnd = c.dayPart == nil ? c.calendar.dateInterval(of: .day, for: c.day)?.end ?? .distantFuture
+            : .distantFuture
+        let advice = UmbrellaAdvisor(thresholds: thresholds).advice(
+            hours: c.hours, current: c.precipitatingNow ? c.snapshot.current.condition : nil, periodEnd: periodEnd)
+        guard advice.isNeeded else { return ["Şemsiyeye gerek yok gibi görünüyor."] + rainInfo }
+        let words = advice.sentences(timeZone: c.snapshot.place.timeZone, day: c.isToday ? nil : c.dayName)
+        // While it is falling, the first sentence already is the answer.
+        if advice.fallingNow { return words }
+        return [advice.isLikely ? "Evet, şemsiye almanı öneririm." : "Belki lazım olur."] + words
     }
 
     private func maxWind(_ c: DayContext) -> Double? {

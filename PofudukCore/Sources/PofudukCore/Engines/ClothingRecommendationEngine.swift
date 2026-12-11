@@ -141,19 +141,23 @@ public struct ClothingRecommendationEngine: Sendable {
 
         // Precipitation (same rules as the briefing: heavy only from amounts).
         let precipitation = summary.precipitationOutlook(in: dayHours)
+        let dayEnd = calendar.dateInterval(of: .day, for: target)?.end ?? target
+        let umbrella = UmbrellaAdvisor(thresholds: thresholds)
+            .advice(hours: dayHours, current: isToday ? snapshot.current.condition : nil, periodEnd: dayEnd)
+        if umbrella.isNeeded { items += umbrella.isLikely ? [.umbrella, .waterproofShoes] : [.umbrella] }
         if let p = precipitation {
             let start = TurkishFormatting.clockTime(p.start, timeZone: snapshot.place.timeZone)
             if p.kind == .snow {
                 items += [.boots]
                 reasons.append("Saat \(start) civarında kar bekleniyor.")
             } else if p.isLikely {
-                items += [.umbrella, .waterproofShoes]
                 reasons.append("Saat \(start) civarında yağış bekleniyor.")
             } else {
-                items += [.umbrella]
                 let prob = p.maxProbability.map { "yüzde \($0)" } ?? "düşük"
                 reasons.append("Yağış ihtimali \(prob) civarında; kesin değil.")
             }
+        } else if umbrella.fallingNow {
+            reasons.append("Şu an yağış var.")
         }
 
         // UV during the remaining daylight.
@@ -172,14 +176,12 @@ public struct ClothingRecommendationEngine: Sendable {
             sentences.append("\(label) sabahla gün ortası arasında belirgin bir sıcaklık farkı var.")
         }
         sentences.append(mainAdvice(coldFL: coldFL, warmFL: warmFL, layers: layers, label: label, hasLeadIn: !sentences.isEmpty))
-        if let p = precipitation {
-            if p.kind == .snow { sentences.append("Kar beklendiği için su geçirmez bir bot iyi olur.") }
-            else if p.isLikely { sentences.append("Yağış beklendiği için şemsiye ve su geçirmeyen ayakkabı iyi fikir olabilir.") }
-            else { sentences.append("Yağış ihtimali olduğu için yanına bir şemsiye alabilirsin.") }
-        }
+        if precipitation?.kind == .snow { sentences.append("Kar beklendiği için su geçirmez bir bot iyi olur.") }
+        sentences += umbrella.sentences(timeZone: snapshot.place.timeZone, day: isToday ? nil : label)
+        if umbrella.isLikely { sentences.append("Su geçirmeyen ayakkabı da iyi olur.") }
         if uv >= thresholds.highUVIndex { sentences.append("UV değeri yüksek; güneşten korunmayı da unutma.") }
 
-        let noteworthy = layers || chillNotable || windy || (precipitation?.isLikely ?? false)
+        let noteworthy = layers || chillNotable || windy || (precipitation?.isLikely ?? false) || umbrella.isLikely
             || coldFL < rules.cool || warmFL >= rules.hot
         return ClothingRecommendation(sentences: sentences, items: unique(items), reasons: reasons,
                                       suggestsLayers: layers, isNoteworthy: noteworthy,

@@ -48,6 +48,8 @@ public struct CharacterPersonalityEngine: Sendable {
             s.append(rangeSentence)
         }
         s.append(contentsOf: precipitationSentences(analysis))
+        // Right after the rain it is about: when the umbrella is needed, and that the other hours are dry.
+        s.append(contentsOf: analysis.umbrella.sentences(timeZone: tz, phrasing: .afterForecast))
         if analysis.briefingTime.looksAhead, let tomorrow = tomorrowSentence(analysis) {
             s.append(tomorrow)
         }
@@ -340,9 +342,10 @@ public struct CharacterPersonalityEngine: Sendable {
             }
         }
         switch (theme, style) {
-        case (.rainy, .playful): return "Şemsiyeni unutma, sonra ıslanıp beni suçlama!"
-        case (.rainy, .calm): return "Dışarı çıkacaksan yanına bir şemsiye almanı öneririm."
-        case (.rainy, _): return "Şemsiyeni unutma! Dışarı çıkarsan ıslanmanı hiç istemem."
+        // The umbrella is not a matter of the character's look: it is said with its hours (see UmbrellaAdvisor).
+        case (.rainy, .playful): return "Ben uyardım, ıslanırsan beni suçlama!"
+        case (.rainy, .calm): return "İyi bir gün geçirmeni dilerim."
+        case (.rainy, _): return "Islanmadan, güzel bir gün geçirmeni dilerim!"
         case (.snowy, .calm): return "Atkını ve montunu hazırlamanı öneririm."
         case (.snowy, _): return "Ortalık beyaza bürünebilir. Atkını ve montunu hazırlamayı unutma!"
         case (.windy, .playful): return "Saçlarımız biraz dağılabilir, rüzgâr bugün oldukça hareketli!"
@@ -372,9 +375,7 @@ public struct CharacterPersonalityEngine: Sendable {
 
     func advice(for a: WeatherAnalysis) -> [String] {
         var items: [String] = []
-        if let p = a.precipitation {
-            items.append(p.isLikely ? "Şemsiye al" : "Şemsiye yanında olsun, yağış ihtimali var")
-        }
+        if let umbrella = a.umbrella.note(timeZone: a.place.timeZone) { items.append(umbrella) }
         if a.wind?.isStrong == true { items.append("Rüzgâra karşı dikkatli ol") }
         if a.isHighUV { items.append("Güneş kremi ve şapka iyi fikir") }
         if a.temperatureSwingIsNotable, a.briefingTime == .morning { items.append("Katmanlı giyin, gün içinde sıcaklık çok değişiyor") }

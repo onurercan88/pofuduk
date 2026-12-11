@@ -132,6 +132,7 @@ public struct MorningBriefingEngine: Sendable {
         } else if analysis.hasHourlyCoverage {
             s.append("Gün boyu yağış beklenmiyor.")
         }
+        s.append(contentsOf: analysis.umbrella.sentences(timeZone: tz, phrasing: .afterForecast))
 
         if let wind = analysis.wind, wind.isStrong {
             s.append(CharacterPersonalityEngine().windSentence(wind))
@@ -143,8 +144,8 @@ public struct MorningBriefingEngine: Sendable {
 
         if serious {
             s.append("Lütfen dikkatli ol ve gereksiz yere dışarı çıkma.")
-        } else if p?.isLikely == true {
-            s.append(p?.kind == .snow ? "Dışarı çıkacaksan sıkı giyin!" : "Dışarı çıkacaksan şemsiyeni hazırla!")
+        } else if p?.isLikely == true, p?.kind == .snow {
+            s.append("Dışarı çıkacaksan sıkı giyin!")
         } else {
             s.append("Güzel bir gün geçirmeni dilerim!")
         }

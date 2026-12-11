@@ -285,7 +285,7 @@ final class HomeViewModelTests: XCTestCase {
         vm.stop()
         vm.updatePreferences { $0.style = .playful; $0.speechRateMultiplier = 1.2 }
         XCTAssertEqual(vm.preferences.style, .playful)
-        XCTAssertEqual(vm.briefing?.sentences.last, "Şemsiyeni unutma, sonra ıslanıp beni suçlama!")
+        XCTAssertEqual(vm.briefing?.sentences.last, "Ben uyardım, ıslanırsan beni suçlama!")
         vm.playOrReplay()
         XCTAssertEqual(speech.lastRate, SpeechService.defaultRate * 1.2, accuracy: 0.0001)
         vm.updatePreferences { $0.voiceIdentifier = "preview.tr" }

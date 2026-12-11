@@ -142,7 +142,7 @@ final class ConversationFlowTests: XCTestCase {
 
         s.current.condition = .rain
         XCTAssertEqual(answers.answer(today, snapshot: s, now: now).sentences,
-                       ["Hemen çıkacaksan şemsiye iyi olur.", "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."])
+                       ["Şu an yağış var, şimdi çıkacaksan şemsiye al.", "Sonraki saatlerde yağış beklenmiyor."])
 
         // No hourly data that far ahead: the daily probability is all there is.
         s.daily[3].precipitationProbability = 50

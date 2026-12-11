@@ -94,6 +94,8 @@ public struct WeatherAnalysis: Equatable, Sendable {
     public var precipitation: PrecipitationOutlook?
     /// Set when it is precipitating now and `precipitation` starts at a later hour.
     public var laterPrecipitation: LaterPrecipitationRelation?
+    /// When an umbrella is needed in the rest of today.
+    public var umbrella: UmbrellaAdvice
     /// Expected amount from the current hour to the end of today (wet hours only); nil without amounts.
     public var restOfDayPrecipitationMm: Double?
     /// Hourly data covers the rest of today, so "no rain expected" can be stated.
@@ -185,6 +187,8 @@ public struct WeatherSummaryEngine: Sendable {
             precipitation: precipitation,
             laterPrecipitation: laterPrecipitationRelation(current: current, outlook: precipitation,
                                                            hours: remaining, hourStart: hourStart),
+            umbrella: UmbrellaAdvisor(thresholds: thresholds).advice(hours: remaining, current: current.condition,
+                                                                     periodEnd: dayEnd),
             restOfDayPrecipitationMm: wetTotalMm(remaining),
             hasHourlyCoverage: coverage,
             wind: wind,
