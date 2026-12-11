@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.19 (build 66) is "Waiting for Review" (App Store Connect, 2026-12-11) |
+| Version | 1.0.17 (build 58) is "Ready for Distribution"; 1.0.20 (build 67) is "Waiting for Review" (App Store Connect, 2026-12-11) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,10 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.19 (submitted 2026-12-11: Waiting for Review)
+## 1.0.20 (submitted 2026-12-11 about 23:30 local: Waiting for Review)
+Build 67 (`161f6d6`, TestFlight run 48826409320; the owner tried it in TestFlight, tests fine). 1.0.19 (build 66) was still waiting, so on the owner's approval it was removed from review (never released) and the same version page became 1.0.20. What's New is the 1.0.19 text with one line added after the "Yarın" one: `• "26 Aralık akşamı hava nasıl?" gibi tarihli sorular artık o güne göre yanıtlanıyor; tahmin kapsamı dışındaki günler için Pofuduk bunu söylüyor.` Description, keywords, review note, App Privacy and release settings unchanged (automatic, all users, rating kept).
+
+## 1.0.19 (submitted 2026-12-11, removed from review the same night; never released)
 Build 66 (`043bf85`). 1.0.18 was still waiting, so on the owner's approval it was removed from review and the same version page became 1.0.19. Release settings as before (automatic, all users, rating kept); App Privacy unchanged. In the store description the new bullet follows the "Yol Durumu" one: `• "Yağış Haritası" ile önümüzdeki 24 saatin yağmur ve karını Türkiye haritasında saat saat izle`
 
 What's New (Turkish, owner-approved 2026-12-11):
