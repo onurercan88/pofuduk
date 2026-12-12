@@ -91,6 +91,11 @@ final class SkyWorldUITests: XCTestCase {
         waitFor("island-storm", in: app, timeout: 10)   // the island list is always there
         shoot(app, "square")
 
+        // The player picks the easiest mode first: nobody loses a life, so the round cannot end before it is paused.
+        tap(button("sky-settings", label: "Oyun Ayarları", in: app), in: app)
+        tap(app.buttons["Rahat Keşif"].firstMatch, in: app)
+        tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
+
         // An island: card, back, and again.
         chooseIsland("storm", in: app)
         waitFor("island-play", in: app)   // the card is up
@@ -129,12 +134,12 @@ final class SkyWorldUITests: XCTestCase {
         // Settings and the wardrobe open and close.
         tap(element("island-back", in: app), in: app)
         tap(button("sky-settings", label: "Oyun Ayarları", in: app), in: app)
-        waitFor("sky-difficulty", in: app, timeout: 5)
+        XCTAssertTrue(app.buttons["Rahat Keşif"].firstMatch.waitForExistence(timeout: 5), "the difficulty choice is missing. On screen: \(onScreen(app))")
         shoot(app, "settings")
-        tap(element("sky-sheet-done", in: app), in: app)
+        tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
         tap(element("sky-characters", in: app), in: app)
         XCTAssertTrue(text("Henüz açılmış aksesuar yok", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
-        tap(element("sky-sheet-done", in: app), in: app)
+        tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
 
         // Home again, as it was.
         tap(button("sky-exit", label: "Ana ekrana dön", in: app), in: app)
