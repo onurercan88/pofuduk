@@ -104,9 +104,35 @@ final class SkyWorldUITests: XCTestCase {
         shoot(app, "island")
         tap(element("island-back", in: app), in: app)
         waitFor("island-storm", in: app)
-        chooseIsland("rainforest", in: app)
+        chooseIsland("snow", in: app)
         tap(element("island-play", in: app), in: app)
         XCTAssertTrue(text("çok yakında", in: app).waitForExistence(timeout: 5), "an island without its game yet says so. On screen: \(onScreen(app))")
+        tap(element("island-back", in: app), in: app)
+
+        // Yağmur Ormanı, Su Döngüsü Macerası: rules, the first question, its pieces, the explanation, pause, quit.
+        chooseIsland("rainforest", in: app)
+        tap(element("island-play", in: app), in: app)
+        XCTAssertTrue(button("water-start", label: "Başla", in: app).waitForExistence(timeout: 8),
+                      "the rules did not open. On screen: \(onScreen(app))")
+        shoot(app, "water-rules")
+        tap(button("water-start", label: "Başla", in: app), in: app)
+        let answer = button("water-option-evaporate", label: "Buharlaşır", in: app)
+        XCTAssertTrue(answer.waitForExistence(timeout: 5), "no question. On screen: \(onScreen(app))")
+        shoot(app, "water-question")
+        tap(answer, in: app)
+        for ray in 0..<3 {
+            waitFor("water-item-\(ray)", in: app)
+            tap(element("water-item-\(ray)", in: app), in: app)
+        }
+        XCTAssertTrue(text("buharlaşma denir", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        shoot(app, "water-explanation")
+        tap(button("water-next", label: "Devam", in: app), in: app)
+        XCTAssertTrue(button("water-option-up", label: "Yukarıya, gökyüzüne", in: app).waitForExistence(timeout: 5),
+                      "the second step did not open. On screen: \(onScreen(app))")
+        tap(button("water-pause", label: "Duraklat", in: app), in: app)
+        XCTAssertTrue(app.staticTexts["Biraz dinlenelim mi?"].waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        tap(button("water-quit", label: "Meydana dön", in: app), in: app)
+        waitFor("island-play", in: app)
         tap(element("island-back", in: app), in: app)
 
         // Güneş Adası, Yıldız Avcısı: rules, countdown, the four arrows, pause, quit.

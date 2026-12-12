@@ -107,6 +107,10 @@ struct SkyWorldView: View {
             StarCatcherView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
                 viewModel.leaveGame()
             }
+        case .water(let game):
+            WaterCycleView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
+                viewModel.leaveGame()
+            }
         case .storm(let game):
             StormEscapeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
                 viewModel.leaveGame()

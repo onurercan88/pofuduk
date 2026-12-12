@@ -74,11 +74,55 @@ final class SkyWorldViewModelTests: XCTestCase {
     func testAnIslandWithoutAGameYetSaysSoHonestly() {
         let model = makeModel()
         model.begin()
+        model.select(.snow)
+        model.play()
+        XCTAssertEqual(model.screen, .island(.snow), "it stays on the card")
+        XCTAssertNil(model.session)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.snowflakeWorkshop))
+    }
+
+    func testAWholeWaterJourneyIsSpokenPlayedAndRewarded() throws {
+        let model = makeModel()
+        model.begin()
         model.select(.rainforest)
         model.play()
-        XCTAssertEqual(model.screen, .island(.rainforest), "it stays on the card")
-        XCTAssertNil(model.session)
-        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.waterCycle))
+        XCTAssertEqual(model.screen, .playing(.waterCycle))
+        guard case .water(let game)? = model.session else { return XCTFail("a water journey was made") }
+        game.begin()
+        XCTAssertTrue(game.isPlaying, "a puzzle has no countdown")
+        XCTAssertEqual(model.audio.captionLines, [WaterStage.evaporation.question.prompt])
+        while game.engine.phase == .question {
+            game.choose(game.engine.question.answer)
+            while let move = game.engine.openMoves.first { game.perform(move.id) }
+            XCTAssertEqual(model.audio.captionLines, [game.engine.stage.explanation])
+            game.next()
+        }
+        XCTAssertEqual(model.audio.captionLines, [SkyWorldTexts.waterOrderPrompt])
+        for step in WaterStep.allCases { game.place(step) }
+        XCTAssertEqual(game.stage, .finished)
+        XCTAssertEqual(game.result?.completed, true)
+        XCTAssertGreaterThan(game.reward?.starsEarned ?? 0, 0)
+        XCTAssertTrue(model.progress.badges.contains(.cloudStar))
+        XCTAssertGreaterThan(model.progress.bestScore(.waterCycle), 0)
+        game.restart()
+        XCTAssertEqual(game.stage, .playing)
+        XCTAssertNil(game.result)
+        XCTAssertEqual(game.engine.stage, .evaporation)
+    }
+
+    func testAPausedJourneyTakesNoAnswer() {
+        let model = makeModel()
+        model.begin()
+        model.select(.rainforest)
+        model.play()
+        guard case .water(let game)? = model.session else { return XCTFail("a water journey was made") }
+        game.begin()
+        game.pause()
+        game.choose(game.engine.question.answer)
+        XCTAssertEqual(game.engine.phase, .question)
+        game.resume()
+        game.choose(game.engine.question.answer)
+        XCTAssertEqual(game.engine.phase, .action)
     }
 
     func testPlayingTheStarGameMovesOnTheClockAndAFingerSteers() throws {

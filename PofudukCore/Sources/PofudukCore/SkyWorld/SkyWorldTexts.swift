@@ -56,7 +56,7 @@ public enum SkyWorldTexts {
 
     /// An island whose game is not ready yet says so honestly.
     public static func comingSoon(_ game: SkyGame) -> [String] {
-        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Güneş Adası'nda ya da Fırtına Vadisi'nde oynayabiliriz."]
+        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Güneş Adası, Yağmur Ormanı ve Fırtına Vadisi seni bekliyor."]
     }
 
     public static let hintOffer = "İpucu ister misin?"
@@ -166,6 +166,46 @@ public enum SkyWorldTexts {
         starInfoCards[((index % starInfoCards.count) + starInfoCards.count) % starInfoCards.count]
     }
 
+    // MARK: Rain Forest
+
+    public static let waterRules: [String] = [
+        "Pofuduk'un sorusunu oku ya da dinle, doğru cevaba dokun.",
+        "Sonra parçaları sürükle ya da üstlerine dokun.",
+        "Altı adımda damlamızın yolculuğunu tamamla, sonunda döngüyü sırala."
+    ]
+    public static let waterCorrect = "Doğru!"
+    public static let waterThinkAgain = "Bir daha düşün."
+    public static let waterTimeUp = "Süre doldu. Sorun değil, bir daha düşün."
+    public static let waterOrderPrompt = "Şimdi yolculuğun adımlarını sırala. Güneş suyu ısıtınca ilk ne oldu, sonra ne oldu?"
+    public static let waterOrderHint = "Damlamız önce ısındı, yükselip soğudu, sonra yağmur olup yere düştü."
+
+    /// What Pofuduk says when the journey is over.
+    public static func waterResult(completed: Bool, tier: SkyTier) -> [String] {
+        guard completed else { return ["Güzel denedin! Damlamız seni bekliyor.", "İstersen birlikte bir daha deneyelim."] }
+        switch tier {
+        case .gold: return ["Harika! Su döngüsünü baştan sona tamamladın.", "Damlamız çok mutlu!"]
+        case .silver: return ["Çok güzel! Damlamız yolculuğunu tamamladı."]
+        default: return ["Başardık! Damlamız yuvasına döndü."]
+        }
+    }
+
+    public static let waterInfoCards: [SkyInfoCard] = [
+        SkyInfoCard(id: "water.cycle", title: "Su döngüsü nedir?",
+                    text: "Su buharlaşır, bulut olur, yağar ve yeniden toplanır. Bu yolculuk hiç durmadan sürer."),
+        SkyInfoCard(id: "water.vapour", title: "Su buharı görünür mü?",
+                    text: "Hayır, su buharı görünmez bir gazdır. Gördüğümüz bulut ve sis, minik su damlacıkları ya da buz kristalleridir."),
+        SkyInfoCard(id: "water.kinds", title: "Yağış çeşitleri",
+                    text: "Yağmur, kar ve dolu birer yağış çeşididir. Hangisinin yağacağı havanın sıcaklığına ve buluta bağlıdır."),
+        SkyInfoCard(id: "water.plants", title: "Bitkiler de katılır",
+                    text: "Bitkiler kökleriyle su alır ve yapraklarından havaya su buharı verir. Buna terleme denir."),
+        SkyInfoCard(id: "water.save", title: "Suyu koruyalım",
+                    text: "Dünya'daki suyun çok azı tatlı sudur. Dişlerini fırçalarken musluğu kapatarak sen de su tasarrufu yapabilirsin.")
+    ]
+
+    public static func waterFact(at index: Int) -> SkyInfoCard {
+        waterInfoCards[((index % waterInfoCards.count) + waterInfoCards.count) % waterInfoCards.count]
+    }
+
     // MARK: Character screen
 
     public static let characterTitle = "Pofuduk'u Hazırla"
@@ -205,6 +245,13 @@ public enum SkyWorldTexts {
         lines += starStart + starRainbow + starHit + starRules
         lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { starResult(completed: $0 != .none, tier: $0) }
         lines += starInfoCards.flatMap { [$0.title, $0.text] }
+        lines += waterRules + [waterCorrect, waterThinkAgain, waterTimeUp, waterOrderPrompt, waterOrderHint]
+        lines += WaterStage.allCases.flatMap { stage in
+            [stage.title, stage.question.prompt, stage.question.hint, stage.instruction, stage.explanation,
+             stage.question.answer.text] + stage.question.distractors.map(\.text)
+        }
+        lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { waterResult(completed: $0 != .none, tier: $0) }
+        lines += waterInfoCards.flatMap { [$0.title, $0.text] }
         lines += SkyGame.allCases.map(\.summary)
         lines += SkyIsland.allCases.map(\.atmosphere)
         return lines

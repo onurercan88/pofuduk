@@ -451,7 +451,8 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
         // CI screenshots of the 3D Sky World (the UI tests use the flat one): `-pofuduk.openSkyWorld YES`, plus
-        // `-pofuduk.skyIsland sun` for an island close-up, plus `-pofuduk.skyPlay YES` for a round of its game.
+        // `-pofuduk.skyIsland sun` for an island close-up, plus `-pofuduk.skyPlay YES` for a round of its game
+        // (`-pofuduk.skyAnswer YES` answers the water game's first question, to show its pieces).
         if defaults.bool(forKey: "pofuduk.openSkyWorld") {
             openSkyWorld()
             if let island = defaults.string(forKey: "pofuduk.skyIsland").flatMap(SkyIsland.init(rawValue:)) {
@@ -463,6 +464,11 @@ final class HomeViewModel {
                     switch skyWorld?.session {
                     case .star(let game)?: game.begin()
                     case .storm(let game)?: game.begin()
+                    case .water(let game)?:
+                        game.begin()
+                        if defaults.bool(forKey: "pofuduk.skyAnswer") {
+                            game.choose(game.engine.question.answer)
+                        }
                     case nil: break
                     }
                 }

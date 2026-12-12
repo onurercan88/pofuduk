@@ -41,6 +41,12 @@ public struct SkyRoundClock: Equatable, Sendable {
         countdownElapsed = 0
     }
 
+    /// A puzzle has nothing to count down to: play begins at once.
+    public mutating func startWithoutCountdown() {
+        guard stage == .intro else { return }
+        stage = .playing
+    }
+
     public mutating func pause() {
         guard stage == .playing || stage == .countdown else { return }
         resumeStage = stage

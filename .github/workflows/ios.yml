@@ -103,6 +103,8 @@ jobs:
           # The two games a few seconds into a round (nobody steers).
           sky sun-game 16 -pofuduk.skyIsland sun -pofuduk.skyPlay YES
           sky storm-game 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES
+          sky rain-game 16 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES
+          sky rain-pieces 16 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES -pofuduk.skyAnswer YES
           xcrun simctl spawn "$SIM_ID" log show --last 3m --style compact --predicate 'subsystem == "com.pofuduk.app" AND category == "skyworld"' | tail -n 5 | sed 's/^/SKY3D log: /' || true
           echo "--- host reachability"
           curl -s --max-time 10 -o /dev/null -w "open-meteo %{http_code} %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=39.93&longitude=32.86&current=temperature_2m" || true

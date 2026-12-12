@@ -5,11 +5,13 @@ import PofudukCore
 enum MiniGameSession {
     case star(StarCatcherViewModel)
     case storm(StormEscapeViewModel)
+    case water(WaterCycleViewModel)
 
     var game: SkyGame {
         switch self {
         case .star: return .starCatcher
         case .storm: return .stormEscape
+        case .water: return .waterCycle
         }
     }
 
@@ -19,6 +21,7 @@ enum MiniGameSession {
         switch self {
         case .star(let game): game.pause()
         case .storm(let game): game.pause()
+        case .water(let game): game.pause()
         }
     }
 }
@@ -41,7 +44,7 @@ final class MiniGameCoordinator {
     }
 
     /// Games that can be played now.
-    static let playableGames: Set<SkyGame> = [.starCatcher, .stormEscape]
+    static let playableGames: Set<SkyGame> = [.starCatcher, .waterCycle, .stormEscape]
 
     func isPlayable(_ game: SkyGame) -> Bool { Self.playableGames.contains(game) }
 
@@ -58,7 +61,12 @@ final class MiniGameCoordinator {
                                              rewards: rewards, audio: audio,
                                              bestScore: { progress.progress.bestScore(.stormEscape) })
             return .storm(model)
-        case .waterCycle, .snowflakeWorkshop, .rainbowRescue:
+        case .waterCycle:
+            let model = WaterCycleViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
+                                            rewards: rewards, audio: audio,
+                                            bestScore: { progress.progress.bestScore(.waterCycle) })
+            return .water(model)
+        case .snowflakeWorkshop, .rainbowRescue:
             return nil
         }
     }

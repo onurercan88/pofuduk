@@ -12,6 +12,8 @@ final class GameAudioManager {
     /// What the voice has reached in `captionLines` (word marking).
     private(set) var track = SubtitleTrack()
     private(set) var captionLines: [String] = []
+    /// Goes up with every new caption, also when the words are the same as before (a second "try again").
+    private(set) var captionCount = 0
 
     @ObservationIgnored var isSoundOn: () -> Bool = { true }
     @ObservationIgnored private let makeSpeech: @MainActor () -> SpeechServicing
@@ -47,6 +49,7 @@ final class GameAudioManager {
     func show(_ lines: [String]) {
         speech?.stop()
         captionLines = lines
+        captionCount += 1
         track.load(lines)
     }
 
