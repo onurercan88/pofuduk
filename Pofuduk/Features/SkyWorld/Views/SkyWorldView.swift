@@ -24,6 +24,7 @@ struct SkyWorldView: View {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 1.1)) { cloudFade = 0 }
         }
         .onChange(of: reduceMotion) { _, value in viewModel.systemReducesMotion = value }
+        .onChange(of: viewModel.audio.track.status) { _, status in viewModel.voiceChanged(speaking: status == .speaking) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pauseForBackground() }
         }
@@ -41,9 +42,12 @@ struct SkyWorldView: View {
             world.ignoresSafeArea()
             VStack(spacing: 8) {
                 SkyWorldTopBar(viewModel: viewModel)
-                Spacer(minLength: 0)
-                caption
-                bottomPanel
+                // Scrolls only when it has to (small phone, large text); the top bar stays where it is.
+                ViewThatFits(in: .vertical) {
+                    lowerPanel
+                    ScrollView { lowerPanel }
+                }
+                .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
@@ -53,6 +57,13 @@ struct SkyWorldView: View {
                 .opacity(cloudFade)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+
+    private var lowerPanel: some View {
+        VStack(spacing: 8) {
+            caption
+            bottomPanel
         }
     }
 
@@ -96,7 +107,6 @@ struct SkyWorldView: View {
             StormEscapeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
                 viewModel.leaveGame()
             }
-            .ignoresSafeArea()
         }
     }
 }

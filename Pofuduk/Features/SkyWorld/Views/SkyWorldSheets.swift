@@ -149,6 +149,11 @@ struct SkySettingsSheet: View {
             }
             Section {
                 toggle(SkyWorldTexts.soundTitle, \.isSoundOn, id: "sky-sound")
+                    .disabled(viewModel.isMutedAtHome)
+                if viewModel.isMutedAtHome {
+                    Text("Ses ana ekranda kapalı. Açmak için ana ekrandaki hoparlör düğmesine dokun.")
+                        .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                }
                 toggle(SkyWorldTexts.reduceCameraTitle, \.reducesCameraMotion, id: "sky-reduce-camera")
                 toggle(SkyWorldTexts.easyControlsTitle, \.easyControls, id: "sky-easy-controls")
             }

@@ -4,6 +4,7 @@ import PofudukCore
 /// The five islands as a list: always there, so the world works without 3D, without a finger on the islands, and with VoiceOver.
 struct IslandListView: View {
     let viewModel: SkyWorldViewModel
+    @ScaledMetric(relativeTo: .headline) private var rowWidth: CGFloat = 150
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -48,7 +49,7 @@ struct IslandListView: View {
         }
         .foregroundStyle(PofudukColor.ink)
         .padding(10)
-        .frame(width: 150, alignment: .center)
+        .frame(width: min(rowWidth, 280), alignment: .center)
         .frame(minHeight: 96)
         .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -58,6 +59,7 @@ struct IslandListView: View {
 struct IslandCardView: View {
     let info: IslandInfo
     let viewModel: SkyWorldViewModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 8) {
@@ -84,7 +86,8 @@ struct IslandCardView: View {
             if !info.isPlayable {
                 Text("Bu oyun çok yakında burada olacak.").font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
             }
-            HStack(spacing: 10) {
+            let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            buttons {
                 WeatherAdventureButton(title: "Meydana dön", prominent: false) { viewModel.backToSquare() }
                     .accessibilityIdentifier("island-back")
                 WeatherAdventureButton(title: SkyWorldTexts.playButton) { viewModel.play() }

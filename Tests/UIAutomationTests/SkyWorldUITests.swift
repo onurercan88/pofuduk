@@ -54,7 +54,8 @@ final class SkyWorldUITests: XCTestCase {
                               file: StaticString = #filePath, line: UInt = #line) {
         let item = element("island-\(island)", in: app)
         waitFor("island-\(island)", in: app, timeout: 10, file: file, line: line)
-        for _ in 0..<6 where !item.isHittable { app.scrollViews.firstMatch.swipeLeft() }
+        let lists = app.scrollViews.containing(.any, identifier: "island-\(island)")
+        for _ in 0..<6 where !item.isHittable { lists.allElementsBoundByIndex.last?.swipeLeft() }
         item.tap()
     }
 

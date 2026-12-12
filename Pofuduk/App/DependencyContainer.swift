@@ -213,7 +213,8 @@ final class DependencyContainer {
                                    makeSpeech: { () -> SpeechServicing in isInjected ? PreviewSpeechService() : SpeechService() },
                                    voice: (preferences.voiceIdentifier, preferences.voiceTone.pitchMultiplier,
                                            SpeechService.defaultRate * Float(preferences.clampedSpeechRate)),
-                                   wants3D: !isInjected, forcesFlat: forcesFlat, gameSeed: seed)
+                                   wants3D: !isInjected, forcesFlat: forcesFlat, gameSeed: seed,
+                                   homeSoundOn: { defaults.object(forKey: "pofuduk.soundOn") == nil || defaults.bool(forKey: "pofuduk.soundOn") })
     }
 
     /// The mini game speaks with a synthesizer of its own, made only when it is opened.

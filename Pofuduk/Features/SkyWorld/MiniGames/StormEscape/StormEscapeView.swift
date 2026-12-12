@@ -14,29 +14,29 @@ struct StormEscapeView: View {
     @State private var driver = GameFrameDriver()
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
+        // Only the valley fills the whole screen; the bar, buttons and cards stay clear of the status bar and home
+        // indicator (a bar drawn under the status bar cannot be tapped).
+        ZStack {
+            GeometryReader { geometry in
                 field(size: geometry.size)
-                VStack(spacing: 8) {
-                    StormEscapeHUD(viewModel: viewModel, onPause: { viewModel.pause() })
-                    Spacer(minLength: 0)
-                    caption
-                    controls
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-                overlay
             }
-            .background(Color(red: 0.27, green: 0.24, blue: 0.50))
+            .ignoresSafeArea()
+            VStack(spacing: 8) {
+                StormEscapeHUD(viewModel: viewModel, onPause: { viewModel.pause() })
+                Spacer(minLength: 0)
+                caption
+                controls
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+            overlay
         }
+        .background(Color(red: 0.27, green: 0.24, blue: 0.50).ignoresSafeArea())
         .onAppear {
             driver.onFrame = { dt in viewModel.step(by: dt) }
             driver.start()
         }
-        .onDisappear {
-            driver.stop()
-            audio.stopSpeaking()
-        }
+        .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pause() }
         }
@@ -113,6 +113,8 @@ struct StormEscapeView: View {
                 .padding(.vertical, 8)
                 .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityIdentifier("storm-caption")
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // bigger text would cover Pofuduk
+                .allowsHitTesting(false)                       // a drag goes through to the field
         }
     }
 
@@ -209,6 +211,10 @@ struct StormEscapeHUD: View {
                 .foregroundStyle(PofudukColor.ink)
             }
         }
+        // The same limits as the arcade game's bar: larger text would push the pause button off a small screen.
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func chip<Content: View>(_ label: String, id: String, @ViewBuilder content: () -> Content) -> some View {

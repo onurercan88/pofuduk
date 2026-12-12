@@ -90,13 +90,12 @@ public enum SkyCameraPlan {
     /// Close to Pofuduk (the invitation, the welcome, the characters screen).
     public static let character = SkyCameraShot(position: SkyVec3(0, 1.6, 5.2), target: SkyVec3(0, 0.7, 0), fieldOfView: 50)
 
-    /// Looking at an island from the square's side, a little above, with the island in the upper half of the screen
-    /// (the island card covers the lower part).
+    /// Looking at an island from the front, a little above, with the island in the upper half of the screen (the
+    /// island card covers the lower part). From the square's side the near islands hid behind Pofuduk and the square.
     public static func shot(focusing island: SkyIsland) -> SkyCameraShot {
         let placement = SkyWorldLayout.placement(of: island)
         let target = placement.position + SkyVec3(0, -1.3, 0)
-        let towardSquare = SkyVec3(-placement.position.x, 0, -placement.position.z).normalized
-        let position = target + towardSquare * 8.5 + SkyVec3(0, 1.6, 0)
+        let position = target + SkyVec3(0, 1.6, 8.5)
         return SkyCameraShot(position: position, target: target, fieldOfView: 46)
     }
 

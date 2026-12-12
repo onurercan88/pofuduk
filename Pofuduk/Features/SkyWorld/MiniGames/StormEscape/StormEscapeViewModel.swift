@@ -61,7 +61,9 @@ final class StormEscapeViewModel {
     /// The rules card's "Başla".
     func begin() {
         audio.prepareEffects()
-        audio.say(SkyWorldTexts.stormStart)
+        // Captions only during a round, like the arcade game: letting the audio session go after a sentence holds the
+        // main thread for about half a second (see SpeechService).
+        audio.show(SkyWorldTexts.stormStart)
         clock.start()
         audio.play(.tick)
     }
@@ -124,7 +126,7 @@ final class StormEscapeViewModel {
         case .shieldBlocked:
             audio.play(.shield)
             audio.haptic(.shield)
-            audio.say(SkyWorldTexts.stormShieldUsed)
+            audio.show(SkyWorldTexts.stormShieldUsed)
             set(.happy, for: 1.0)
         case .starCollected:
             audio.play(.star)
@@ -137,7 +139,7 @@ final class StormEscapeViewModel {
         case .shieldGained:
             audio.play(.shield)
             audio.haptic(.shield)
-            audio.say(SkyWorldTexts.stormShieldGained)
+            audio.show(SkyWorldTexts.stormShieldGained)
         case .energyGained:
             audio.play(.sun)
             set(.celebrating, for: 1.0)

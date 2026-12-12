@@ -49,6 +49,7 @@ final class SkyWorldViewModel {
     var scene: SkyWorldScene? { coordinator.scene }
     var isFlat: Bool { scene == nil }
     var reducesMotion: Bool { systemReducesMotion || progress.reducesCameraMotion }
+    var isMutedAtHome: Bool { !coordinator.homeSoundOn() }
     var islands: [IslandInfo] { coordinator.islands.islands(for: progress) }
     var selectedInfo: IslandInfo? {
         guard let island = selection.selected else { return nil }
@@ -81,8 +82,13 @@ final class SkyWorldViewModel {
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled, let self, self.screen == .square, self.selection.selected == nil else { return }
             self.moveCamera(to: .overview)
-            self.scene?.rest(in: .idle)
+            self.voiceChanged(speaking: self.audio.track.status == .speaking)
         }
+    }
+
+    /// The voice started or finished: the 3D Pofuduk moves his mouth meanwhile.
+    func voiceChanged(speaking: Bool) {
+        scene?.rest(in: speaking ? .talking : .idle)
     }
 
     func close() {

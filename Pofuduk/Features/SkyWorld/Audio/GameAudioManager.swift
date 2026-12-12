@@ -32,9 +32,7 @@ final class GameAudioManager {
     /// Shows the lines as the caption and says them (silent without sound, without a Turkish voice, or while
     /// VoiceOver reads the screen itself).
     func say(_ lines: [String]) {
-        speech?.stop()
-        captionLines = lines
-        track.load(lines)
+        show(lines)
         guard isSoundOn(), !isVoiceOverRunning() else { return }
         let service = speech ?? makeSpeech()
         speech = service
@@ -43,6 +41,13 @@ final class GameAudioManager {
         service.setPitch(voice.pitch)
         service.onEvent = { [weak self] event in self?.handle(event) }
         service.speak(lines, rate: voice.rate)
+    }
+
+    /// The caption alone, without the voice.
+    func show(_ lines: [String]) {
+        speech?.stop()
+        captionLines = lines
+        track.load(lines)
     }
 
     func clearCaption() {

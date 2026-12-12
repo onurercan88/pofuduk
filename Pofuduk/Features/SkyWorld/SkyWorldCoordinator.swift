@@ -17,15 +17,19 @@ final class SkyWorldCoordinator {
     let scene: SkyWorldScene?
     /// UI tests (and anyone who prefers it) get the flat world.
     let forcesFlat: Bool
+    /// The home screen's speaker button.
+    let homeSoundOn: () -> Bool
 
     init(store: SkyWorldProgressStoring, makeSpeech: @escaping @MainActor () -> SpeechServicing,
          voice: (identifier: String?, pitch: Float, rate: Float), feedback: WeatherAdventureFeedbackPlaying? = nil,
-         wants3D: Bool = true, forcesFlat: Bool = false, gameSeed: UInt64? = nil) {
+         wants3D: Bool = true, forcesFlat: Bool = false, gameSeed: UInt64? = nil,
+         homeSoundOn: @escaping () -> Bool = { true }) {
         let progress = GameProgressManager(store: store)
         let audio = GameAudioManager(makeSpeech: makeSpeech, voice: voice, feedback: feedback)
         let rewards = RewardManager(progress: progress)
         let difficulty = DifficultyManager(progress: progress)
-        audio.isSoundOn = { progress.progress.isSoundOn }
+        audio.isSoundOn = { progress.progress.isSoundOn && homeSoundOn() }
+        self.homeSoundOn = homeSoundOn
         self.progress = progress
         self.audio = audio
         self.rewards = rewards
