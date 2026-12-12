@@ -87,8 +87,9 @@ enum SkyWorldEntityFactory {
         let underside = cone(SkyWorldPalette.rock, radius: radius * 0.92, height: radius * 1.15, at: SIMD3<Float>(0, -radius * 0.10, 0))
         underside.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
         root.addChild(underside)
-        root.addChild(cone(SkyWorldPalette.rockDark, radius: radius * 0.45, height: radius * 0.8, at: SIMD3<Float>(radius * 0.2, -radius * 0.9, 0.05)))
-        root.children.last?.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
+        let spike = cone(SkyWorldPalette.rockDark, radius: radius * 0.45, height: radius * 0.8, at: SIMD3<Float>(radius * 0.2, -radius * 0.9, 0.05))
+        spike.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
+        root.addChild(spike)
         root.addChild(decoration(for: island, radius: radius))
         return root
     }

@@ -202,6 +202,8 @@ public struct SkyRewardOutcome: Equatable, Sendable {
     public var levelBefore = 1
     public var levelAfter = 1
 
+    public init() {}
+
     public var leveledUp: Bool { levelAfter > levelBefore }
     public var hasNews: Bool { !newBadges.isEmpty || !newAccessories.isEmpty || leveledUp || !completedTasks.isEmpty }
 }
