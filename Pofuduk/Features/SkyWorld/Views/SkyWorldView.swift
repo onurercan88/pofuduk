@@ -31,7 +31,7 @@ struct SkyWorldView: View {
         .sheet(item: Binding(get: { viewModel.sheet }, set: { viewModel.sheet = $0 })) { sheet in
             SkyWorldSheetView(viewModel: viewModel, sheet: sheet)
         }
-        .accessibilityIdentifier("sky-world")
+        // No identifier on this root: SwiftUI hands it down to the buttons and cards inside and hides their own.
     }
 
     // MARK: Square

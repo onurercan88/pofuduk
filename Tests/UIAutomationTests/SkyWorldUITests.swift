@@ -58,6 +58,11 @@ final class SkyWorldUITests: XCTestCase {
         item.tap()
     }
 
+    /// A button by identifier or by its spoken label.
+    private func button(_ id: String, label: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, label)).firstMatch
+    }
+
     private func text(_ part: String, in app: XCUIApplication) -> XCUIElement {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
@@ -81,13 +86,14 @@ final class SkyWorldUITests: XCTestCase {
         // "Hadi keşfedelim!": the world opens.
         tap(pofuduk, in: app)
         tap(app.buttons["Hadi keşfedelim!"], in: app)
-        waitFor("sky-world", in: app, timeout: 15)
+        XCTAssertTrue(button("sky-exit", label: "Ana ekrana dön", in: app).waitForExistence(timeout: 15),
+                      "the world did not open. On screen: \(onScreen(app))")
         waitFor("island-storm", in: app, timeout: 10)   // the island list is always there
         shoot(app, "square")
 
         // An island: card, back, and again.
         chooseIsland("storm", in: app)
-        waitFor("island-card", in: app)
+        waitFor("island-play", in: app)   // the card is up
         XCTAssertTrue(text("Fırtına Vadisi", in: app).exists, "On screen: \(onScreen(app))")
         shoot(app, "island")
         tap(element("island-back", in: app), in: app)
@@ -116,11 +122,11 @@ final class SkyWorldUITests: XCTestCase {
         tap(element("storm-resume", in: app), in: app)
         tap(element("storm-pause", in: app), in: app)
         tap(element("storm-quit", in: app), in: app)
-        waitFor("island-card", in: app)
+        waitFor("island-play", in: app)   // the card is up
 
         // Settings and the wardrobe open and close.
         tap(element("island-back", in: app), in: app)
-        tap(element("sky-settings", in: app), in: app)
+        tap(button("sky-settings", label: "Oyun Ayarları", in: app), in: app)
         waitFor("sky-difficulty", in: app, timeout: 5)
         shoot(app, "settings")
         tap(element("sky-sheet-done", in: app), in: app)
@@ -129,7 +135,7 @@ final class SkyWorldUITests: XCTestCase {
         tap(element("sky-sheet-done", in: app), in: app)
 
         // Home again, as it was.
-        tap(element("sky-exit", in: app), in: app)
+        tap(button("sky-exit", label: "Ana ekrana dön", in: app), in: app)
         XCTAssertTrue(app.textFields["Soru"].waitForExistence(timeout: 8))
         XCTAssertTrue(element("pofuduk-character", in: app).exists)
         shoot(app, "home-again")
