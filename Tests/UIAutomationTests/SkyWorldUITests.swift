@@ -30,10 +30,32 @@ final class SkyWorldUITests: XCTestCase {
                      file: StaticString = #filePath, line: UInt = #line) {
         let found = element.waitForExistence(timeout: timeout)
         if !found { shoot(app, "failed") }
-        XCTAssertTrue(found, "\(element) is missing", file: file, line: line)
+        XCTAssertTrue(found, "\(element) is missing. On screen: \(onScreen(app))", file: file, line: line)
         // The invitation now has three buttons: on a small screen the last may sit below the fold.
         for _ in 0..<4 where !element.isHittable { app.swipeUp() }
         element.tap()
+    }
+
+    /// Every identifier on screen (`*` marks the ones a finger can reach): read in the CI log when a step fails.
+    private func onScreen(_ app: XCUIApplication) -> String {
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "identifier != ''"))
+        return named.allElementsBoundByIndex.map { $0.identifier + ($0.isHittable ? "*" : "") }.joined(separator: ", ")
+    }
+
+    private func waitFor(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 8,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        let found = element(id, in: app).waitForExistence(timeout: timeout)
+        if !found { shoot(app, "failed-\(id)") }
+        XCTAssertTrue(found, "\(id) is missing. On screen: \(onScreen(app))", file: file, line: line)
+    }
+
+    /// The island list scrolls sideways: bring the island into reach and tap it, like a player would.
+    private func chooseIsland(_ island: String, in app: XCUIApplication,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let item = element("island-\(island)", in: app)
+        waitFor("island-\(island)", in: app, timeout: 10, file: file, line: line)
+        for _ in 0..<6 where !item.isHittable { app.scrollViews.firstMatch.swipeLeft() }
+        item.tap()
     }
 
     private func text(_ part: String, in app: XCUIApplication) -> XCUIElement {
@@ -59,51 +81,51 @@ final class SkyWorldUITests: XCTestCase {
         // "Hadi keşfedelim!": the world opens.
         tap(pofuduk, in: app)
         tap(app.buttons["Hadi keşfedelim!"], in: app)
-        XCTAssertTrue(element("sky-world", in: app).waitForExistence(timeout: 15))
-        XCTAssertTrue(element("island-storm", in: app).waitForExistence(timeout: 10), "the island list is always there")
+        waitFor("sky-world", in: app, timeout: 15)
+        waitFor("island-storm", in: app, timeout: 10)   // the island list is always there
         shoot(app, "square")
 
         // An island: card, back, and again.
-        tap(element("island-storm", in: app), in: app)
-        XCTAssertTrue(element("island-card", in: app).waitForExistence(timeout: 8))
-        XCTAssertTrue(text("Fırtına Vadisi", in: app).exists)
+        chooseIsland("storm", in: app)
+        waitFor("island-card", in: app)
+        XCTAssertTrue(text("Fırtına Vadisi", in: app).exists, "On screen: \(onScreen(app))")
         shoot(app, "island")
         tap(element("island-back", in: app), in: app)
-        XCTAssertTrue(element("island-storm", in: app).waitForExistence(timeout: 8))
-        tap(element("island-sun", in: app), in: app)
+        waitFor("island-storm", in: app)
+        chooseIsland("sun", in: app)
         tap(element("island-play", in: app), in: app)
-        XCTAssertTrue(text("çok yakında", in: app).waitForExistence(timeout: 5), "an island without its game yet says so")
+        XCTAssertTrue(text("çok yakında", in: app).waitForExistence(timeout: 5), "an island without its game yet says so. On screen: \(onScreen(app))")
         tap(element("island-back", in: app), in: app)
 
         // Fırtına Vadisi: rules, countdown, playing, pause, quit.
-        tap(element("island-storm", in: app), in: app)
+        chooseIsland("storm", in: app)
         tap(element("island-play", in: app), in: app)
-        XCTAssertTrue(element("storm-start", in: app).waitForExistence(timeout: 8))
-        XCTAssertTrue(text("kurgusaldır", in: app).exists, "the lightning is said to be fiction")
+        waitFor("storm-start", in: app)
+        XCTAssertTrue(text("kurgusaldır", in: app).exists, "the lightning is said to be fiction. On screen: \(onScreen(app))")
         shoot(app, "storm-rules")
         tap(element("storm-start", in: app), in: app)
-        XCTAssertTrue(element("storm-countdown", in: app).waitForExistence(timeout: 5))
+        waitFor("storm-countdown", in: app, timeout: 5)
         shoot(app, "storm-countdown")
         Thread.sleep(forTimeInterval: 4)
         element("storm-left", in: app).tap()
         element("storm-right", in: app).tap()
         shoot(app, "storm-playing")
         tap(element("storm-pause", in: app), in: app)
-        XCTAssertTrue(app.staticTexts["Biraz dinlenelim mi?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Biraz dinlenelim mi?"].waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
         shoot(app, "storm-paused")
         tap(element("storm-resume", in: app), in: app)
         tap(element("storm-pause", in: app), in: app)
         tap(element("storm-quit", in: app), in: app)
-        XCTAssertTrue(element("island-card", in: app).waitForExistence(timeout: 8))
+        waitFor("island-card", in: app)
 
         // Settings and the wardrobe open and close.
         tap(element("island-back", in: app), in: app)
         tap(element("sky-settings", in: app), in: app)
-        XCTAssertTrue(element("sky-difficulty", in: app).waitForExistence(timeout: 5))
+        waitFor("sky-difficulty", in: app, timeout: 5)
         shoot(app, "settings")
         tap(element("sky-sheet-done", in: app), in: app)
         tap(element("sky-characters", in: app), in: app)
-        XCTAssertTrue(text("Henüz açılmış aksesuar yok", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(text("Henüz açılmış aksesuar yok", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
         tap(element("sky-sheet-done", in: app), in: app)
 
         // Home again, as it was.
