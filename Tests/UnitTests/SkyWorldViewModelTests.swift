@@ -132,6 +132,22 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertNil(model.session)
     }
 
+    func testWordsSaidDuringARoundLeaveTheSky() {
+        let model = makeModel()
+        model.begin()
+        model.select(.storm)
+        model.play()
+        guard case .storm(let game)? = model.session else { return XCTFail("a storm round was made") }
+        game.begin()
+        for _ in 0..<(60 * 5) { game.step(by: 1.0 / 60) }
+        game.pause()
+        for _ in 0..<(60 * 10) { game.step(by: 1.0 / 60) }
+        game.resume()
+        XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.stormStart, "time on the pause card does not count")
+        for _ in 0..<(60 * 3) { game.step(by: 1.0 / 60) }
+        XCTAssertTrue(model.audio.captionLines.isEmpty)
+    }
+
     func testAWholeEasyStormRoundIsWonAndRewarded() throws {
         var progress = SkyWorldProgress()
         progress.difficulty = .easy

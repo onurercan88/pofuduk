@@ -8,9 +8,6 @@ import PofudukCore
 @MainActor
 @Observable
 final class StarCatcherViewModel {
-    /// How long a caption stays over the sky.
-    static let captionSeconds: TimeInterval = 4
-
     private(set) var engine: StarCatcherEngine
     private(set) var clock = SkyRoundClock()
     private(set) var result: SkyGameResult?
@@ -110,6 +107,7 @@ final class StarCatcherViewModel {
             engine.advance(by: gameTime)
             for event in engine.drainEvents() { react(to: event) }
         }
+        if clock.stage == .paused { captionUntil? += dt }   // the pause card hides the words, so they wait
         if let until = captionUntil, clockNow > until {
             captionUntil = nil
             audio.clearCaption()
@@ -165,7 +163,7 @@ final class StarCatcherViewModel {
 
     private func caption(_ lines: [String]) {
         audio.show(lines)
-        captionUntil = clockNow + Self.captionSeconds
+        captionUntil = clockNow + SkyWorldTexts.captionSeconds(for: lines)
     }
 
     private func set(_ new: CharacterMood, for seconds: TimeInterval) {

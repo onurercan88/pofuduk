@@ -244,6 +244,12 @@ final class StarCatcherTests: XCTestCase {
         XCTAssertEqual(game.secondsLeft, 0)
     }
 
+    func testWordsStayLongEnoughToRead() {
+        XCTAssertEqual(SkyWorldTexts.captionSeconds(for: ["Kalkanım seni korudu!"]), 4)
+        XCTAssertGreaterThan(SkyWorldTexts.captionSeconds(for: SkyWorldTexts.stormStart), 6)
+        XCTAssertLessThan(SkyWorldTexts.captionSeconds(for: SkyWorldTexts.stormStart), 8)
+    }
+
     // MARK: Result
 
     func testTheTierFollowsTheShareOfStarsCollected() {

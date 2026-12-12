@@ -27,6 +27,7 @@ final class StormEscapeViewModel {
     @ObservationIgnored private let audio: GameAudioManager
     @ObservationIgnored private let bestScore: () -> Int
     @ObservationIgnored private var moodUntil: TimeInterval = 0
+    @ObservationIgnored private var captionUntil: TimeInterval?
 
     init(difficulty: SkyDifficulty, easyControls: Bool, seed: UInt64? = nil, rewards: RewardManager, audio: GameAudioManager,
          bestScore: @escaping () -> Int) {
@@ -63,7 +64,7 @@ final class StormEscapeViewModel {
         audio.prepareEffects()
         // Captions only during a round, like the arcade game: letting the audio session go after a sentence holds the
         // main thread for about half a second (see SpeechService).
-        audio.show(SkyWorldTexts.stormStart)
+        caption(SkyWorldTexts.stormStart)
         clock.start()
         audio.play(.tick)
     }
@@ -101,6 +102,11 @@ final class StormEscapeViewModel {
             engine.advance(by: gameTime)
             for event in engine.drainEvents() { react(to: event) }
         }
+        if clock.stage == .paused { captionUntil? += dt }   // the pause card hides the words, so they wait
+        if let until = captionUntil, clockNow > until {
+            captionUntil = nil
+            audio.clearCaption()
+        }
         if clockNow > moodUntil, mood != .idle, engine.outcome == nil { mood = .idle }
         if engine.outcome != nil, clock.stage != .finished { finish() }
     }
@@ -126,7 +132,7 @@ final class StormEscapeViewModel {
         case .shieldBlocked:
             audio.play(.shield)
             audio.haptic(.shield)
-            audio.show(SkyWorldTexts.stormShieldUsed)
+            caption(SkyWorldTexts.stormShieldUsed)
             set(.happy, for: 1.0)
         case .starCollected:
             audio.play(.star)
@@ -139,13 +145,18 @@ final class StormEscapeViewModel {
         case .shieldGained:
             audio.play(.shield)
             audio.haptic(.shield)
-            audio.show(SkyWorldTexts.stormShieldGained)
+            caption(SkyWorldTexts.stormShieldGained)
         case .energyGained:
             audio.play(.sun)
             set(.celebrating, for: 1.0)
         case .finished:
             break
         }
+    }
+
+    private func caption(_ lines: [String]) {
+        audio.show(lines)
+        captionUntil = clockNow + SkyWorldTexts.captionSeconds(for: lines)
     }
 
     private func set(_ new: CharacterMood, for seconds: TimeInterval) {
@@ -163,6 +174,7 @@ final class StormEscapeViewModel {
         mood = completed ? .celebrating : .happy
         audio.play(completed ? .victory : .gameOver)
         audio.haptic(completed ? .success : .failure)
+        captionUntil = nil   // the result's words stay on the card
         audio.say(SkyWorldTexts.result(completed: completed, tier: finished.tier))
     }
 }

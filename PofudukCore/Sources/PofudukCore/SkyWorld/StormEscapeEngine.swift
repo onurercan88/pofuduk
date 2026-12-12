@@ -37,6 +37,8 @@ public struct StormHazardView: Equatable, Sendable, Identifiable {
 /// The round itself. It moves only through `advance(by:)`, so a pause costs nothing; drawing is the scene's job.
 public struct StormEscapeEngine: Sendable {
     public static let tick: TimeInterval = 1.0 / 120
+    /// How far Pofuduk can go to either side (the field is -1 ... 1): a little short of the edge, so he stays on screen.
+    public static let xLimit = 0.88
 
     public let plan: StormEscapePlan
     public private(set) var elapsed: TimeInterval = 0
@@ -126,7 +128,7 @@ public struct StormEscapeEngine: Sendable {
     // MARK: Control
 
     /// Where Pofuduk is heading (a finger, a lane button).
-    public mutating func steer(to x: Double) { targetX = min(1, max(-1, x)) }
+    public mutating func steer(to x: Double) { targetX = min(Self.xLimit, max(-Self.xLimit, x)) }
 
     /// An arrow button: a step to the left (-1) or right (+1).
     public mutating func nudge(_ direction: Int, step: Double = 0.5) {
@@ -166,7 +168,7 @@ public struct StormEscapeEngine: Sendable {
         let speed = tuning.playerSpeed * (isDazed ? 0.4 : 1)
         let gap = targetX - playerX
         let slide = min(abs(gap), speed * dt) * (gap < 0 ? -1 : 1)
-        playerX = min(1, max(-1, playerX + slide + activeWind * dt))
+        playerX = min(Self.xLimit, max(-Self.xLimit, playerX + slide + activeWind * dt))
     }
 
     private mutating func warnAndStrike() {

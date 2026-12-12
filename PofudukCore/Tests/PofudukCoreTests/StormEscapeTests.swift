@@ -143,6 +143,16 @@ final class StormEscapeTests: XCTestCase {
         XCTAssertTrue(e.drainEvents().contains(.hit(livesLeft: 2)))
     }
 
+    /// The drawn Pofuduk is about 0.27 to each side: a hailstone through his body counts, one past his edge does not.
+    func testWhatCrossesHisBodyCountsAndAGrazeDoesNot() {
+        var through = engine(hazards: [hail(1, at: 0.2, arrival: 1)])
+        through.advance(by: 1.5)
+        XCTAssertEqual(through.hits, 1)
+        var graze = engine(hazards: [hail(1, at: 0.3, arrival: 1)])
+        graze.advance(by: 1.5)
+        XCTAssertEqual(graze.hits, 0)
+    }
+
     func testAnotherHitDuringTheGraceTimeIsIgnored() {
         var e = engine(hazards: [hail(1, at: 0, arrival: 1), hail(2, at: 0, arrival: 1.4)])
         e.advance(by: 2)
@@ -227,26 +237,26 @@ final class StormEscapeTests: XCTestCase {
         var calm = engine(difficulty: .master)
         windy.steer(to: -1)
         calm.steer(to: -1)
-        windy.advance(by: 0.3)
-        calm.advance(by: 0.3)
-        XCTAssertEqual(calm.playerX, -0.9, accuracy: 0.02)
-        XCTAssertEqual(windy.playerX, -0.54, accuracy: 0.02, "(speed 3.0 - gust 1.2) x 0.3 s")
+        windy.advance(by: 0.25)
+        calm.advance(by: 0.25)
+        XCTAssertEqual(calm.playerX, -0.75, accuracy: 0.02)
+        XCTAssertEqual(windy.playerX, -0.45, accuracy: 0.02, "(speed 3.0 - gust 1.2) x 0.25 s")
         XCTAssertLessThan(windy.playerX, 0, "the player is stronger than the gust")
         windy.steer(to: windy.playerX)
         windy.advance(by: 1)
-        XCTAssertEqual(windy.playerX, -0.54, accuracy: 0.03, "holding a place against the gust is possible")
+        XCTAssertEqual(windy.playerX, -0.45, accuracy: 0.03, "holding a place against the gust is possible")
     }
 
     func testSteeringIsLimitedByTheSpeedAndStaysInTheField() {
         var e = engine()
         e.steer(to: 5)
-        XCTAssertEqual(e.targetX, 1)
+        XCTAssertEqual(e.targetX, StormEscapeEngine.xLimit)
         e.advance(by: 0.1)
         XCTAssertEqual(e.playerX, StormEscapeTuning.make(.adventure).playerSpeed * 0.1, accuracy: 0.02)
         e.nudge(-1)
-        XCTAssertEqual(e.targetX, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(e.targetX, StormEscapeEngine.xLimit - 0.5, accuracy: 1e-9)
         e.advance(by: 10)
-        XCTAssertLessThanOrEqual(e.playerX, 1)
+        XCTAssertLessThanOrEqual(e.playerX, StormEscapeEngine.xLimit)
     }
 
     // MARK: Time and result

@@ -10,7 +10,8 @@ public struct StormEscapeTuning: Equatable, Sendable {
     public var approachTime: TimeInterval
     /// Fastest sideways speed, field units per second.
     public var playerSpeed: Double
-    public var playerHalfWidth = 0.09
+    /// Matched to the drawn Pofuduk (about 0.27 to each side): what crosses most of his body counts, a graze does not.
+    public var playerHalfWidth = 0.15
     public var firstWave: TimeInterval = 2.6
     public var gapRange: ClosedRange<Double>
     public var hazardCount: ClosedRange<Int>

@@ -88,6 +88,12 @@ public enum SkyWorldTexts {
 
     public static func levelUp(_ level: Int) -> [String] { ["Seviye atladın! Şimdi \(level). seviyedesin."] }
 
+    /// How long words said during a round stay on screen: at least four seconds, longer for longer lines (about
+    /// thirteen characters a second, an easy reading pace).
+    public static func captionSeconds(for lines: [String]) -> TimeInterval {
+        max(4, Double(lines.joined(separator: " ").count) / 13)
+    }
+
     // MARK: Storm Valley
 
     public static let stormRules: [String] = [

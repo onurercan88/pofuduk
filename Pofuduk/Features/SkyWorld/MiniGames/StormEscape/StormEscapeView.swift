@@ -76,27 +76,29 @@ struct StormEscapeView: View {
 
     private func pofuduk(at spot: CGPoint, blinking: Bool, engine: StormEscapeEngine, size: CGSize) -> some View {
         let opacity: Double = blinking ? (reducesMotion ? 0.6 : 0.55 + 0.45 * abs(sin(viewModel.clockNow * 8))) : 1
+        // Sized by the field, to match the hit area (see `StormEscapeTuning.playerHalfWidth`).
+        let side = StormProjection(size: size).halfWidth * 0.55
         return ZStack {
             CharacterFigure(appearance: CharacterAppearance(mood: engine.isDazed ? .surprised : viewModel.mood, theme: .stormy),
                             time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
-                .sized(124)
+                .sized(side)
                 .opacity(opacity)
             if engine.hasShield {
                 Circle()
                     .strokeBorder(Color(red: 1, green: 0.55, blue: 0.75), style: StrokeStyle(lineWidth: 4, dash: [8, 5]))
-                    .frame(width: 140, height: 140)
+                    .frame(width: side * 1.15, height: side * 1.15)
                 Image(systemName: "umbrella.fill")
-                    .font(.system(size: 26))
+                    .font(.system(size: side * 0.22))
                     .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.75))
-                    .offset(x: 52, y: -50)
+                    .offset(x: side * 0.42, y: -side * 0.4)
             }
             if engine.isProtected {
                 Circle()
                     .stroke(Color(red: 0.55, green: 0.95, blue: 0.85), lineWidth: 5)
-                    .frame(width: 148, height: 148)
+                    .frame(width: side * 1.22, height: side * 1.22)
             }
         }
-        .position(x: spot.x, y: spot.y - 46)
+        .position(x: spot.x, y: spot.y - side * 0.37)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
