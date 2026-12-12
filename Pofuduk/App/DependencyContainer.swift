@@ -15,6 +15,7 @@ final class DependencyContainer {
     let preferencesStore: UserPreferencesStore
     let quizHistoryStore: QuizHistoryStore
     let adventureScoreStore: WeatherAdventureScoreStore
+    let skyWorldProgressStore: SkyWorldProgressStoring
     /// Tests and previews hand in their own speech: the quiz and the mini game then get a silent one too.
     private let usesInjectedSpeech: Bool
     /// Non-nil = start in clearly labelled demo mode (previews, tests, CI screenshots).
@@ -53,6 +54,7 @@ final class DependencyContainer {
          preferencesStore: UserPreferencesStore? = nil,
          quizHistoryStore: QuizHistoryStore? = nil,
          adventureScoreStore: WeatherAdventureScoreStore? = nil,
+         skyWorldProgressStore: SkyWorldProgressStoring? = nil,
          alertRepository: WeatherAlertRepository? = nil,
          summaryEngine: WeatherSummaryEngine = WeatherSummaryEngine(),
          personality: CharacterPersonalityEngine = CharacterPersonalityEngine(),
@@ -66,6 +68,7 @@ final class DependencyContainer {
         usesInjectedSpeech = speech != nil
         self.quizHistoryStore = quizHistoryStore ?? UserDefaultsQuizHistoryStore()
         self.adventureScoreStore = adventureScoreStore ?? UserDefaultsWeatherAdventureScoreStore()
+        self.skyWorldProgressStore = skyWorldProgressStore ?? DefaultsSkyWorldProgressStore()
         self.speech = speech ?? SpeechService()
         self.speechRecognizer = speechRecognizer ?? SpeechRecognitionService()
         self.location = location ?? LocationService(ipProvider: Self.makeIPProvider(keychain: keychain, http: http))
@@ -170,6 +173,7 @@ final class DependencyContainer {
         UserDefaults.standard.removeObject(forKey: "pofuduk.soundOn")
         quizHistoryStore.clear()
         adventureScoreStore.clear()
+        skyWorldProgressStore.erase()
         UserDefaults.standard.removeObject(forKey: QuizViewModel.readKey)
         UserDefaults.standard.removeObject(forKey: QuizViewModel.feedbackKey)
     }
@@ -192,6 +196,24 @@ final class DependencyContainer {
                                  defaults: defaults, seed: seed)
         quiz.marksCorrectOption = marksCorrectOption
         return quiz
+    }
+
+    /// The Sky World gets its own voice and sounds, and a 3D scene when the device can draw one (never under tests).
+    func makeSkyWorldCoordinator(defaults: UserDefaults = .standard) -> SkyWorldCoordinator {
+        let isInjected = usesInjectedSpeech
+        let preferences = preferencesStore.load()
+        var forcesFlat = isInjected
+        var seed: UInt64?
+        #if DEBUG
+        // UI tests: the flat world (no GPU needed) and a repeatable storm.
+        forcesFlat = forcesFlat || defaults.bool(forKey: "pofuduk.skyFlat")
+        seed = defaults.string(forKey: "pofuduk.skySeed").flatMap { UInt64($0) }
+        #endif
+        return SkyWorldCoordinator(store: skyWorldProgressStore,
+                                   makeSpeech: { () -> SpeechServicing in isInjected ? PreviewSpeechService() : SpeechService() },
+                                   voice: (preferences.voiceIdentifier, preferences.voiceTone.pitchMultiplier,
+                                           SpeechService.defaultRate * Float(preferences.clampedSpeechRate)),
+                                   wants3D: !isInjected, forcesFlat: forcesFlat, gameSeed: seed)
     }
 
     /// The mini game speaks with a synthesizer of its own, made only when it is opened.

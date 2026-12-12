@@ -1,0 +1,164 @@
+import Foundation
+
+/// One short card of what a game teaches. Plain, careful sentences: nothing is promised that is not known.
+public struct SkyInfoCard: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let title: String
+    public let text: String
+
+    public init(id: String, title: String, text: String) {
+        self.id = id
+        self.title = title
+        self.text = text
+    }
+}
+
+/// Everything Pofuduk says in the Sky World. Spoken arrays are exactly what is shown as the caption.
+/// Nothing here shames a player; a miss is met with encouragement or an explanation.
+public enum SkyWorldTexts {
+    public static let worldTitle = "Pofuduk'un Gökyüzü Dünyası"
+    public static let squareTitle = "Gökyüzü Meydanı"
+
+    // MARK: Invitation (home screen)
+
+    public static let invitation = ["Hey!", "Sana göstermek istediğim çok güzel bir yer var.",
+                                    "Benimle Gökyüzü Dünyası'nı keşfetmek ister misin?"]
+    public static let acceptButton = "Hadi keşfedelim!"
+    public static let declineButton = "Şimdi değil"
+    public static let declined = ["Tamam! Ne zaman istersen buradayım.", "Gökyüzü Dünyası seni bekleyecek."]
+    public static let accepted = ["Yaşasın! Hadi gidelim!"]
+    /// The older, smaller game stays one tap away in the same bubble.
+    public static let quickGameButton = "Hızlı oyun: Hava Macerası"
+
+    // MARK: Square
+
+    public static let welcome = ["Gökyüzü Meydanı'na hoş geldin!",
+                                 "Etrafımızda beş yüzen ada var. Birine dokun, oraya birlikte gidelim."]
+    public static let welcomeBack = ["Tekrar hoş geldin!", "Bugün hangi adaya gidelim?"]
+    public static let backToSquare = ["Meydana döndük. Başka bir ada seçebilirsin."]
+    public static let exitButton = "Ana ekrana dön"
+    public static let playButton = "Oyna"
+    public static let listTitle = "Adalar"
+    public static let bestScoreLabel = "En yüksek puan"
+    public static let noScoreYet = "Henüz yok"
+
+    public static func islandIntro(_ island: SkyIsland) -> [String] {
+        switch island {
+        case .sun: return ["Burası Güneş Adası!", "Sıcacık bir yer. Parlayan yıldızları toplayacağız."]
+        case .rainforest: return ["Burası Yağmur Ormanı!", "Minik bir su damlasının yolculuğuna yardım edeceğiz."]
+        case .snow: return ["Burası Karlı Dağlar!", "Kar tanesi parçalarını birleştireceğiz. Üşüme, atkım bende!"]
+        case .storm: return ["Burası Fırtına Vadisi!", "Biraz gürültülü ama çok eğlenceli. Hazırsan yıldırımlardan kaçalım!"]
+        case .rainbow: return ["Burası Gökkuşağı Adası!", "Fırtına renkleri dağıtmış. Onları yerine koymamıza yardım eder misin?"]
+        }
+    }
+
+    // MARK: In games (every game)
+
+    /// An island whose game is not ready yet says so honestly.
+    public static func comingSoon(_ game: SkyGame) -> [String] {
+        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Fırtına Vadisi'ni oynayabilirsin."]
+    }
+
+    public static let hintOffer = "İpucu ister misin?"
+    public static let paused = "Biraz dinlenelim mi?"
+    public static let resume = "Devam et"
+    public static let quit = "Meydana dön"
+    public static let playAgain = "Tekrar oyna"
+
+    public static let praise = ["Harika gidiyorsun!", "Çok güzel!", "Süpersin!", "Tam isabet!"]
+    public static let encouragement = ["Olsun, bir daha deneyelim!", "Çok yaklaştın, tekrar deneyelim mi?",
+                                       "Her denemede biraz daha iyi oluyoruz!"]
+
+    public static func result(completed: Bool, tier: SkyTier) -> [String] {
+        guard completed else { return ["Bu kez olmadı ama güzel denedin.", "İstersen birlikte bir daha deneyelim."] }
+        switch tier {
+        case .gold: return ["Muhteşem! Hiç takılmadan başardın.", "Seninle oynamak çok güzel!"]
+        case .silver: return ["Çok güzel! Başardık.", "Bir dahaki sefere daha da iyi olabilir."]
+        default: return ["Başardık! Birlikte çok güzel iş çıkardık."]
+        }
+    }
+
+    public static func newBadge(_ badge: SkyBadge) -> [String] {
+        ["Yeni bir rozet kazandın: \(badge.name)!"]
+    }
+
+    public static func newAccessory(_ item: SkyAccessory) -> [String] {
+        ["Yeni bir aksesuar açtın: \(item.name)!", "İstersen karakter ekranından takabilirsin."]
+    }
+
+    public static func levelUp(_ level: Int) -> [String] { ["Seviye atladın! Şimdi \(level). seviyedesin."] }
+
+    // MARK: Storm Valley
+
+    public static let stormRules: [String] = [
+        "Parmağını sağa sola sürükle ya da oklara dokun.",
+        "Yıldırımın düşeceği yer önce parlar: oradan uzaklaş.",
+        "Dolu tanelerinden ve gezgin bulutlardan kaç.",
+        "Yıldız, güneş ve şemsiye kalkanı topla."
+    ]
+    public static let stormStart = ["Fırtına Vadisi'nde hazır mıyız?", "Yıldırımlar çok gürültülü ama merak etme, ben yanındayım!"]
+    public static let stormWarning = "Dikkat!"
+    public static let stormShieldGained = ["Şemsiye kalkanı! Bir kez korur."]
+    public static let stormShieldUsed = ["Kalkanım seni korudu!"]
+    public static let stormHit = ["Hop! Sorun değil."]
+    public static let stormDisclaimer = "Oyundaki yıldırımlar kurgusaldır; gerçek bir hava uyarısı değildir."
+
+    public static let stormInfoCards: [SkyInfoCard] = [
+        SkyInfoCard(id: "storm.lightning", title: "Yıldırım nedir?",
+                    text: "Yıldırım, fırtına bulutlarında biriken elektriğin boşalmasıdır. Önce çakar, sonra gök gürültüsünü duyarız."),
+        SkyInfoCard(id: "storm.hail", title: "Dolu nasıl oluşur?",
+                    text: "Güçlü fırtına bulutlarında buz tanecikleri yükselip alçalarak büyüyebilir. Yeterince ağırlaşınca dolu olarak yere düşer."),
+        SkyInfoCard(id: "storm.wind", title: "Rüzgâr neden eser?",
+                    text: "Rüzgâr, havanın yüksek basınçlı yerden alçak basınçlı yere doğru hareketidir."),
+        SkyInfoCard(id: "storm.storm", title: "Fırtına nedir?",
+                    text: "Fırtına; kuvvetli rüzgâr, yağmur ya da dolu ve bazen yıldırımla birlikte gelen şiddetli hava olayıdır."),
+        SkyInfoCard(id: "storm.safety", title: "Gerçek fırtınada ne yapmalı?",
+                    text: "Gerçek bir fırtınada kapalı ve sağlam bir yerde kal; ağaç altında ve açık alanda bekleme. Resmî uyarılar için Meteoroloji'nin duyurularına bak.")
+    ]
+
+    /// A short spoken line for each info card, shown while a round loads or after it.
+    public static func stormFact(at index: Int) -> SkyInfoCard {
+        stormInfoCards[((index % stormInfoCards.count) + stormInfoCards.count) % stormInfoCards.count]
+    }
+
+    // MARK: Character screen
+
+    public static let characterTitle = "Pofuduk'u Hazırla"
+    public static let characterEmpty = "Henüz açılmış aksesuar yok. Oyunları oynadıkça burada birikecek."
+    public static let collectionTitle = "Koleksiyon"
+    public static let badgesTitle = "Rozetler"
+
+    // MARK: Settings
+
+    public static let settingsTitle = "Oyun Ayarları"
+    public static let difficultyTitle = "Zorluk"
+    public static let soundTitle = "Oyun sesleri ve konuşma"
+    public static let reduceCameraTitle = "Kamera hareketini azalt"
+    public static let easyControlsTitle = "Kolay kontrol"
+    public static let flatViewTitle = "Düz görünüm (3D yerine)"
+    public static let qualityTitle = "Görsel kalite"
+
+    // MARK: Daily
+
+    public static let dailyTitle = "Bugünün mini görevleri"
+    public static let dailyNote = "İstersen yap; yapmazsan hiçbir şey kaybolmaz."
+
+    /// Every sentence above that Pofuduk can say (used by the tests that check the tone of the text).
+    public static var allSpoken: [String] {
+        var lines: [String] = []
+        lines += invitation + declined + accepted + welcome + welcomeBack + backToSquare
+        lines += SkyIsland.allCases.flatMap { islandIntro($0) }
+        lines += praise + encouragement
+        lines += SkyGame.allCases.flatMap { comingSoon($0) }
+        lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { result(completed: $0 != .none, tier: $0) }
+        lines += result(completed: false, tier: .none)
+        lines += SkyBadge.allCases.flatMap { newBadge($0) }
+        lines += SkyAccessory.allCases.flatMap { newAccessory($0) }
+        lines += levelUp(2)
+        lines += stormStart + stormShieldGained + stormShieldUsed + stormHit + stormRules
+        lines += stormInfoCards.map(\.text)
+        lines += SkyGame.allCases.map(\.summary)
+        lines += SkyIsland.allCases.map(\.atmosphere)
+        return lines
+    }
+}

@@ -74,12 +74,15 @@ final class HomeViewModel {
     /// The quiz covers the screen; the home voice stays quiet while it does.
     var showQuiz = false
     private(set) var quiz: QuizViewModel?
+    /// The Sky World ("Gökyüzü Dünyası") covers the screen the same way.
+    var showSkyWorld = false
+    private(set) var skyWorld: SkyWorldViewModel?
     /// The mini game: the character area turns into it, on this screen. It holds the game's state.
     let adventure: WeatherAdventureViewModel
     /// Something is on top of the home screen (the game pauses then).
     var isCovered: Bool {
         showTranscript || showSettings || showWarnings || showTravel || showTraffic || showLongRange || showRainMap
-            || showClothing || showLocationPicker || showQuiz || locationPrompt != nil
+            || showClothing || showLocationPicker || showQuiz || showSkyWorld || locationPrompt != nil
     }
     private(set) var preferences: UserPreferences
     /// Fun reaction to a tap while not speaking (nil when none is playing).
@@ -246,20 +249,50 @@ final class HomeViewModel {
 
     private func inviteToPlay() {
         tapReaction = nil
-        present(Briefing(sentences: WeatherAdventureTexts.invitation, restingMood: .happy,
+        present(Briefing(sentences: SkyWorldTexts.invitation, restingMood: .happy,
                          theme: briefing?.theme ?? .cloudy))
         adventure.invite()
     }
 
-    /// "Şimdi değil."
+    /// "Hadi keşfedelim!": Pofuduk cheers, then the Sky World opens (on top of the home screen, which stays as it was).
+    func acceptSkyWorld() {
+        guard adventure.stage == .invitation else { return }
+        stop()
+        spoken = nil
+        track.load(presentable(briefing?.sentences ?? []))
+        track.showBeginningWithoutAudio()
+        adventure.decline()
+        tapReaction = nil
+        reactToTap()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.8))
+            self?.openSkyWorld()
+        }
+    }
+
+    func openSkyWorld() {
+        guard !showSkyWorld else { return }
+        stop()
+        skyWorld = SkyWorldViewModel(coordinator: container.makeSkyWorldCoordinator(defaults: defaults), onClose: { [weak self] in
+            self?.closeSkyWorld()
+        })
+        showSkyWorld = true
+    }
+
+    func closeSkyWorld() {
+        showSkyWorld = false
+        skyWorld = nil
+    }
+
+    /// "Şimdi değil"
     func declineGame() {
         guard adventure.stage == .invitation else { return }
-        present(Briefing(sentences: WeatherAdventureTexts.declined, restingMood: .happy,
+        present(Briefing(sentences: SkyWorldTexts.declined, restingMood: .happy,
                          theme: briefing?.theme ?? .cloudy))
         spoken = nil   // "Tekrar dinle" tells the weather again (he may have been in the middle of it), not this
     }
 
-    /// "Hadi oynayalım!": the home voice stops and the bubble goes back to the weather briefing.
+    /// "Hızlı oyun: Hava Macerası": the home voice stops and the bubble goes back to the weather briefing.
     func acceptGame() {
         guard adventure.stage == .invitation else { return }
         stop()
@@ -493,7 +526,7 @@ final class HomeViewModel {
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
         track.load(sentences)
-        if isSoundOn, !showQuiz, !adventure.isPanelOpen, container.speech.hasTurkishVoice {
+        if isSoundOn, !showQuiz, !showSkyWorld, !adventure.isPanelOpen, container.speech.hasTurkishVoice {
             container.speech.speak(sentences, rate: speechRate)
             startSpeechWatchdog()
         } else {
@@ -616,7 +649,7 @@ final class HomeViewModel {
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
         // Nothing starts talking over a quiz or the mini game.
-        guard !showQuiz, !adventure.isPanelOpen else { return }
+        guard !showQuiz, !showSkyWorld, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from

@@ -1,0 +1,184 @@
+import RealityKit
+import UIKit
+import simd
+import PofudukCore
+
+/// Pofuduk in 3D, built from independent entities: the soft cloud body (one smooth mesh from the core), eyes with
+/// highlights, cheeks, a mouth, and accessory slots. Every part is its own entity, so a hand-made USDZ model can
+/// replace the procedural one later without changing anything that drives it (`apply(_:...)` takes the same pose).
+@MainActor
+final class Pofuduk3DCharacter {
+    /// Put this one into the scene.
+    let root = Entity()
+    private let bodyPivot = Entity()
+    private let face = Entity()
+    private let eyes: [ModelEntity]
+    private let highlights: [ModelEntity]
+    private let cheeks: [ModelEntity]
+    private let mouthLine: ModelEntity
+    private let mouthOpen: ModelEntity
+    private let accessoryRoot = Entity()
+    private var wings: [Entity] = []
+    private let shadow: ModelEntity
+
+    private static let eyeX: Float = 0.17
+    private static let eyeY: Float = 0.09
+    private static let smileLevels: [Float] = [-0.8, -0.4, 0, 0.4, 0.8]
+    private static let mouthMeshes: [MeshResource?] = smileLevels.map {
+        SkyWorldEntityFactory.meshResource(SkyShapeMeshes.crescent(width: 0.11, thickness: 0.012, curve: $0))
+    }
+    private var mouthLevel = -1
+    private(set) var outfit: [SkyAccessory] = []
+
+    init() {
+        let factory = SkyWorldEntityFactory.self
+        let bodyColor = UIColor(red: 0.97, green: 0.97, blue: 1.0, alpha: 1)
+        let body = factory.part(factory.pofudukBody, factory.material(bodyColor, roughness: 0.95), name: "pofuduk.body")
+        bodyPivot.addChild(body)
+
+        let frontEye = PofudukCloudShape.frontZ(x: Self.eyeX, y: Self.eyeY) ?? 0.36
+        let frontCheek = PofudukCloudShape.frontZ(x: 0.30, y: -0.05) ?? 0.32
+        let frontMouth = PofudukCloudShape.frontZ(x: 0, y: -0.08) ?? 0.37
+
+        var eyeParts: [ModelEntity] = [], highlightParts: [ModelEntity] = [], cheekParts: [ModelEntity] = []
+        for side: Float in [-1, 1] {
+            let eye = factory.sphere(SkyWorldPalette.eye, radius: 1, at: SIMD3<Float>(side * Self.eyeX, Self.eyeY, frontEye - 0.004),
+                                     stretch: SIMD3<Float>(0.052, 0.072, 0.03))
+            let shine = factory.sphere(.white, radius: 0.018, at: SIMD3<Float>(side * Self.eyeX + 0.016, Self.eyeY + 0.026, frontEye + 0.022), glows: true)
+            let cheek = factory.sphere(SkyWorldPalette.cheek, radius: 1, at: SIMD3<Float>(side * 0.30, -0.05, frontCheek - 0.004),
+                                       stretch: SIMD3<Float>(0.06, 0.036, 0.016))
+            face.addChild(eye); face.addChild(shine); face.addChild(cheek)
+            eyeParts.append(eye); highlightParts.append(shine); cheekParts.append(cheek)
+        }
+        eyes = eyeParts; highlights = highlightParts; cheeks = cheekParts
+
+        mouthLine = factory.part(Self.mouthMeshes[3], factory.unlit(SkyWorldPalette.mouth),
+                                 position: SIMD3<Float>(0, -0.075, frontMouth + 0.004))
+        mouthOpen = factory.sphere(SkyWorldPalette.mouth, radius: 1, at: SIMD3<Float>(0, -0.085, frontMouth - 0.002),
+                                   stretch: SIMD3<Float>(0.05, 0.03, 0.02))
+        mouthOpen.isEnabled = false
+        face.addChild(mouthLine)
+        face.addChild(mouthOpen)
+        bodyPivot.addChild(face)
+        bodyPivot.addChild(accessoryRoot)
+
+        // A soft round shadow under him (a plain dark disc: no transparency needed).
+        shadow = factory.sphere(UIColor(red: 0.74, green: 0.76, blue: 0.90, alpha: 1), radius: 0.5,
+                                at: SIMD3<Float>(0, -0.5, 0), stretch: SIMD3<Float>(1, 0.02, 0.8))
+        root.addChild(shadow)
+        root.addChild(bodyPivot)
+        root.name = "pofuduk"
+    }
+
+    // MARK: Pose
+
+    /// Puts every part where the pose says. Cheap enough to call every frame.
+    func apply(_ pose: PofudukPose, blink: Float, time: Double) {
+        bodyPivot.position = pose.offset.simd
+        let roll = simd_quatf(angle: pose.roll, axis: SIMD3<Float>(0, 0, 1))
+        let yaw = simd_quatf(angle: pose.yaw, axis: SIMD3<Float>(0, 1, 0))
+        let pitch = simd_quatf(angle: pose.pitch, axis: SIMD3<Float>(1, 0, 0))
+        bodyPivot.orientation = roll * yaw * pitch
+        bodyPivot.scale = pose.scale.simd
+        shadow.scale = SIMD3<Float>(0.5, 0.01, 0.4) * max(0.4, 1 - pose.offset.y * 0.8)
+
+        let open = max(0.06, min(1, pose.eyeOpen * blink))
+        for (index, eye) in eyes.enumerated() {
+            eye.scale = SIMD3<Float>(0.052, 0.072 * open, 0.03)
+            let side: Float = index == 0 ? -1 : 1
+            highlights[index].position = SIMD3<Float>(side * Self.eyeX + 0.016 + pose.lookX * 0.012, Self.eyeY + 0.026 + pose.lookY * 0.012,
+                                                      highlights[index].position.z)
+            let shine: Float = open > 0.3 ? 0.012 + 0.012 * pose.sparkle : 0
+            highlights[index].scale = SIMD3<Float>(repeating: shine)
+            let glow: Float = 0.6 + 0.6 * pose.cheekGlow
+            cheeks[index].scale = SIMD3<Float>(0.06 * glow, 0.036 * glow, 0.016 * glow)
+        }
+
+        if pose.mouthOpen > 0.28 {
+            mouthLine.isEnabled = false
+            mouthOpen.isEnabled = true
+            mouthOpen.scale = SIMD3<Float>(0.045 + 0.012 * max(0, pose.smile), 0.014 + 0.05 * pose.mouthOpen, 0.02)
+        } else {
+            mouthOpen.isEnabled = false
+            mouthLine.isEnabled = true
+            let level = Self.smileLevels.indices.min { abs(Self.smileLevels[$0] - pose.smile) < abs(Self.smileLevels[$1] - pose.smile) } ?? 3
+            if level != mouthLevel, let mesh = Self.mouthMeshes[level] {
+                mouthLine.model?.mesh = mesh
+                mouthLevel = level
+            }
+        }
+
+        if !wings.isEmpty {
+            let flap = Float(sin(time * 9)) * 0.35
+            wings[0].orientation = simd_quatf(angle: 0.5 + flap, axis: SIMD3<Float>(0, 0, 1))
+            wings[1].orientation = simd_quatf(angle: -0.5 - flap, axis: SIMD3<Float>(0, 0, 1))
+        }
+    }
+
+    // MARK: Accessories
+
+    /// Wears exactly these (the island's outfit over what the player picked is resolved by `SkyOutfit`).
+    func setOutfit(_ items: [SkyAccessory]) {
+        guard items != outfit else { return }
+        outfit = items
+        for child in Array(accessoryRoot.children) { child.removeFromParent() }
+        wings = []
+        for item in items { accessoryRoot.addChild(accessory(item)) }
+    }
+
+    private func accessory(_ item: SkyAccessory) -> Entity {
+        let f = SkyWorldEntityFactory.self
+        let group = Entity()
+        group.name = "accessory.\(item.rawValue)"
+        let frontEye = PofudukCloudShape.frontZ(x: Self.eyeX, y: Self.eyeY) ?? 0.36
+        switch item {
+        case .sunglasses:
+            let lens = UIColor(red: 0.10, green: 0.10, blue: 0.20, alpha: 1)
+            for side: Float in [-1, 1] {
+                group.addChild(f.sphere(lens, radius: 1, at: SIMD3<Float>(side * Self.eyeX, Self.eyeY, frontEye + 0.02), stretch: SIMD3<Float>(0.085, 0.065, 0.02)))
+            }
+            group.addChild(f.box(lens, size: SIMD3<Float>(0.1, 0.014, 0.014), at: SIMD3<Float>(0, Self.eyeY + 0.01, frontEye + 0.02)))
+        case .rainCoat:
+            let yellow = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1)
+            group.addChild(f.sphere(yellow, radius: 1, at: SIMD3<Float>(0, 0.47, -0.06), stretch: SIMD3<Float>(0.30, 0.17, 0.28)))
+            group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(-0.24, -0.2, 0.3)))
+            group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(0.24, -0.2, 0.3)))
+        case .scarf:
+            let red = UIColor(red: 0.93, green: 0.36, blue: 0.40, alpha: 1)
+            group.addChild(f.sphere(red, radius: 1, at: SIMD3<Float>(0, -0.17, 0.02), stretch: SIMD3<Float>(0.5, 0.065, 0.4)))
+            group.addChild(f.sphere(red, radius: 0.07, at: SIMD3<Float>(0.2, -0.2, 0.36)))
+            let tail = f.box(red, size: SIMD3<Float>(0.07, 0.22, 0.03), at: SIMD3<Float>(0.24, -0.32, 0.36))
+            tail.orientation = simd_quatf(angle: 0.25, axis: SIMD3<Float>(0, 0, 1))
+            group.addChild(tail)
+        case .beanie:
+            let blue = UIColor(red: 0.33, green: 0.55, blue: 0.92, alpha: 1)
+            group.addChild(f.sphere(blue, radius: 1, at: SIMD3<Float>(0, 0.63, 0), stretch: SIMD3<Float>(0.22, 0.14, 0.2)))
+            group.addChild(f.sphere(SkyWorldPalette.cloudWhite, radius: 0.06, at: SIMD3<Float>(0, 0.78, 0)))
+        case .umbrella:
+            let pink = UIColor(red: 1.0, green: 0.55, blue: 0.70, alpha: 1)
+            group.addChild(f.box(UIColor(red: 0.55, green: 0.38, blue: 0.28, alpha: 1), size: SIMD3<Float>(0.015, 0.5, 0.015), at: SIMD3<Float>(0.4, 0.55, 0.1)))
+            group.addChild(f.sphere(pink, radius: 1, at: SIMD3<Float>(0.4, 0.84, 0.1), stretch: SIMD3<Float>(0.3, 0.13, 0.3)))
+        case .stormShield:
+            group.addChild(f.sphere(SkyWorldPalette.gold, radius: 1, at: SIMD3<Float>(0, 0.08, -0.46), stretch: SIMD3<Float>(0.42, 0.42, 0.03), glows: true))
+        case .rainbowHat:
+            let hat = f.part(f.unitCone, f.material(SkyWorldPalette.rainbowBands[6]), position: SIMD3<Float>(0.03, 0.58, 0),
+                             scale: SIMD3<Float>(0.14, 0.32, 0.14))
+            hat.orientation = simd_quatf(angle: -0.18, axis: SIMD3<Float>(0, 0, 1))
+            group.addChild(hat)
+            group.addChild(f.part(SkyWorldEntityFactory.starMesh, f.unlit(SkyWorldPalette.gold), position: SIMD3<Float>(0.07, 0.9, 0.0), scale: SIMD3<Float>(repeating: 0.45)))
+        case .wings:
+            for side: Float in [-1, 1] {
+                let wing = Entity()
+                wing.position = SIMD3<Float>(side * 0.46, 0.08, -0.22)
+                wing.addChild(f.sphere(SkyWorldPalette.cloudPink, radius: 1, at: SIMD3<Float>(side * 0.17, 0.05, 0), stretch: SIMD3<Float>(0.2, 0.09, 0.03)))
+                group.addChild(wing)
+                wings.append(wing)
+            }
+        case .cloudTrail:
+            for step in 1...3 {
+                group.addChild(f.sphere(SkyWorldPalette.cloudWhite, radius: 0.16 - Float(step) * 0.03, at: SIMD3<Float>(0, -0.2, -0.45 - Float(step) * 0.25)))
+            }
+        }
+        return group
+    }
+}

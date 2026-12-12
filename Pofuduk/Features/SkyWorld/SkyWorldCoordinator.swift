@@ -1,0 +1,44 @@
+import Foundation
+import Metal
+import PofudukCore
+
+/// Owns everything the Sky World needs while it is open: the progress, rewards, difficulty, the voice and sounds,
+/// the island selection, and the 3D scene when the device can draw one. It is made when the world opens and let go
+/// when it closes.
+@MainActor
+final class SkyWorldCoordinator {
+    let progress: GameProgressManager
+    let rewards: RewardManager
+    let difficulty: DifficultyManager
+    let audio: GameAudioManager
+    let selection = IslandSelectionManager()
+    let islands = IslandManager(playableGames: MiniGameCoordinator.playableGames)
+    let games: MiniGameCoordinator
+    let scene: SkyWorldScene?
+    /// UI tests (and anyone who prefers it) get the flat world.
+    let forcesFlat: Bool
+
+    init(store: SkyWorldProgressStoring, makeSpeech: @escaping @MainActor () -> SpeechServicing,
+         voice: (identifier: String?, pitch: Float, rate: Float), feedback: WeatherAdventureFeedbackPlaying? = nil,
+         wants3D: Bool = true, forcesFlat: Bool = false, gameSeed: UInt64? = nil) {
+        let progress = GameProgressManager(store: store)
+        let audio = GameAudioManager(makeSpeech: makeSpeech, voice: voice, feedback: feedback)
+        let rewards = RewardManager(progress: progress)
+        let difficulty = DifficultyManager(progress: progress)
+        audio.isSoundOn = { progress.progress.isSoundOn }
+        self.progress = progress
+        self.audio = audio
+        self.rewards = rewards
+        self.difficulty = difficulty
+        self.forcesFlat = forcesFlat
+        games = MiniGameCoordinator(progress: progress, rewards: rewards, difficulty: difficulty, audio: audio, seed: gameSeed)
+        let canDraw3D = wants3D && !forcesFlat && !progress.progress.prefersFlatView && MTLCreateSystemDefaultDevice() != nil
+        scene = canDraw3D ? SkyWorldScene() : nil
+    }
+
+    /// The world is closed: voice, sounds and the per-frame drawing stop.
+    func shutDown() {
+        audio.close()
+        scene?.stop()
+    }
+}

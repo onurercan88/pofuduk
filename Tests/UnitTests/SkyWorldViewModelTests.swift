@@ -1,0 +1,174 @@
+import XCTest
+import PofudukCore
+@testable import Pofuduk
+
+/// The Sky World's screens and managers on top of the tested core rules: opening, choosing an island from the list,
+/// the camera requests, playing the storm game, rewards, settings and the data that "Verilerimi sil" erases.
+@MainActor
+final class SkyWorldViewModelTests: XCTestCase {
+    @MainActor
+    final class RecordingFeedback: WeatherAdventureFeedbackPlaying {
+        private(set) var sounds: [WeatherAdventureSound] = []
+        private(set) var haptics: [WeatherAdventureHaptic] = []
+        func prepare() {}
+        func play(_ sound: WeatherAdventureSound) { sounds.append(sound) }
+        func haptic(_ haptic: WeatherAdventureHaptic) { haptics.append(haptic) }
+    }
+
+    private let store = InMemorySkyWorldProgressStore()
+    private lazy var voice = PreviewSpeechService()
+    private lazy var feedback = RecordingFeedback()
+    private var closed = 0
+
+    private func makeModel(progress: SkyWorldProgress? = nil) -> SkyWorldViewModel {
+        if let progress { store.save(progress) }
+        let voice = voice
+        let coordinator = SkyWorldCoordinator(store: store, makeSpeech: { () -> SpeechServicing in voice },
+                                              voice: (nil, 1, 1), feedback: feedback, wants3D: false, forcesFlat: true, gameSeed: 7)
+        return SkyWorldViewModel(coordinator: coordinator, onClose: { [unowned self] in closed += 1 })
+    }
+
+    func testOpeningGreetsAndStartsOnTheSquareWithoutA3DScene() {
+        let model = makeModel()
+        XCTAssertTrue(model.isFlat, "no GPU needed for the screens")
+        model.begin()
+        XCTAssertEqual(model.screen, .square)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.welcome)
+        XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.welcome, "the caption is the spoken text")
+        XCTAssertTrue(model.progress.hasSeenWelcome)
+        XCTAssertEqual(model.selection.cameraTarget, .character)
+    }
+
+    func testChoosingAnIslandFromTheListOpensItsCardAndAsksTheCameraToApproach() {
+        let model = makeModel()
+        model.begin()
+        let before = model.selection.cameraRequest
+        model.select(.storm)
+        XCTAssertEqual(model.screen, .island(.storm))
+        XCTAssertEqual(model.selectedInfo?.island, .storm)
+        XCTAssertEqual(model.selection.cameraTarget, .island(.storm))
+        XCTAssertGreaterThan(model.selection.cameraRequest, before)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.islandIntro(.storm))
+        XCTAssertTrue(model.progress.visited.contains(.storm))
+        model.backToSquare()
+        XCTAssertEqual(model.screen, .square)
+        XCTAssertNil(model.selectedInfo)
+        XCTAssertEqual(model.selection.cameraTarget, .overview, "going back cancels the approach")
+    }
+
+    func testTheIslandListShowsAllFiveWithTheirScoresAndWhichOnesArePlayable() {
+        var progress = SkyWorldProgress()
+        progress.bestScores["stormEscape.adventure"] = 120
+        progress.badges = [.stormMaster]
+        let model = makeModel(progress: progress)
+        let infos = model.islands
+        XCTAssertEqual(infos.map(\.island), SkyIsland.allCases)
+        let storm = infos.first { $0.island == .storm }
+        XCTAssertEqual(storm?.bestScore, 120)
+        XCTAssertEqual(storm?.hasBadge, true)
+        XCTAssertEqual(storm?.isPlayable, true)
+        XCTAssertEqual(infos.filter(\.isPlayable).count, MiniGameCoordinator.playableGames.count)
+        XCTAssertTrue(storm?.spokenSummary.contains("en yüksek puan 120") ?? false)
+    }
+
+    func testAnIslandWithoutAGameYetSaysSoHonestly() {
+        let model = makeModel()
+        model.begin()
+        model.select(.sun)
+        model.play()
+        XCTAssertEqual(model.screen, .island(.sun), "it stays on the card")
+        XCTAssertNil(model.session)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.starCatcher))
+    }
+
+    func testPlayingTheStormGameAndLeavingItReturnsToTheIslandCard() throws {
+        let model = makeModel()
+        model.begin()
+        model.select(.storm)
+        model.play()
+        XCTAssertEqual(model.screen, .playing(.stormEscape))
+        guard case .storm(let game)? = model.session else { return XCTFail("a storm round was made") }
+        XCTAssertEqual(game.stage, .intro)
+        game.begin()
+        XCTAssertEqual(game.stage, .countdown)
+        // Real time passes through the clock: the countdown first, then the round.
+        for _ in 0..<(60 * 4) { game.step(by: 1.0 / 60) }
+        XCTAssertEqual(game.stage, .playing)
+        XCTAssertGreaterThan(game.engine.elapsed, 0.2)
+        game.pause()
+        let frozen = game.engine.elapsed
+        for _ in 0..<120 { game.step(by: 1.0 / 60) }
+        XCTAssertEqual(game.engine.elapsed, frozen, accuracy: 1e-9, "a pause costs no game time")
+        game.resume()
+        model.leaveGame()
+        XCTAssertEqual(model.screen, .island(.storm))
+        XCTAssertNil(model.session)
+    }
+
+    func testAWholeEasyStormRoundIsWonAndRewarded() throws {
+        var progress = SkyWorldProgress()
+        progress.difficulty = .easy
+        let model = makeModel(progress: progress)
+        model.begin()
+        model.select(.storm)
+        model.play()
+        guard case .storm(let game)? = model.session else { return XCTFail("a storm round was made") }
+        game.begin()
+        // Steer toward the safe gap of each wave by simply following the engine's own plan (a perfect player).
+        var guardSteps = 0
+        while game.stage != .finished, guardSteps < 60 * 120 {
+            if game.isPlaying, let wave = game.engine.plan.waves.last(where: { $0.time - 1.2 <= game.engine.elapsed }) {
+                game.steer(to: wave.safeX)
+            }
+            game.step(by: 1.0 / 60)
+            guardSteps += 1
+        }
+        XCTAssertEqual(game.stage, .finished, "no lives to lose in Rahat Keşif, so it always ends with the time")
+        XCTAssertNotNil(game.result)
+        XCTAssertEqual(game.result?.completed, true)
+        XCTAssertGreaterThan(game.reward?.starsEarned ?? 0, 0)
+        XCTAssertGreaterThan(model.progress.totalStars, 0)
+        XCTAssertGreaterThan(model.progress.bestScore(.stormEscape), 0)
+        XCTAssertTrue(feedback.sounds.contains(.victory))
+        game.restart()
+        XCTAssertEqual(game.stage, .countdown)
+        XCTAssertNil(game.result)
+    }
+
+    func testSettingsAreSavedAndShownBack() {
+        let model = makeModel()
+        model.selectDifficulty(.master)
+        model.update { $0.isSoundOn = false }
+        model.update { $0.easyControls = true }
+        XCTAssertEqual(store.load().difficulty, .master)
+        XCTAssertFalse(store.load().isSoundOn)
+        XCTAssertTrue(store.load().easyControls)
+        model.begin()
+        XCTAssertTrue(voice.spokenSentences.isEmpty, "sound off: nothing is spoken")
+        XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.welcome, "but it is all shown as text")
+    }
+
+    func testOnlyEarnedAccessoriesCanBeWorn() {
+        var progress = SkyWorldProgress()
+        progress.unlockedAccessories = [.scarf]
+        let model = makeModel(progress: progress)
+        model.toggleAccessory(.scarf)
+        model.toggleAccessory(.wings)
+        XCTAssertEqual(model.progress.equippedAccessories[.neck], .scarf)
+        XCTAssertNil(model.progress.equippedAccessories[.back], "wings were never earned")
+        model.toggleAccessory(.scarf)
+        XCTAssertNil(model.progress.equippedAccessories[.neck])
+    }
+
+    func testClosingTellsTheHomeScreenAndDeletingDataErasesTheProgress() {
+        var progress = SkyWorldProgress()
+        progress.totalStars = 12
+        let model = makeModel(progress: progress)
+        model.begin()
+        model.close()
+        XCTAssertEqual(closed, 1)
+        model.coordinator.progress.erase()   // what "Verilerimi sil" does to the Sky World's store
+        XCTAssertEqual(store.load().totalStars, 0)
+        XCTAssertNil(store.stored)
+    }
+}

@@ -1,0 +1,223 @@
+import SwiftUI
+import PofudukCore
+
+/// The Fırtına Vadisi game screen: valley, Pofuduk, the top bar, the caption and the steering buttons, with the
+/// rules, countdown, pause and result cards over it. Playable with a finger drag, with the two arrow buttons, or
+/// with VoiceOver's adjustable action; with the sound off, everything Pofuduk says is shown as text.
+struct StormEscapeView: View {
+    let viewModel: StormEscapeViewModel
+    let audio: GameAudioManager
+    let reducesMotion: Bool
+    let onExit: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var driver = GameFrameDriver()
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                field(size: geometry.size)
+                VStack(spacing: 8) {
+                    StormEscapeHUD(viewModel: viewModel, onPause: { viewModel.pause() })
+                    Spacer(minLength: 0)
+                    caption
+                    controls
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                overlay
+            }
+            .background(Color(red: 0.27, green: 0.24, blue: 0.50))
+        }
+        .onAppear {
+            driver.onFrame = { dt in viewModel.step(by: dt) }
+            driver.start()
+        }
+        .onDisappear {
+            driver.stop()
+            audio.stopSpeaking()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { viewModel.pause() }
+        }
+        .accessibilityIdentifier("storm-game")
+    }
+
+    // MARK: Field
+
+    private func field(size: CGSize) -> some View {
+        let projection = StormProjection(size: size)
+        let engine = viewModel.engine
+        let spot = projection.point(x: engine.playerX, depth: 0)
+        let blinking = engine.isInvulnerable && !engine.isProtected
+        return ZStack {
+            StormEscapeCanvas(engine: engine, time: viewModel.clockNow, reducesMotion: reducesMotion)
+            if viewModel.isLightningFlashing, !reducesMotion {
+                Color.white.opacity(0.14).allowsHitTesting(false)
+            }
+            if viewModel.isHitFlashing, !reducesMotion {
+                Color(red: 1, green: 0.6, blue: 0.7).opacity(0.16).allowsHitTesting(false)
+            }
+            pofuduk(at: spot, blinking: blinking, engine: engine, size: size)
+        }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+            guard viewModel.isPlaying else { return }
+            viewModel.steer(to: projection.lane(forScreenX: value.location.x))
+        })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Oyun alanı. \(viewModel.accessibilitySummary)")
+        .accessibilityHint("Sağa ya da sola kaydırmak için yukarı veya aşağı kaydır.")
+        .accessibilityAdjustableAction { direction in
+            guard viewModel.isPlaying else { return }
+            viewModel.nudge(direction == .increment ? 1 : -1)
+        }
+    }
+
+    private func pofuduk(at spot: CGPoint, blinking: Bool, engine: StormEscapeEngine, size: CGSize) -> some View {
+        let opacity: Double = blinking ? (reducesMotion ? 0.6 : 0.55 + 0.45 * abs(sin(viewModel.clockNow * 8))) : 1
+        return ZStack {
+            CharacterFigure(appearance: CharacterAppearance(mood: engine.isDazed ? .surprised : viewModel.mood, theme: .stormy),
+                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
+                .frame(width: 124, height: 124)
+                .opacity(opacity)
+            if engine.hasShield {
+                Circle()
+                    .strokeBorder(Color(red: 1, green: 0.55, blue: 0.75), style: StrokeStyle(lineWidth: 4, dash: [8, 5]))
+                    .frame(width: 140, height: 140)
+                Image(systemName: "umbrella.fill")
+                    .font(.system(size: 26))
+                    .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.75))
+                    .offset(x: 52, y: -50)
+            }
+            if engine.isProtected {
+                Circle()
+                    .stroke(Color(red: 0.55, green: 0.95, blue: 0.85), lineWidth: 5)
+                    .frame(width: 148, height: 148)
+            }
+        }
+        .position(x: spot.x, y: spot.y - 46)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Caption and controls
+
+    @ViewBuilder private var caption: some View {
+        if !audio.captionLines.isEmpty, viewModel.stage == .playing || viewModel.stage == .countdown {
+            WeatherAdventureSpokenText(sentences: audio.captionLines, track: audio.track)
+                .font(PofudukFont.body)
+                .foregroundStyle(PofudukColor.ink)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityIdentifier("storm-caption")
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 14) {
+            WeatherAdventureLaneButton(systemImage: "arrow.left", label: "Sola git") { viewModel.nudge(-1) }
+                .accessibilityIdentifier("storm-left")
+            WeatherAdventureLaneButton(systemImage: "arrow.right", label: "Sağa git") { viewModel.nudge(1) }
+                .accessibilityIdentifier("storm-right")
+        }
+        .opacity(viewModel.isPlaying ? 1 : 0.5)
+        .disabled(!viewModel.isPlaying)
+    }
+
+    // MARK: Cards
+
+    @ViewBuilder private var overlay: some View {
+        switch viewModel.stage {
+        case .intro:
+            StormEscapeIntroCard(viewModel: viewModel, onExit: onExit)
+        case .countdown:
+            if let label = viewModel.clock.countdownLabel {
+                Text(label)
+                    .font(.system(size: 88, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.35), radius: 6)
+                    .accessibilityLabel(label == "BAŞLA!" ? "Başla" : label)
+                    .accessibilityIdentifier("storm-countdown")
+                    .allowsHitTesting(false)
+            }
+        case .paused:
+            StormEscapePauseCard(viewModel: viewModel, onExit: onExit)
+        case .finished:
+            if viewModel.result != nil {
+                StormEscapeResultCard(viewModel: viewModel, audio: audio, onExit: onExit)
+            }
+        case .playing:
+            EmptyView()
+        }
+    }
+}
+
+/// Above the field: pause, time, lives (none in Rahat Keşif), the collected stars and suns, the wind.
+struct StormEscapeHUD: View {
+    let viewModel: StormEscapeViewModel
+    let onPause: () -> Void
+
+    var body: some View {
+        let engine = viewModel.engine
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Button(action: onPause) {
+                    Image(systemName: "pause.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(PofudukColor.ink)
+                        .frame(width: 44, height: 44)
+                        .background(PofudukColor.surfaceStrong, in: Circle())
+                }
+                .accessibilityLabel("Duraklat")
+                .accessibilityIdentifier("storm-pause")
+                chip("Kalan süre \(viewModel.secondsLeft) saniye", id: "storm-time") {
+                    Image(systemName: "timer")
+                    Text("\(viewModel.secondsLeft)").monospacedDigit()
+                }
+                chip(viewModel.hasLives ? "Can: \(engine.lives ?? 0)" : "Can yok, rahat keşif", id: "storm-lives") {
+                    if viewModel.hasLives {
+                        ForEach(0..<viewModel.maxLives, id: \.self) { index in
+                            Image(systemName: index < (engine.lives ?? 0) ? "heart.fill" : "heart")
+                        }
+                    } else {
+                        Image(systemName: "leaf.fill")
+                        Text("Rahat")
+                    }
+                }
+                chip("\(engine.stars) yıldız, \(engine.suns) güneş", id: "storm-collected") {
+                    Image(systemName: "star.fill")
+                    Text("\(engine.stars)").monospacedDigit()
+                    Image(systemName: "sun.max.fill")
+                    Text("\(engine.suns)").monospacedDigit()
+                }
+                Spacer(minLength: 0)
+            }
+            .font(PofudukFont.caption)
+            .foregroundStyle(PofudukColor.ink)
+            ProgressView(value: engine.progress)
+                .tint(PofudukColor.accent)
+                .accessibilityHidden(true)
+            if engine.activeWind != 0 {
+                chip(engine.activeWind > 0 ? "Rüzgâr sağa esiyor" : "Rüzgâr sola esiyor", id: "storm-wind") {
+                    Image(systemName: "wind")
+                    Text(engine.activeWind > 0 ? "Rüzgâr →" : "← Rüzgâr")
+                }
+                .font(PofudukFont.caption)
+                .foregroundStyle(PofudukColor.ink)
+            }
+        }
+    }
+
+    private func chip<Content: View>(_ label: String, id: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 3) { content() }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 36)
+            .background(PofudukColor.surfaceStrong, in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(id)
+    }
+}

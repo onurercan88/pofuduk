@@ -1,6 +1,6 @@
 import XCTest
 
-/// "Pofuduk'un Hava Macerası" from the tap on Pofuduk to the way back home. The game is shortened and seeded
+/// "Pofuduk'un Hava Macerası" (the quick third choice of the invitation) from the tap on Pofuduk to the way back home. The game is shortened and seeded
 /// (DEBUG launch arguments); pictures of every step go to the CI artifact.
 final class MiniGameUITests: XCTestCase {
     override func setUp() {
@@ -46,17 +46,16 @@ final class MiniGameUITests: XCTestCase {
         let app = launch(duration: 30, forgiving: true)
 
         tap(pofuduk(in: app), in: app)
-        XCTAssertTrue(text("Benimle mini bir oyun", in: app).waitForExistence(timeout: 8))
+        XCTAssertTrue(text("Gökyüzü Dünyası'nı keşfetmek", in: app).waitForExistence(timeout: 8))
         shoot(app, "invitation")
-        tap(app.buttons["Şimdi değil."], in: app)
-        XCTAssertTrue(text("Ben burada seni bekliyorum", in: app).waitForExistence(timeout: 8)
-                      || text("söz mü", in: app).exists)
-        XCTAssertFalse(app.buttons["Hadi oynayalım!"].exists)
+        tap(app.buttons["Şimdi değil"], in: app)
+        XCTAssertTrue(text("Ne zaman istersen buradayım", in: app).waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Hızlı oyun: Hava Macerası"].exists)
         XCTAssertTrue(app.textFields["Soru"].exists, "the home screen goes on")
         app.swipeDown()
 
         tap(pofuduk(in: app), in: app)
-        tap(app.buttons["Hadi oynayalım!"], in: app)
+        tap(app.buttons["Hızlı oyun: Hava Macerası"], in: app)
         XCTAssertTrue(app.buttons["Başla"].waitForExistence(timeout: 8))
         let field = app.descendants(matching: .any).matching(identifier: "game-field").firstMatch
         XCTAssertTrue(field.exists)
@@ -96,7 +95,7 @@ final class MiniGameUITests: XCTestCase {
     func testRunningOutOfLives() {
         let app = launch(duration: 600)
         tap(pofuduk(in: app), in: app)
-        tap(app.buttons["Hadi oynayalım!"], in: app)
+        tap(app.buttons["Hızlı oyun: Hava Macerası"], in: app)
         tap(app.buttons["Başla"], in: app)
         // A few pictures of the sky filling up, to be looked at in the CI artifact.
         Thread.sleep(forTimeInterval: 6)

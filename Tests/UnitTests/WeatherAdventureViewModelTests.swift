@@ -164,11 +164,11 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         home.stop()
         home.tapCharacter()
         XCTAssertEqual(home.adventure.stage, .invitation)
-        XCTAssertEqual(voice.spokenSentences, WeatherAdventureTexts.invitation)
-        XCTAssertEqual(home.track.sentences, WeatherAdventureTexts.invitation)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.invitation)
+        XCTAssertEqual(home.track.sentences, SkyWorldTexts.invitation)
         home.declineGame()
         XCTAssertEqual(home.adventure.stage, .normalHome)
-        XCTAssertEqual(voice.spokenSentences, WeatherAdventureTexts.declined)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.declined)
         XCTAssertNotNil(home.snapshot)
     }
 
@@ -180,12 +180,35 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         XCTAssertTrue(home.track.isActive, "he is telling the weather")
         home.tapCharacter()
         XCTAssertEqual(home.adventure.stage, .invitation)
-        XCTAssertEqual(voice.spokenSentences, WeatherAdventureTexts.invitation)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.invitation)
         home.declineGame()
-        XCTAssertEqual(voice.spokenSentences, WeatherAdventureTexts.declined)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.declined)
         home.stop()
         home.playOrReplay()
         XCTAssertEqual(voice.spokenSentences, weather)
+    }
+
+    func testAcceptingTheSkyWorldKeepsTheHomeScreenAndOpensTheWorld() async {
+        let voice = PreviewSpeechService()
+        let home = makeHome(speech: voice)
+        await home.onAppear()
+        home.stop()
+        let weather = home.snapshot
+        home.tapCharacter()
+        XCTAssertEqual(home.adventure.stage, .invitation)
+        home.acceptSkyWorld()
+        XCTAssertEqual(home.adventure.stage, .normalHome, "the invitation is answered")
+        XCTAssertTrue(voice.spokenSentences.isEmpty, "the home voice is quiet")
+        home.openSkyWorld()
+        XCTAssertTrue(home.showSkyWorld)
+        XCTAssertTrue(home.isCovered)
+        XCTAssertNotNil(home.skyWorld)
+        XCTAssertNotNil(weather)
+        XCTAssertNotNil(home.snapshot, "weather and place are untouched")
+        home.closeSkyWorld()
+        XCTAssertFalse(home.showSkyWorld)
+        XCTAssertNil(home.skyWorld)
+        XCTAssertNotNil(home.snapshot)
     }
 
     func testAcceptingKeepsTheWeatherAndStopsTheHomeVoice() async {

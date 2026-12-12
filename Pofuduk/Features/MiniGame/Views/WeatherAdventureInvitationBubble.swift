@@ -7,21 +7,31 @@ struct WeatherAdventureInvitationBubble: View {
     var size: SubtitleSize = .standard
     let onAccept: () -> Void
     let onDecline: () -> Void
+    /// What he says and what the buttons say; by default the arcade game's own invitation. The home screen gives the
+    /// Sky World's invitation and keeps the arcade game as a quick third choice.
+    var sentences: [String] = WeatherAdventureTexts.invitation
+    var acceptTitle = WeatherAdventureTexts.acceptButton
+    var declineTitle = WeatherAdventureTexts.declineButton
+    var quickGameTitle: String?
+    var onQuickGame: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            WeatherAdventureSpokenText(sentences: WeatherAdventureTexts.invitation, track: track)
+            WeatherAdventureSpokenText(sentences: sentences, track: track)
                 .font(SubtitleBubble.font(for: size))
                 .foregroundStyle(PofudukColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            let layout = typeSize.isAccessibilitySize
+            let layout = typeSize.isAccessibilitySize || quickGameTitle != nil
                 ? AnyLayout(VStackLayout(spacing: 10))
                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                WeatherAdventureButton(title: WeatherAdventureTexts.acceptButton, action: onAccept)
-                WeatherAdventureButton(title: WeatherAdventureTexts.declineButton, prominent: false, action: onDecline)
+                WeatherAdventureButton(title: acceptTitle, action: onAccept)
+                WeatherAdventureButton(title: declineTitle, prominent: false, action: onDecline)
+                if let quickGameTitle, let onQuickGame {
+                    WeatherAdventureButton(title: quickGameTitle, prominent: false, action: onQuickGame)
+                }
             }
         }
         .padding(18)

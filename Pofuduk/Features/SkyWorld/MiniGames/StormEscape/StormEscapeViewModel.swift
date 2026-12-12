@@ -1,0 +1,166 @@
+import Foundation
+import Observation
+import PofudukCore
+
+/// "Fırtınadan Kaçış": the round's state for the screen. The rules are the core's `StormEscapeEngine`; this class
+/// feeds it game time (through `SkyRoundClock`, so pauses and the countdown cost nothing), turns its events into
+/// sounds, captions and Pofuduk's moods, and hands the finished round to the rewards.
+@MainActor
+@Observable
+final class StormEscapeViewModel {
+    private(set) var engine: StormEscapeEngine
+    private(set) var clock = SkyRoundClock()
+    private(set) var result: SkyGameResult?
+    private(set) var reward: SkyRewardOutcome?
+    private(set) var bestBefore = 0
+    private(set) var attempt = 0
+    /// What the screen should show for a moment (cleared by `step`).
+    private(set) var flashUntil: TimeInterval = 0
+    private(set) var hitUntil: TimeInterval = 0
+    private(set) var clockNow: TimeInterval = 0
+    private(set) var mood: CharacterMood = .idle
+
+    let difficulty: SkyDifficulty
+    @ObservationIgnored private let tuning: StormEscapeTuning
+    @ObservationIgnored private let fixedSeed: UInt64?
+    @ObservationIgnored private let rewards: RewardManager
+    @ObservationIgnored private let audio: GameAudioManager
+    @ObservationIgnored private let bestScore: () -> Int
+    @ObservationIgnored private var moodUntil: TimeInterval = 0
+
+    init(difficulty: SkyDifficulty, easyControls: Bool, seed: UInt64? = nil, rewards: RewardManager, audio: GameAudioManager,
+         bestScore: @escaping () -> Int) {
+        self.difficulty = difficulty
+        tuning = .make(difficulty, easyControls: easyControls)
+        fixedSeed = seed
+        self.rewards = rewards
+        self.audio = audio
+        self.bestScore = bestScore
+        engine = StormEscapeEngine(tuning: .make(difficulty, easyControls: easyControls), seed: seed)
+    }
+
+    // MARK: Read by the screen
+
+    var stage: SkyRoundStage { clock.stage }
+    var isPlaying: Bool { clock.stage == .playing }
+    var maxLives: Int { tuning.lives ?? 0 }
+    var hasLives: Bool { tuning.lives != nil }
+    var isHitFlashing: Bool { clockNow < hitUntil }
+    var isLightningFlashing: Bool { clockNow < flashUntil }
+    var secondsLeft: Int { engine.secondsLeft }
+    var infoCard: SkyInfoCard { SkyWorldTexts.stormFact(at: attempt) }
+    var accessibilitySummary: String {
+        var parts = ["Kalan süre \(engine.secondsLeft) saniye", "\(engine.stars) yıldız", "\(engine.suns) güneş"]
+        if let lives = engine.lives { parts.append("\(lives) can") }
+        if engine.hasShield { parts.append("şemsiye kalkanı var") }
+        return parts.joined(separator: ", ")
+    }
+
+    // MARK: Round
+
+    /// The rules card's "Başla".
+    func begin() {
+        audio.prepareEffects()
+        audio.say(SkyWorldTexts.stormStart)
+        clock.start()
+        audio.play(.tick)
+    }
+
+    func restart() {
+        attempt += 1
+        engine = StormEscapeEngine(tuning: tuning, seed: fixedSeed.map { $0 &+ UInt64(attempt) })
+        clock.restart()
+        result = nil
+        reward = nil
+        mood = .idle
+        flashUntil = 0
+        hitUntil = 0
+        audio.clearCaption()
+        begin()
+    }
+
+    func pause() {
+        guard clock.stage == .playing || clock.stage == .countdown else { return }
+        clock.pause()
+        audio.stopSpeaking()
+    }
+
+    func resume() { clock.resume() }
+
+    /// Called once per frame with real seconds.
+    func step(by dt: TimeInterval) {
+        let previousLabel = clock.countdownLabel
+        let gameTime = clock.tick(by: dt)
+        clockNow += dt
+        if clock.stage == .countdown, clock.countdownLabel != previousLabel, clock.countdownLabel != nil {
+            audio.play(clock.countdownLabel == "BAŞLA!" ? .start : .tick)
+        }
+        if gameTime > 0, engine.outcome == nil {
+            engine.advance(by: gameTime)
+            for event in engine.drainEvents() { react(to: event) }
+        }
+        if clockNow > moodUntil, mood != .idle, engine.outcome == nil { mood = .idle }
+        if engine.outcome != nil, clock.stage != .finished { finish() }
+    }
+
+    // MARK: Steering
+
+    func steer(to x: Double) { engine.steer(to: x) }
+    func nudge(_ direction: Int) { engine.nudge(direction, step: tuning.assist ? 0.6 : 0.5) }
+
+    // MARK: Events
+
+    private func react(to event: StormEvent) {
+        switch event {
+        case .lightningWarning:
+            audio.play(.tick)
+        case .lightningStrike:
+            flashUntil = clockNow + 0.18
+        case .hit:
+            audio.play(.hit)
+            audio.haptic(.damage)
+            hitUntil = clockNow + 0.5
+            set(.surprised, for: 1.0)
+        case .shieldBlocked:
+            audio.play(.shield)
+            audio.haptic(.shield)
+            audio.say(SkyWorldTexts.stormShieldUsed)
+            set(.happy, for: 1.0)
+        case .starCollected:
+            audio.play(.star)
+            audio.haptic(.collect)
+            set(.happy, for: 0.6)
+        case .sunCollected:
+            audio.play(.sun)
+            audio.haptic(.collect)
+            set(.celebrating, for: 0.8)
+        case .shieldGained:
+            audio.play(.shield)
+            audio.haptic(.shield)
+            audio.say(SkyWorldTexts.stormShieldGained)
+        case .energyGained:
+            audio.play(.sun)
+            set(.celebrating, for: 1.0)
+        case .finished:
+            break
+        }
+    }
+
+    private func set(_ new: CharacterMood, for seconds: TimeInterval) {
+        mood = new
+        moodUntil = clockNow + seconds
+    }
+
+    private func finish() {
+        clock.finish()
+        guard let outcome = engine.outcome, let finished = engine.result(difficulty: difficulty) else { return }
+        bestBefore = bestScore()
+        result = finished
+        reward = rewards.record(finished)
+        let completed = outcome == .completed
+        mood = completed ? .celebrating : .happy
+        audio.play(completed ? .victory : .gameOver)
+        audio.haptic(completed ? .success : .failure)
+        audio.say(SkyWorldTexts.result(completed: completed, tier: finished.tier))
+    }
+}

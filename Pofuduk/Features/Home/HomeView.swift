@@ -44,8 +44,13 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $viewModel.showQuiz) {
             if let quiz = viewModel.quiz { QuizView(viewModel: quiz) }
         }
+
         .background {
             // Separate anchors so the location sheets never compete with the transcript sheet.
+            Color.clear
+                .fullScreenCover(isPresented: $viewModel.showSkyWorld) {
+                    if let world = viewModel.skyWorld { SkyWorldView(viewModel: world) }
+                }
             Color.clear
                 .sheet(item: $viewModel.locationPrompt) { prompt in
                     LocationPermissionSheet(
@@ -114,8 +119,13 @@ struct HomeView: View {
 
                     if viewModel.adventure.stage == .invitation {
                         WeatherAdventureInvitationBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
-                                                         onAccept: { viewModel.acceptGame() },
-                                                         onDecline: { viewModel.declineGame() })
+                                                         onAccept: { viewModel.acceptSkyWorld() },
+                                                         onDecline: { viewModel.declineGame() },
+                                                         sentences: SkyWorldTexts.invitation,
+                                                         acceptTitle: SkyWorldTexts.acceptButton,
+                                                         declineTitle: SkyWorldTexts.declineButton,
+                                                         quickGameTitle: SkyWorldTexts.quickGameButton,
+                                                         onQuickGame: { viewModel.acceptGame() })
                             .padding(.top, 4)
                             .id(Self.invitationID)
                     } else {
