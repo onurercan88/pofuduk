@@ -104,9 +104,29 @@ final class SkyWorldUITests: XCTestCase {
         shoot(app, "island")
         tap(element("island-back", in: app), in: app)
         waitFor("island-storm", in: app)
-        chooseIsland("sun", in: app)
+        chooseIsland("rainforest", in: app)
         tap(element("island-play", in: app), in: app)
         XCTAssertTrue(text("çok yakında", in: app).waitForExistence(timeout: 5), "an island without its game yet says so. On screen: \(onScreen(app))")
+        tap(element("island-back", in: app), in: app)
+
+        // Güneş Adası, Yıldız Avcısı: rules, countdown, the four arrows, pause, quit.
+        chooseIsland("sun", in: app)
+        tap(element("island-play", in: app), in: app)
+        XCTAssertTrue(button("star-start", label: "Başla", in: app).waitForExistence(timeout: 8),
+                      "the rules did not open. On screen: \(onScreen(app))")
+        shoot(app, "star-rules")
+        tap(button("star-start", label: "Başla", in: app), in: app)
+        Thread.sleep(forTimeInterval: 4)
+        button("star-up", label: "Yukarı çık", in: app).tap()
+        button("star-left", label: "Sola git", in: app).tap()
+        button("star-right", label: "Sağa git", in: app).tap()
+        button("star-down", label: "Aşağı in", in: app).tap()
+        shoot(app, "star-playing")
+        tap(button("star-pause", label: "Duraklat", in: app), in: app)
+        XCTAssertTrue(app.staticTexts["Biraz dinlenelim mi?"].waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        shoot(app, "star-paused")
+        tap(button("star-quit", label: "Meydana dön", in: app), in: app)
+        waitFor("island-play", in: app)
         tap(element("island-back", in: app), in: app)
 
         // Fırtına Vadisi: rules, countdown, playing, pause, quit.

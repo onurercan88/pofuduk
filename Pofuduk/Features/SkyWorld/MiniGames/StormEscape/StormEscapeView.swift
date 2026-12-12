@@ -79,7 +79,7 @@ struct StormEscapeView: View {
         return ZStack {
             CharacterFigure(appearance: CharacterAppearance(mood: engine.isDazed ? .surprised : viewModel.mood, theme: .stormy),
                             time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
-                .frame(width: 124, height: 124)
+                .sized(124)
                 .opacity(opacity)
             if engine.hasShield {
                 Circle()
@@ -146,7 +146,7 @@ struct StormEscapeView: View {
                     .allowsHitTesting(false)
             }
         case .paused:
-            StormEscapePauseCard(viewModel: viewModel, onExit: onExit)
+            SkyPauseCard(idPrefix: "storm", onResume: { viewModel.resume() }, onExit: onExit)
         case .finished:
             if viewModel.result != nil {
                 StormEscapeResultCard(viewModel: viewModel, audio: audio, onExit: onExit)
@@ -166,20 +166,12 @@ struct StormEscapeHUD: View {
         let engine = viewModel.engine
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                Button(action: onPause) {
-                    Image(systemName: "pause.fill")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(PofudukColor.ink)
-                        .frame(width: 44, height: 44)
-                        .background(PofudukColor.surfaceStrong, in: Circle())
-                }
-                .accessibilityLabel("Duraklat")
-                .accessibilityIdentifier("storm-pause")
-                chip("Kalan süre \(viewModel.secondsLeft) saniye", id: "storm-time") {
+                SkyPauseButton(id: "storm-pause", action: onPause)
+                SkyHUDChip(label: "Kalan süre \(viewModel.secondsLeft) saniye", id: "storm-time") {
                     Image(systemName: "timer")
                     Text("\(viewModel.secondsLeft)").monospacedDigit()
                 }
-                chip(viewModel.hasLives ? "Can: \(engine.lives ?? 0)" : "Can yok, rahat keşif", id: "storm-lives") {
+                SkyHUDChip(label: viewModel.hasLives ? "Can: \(engine.lives ?? 0)" : "Can yok, rahat keşif", id: "storm-lives") {
                     if viewModel.hasLives {
                         ForEach(0..<viewModel.maxLives, id: \.self) { index in
                             Image(systemName: index < (engine.lives ?? 0) ? "heart.fill" : "heart")
@@ -189,7 +181,7 @@ struct StormEscapeHUD: View {
                         Text("Rahat")
                     }
                 }
-                chip("\(engine.stars) yıldız, \(engine.suns) güneş", id: "storm-collected") {
+                SkyHUDChip(label: "\(engine.stars) yıldız, \(engine.suns) güneş", id: "storm-collected") {
                     Image(systemName: "star.fill")
                     Text("\(engine.stars)").monospacedDigit()
                     Image(systemName: "sun.max.fill")
@@ -203,7 +195,7 @@ struct StormEscapeHUD: View {
                 .tint(PofudukColor.accent)
                 .accessibilityHidden(true)
             if engine.activeWind != 0 {
-                chip(engine.activeWind > 0 ? "Rüzgâr sağa esiyor" : "Rüzgâr sola esiyor", id: "storm-wind") {
+                SkyHUDChip(label: engine.activeWind > 0 ? "Rüzgâr sağa esiyor" : "Rüzgâr sola esiyor", id: "storm-wind") {
                     Image(systemName: "wind")
                     Text(engine.activeWind > 0 ? "Rüzgâr →" : "← Rüzgâr")
                 }
@@ -215,15 +207,5 @@ struct StormEscapeHUD: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-
-    private func chip<Content: View>(_ label: String, id: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 3) { content() }
-            .padding(.horizontal, 8)
-            .frame(minHeight: 36)
-            .background(PofudukColor.surfaceStrong, in: Capsule())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
-            .accessibilityIdentifier(id)
     }
 }

@@ -103,6 +103,10 @@ struct SkyWorldView: View {
 
     @ViewBuilder private func gameScreen(_ session: MiniGameSession) -> some View {
         switch session {
+        case .star(let game):
+            StarCatcherView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
+                viewModel.leaveGame()
+            }
         case .storm(let game):
             StormEscapeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
                 viewModel.leaveGame()

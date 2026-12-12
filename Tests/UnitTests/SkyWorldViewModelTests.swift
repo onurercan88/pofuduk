@@ -74,11 +74,38 @@ final class SkyWorldViewModelTests: XCTestCase {
     func testAnIslandWithoutAGameYetSaysSoHonestly() {
         let model = makeModel()
         model.begin()
+        model.select(.rainforest)
+        model.play()
+        XCTAssertEqual(model.screen, .island(.rainforest), "it stays on the card")
+        XCTAssertNil(model.session)
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.waterCycle))
+    }
+
+    func testPlayingTheStarGameMovesOnTheClockAndAFingerSteers() throws {
+        let model = makeModel()
+        model.begin()
         model.select(.sun)
         model.play()
-        XCTAssertEqual(model.screen, .island(.sun), "it stays on the card")
+        XCTAssertEqual(model.screen, .playing(.starCatcher))
+        guard case .star(let game)? = model.session else { return XCTFail("a star flight was made") }
+        XCTAssertEqual(game.stage, .intro)
+        game.drag(dx: 0.5, dy: 0)
+        XCTAssertEqual(game.engine.targetX, 0, "nothing steers before the flight")
+        game.begin()
+        for _ in 0..<(60 * 4) { game.step(by: 1.0 / 60) }
+        XCTAssertEqual(game.stage, .playing)
+        game.drag(dx: 0.5, dy: 0.2)
+        game.drag(dx: 0.4, dy: 0.2)
+        XCTAssertEqual(game.engine.targetX, 0.4, accuracy: 0.001, "counted from where the finger came down")
+        game.endDrag()
+        model.pauseForBackground()
+        XCTAssertEqual(game.stage, .paused)
+        let frozen = game.engine.elapsed
+        for _ in 0..<120 { game.step(by: 1.0 / 60) }
+        XCTAssertEqual(game.engine.elapsed, frozen)
+        model.leaveGame()
+        XCTAssertEqual(model.screen, .island(.sun))
         XCTAssertNil(model.session)
-        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.starCatcher))
     }
 
     func testPlayingTheStormGameAndLeavingItReturnsToTheIslandCard() throws {

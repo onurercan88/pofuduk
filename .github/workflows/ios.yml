@@ -88,18 +88,21 @@ jobs:
           sleep 40
           xcrun simctl io "$SIM_ID" screenshot "screenshots/live-ankara-light.png"
           # The 3D Sky World. The UI tests use the flat one, so this is the only place the RealityKit scene runs.
-          sky() { # name, extra launch arguments
-            local name="$1"; shift
+          sky() { # name, seconds before the picture, extra launch arguments
+            local name="$1" wait="$2"; shift 2
             xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
             xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.soundOn NO -pofuduk.openSkyWorld YES "$@"
-            sleep 20
+            sleep "$wait"
             xcrun simctl io "$SIM_ID" screenshot "screenshots/check-sky3d-$name.png"
             if xcrun simctl spawn "$SIM_ID" launchctl list | grep com.pofuduk.app >/dev/null; then
               echo "SKY3D $name: app running"; else echo "SKY3D $name: APP NOT RUNNING"; fi
           }
-          sky square
-          sky sun -pofuduk.skyIsland sun
-          sky storm -pofuduk.skyIsland storm
+          sky square 20
+          sky sun 20 -pofuduk.skyIsland sun
+          sky storm 20 -pofuduk.skyIsland storm
+          # The two games a few seconds into a round (nobody steers).
+          sky sun-game 16 -pofuduk.skyIsland sun -pofuduk.skyPlay YES
+          sky storm-game 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES
           xcrun simctl spawn "$SIM_ID" log show --last 3m --style compact --predicate 'subsystem == "com.pofuduk.app" AND category == "skyworld"' | tail -n 5 | sed 's/^/SKY3D log: /' || true
           echo "--- host reachability"
           curl -s --max-time 10 -o /dev/null -w "open-meteo %{http_code} %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=39.93&longitude=32.86&current=temperature_2m" || true

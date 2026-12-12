@@ -56,7 +56,7 @@ public enum SkyWorldTexts {
 
     /// An island whose game is not ready yet says so honestly.
     public static func comingSoon(_ game: SkyGame) -> [String] {
-        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Fırtına Vadisi'ni oynayabilirsin."]
+        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Güneş Adası'nda ya da Fırtına Vadisi'nde oynayabiliriz."]
     }
 
     public static let hintOffer = "İpucu ister misin?"
@@ -121,6 +121,45 @@ public enum SkyWorldTexts {
         stormInfoCards[((index % stormInfoCards.count) + stormInfoCards.count) % stormInfoCards.count]
     }
 
+    // MARK: Sun Island
+
+    public static let starRules: [String] = [
+        "Parmağını istediğin yöne sürükle ya da oklara dokun.",
+        "Yıldızları ve güneş parçacıklarını topla; yıldız dizisi açık yolu gösterir.",
+        "Fırtına bulutlarından, balonlardan ve uçurtmalardan uzak dur.",
+        "Gökkuşağını yakalarsan puanlar bir süre ikiye katlanır."
+    ]
+    public static let starStart = ["Güneş Adası'nda yıldız avı!", "Parlayan yıldızları birlikte toplayalım."]
+    public static let starRainbow = ["Gökkuşağı zamanı! Puanlar iki kat."]
+    public static let starHit = ["Ups! Devam edelim."]
+
+    /// What Pofuduk says when the flight is over.
+    public static func starResult(completed: Bool, tier: SkyTier) -> [String] {
+        guard completed else { return ["Biraz yorulduk ama güzel uçtuk.", "İstersen birlikte bir daha deneyelim."] }
+        switch tier {
+        case .gold: return ["Muhteşem! Yıldızların çoğunu topladın.", "Gökyüzü pırıl pırıl!"]
+        case .silver: return ["Çok güzel! Bir sürü yıldız topladık."]
+        default: return ["Başardık! Uçuşu birlikte tamamladık."]
+        }
+    }
+
+    public static let starInfoCards: [SkyInfoCard] = [
+        SkyInfoCard(id: "sun.star", title: "Güneş nedir?",
+                    text: "Güneş bir yıldızdır; bize en yakın yıldız. Dünya'yı ısıtır ve aydınlatır."),
+        SkyInfoCard(id: "sun.plants", title: "Bitkiler ve güneş",
+                    text: "Bitkiler güneş ışığıyla kendi besinini üretir ve bu sırada havaya oksijen verir. Buna fotosentez denir."),
+        SkyInfoCard(id: "sun.weather", title: "Güneş ve hava",
+                    text: "Güneş yeryüzünü her yerde aynı ısıtmaz. Bu sıcaklık farkı rüzgârların oluşmasında büyük rol oynar."),
+        SkyInfoCard(id: "sun.energy", title: "Güneş enerjisi",
+                    text: "Güneş panelleri güneş ışığını elektriğe çevirir. Güneş enerjisi yenilenebilir bir enerjidir."),
+        SkyInfoCard(id: "sun.safety", title: "Güneşte güvende kal",
+                    text: "Güneşe asla doğrudan bakma. Güneşli günlerde şapka tak, su iç ve ara sıra gölgede dinlen.")
+    ]
+
+    public static func starFact(at index: Int) -> SkyInfoCard {
+        starInfoCards[((index % starInfoCards.count) + starInfoCards.count) % starInfoCards.count]
+    }
+
     // MARK: Character screen
 
     public static let characterTitle = "Pofuduk'u Hazırla"
@@ -157,6 +196,9 @@ public enum SkyWorldTexts {
         lines += levelUp(2)
         lines += stormStart + stormShieldGained + stormShieldUsed + stormHit + stormRules
         lines += stormInfoCards.map(\.text)
+        lines += starStart + starRainbow + starHit + starRules
+        lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { starResult(completed: $0 != .none, tier: $0) }
+        lines += starInfoCards.flatMap { [$0.title, $0.text] }
         lines += SkyGame.allCases.map(\.summary)
         lines += SkyIsland.allCases.map(\.atmosphere)
         return lines

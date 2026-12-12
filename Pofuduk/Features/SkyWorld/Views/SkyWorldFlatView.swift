@@ -22,7 +22,7 @@ struct SkyWorldFlatView: View {
                     let center = point(p.x, p.y, size)
                     Ellipse().fill(Color.white).frame(width: radius * 2.4, height: radius * 0.7).position(x: center.x, y: center.y + radius * 0.7)
                     CharacterFigure(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), time: viewModel.reducesMotion ? CharacterFigure.stillTime : 1)
-                        .frame(width: radius * 2, height: radius * 2)
+                        .sized(radius * 2)
                         .position(center)
                         .accessibilityHidden(true)
                 }

@@ -301,7 +301,8 @@ _Last updated: 2026-12-08_
 - [x] CI green (2026-12-12, run 48980303389, `29cb7d1`): core, app (118 passed, 1 skipped: the recording-only tour) and watch. Fixed on the way: storm pause bar sat under the status bar (untappable), root accessibility identifiers hid the buttons inside, home mute now covers the Sky World, no voice during a storm round (captions), island camera looks from the front, large-text layout.
 - [x] 3D world first seen on the CI simulator (2026-12-12, run 48984516178, no crash); fixed from the pictures: bridge stripes and roll, loose rock cones, floating/cut-off decorations, island close-up distance. CI green and new pictures checked (run 48990186902, `6285f20`). Next: real-device check.
 - [ ] Not verified: voice, touch and performance on a real iPhone, large text by eye. Flaky: `testWinningKeepsTheRecordAndSaysSo` (arcade game, fixed 100 ms wait) failed once in that run.
-- [ ] Next: the other four games (Yıldız Avcısı, Su Döngüsü, Kar Tanesi Atölyesi, Gökkuşağını Kurtar — each: Core engine + tests first); 3D game scene for the storm; `PRIVACY.md`/`docs/gizlilik.html` row (owner approval); real-device check. Not in 1.0.20 (live without it); version/build unchanged.
+- [x] Güneş Adası "Yıldız Avcısı" written (2026-12-12): Core engine + 19 tests (Windows), Canvas sky, rules/pause/result cards, unit + UI test, CI pictures of both games. CI not run yet.
+- [ ] Next: three games (Su Döngüsü, Kar Tanesi Atölyesi, Gökkuşağını Kurtar — each: Core engine + tests first); 3D game scene for the storm; `PRIVACY.md`/`docs/gizlilik.html` row (owner approval); real-device check. Not in 1.0.20 (live without it); version/build unchanged.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

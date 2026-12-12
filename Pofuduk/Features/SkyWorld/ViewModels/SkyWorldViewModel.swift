@@ -101,7 +101,7 @@ final class SkyWorldViewModel {
     /// The app goes to the background or the screen is covered: whatever is going on waits.
     func pauseForBackground() {
         audio.stopSpeaking()
-        if case .storm(let game) = session { game.pause() }
+        session?.pause()
     }
 
     // MARK: Islands

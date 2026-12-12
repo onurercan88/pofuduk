@@ -1,13 +1,24 @@
 import Foundation
 import PofudukCore
 
-/// A round in progress. One case per playable game; the other four islands join as their games are finished.
+/// A round in progress. One case per playable game; the other islands join as their games are finished.
 enum MiniGameSession {
+    case star(StarCatcherViewModel)
     case storm(StormEscapeViewModel)
 
     var game: SkyGame {
         switch self {
+        case .star: return .starCatcher
         case .storm: return .stormEscape
+        }
+    }
+
+    /// The app went away or something covers the screen.
+    @MainActor
+    func pause() {
+        switch self {
+        case .star(let game): game.pause()
+        case .storm(let game): game.pause()
         }
     }
 }
@@ -30,19 +41,24 @@ final class MiniGameCoordinator {
     }
 
     /// Games that can be played now.
-    static let playableGames: Set<SkyGame> = [.stormEscape]
+    static let playableGames: Set<SkyGame> = [.starCatcher, .stormEscape]
 
     func isPlayable(_ game: SkyGame) -> Bool { Self.playableGames.contains(game) }
 
     func makeSession(for game: SkyGame) -> MiniGameSession? {
+        let progress = progress
         switch game {
+        case .starCatcher:
+            let model = StarCatcherViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
+                                             rewards: rewards, audio: audio,
+                                             bestScore: { progress.progress.bestScore(.starCatcher) })
+            return .star(model)
         case .stormEscape:
-            let progress = progress
             let model = StormEscapeViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
                                              rewards: rewards, audio: audio,
                                              bestScore: { progress.progress.bestScore(.stormEscape) })
             return .storm(model)
-        case .starCatcher, .waterCycle, .snowflakeWorkshop, .rainbowRescue:
+        case .waterCycle, .snowflakeWorkshop, .rainbowRescue:
             return nil
         }
     }
