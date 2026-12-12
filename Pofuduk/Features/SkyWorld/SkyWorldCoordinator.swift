@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import os
 import PofudukCore
 
 /// Owns everything the Sky World needs while it is open: the progress, rewards, difficulty, the voice and sounds,
@@ -38,6 +39,9 @@ final class SkyWorldCoordinator {
         games = MiniGameCoordinator(progress: progress, rewards: rewards, difficulty: difficulty, audio: audio, seed: gameSeed)
         let canDraw3D = wants3D && !forcesFlat && !progress.progress.prefersFlatView && MTLCreateSystemDefaultDevice() != nil
         scene = canDraw3D ? SkyWorldScene() : nil
+        #if DEBUG
+        Logger(subsystem: "com.pofuduk.app", category: "skyworld").notice("Sky World: \(canDraw3D ? "3D" : "flat", privacy: .public)")
+        #endif
     }
 
     /// The world is closed: voice, sounds and the per-frame drawing stop.

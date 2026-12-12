@@ -450,6 +450,15 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openSettings") { showSettings = true }
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
+        // CI screenshots of the 3D Sky World (the UI tests use the flat one): `-pofuduk.openSkyWorld YES`, plus
+        // `-pofuduk.skyIsland sun` for an island close-up.
+        if defaults.bool(forKey: "pofuduk.openSkyWorld") {
+            openSkyWorld()
+            if let island = defaults.string(forKey: "pofuduk.skyIsland").flatMap(SkyIsland.init(rawValue:)) {
+                try? await Task.sleep(for: .seconds(4))   // after the welcome's camera move
+                skyWorld?.select(island)
+            }
+        }
         // Promo recordings (reel-draft.yml): `-pofuduk.ask "Yarın hava nasıl?"` asks right after the briefing
         // starts; `-pofuduk.autoTap YES` taps the character every 2.2 s (sound off, so taps react, not pause).
         if let question = defaults.string(forKey: "pofuduk.ask"), !question.isEmpty {
