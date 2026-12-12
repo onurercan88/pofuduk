@@ -106,22 +106,24 @@ final class SkyWorldUITests: XCTestCase {
         // Fırtına Vadisi: rules, countdown, playing, pause, quit.
         chooseIsland("storm", in: app)
         tap(element("island-play", in: app), in: app)
-        waitFor("storm-start", in: app)
+        XCTAssertTrue(button("storm-start", label: "Başla", in: app).waitForExistence(timeout: 8),
+                      "the rules did not open. On screen: \(onScreen(app))")
         XCTAssertTrue(text("kurgusaldır", in: app).exists, "the lightning is said to be fiction. On screen: \(onScreen(app))")
         shoot(app, "storm-rules")
-        tap(element("storm-start", in: app), in: app)
-        waitFor("storm-countdown", in: app, timeout: 5)
+        tap(button("storm-start", label: "Başla", in: app), in: app)
+        let countdown = app.staticTexts.matching(NSPredicate(format: "identifier == %@ OR label IN %@", "storm-countdown", ["3", "2", "1", "Başla"])).firstMatch
+        XCTAssertTrue(countdown.waitForExistence(timeout: 5), "no countdown. On screen: \(onScreen(app))")
         shoot(app, "storm-countdown")
         Thread.sleep(forTimeInterval: 4)
-        element("storm-left", in: app).tap()
-        element("storm-right", in: app).tap()
+        button("storm-left", label: "Sola git", in: app).tap()
+        button("storm-right", label: "Sağa git", in: app).tap()
         shoot(app, "storm-playing")
-        tap(element("storm-pause", in: app), in: app)
+        tap(button("storm-pause", label: "Duraklat", in: app), in: app)
         XCTAssertTrue(app.staticTexts["Biraz dinlenelim mi?"].waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
         shoot(app, "storm-paused")
-        tap(element("storm-resume", in: app), in: app)
-        tap(element("storm-pause", in: app), in: app)
-        tap(element("storm-quit", in: app), in: app)
+        tap(button("storm-resume", label: "Devam et", in: app), in: app)
+        tap(button("storm-pause", label: "Duraklat", in: app), in: app)
+        tap(button("storm-quit", label: "Meydana dön", in: app), in: app)
         waitFor("island-play", in: app)   // the card is up
 
         // Settings and the wardrobe open and close.

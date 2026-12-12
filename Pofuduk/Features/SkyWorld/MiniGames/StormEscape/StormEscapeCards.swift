@@ -78,6 +78,7 @@ struct StormEscapeResultCard: View {
             WeatherAdventureButton(title: SkyWorldTexts.playAgain) { viewModel.restart() }.accessibilityIdentifier("storm-again")
             WeatherAdventureButton(title: SkyWorldTexts.quit, prominent: false, action: onExit).accessibilityIdentifier("storm-quit")
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("storm-result")
     }
 }

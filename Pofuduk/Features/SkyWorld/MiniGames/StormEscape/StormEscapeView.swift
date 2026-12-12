@@ -40,7 +40,7 @@ struct StormEscapeView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pause() }
         }
-        .accessibilityIdentifier("storm-game")
+        // No identifier on this root: SwiftUI would hand it to the buttons inside and hide their own.
     }
 
     // MARK: Field
