@@ -101,7 +101,7 @@ final class SkyWorldScene {
             islands[placement.island] = island
         }
         for bridge in SkyWorldLayout.bridges {
-            anchor.addChild(SkyWorldEntityFactory.bridge(from: bridge.start.simd, to: bridge.end.simd))
+            anchor.addChild(SkyWorldEntityFactory.bridge(bridge))
         }
 
         let colors = [SkyWorldPalette.cloudWhite, SkyWorldPalette.cloudPink, SkyWorldPalette.cloudWhite]

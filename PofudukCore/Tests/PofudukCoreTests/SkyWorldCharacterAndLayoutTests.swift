@@ -168,6 +168,30 @@ final class SkyWorldCharacterAndLayoutTests: XCTestCase {
         XCTAssertEqual(positions.count, 5)
     }
 
+    func testBridgeDecksStayLevelAndArchUpwards() {
+        for bridge in SkyWorldLayout.bridges {
+            let axes = bridge.axes
+            XCTAssertEqual(axes.side.y, 0, accuracy: 1e-5, "\(bridge.island): the deck does not roll")
+            XCTAssertGreaterThan(axes.up.y, 0.5, "\(bridge.island): the arch bows upwards")
+            XCTAssertEqual(axes.along.length, 1, accuracy: 1e-4)
+            XCTAssertEqual(axes.up.length, 1, accuracy: 1e-4)
+            XCTAssertEqual(axes.along.dot(axes.up), 0, accuracy: 1e-4)
+            XCTAssertEqual(axes.along.cross(axes.up).distance(to: axes.side), 0, accuracy: 1e-4, "a rotation, not a mirror")
+        }
+    }
+
+    func testAFocusedIslandSitsBetweenTheTopBarAndTheCard() {
+        for island in SkyIsland.allCases {
+            let placement = SkyWorldLayout.placement(of: island)
+            let shot = SkyCameraPlan.shot(focusing: island)
+            let ground = shot.project(placement.position, aspect: 0.46)!
+            XCTAssertGreaterThan(ground.y, 0.1, "\(island) is in the upper half")
+            // The tallest thing on an island (1.66 m), on the chosen island (drawn 1.1 times bigger) as it bobs.
+            let above = shot.project(placement.position + SkyVec3(0, 1.66 * 1.1 + 0.09, 0), aspect: 0.46)!
+            XCTAssertLessThan(above.y, 0.64, "\(island): its sun, cloud or arch stays clear of the top bar")
+        }
+    }
+
     func testCameraBlendStartsAndEndsExactlyAndNeverOvershoots() {
         let a = SkyCameraPlan.overview
         let b = SkyCameraPlan.shot(focusing: .storm)

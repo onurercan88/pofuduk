@@ -15,6 +15,13 @@ public struct SkyBridge: Equatable, Sendable {
     public let island: SkyIsland
     public let start: SkyVec3
     public let end: SkyVec3
+
+    /// The bridge's own axes: along the deck, up (the arch bows this way) and across the deck, which stays level.
+    public var axes: (along: SkyVec3, up: SkyVec3, side: SkyVec3) {
+        let along = (end - start).normalized
+        let side = along.cross(SkyVec3(0, 1, 0)).normalized
+        return (along, side.cross(along), side)
+    }
 }
 
 /// The Sky Square: Pofuduk's platform in the middle, five islands around it at different heights and distances
@@ -94,8 +101,8 @@ public enum SkyCameraPlan {
     /// island card covers the lower part). From the square's side the near islands hid behind Pofuduk and the square.
     public static func shot(focusing island: SkyIsland) -> SkyCameraShot {
         let placement = SkyWorldLayout.placement(of: island)
-        let target = placement.position + SkyVec3(0, -1.3, 0)
-        let position = target + SkyVec3(0, 1.6, 8.5)
+        let target = placement.position + SkyVec3(0, -0.9, 0)   // room above for what stands on the island
+        let position = target + SkyVec3(0, 2.0, 10.6)   // far enough that the tallest one fits
         return SkyCameraShot(position: position, target: target, fieldOfView: 46)
     }
 
