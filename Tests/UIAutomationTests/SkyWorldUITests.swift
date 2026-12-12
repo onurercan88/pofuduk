@@ -50,7 +50,9 @@ final class SkyWorldUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Hızlı oyun: Hava Macerası"].exists, "the arcade game stays one tap away")
         shoot(app, "invitation")
         tap(app.buttons["Şimdi değil"], in: app)
-        XCTAssertTrue(text("Ne zaman istersen buradayım", in: app).waitForExistence(timeout: 8))
+        // Without sound the bubble shows the last sentence of the answer.
+        XCTAssertTrue(text("Gökyüzü Dünyası seni bekleyecek", in: app).waitForExistence(timeout: 8)
+                      || text("Ne zaman istersen buradayım", in: app).exists)
         XCTAssertTrue(app.textFields["Soru"].exists)
         app.swipeDown()
 

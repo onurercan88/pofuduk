@@ -49,7 +49,9 @@ final class MiniGameUITests: XCTestCase {
         XCTAssertTrue(text("Gökyüzü Dünyası'nı keşfetmek", in: app).waitForExistence(timeout: 8))
         shoot(app, "invitation")
         tap(app.buttons["Şimdi değil"], in: app)
-        XCTAssertTrue(text("Ne zaman istersen buradayım", in: app).waitForExistence(timeout: 8))
+        // Without sound the bubble shows the last sentence of the answer.
+        XCTAssertTrue(text("Gökyüzü Dünyası seni bekleyecek", in: app).waitForExistence(timeout: 8)
+                      || text("Ne zaman istersen buradayım", in: app).exists)
         XCTAssertFalse(app.buttons["Hızlı oyun: Hava Macerası"].exists)
         XCTAssertTrue(app.textFields["Soru"].exists, "the home screen goes on")
         app.swipeDown()
