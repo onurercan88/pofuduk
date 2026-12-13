@@ -71,14 +71,44 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertTrue(storm?.spokenSummary.contains("en yüksek puan 120") ?? false)
     }
 
-    func testAnIslandWithoutAGameYetSaysSoHonestly() {
+    func testEveryIslandNowOpensItsGame() {
+        for island in SkyIsland.allCases {
+            let model = makeModel()
+            model.begin()
+            model.select(island)
+            model.play()
+            XCTAssertEqual(model.screen, .playing(island.game))
+            XCTAssertNotNil(model.session)
+        }
+        XCTAssertEqual(MiniGameCoordinator.playableGames, Set(SkyGame.allCases))
+    }
+
+    func testAWholeRainbowRescueIsSpokenPlayedAndRewarded() throws {
         let model = makeModel()
         model.begin()
         model.select(.rainbow)
         model.play()
-        XCTAssertEqual(model.screen, .island(.rainbow), "it stays on the card")
-        XCTAssertNil(model.session)
-        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.rainbowRescue))
+        XCTAssertEqual(model.screen, .playing(.rainbowRescue))
+        guard case .rainbow(let game)? = model.session else { return XCTFail("a rescue was made") }
+        game.tellStory()
+        XCTAssertEqual(model.audio.captionLines, [SkyWorldTexts.rainbowStory])
+        game.begin()
+        XCTAssertTrue(game.isPlaying, "a puzzle has no countdown")
+        XCTAssertEqual(model.audio.captionLines, [SkyWorldTexts.rainbowStorm, SkyWorldTexts.rainbowPrompt(.order)])
+        for stage in RainbowStage.allCases {
+            XCTAssertEqual(game.engine.stage, stage)
+            game.solveForScreenshot()
+            XCTAssertEqual(model.audio.captionLines, [SkyWorldTexts.rainbowCorrect, SkyWorldTexts.rainbowFactLine(stage)])
+            game.next()
+        }
+        XCTAssertEqual(game.stage, .finished)
+        XCTAssertEqual(game.result?.completed, true)
+        XCTAssertTrue(model.progress.badges.contains(.rainbow))
+        XCTAssertGreaterThan(model.progress.bestScore(.rainbowRescue), 0)
+        game.restart()
+        XCTAssertEqual(game.stage, .playing)
+        XCTAssertNil(game.result)
+        XCTAssertEqual(game.engine.stage, .order)
     }
 
     func testAWholeWaterJourneyIsSpokenPlayedAndRewarded() throws {

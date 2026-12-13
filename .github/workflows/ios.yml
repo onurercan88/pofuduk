@@ -113,6 +113,12 @@ jobs:
           sky snow-rings 20 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skySteps 1
           sky snow-symmetry 20 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skySteps 2
           sky snow-memory 30 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skySteps 3
+          # Rainbow Island: each puzzle, the whole rainbow and the result.
+          sky rainbow-game 16 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES
+          sky rainbow-missing 20 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES -pofuduk.skySteps 1
+          sky rainbow-look 20 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES -pofuduk.skySteps 2
+          sky rainbow-clues 20 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES -pofuduk.skySteps 3
+          sky rainbow-result 30 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES -pofuduk.skySteps 4
           xcrun simctl spawn "$SIM_ID" log show --last 3m --style compact --predicate 'subsystem == "com.pofuduk.app" AND category == "skyworld"' | tail -n 5 | sed 's/^/SKY3D log: /' || true
           echo "--- host reachability"
           curl -s --max-time 10 -o /dev/null -w "open-meteo %{http_code} %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=39.93&longitude=32.86&current=temperature_2m" || true

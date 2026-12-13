@@ -148,6 +148,70 @@ final class SkyWorldUITests: XCTestCase {
         tap(element("island-back", in: app), in: app)
     }
 
+    /// "Gökkuşağını Kurtar" from the rules to the result, by what the screen says (any seed). The mode is Rahat
+    /// Keşif: no life to lose, so a puzzle can be tried until it is right.
+    private func playTheRainbowRescue(_ app: XCUIApplication) {
+        tap(element("island-play", in: app), in: app)
+        XCTAssertTrue(button("rainbow-start", label: "Başla", in: app).waitForExistence(timeout: 8),
+                      "the rules did not open. On screen: \(onScreen(app))")
+        shoot(app, "rainbow-rules")
+        tap(button("rainbow-start", label: "Başla", in: app), in: app)
+        let fact = element("rainbow-fact", in: app)
+        let next = button("rainbow-next", label: "Devam", in: app)
+        func crystal(_ color: Int) -> XCUIElement { element("rainbow-color-\(color)", in: app) }
+
+        // In order and the missing colour: from the outside in, whatever is offered and still free.
+        for picture in ["rainbow-order", "rainbow-missing"] {
+            waitFor("rainbow-slot-0", in: app)
+            shoot(app, picture)
+            Thread.sleep(forTimeInterval: 0.6)
+            for color in 0..<7 where !fact.exists {
+                if crystal(color).exists, crystal(color).isEnabled { tap(crystal(color), in: app) }
+            }
+            waitFor("rainbow-fact", in: app)
+            tapSettled(next, in: app)
+        }
+
+        // Memory: note the row while it shows, then give it back.
+        waitFor("rainbow-row", in: app)
+        shoot(app, "rainbow-look")
+        let names = ["kırmızı", "turuncu", "sarı", "yeşil", "mavi", "lacivert", "mor"]
+        let told = element("rainbow-row", in: app).label
+        let row = (told.components(separatedBy: ": ").last ?? "").components(separatedBy: ", ")
+            .compactMap { part in names.firstIndex { part.hasPrefix($0 + " ") } }
+        XCTAssertEqual(row.count, 3, "no row told: \(told)")
+        tapSettled(button("rainbow-ready", label: "Hazırım", in: app), in: app)
+        waitFor("rainbow-slot-0", in: app)
+        Thread.sleep(forTimeInterval: 0.6)
+        for color in row { tap(crystal(color), in: app) }
+        waitFor("rainbow-fact", in: app)
+        tapSettled(next, in: app)
+
+        // Clues: three platforms, so every order can simply be tried.
+        waitFor("rainbow-clue-0", in: app)
+        shoot(app, "rainbow-clues")
+        Thread.sleep(forTimeInterval: 0.6)
+        let three = (0..<7).filter { crystal($0).exists }
+        XCTAssertEqual(three.count, 3, "On screen: \(onScreen(app))")
+        guard three.count == 3 else { return }
+        let orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+        for order in orders {
+            for place in order { tap(crystal(three[place]), in: app) }
+            tap(button("rainbow-check", label: "Kontrol et", in: app), in: app)
+            if fact.waitForExistence(timeout: 2) { break }
+            for place in 0..<3 { tap(element("rainbow-slot-\(place)", in: app), in: app) }
+        }
+        waitFor("rainbow-fact", in: app)
+        shoot(app, "rainbow-repaired")
+        tapSettled(next, in: app)
+
+        waitFor("rainbow-score", in: app)
+        shoot(app, "rainbow-result")
+        tap(button("rainbow-quit", label: "Meydana dön", in: app), in: app)
+        waitFor("island-play", in: app)
+        tap(element("island-back", in: app), in: app)
+    }
+
     func testInvitationNotNowThenTheWorldTheIslandsTheStormGameAndBackHome() {
         let app = launch()
         let pofuduk = element("pofuduk-character", in: app)
@@ -184,11 +248,6 @@ final class SkyWorldUITests: XCTestCase {
         shoot(app, "island")
         tap(element("island-back", in: app), in: app)
         waitFor("island-storm", in: app)
-        chooseIsland("rainbow", in: app)
-        tap(element("island-play", in: app), in: app)
-        XCTAssertTrue(text("çok yakında", in: app).waitForExistence(timeout: 5), "an island without its game yet says so. On screen: \(onScreen(app))")
-        tap(element("island-back", in: app), in: app)
-
         // Nothing is earned yet.
         tap(element("sky-characters", in: app), in: app)
         XCTAssertTrue(text("Henüz açılmış aksesuar yok", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
@@ -196,6 +255,9 @@ final class SkyWorldUITests: XCTestCase {
 
         chooseIsland("snow", in: app)
         playTheSnowWorkshop(app)
+
+        chooseIsland("rainbow", in: app)
+        playTheRainbowRescue(app)
 
         // Yağmur Ormanı, Su Döngüsü Macerası: rules, the first question, its pieces, the explanation, pause, quit.
         chooseIsland("rainforest", in: app)

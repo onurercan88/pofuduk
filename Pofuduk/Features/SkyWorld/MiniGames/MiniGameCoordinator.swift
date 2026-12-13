@@ -1,12 +1,13 @@
 import Foundation
 import PofudukCore
 
-/// A round in progress. One case per playable game; the other islands join as their games are finished.
+/// A round in progress. One case per game.
 enum MiniGameSession {
     case star(StarCatcherViewModel)
     case storm(StormEscapeViewModel)
     case water(WaterCycleViewModel)
     case snow(SnowflakeViewModel)
+    case rainbow(RainbowViewModel)
 
     var game: SkyGame {
         switch self {
@@ -14,6 +15,7 @@ enum MiniGameSession {
         case .storm: return .stormEscape
         case .water: return .waterCycle
         case .snow: return .snowflakeWorkshop
+        case .rainbow: return .rainbowRescue
         }
     }
 
@@ -25,6 +27,7 @@ enum MiniGameSession {
         case .storm(let game): game.pause()
         case .water(let game): game.pause()
         case .snow(let game): game.pause()
+        case .rainbow(let game): game.pause()
         }
     }
 }
@@ -47,7 +50,7 @@ final class MiniGameCoordinator {
     }
 
     /// Games that can be played now.
-    static let playableGames: Set<SkyGame> = [.starCatcher, .waterCycle, .snowflakeWorkshop, .stormEscape]
+    static let playableGames: Set<SkyGame> = Set(SkyGame.allCases)
 
     func isPlayable(_ game: SkyGame) -> Bool { Self.playableGames.contains(game) }
 
@@ -75,7 +78,10 @@ final class MiniGameCoordinator {
                                            bestScore: { progress.progress.bestScore(.snowflakeWorkshop) })
             return .snow(model)
         case .rainbowRescue:
-            return nil
+            let model = RainbowViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
+                                         rewards: rewards, audio: audio,
+                                         bestScore: { progress.progress.bestScore(.rainbowRescue) })
+            return .rainbow(model)
         }
     }
 }

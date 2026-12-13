@@ -56,7 +56,7 @@ public enum SkyWorldTexts {
 
     /// An island whose game is not ready yet says so honestly.
     public static func comingSoon(_ game: SkyGame) -> [String] {
-        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Güneş Adası, Yağmur Ormanı, Karlı Dağlar ve Fırtına Vadisi seni bekliyor."]
+        ["\(game.title) çok yakında hazır olacak!", "Şimdilik öteki adalar seni bekliyor."]
     }
 
     public static let hintOffer = "İpucu ister misin?"
@@ -281,6 +281,86 @@ public enum SkyWorldTexts {
         snowInfoCards[((index % snowInfoCards.count) + snowInfoCards.count) % snowInfoCards.count]
     }
 
+    // MARK: Rainbow Island
+
+    public static let rainbowRules: [String] = [
+        "Dört bulmaca var; her biri gökkuşağının bir parçasını onarır.",
+        "Her rengin bir şekli ve adı var.",
+        "Kristallere dokunarak yerleştir."
+    ]
+    /// Said over the whole rainbow before the storm, so the order is seen and heard before it is asked.
+    public static let rainbowStory = "Bak, gökkuşağının renkleri dıştan içe şöyle sıralanır: kırmızı, turuncu, sarı, yeşil, mavi, lacivert, mor."
+    public static let rainbowStorm = "Eyvah, fırtına renkleri dağıttı!"
+    public static let rainbowCorrect = "Harika, bir parça onarıldı!"
+    public static let rainbowThinkAgain = "Bir daha düşün."
+    public static let rainbowTimeUp = "Süre doldu. Sorun değil, bir daha dene."
+    public static let rainbowMemoryHint = "Sıraya bir kez daha bakalım."
+    public static let rainbowClueHint = "İşaretli ipucu tutmuyor."
+    public static let rainbowLookPrompt = "Bu sıraya iyi bak. Sonra onu saklayacağız."
+    public static let rainbowBesideNote = "Bir renk ötekinin solunda bir yerdeyse, hemen yanında da olabilir."
+    public static let rainbowSecondBow = "Dikkat: bu, ikinci gökkuşağından bir parça. Onda renkler ters sıradadır."
+
+    public static func rainbowNameHint(_ color: RainbowColor) -> String {
+        "Sıradaki renk: \(color.name), \(color.shapeName) şekli."
+    }
+
+    /// Only what it comes after, on the main rainbow.
+    public static func rainbowNeighbourHint(_ color: RainbowColor) -> String {
+        guard let before = RainbowColor(rawValue: color.rawValue - 1) else { return "En dışta kırmızı vardır." }
+        let after = before.ablative
+        return "\(after.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))\(after.dropFirst()) sonra \(color.name) gelir."
+    }
+
+    public static func rainbowPrompt(_ stage: RainbowStage) -> String {
+        switch stage {
+        case .order: return "Kristalleri dıştan içe doğru sıraya diz."
+        case .missing: return "Gökkuşağından bir parça: soru işaretli yere hangi renk gelecek?"
+        case .memory: return "Gördüğün kristallere aynı sırayla dokun."
+        case .clues: return "İpuçlarını oku ve kristalleri platformlara soldan sağa diz."
+        }
+    }
+
+    /// What a repaired quarter teaches.
+    public static func rainbowFactLine(_ stage: RainbowStage) -> String {
+        switch stage {
+        case .order:
+            return "Güneş ışığı beyaz görünür ama içinde birçok renk vardır. Yağmur damlaları bu renkleri birbirinden ayırır."
+        case .missing:
+            return "Gökkuşağında kırmızı en dışta, mor en içtedir. Renkler aslında yavaş yavaş birbirine karışır; yedi renk diye saymak bir alışkanlıktır."
+        case .memory:
+            return "Güneş ışığı damlaya girerken kırılır, damlanın arka yüzünden yansır ve çıkarken yeniden kırılır."
+        case .clues:
+            return "Gökkuşağı görmek için Güneş arkanda, yağmur damlaları önünde olmalı."
+        }
+    }
+
+    /// What Pofuduk says when the rescue is over.
+    public static func rainbowResult(completed: Bool, tier: SkyTier) -> [String] {
+        guard completed else { return ["Güzel denedin! Renkler seni bekliyor.", "İstersen birlikte bir daha deneyelim."] }
+        switch tier {
+        case .gold: return ["Muhteşem! Gökkuşağı tamamlandı.", "Gökyüzü yine rengârenk!"]
+        case .silver: return ["Çok güzel! Gökkuşağı yine gökyüzünde."]
+        default: return ["Başardık! Gökkuşağını kurtardık."]
+        }
+    }
+
+    public static let rainbowInfoCards: [SkyInfoCard] = [
+        SkyInfoCard(id: "rainbow.circle", title: "Gökkuşağı aslında çemberdir",
+                    text: "Yerden bakınca genellikle yalnızca bir yay görürüz; uçaktan bakınca bazen tam bir çember görülebilir."),
+        SkyInfoCard(id: "rainbow.second", title: "İkinci gökkuşağı",
+                    text: "Bazen dış tarafta, daha soluk ikinci bir gökkuşağı da görülür. Onda renklerin sırası terstir."),
+        SkyInfoCard(id: "rainbow.own", title: "Herkesin gökkuşağı",
+                    text: "Her bakan, ışığı farklı damlalardan görür; yani herkes biraz farklı bir gökkuşağı görür."),
+        SkyInfoCard(id: "rainbow.end", title: "Ucuna varılmaz",
+                    text: "Gökkuşağı bir yerde duran bir nesne değildir; sen yürüdükçe o da yer değiştirir."),
+        SkyInfoCard(id: "rainbow.low", title: "Ne zaman görünür?",
+                    text: "Güneş alçakken, sabah ya da akşamüstü, gökkuşağı daha yüksek ve büyük görünür.")
+    ]
+
+    public static func rainbowFact(at index: Int) -> SkyInfoCard {
+        rainbowInfoCards[((index % rainbowInfoCards.count) + rainbowInfoCards.count) % rainbowInfoCards.count]
+    }
+
     // MARK: Character screen
 
     public static let characterTitle = "Pofuduk'u Hazırla"
@@ -332,6 +412,12 @@ public enum SkyWorldTexts {
         lines += SnowPuzzle.allCases.flatMap { [$0.title, snowPrompt($0), snowFactLine($0)] }
         lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { snowResult(completed: $0 != .none, tier: $0) }
         lines += snowInfoCards.flatMap { [$0.title, $0.text] }
+        lines += rainbowRules + [rainbowStory, rainbowStorm, rainbowCorrect, rainbowThinkAgain, rainbowTimeUp,
+                                 rainbowMemoryHint, rainbowClueHint, rainbowLookPrompt, rainbowBesideNote, rainbowSecondBow]
+        lines += RainbowColor.allCases.flatMap { [rainbowNameHint($0), rainbowNeighbourHint($0)] }
+        lines += RainbowStage.allCases.flatMap { [$0.title, rainbowPrompt($0), rainbowFactLine($0)] }
+        lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { rainbowResult(completed: $0 != .none, tier: $0) }
+        lines += rainbowInfoCards.flatMap { [$0.title, $0.text] }
         lines += SkyGame.allCases.map(\.summary)
         lines += SkyIsland.allCases.map(\.atmosphere)
         return lines
