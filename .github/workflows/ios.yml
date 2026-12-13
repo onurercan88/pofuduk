@@ -163,6 +163,7 @@ jobs:
             screenshots/audit-longrange-*.png
             screenshots/longrange-*.png
             screenshots/check-*.png
+            screenshots/sky-*.png
           retention-days: 14
   watch:
     # The Apple Watch app (companion, shows the summary the iPhone sends): build + a screenshot of every state.

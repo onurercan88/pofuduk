@@ -107,7 +107,8 @@ public enum SkyIslandWeather {
         case .sparkles, .twinkles:
             let y = top + 0.35 + Float(fraction(Double(index) * 0.381_966)) * 1.1
             let pulse = Float(sin(time * 2.2 + a * 12))
-            return Particle(offset: SkyVec3(x * 1.1, y, z), size: max(0, 0.35 + 0.65 * pulse))
+            // The rainbow's sign hangs low, so its stars keep behind it.
+            return Particle(offset: SkyVec3(x * 1.1, y, kind == .twinkles ? -abs(z) : z), size: max(0, 0.35 + 0.65 * pulse))
         }
     }
 

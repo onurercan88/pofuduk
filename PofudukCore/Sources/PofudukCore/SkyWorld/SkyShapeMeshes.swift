@@ -206,8 +206,8 @@ public extension PofudukCloudShape {
         CloudMeshBuilder.frontSurfaceZ(blobs: stormCloudBlobs, smoothness: stormCloudSmoothness, x: x, y: y)
     }
 
-    /// Little blending, so its puffs stay visible and it reads as a cloud even when small.
-    static let stormCloudSmoothness: Float = 0.05
+    /// Little enough blending that its puffs stay visible and it reads as a cloud; less makes dark creases.
+    static let stormCloudSmoothness: Float = 0.12
 
     /// The sulky little storm cloud of Fırtına Vadisi: darker and flatter than Pofuduk.
     static let stormCloudBlobs: [CloudBlob] = [

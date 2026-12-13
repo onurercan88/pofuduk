@@ -54,7 +54,7 @@ final class StormSceneModelTests: XCTestCase {
 
     func testTheStormCloudMeshIsAsWideAsTheSceneScalesItBy() {
         let mesh = CloudMeshBuilder.build(blobs: PofudukCloudShape.stormCloudBlobs,
-                                          smoothness: PofudukCloudShape.stormCloudSmoothness, rings: 14, segments: 28)
+                                          smoothness: PofudukCloudShape.stormCloudSmoothness, rings: 24, segments: 48)
         XCTAssertEqual(mesh.positions.map { abs($0.x) }.max() ?? 0, 0.54, accuracy: 0.02)
         XCTAssertNotNil(PofudukCloudShape.stormFrontZ(x: 0.14, y: 0.02))
         XCTAssertNotNil(PofudukCloudShape.stormFrontZ(x: 0, y: -0.1))

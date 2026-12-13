@@ -22,7 +22,7 @@ enum SkyWorldEntityFactory {
     /// The raincoat: a thin layer over the lower body, up to just under the mouth.
     static let coatMesh = meshResource(SkyShapeMeshes.layer(over: PofudukCloudShape.bodyMesh(), below: -0.17, lift: 0.015))
     static let stormCloudMesh = meshResource(CloudMeshBuilder.build(blobs: PofudukCloudShape.stormCloudBlobs, smoothness: PofudukCloudShape.stormCloudSmoothness,
-                                                                      rings: 14, segments: 28))
+                                                                      rings: 24, segments: 48))
 
     /// Hand-made mesh data → a RealityKit mesh (nil only if RealityKit refuses it).
     static func meshResource(_ cloud: CloudMesh) -> MeshResource? {
@@ -147,7 +147,7 @@ enum SkyWorldEntityFactory {
                 group.addChild(beam)
             }
             // The front right of every island stays clear: that is where Pofuduk lands.
-            for (i, spot) in [(-0.55, 0.2), (-0.38, 0.45), (0.2, -0.5), (-0.2, 0.62), (0.65, -0.1)].enumerated() {
+            for (i, spot) in [(-0.55, 0.2), (-0.38, 0.45), (-0.65, -0.2), (-0.2, 0.62), (-0.12, -0.58)].enumerated() {
                 let x = Float(spot.0) * r, z = Float(spot.1) * r
                 group.addChild(box(UIColor(red: 0.45, green: 0.72, blue: 0.35, alpha: 1), size: SIMD3<Float>(0.04, 0.22, 0.04), at: SIMD3<Float>(x, top + 0.03, z)))
                 let petals: [UIColor] = [SkyWorldPalette.cheek, SkyWorldPalette.gold, SkyWorldPalette.cloudWhite]
