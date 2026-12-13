@@ -19,6 +19,18 @@ enum MiniGameSession {
         }
     }
 
+    /// How the finished round went (nil: left before the end).
+    @MainActor
+    var wasCompleted: Bool? {
+        switch self {
+        case .star(let game): return game.result?.completed
+        case .storm(let game): return game.result?.completed
+        case .water(let game): return game.result?.completed
+        case .snow(let game): return game.result?.completed
+        case .rainbow(let game): return game.result?.completed
+        }
+    }
+
     /// The app went away or something covers the screen.
     @MainActor
     func pause() {

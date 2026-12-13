@@ -123,15 +123,17 @@ public enum CloudMeshBuilder {
 /// Pofuduk's cloud body, matching the 2D figure: one wide, round body, three puffs on top and two soft shoulders.
 /// Units are metres; the body is about 1.1 m wide, which the scene scales to taste.
 public enum PofudukCloudShape {
+    /// A round middle with five puffs standing clearly out of it, so it reads as a cloud and not as an egg. The puffs
+    /// stay joined to the middle all the way from the centre, so one mesh covers them.
     public static let blobs: [CloudBlob] = [
-        CloudBlob(center: SkyVec3(0, 0, 0), radii: SkyVec3(0.50, 0.38, 0.40)),
-        CloudBlob(center: SkyVec3(-0.26, 0.26, 0.0), radii: SkyVec3(0.26, 0.24, 0.26)),
-        CloudBlob(center: SkyVec3(0.0, 0.34, 0.0), radii: SkyVec3(0.30, 0.28, 0.28)),
-        CloudBlob(center: SkyVec3(0.27, 0.24, 0.0), radii: SkyVec3(0.24, 0.22, 0.24)),
-        CloudBlob(center: SkyVec3(-0.42, -0.04, 0.02), radii: SkyVec3(0.20, 0.20, 0.22)),
-        CloudBlob(center: SkyVec3(0.42, -0.04, 0.02), radii: SkyVec3(0.20, 0.20, 0.22))
+        CloudBlob(center: SkyVec3(0, -0.02, 0), radii: SkyVec3(0.46, 0.33, 0.37)),
+        CloudBlob(center: SkyVec3(-0.30, 0.24, 0.0), radii: SkyVec3(0.23, 0.22, 0.24)),
+        CloudBlob(center: SkyVec3(0.01, 0.37, 0.0), radii: SkyVec3(0.28, 0.27, 0.27)),
+        CloudBlob(center: SkyVec3(0.31, 0.23, 0.0), radii: SkyVec3(0.21, 0.20, 0.22)),
+        CloudBlob(center: SkyVec3(-0.46, -0.05, 0.02), radii: SkyVec3(0.20, 0.19, 0.21)),
+        CloudBlob(center: SkyVec3(0.46, -0.05, 0.02), radii: SkyVec3(0.20, 0.19, 0.21))
     ]
-    public static let smoothness: Float = 0.22
+    public static let smoothness: Float = 0.10
 
     /// The body mesh (about 1 200 vertices); build it once and share it.
     public static func bodyMesh(rings: Int = 24, segments: Int = 48) -> CloudMesh {

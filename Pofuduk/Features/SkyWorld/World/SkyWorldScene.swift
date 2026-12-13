@@ -4,10 +4,9 @@ import UIKit
 import simd
 import PofudukCore
 
-/// The 3D Sky World: sky, the square with Pofuduk, five floating islands joined by rainbow bridges, drifting clouds.
-/// Everything is built once from simple shapes; per frame only transforms change (no entities are created while it
-/// runs, so there is nothing to pool in the world itself). Rules and numbers come from the core; this class only
-/// draws them.
+/// The 3D Sky World: sky, the square with Pofuduk, five floating islands joined by rainbow bridges, drifting clouds,
+/// and a little weather over each island. Everything is built once from simple shapes; per frame only transforms
+/// change (no entities are created while it runs). Rules and numbers come from the core; this class only draws them.
 @MainActor
 final class SkyWorldScene {
     let arView: ARView
@@ -27,6 +26,14 @@ final class SkyWorldScene {
     private let cameraEntity = PerspectiveCamera()
     private var islands: [SkyIsland: Entity] = [:]
     private var clouds: [Entity] = []
+    /// Small quick clouds that cross the sky.
+    private var puffs: [Entity] = []
+    private var weather: [SkyIsland: SkyIslandWeatherNode] = [:]
+    private var bolts: [Entity] = []
+    /// Where Pofuduk stands (without the island's bobbing), where he is heading and the flight under way.
+    private var stand = SkyFlight.square
+    private var destination: SkyIsland?
+    private var flight: (from: SkyFlight.Stand, start: TimeInterval)?
     private var highlighted: SkyIsland?
     private let tapTarget = SkyTapTarget()
     private var subscription: Cancellable?
@@ -36,7 +43,10 @@ final class SkyWorldScene {
     init() {
         arView = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
         animations = CharacterAnimationController(character: character, animation: .idle)
-        arView.environment.background = .color(SkyWorldPalette.skyTop)
+        // The sky is a gradient drawn behind the view (SkyWorldView), so the view itself is clear.
+        arView.environment.background = .color(.clear)
+        arView.isOpaque = false
+        arView.backgroundColor = .clear
         arView.renderOptions.insert(.disableMotionBlur)
         arView.renderOptions.insert(.disableDepthOfField)
         arView.renderOptions.insert(.disableHDR)
@@ -88,8 +98,8 @@ final class SkyWorldScene {
         square.addChild(rock)
         anchor.addChild(square)
 
-        character.root.scale = SIMD3<Float>(repeating: 1.5)
-        character.root.position = SIMD3<Float>(0, 1.0, 0)
+        character.root.scale = SIMD3<Float>(repeating: stand.scale)
+        character.root.position = stand.position.simd
         character.root.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.75)]))
         anchor.addChild(character.root)
 
@@ -99,6 +109,10 @@ final class SkyWorldScene {
             island.components.set(CollisionComponent(shapes: [.generateSphere(radius: placement.radius * 1.25)]))
             anchor.addChild(island)
             islands[placement.island] = island
+            bolts += Self.entities(named: "bolt", in: island)
+            let particles = SkyIslandWeatherNode(island: placement.island, radius: placement.radius)
+            island.addChild(particles.root)
+            weather[placement.island] = particles
         }
         for bridge in SkyWorldLayout.bridges {
             anchor.addChild(SkyWorldEntityFactory.bridge(bridge))
@@ -111,17 +125,36 @@ final class SkyWorldScene {
         ]
         for (index, spot) in spots.enumerated() {
             let blobs = PofudukCloudShape.backgroundCloudBlobs(seed: index % 3)
-            let cloud = SkyWorldEntityFactory.cloud(blobs: blobs, color: colors[index % 3], scale: spot.3, rings: 8, segments: 16)
+            let cloud = SkyWorldEntityFactory.cloud(blobs: blobs, color: colors[index % 3], scale: spot.3, rings: 14, segments: 28)
             cloud.position = SIMD3<Float>(spot.0, spot.1, spot.2)
             anchor.addChild(cloud)
             clouds.append(cloud)
         }
+        // One small shape shared by all the quick puffs.
+        let puff = SkyWorldEntityFactory.cloud(blobs: PofudukCloudShape.backgroundCloudBlobs(seed: 1),
+                                               color: SkyWorldPalette.cloudWhite, scale: 1, rings: 10, segments: 20)
+        for index in 0..<10 {
+            let copy = puff.clone(recursive: true)
+            let step = Float(index)
+            copy.scale = SIMD3<Float>(repeating: 0.16 + 0.05 * Float(index % 3))
+            copy.position = SIMD3<Float>(-7 + step * 1.45, -1.6 + Float((index * 7) % 10) * 0.95, -1.5 - Float((index * 3) % 7))
+            anchor.addChild(copy)
+            puffs.append(copy)
+        }
         applyDensity()
+    }
+
+    private static func entities(named name: String, in entity: Entity) -> [Entity] {
+        var found: [Entity] = entity.name == name ? [entity] : []
+        for child in entity.children { found += entities(named: name, in: child) }
+        return found
     }
 
     private func applyDensity() {
         let count = max(2, Int((Float(clouds.count) * effectDensity).rounded()))
         for (index, cloud) in clouds.enumerated() { cloud.isEnabled = index < count }
+        let small = Int((Float(puffs.count) * effectDensity).rounded())
+        for (index, puff) in puffs.enumerated() { puff.isEnabled = index < small }
     }
 
     // MARK: Control
@@ -135,9 +168,31 @@ final class SkyWorldScene {
 
     func highlight(_ island: SkyIsland?) { highlighted = island }
 
-    /// Pofuduk's resting clip and one-off clips.
+    /// Pofuduk flies to a chosen island (nil: home to the square). With Reduce Motion he is simply there.
+    func fly(to island: SkyIsland?) {
+        guard island != destination else { return }
+        // Start from where he is seen, so a flight that is cut short never jumps.
+        let seen = SkyFlight.Stand(position: SkyVec3(character.root.position.x, character.root.position.y, character.root.position.z),
+                                   scale: character.root.scale.x)
+        destination = island
+        let seconds = SkyFlight.duration(reduceMotion: reducesMotion)
+        guard seconds > 0 else {
+            flight = nil
+            stand = SkyFlight.stand(on: island)
+            placeCharacter(settled: 1)
+            if island != nil { animations.play(.happy, for: 1.6, at: time) }
+            return
+        }
+        flight = (seen, time)
+        animations.play(.flying, for: seconds, then: .happy, for: 1.2, at: time)
+    }
+
+    /// Pofuduk's resting clip and one-off clips (a second clip can follow the first).
     func rest(in animation: PofudukAnimation) { animations.rest(in: animation, at: time) }
     func play(_ animation: PofudukAnimation, for seconds: TimeInterval) { animations.play(animation, for: seconds, at: time) }
+    func play(_ animation: PofudukAnimation, for seconds: TimeInterval, then next: PofudukAnimation, for after: TimeInterval) {
+        animations.play(animation, for: seconds, then: next, for: after, at: time)
+    }
     func setSpeechEnergy(_ energy: Double) { animations.speechEnergy = energy }
 
     // MARK: Frame
@@ -161,6 +216,36 @@ final class SkyWorldScene {
             let drift = motion * 0.15 * sin(Float(time) * 0.2 + Float(index))
             cloud.position.x += drift * Float(dt)
         }
+        for (index, puff) in puffs.enumerated() where puff.isEnabled {
+            puff.position.x += motion * (0.22 + 0.06 * Float(index % 4)) * Float(dt)
+            if puff.position.x > 7.5 { puff.position.x = -7.5 }
+        }
+        for (_, particles) in weather { particles.update(time: time, density: effectDensity, still: reducesMotion) }
+        let boltsShow = reducesMotion || SkyIslandWeather.boltsShow(at: time)
+        for bolt in bolts { bolt.isEnabled = boltsShow }
+        moveCharacter()
+    }
+
+    private func moveCharacter() {
+        guard let current = flight else { placeCharacter(settled: 1); return }
+        let seconds = SkyFlight.duration(reduceMotion: false)
+        let t = Float(min(1, (time - current.start) / seconds))
+        stand = SkyFlight.point(from: current.from, to: SkyFlight.stand(on: destination), t: t)
+        if t >= 1 { flight = nil }
+        placeCharacter(settled: t)
+    }
+
+    /// `settled` 0 ... 1: how much he already moves with the island he is landing on (its bobbing and highlight).
+    private func placeCharacter(settled: Float) {
+        var position = stand.position.simd
+        if let destination, let island = islands[destination] {
+            let home = SkyWorldLayout.placement(of: destination).position.simd
+            let bob = island.position - home
+            let grown = (SkyFlight.stand(on: destination).position.simd - home) * (island.scale.x - 1)
+            position += (bob + grown) * settled
+        }
+        character.root.position = position
+        character.root.scale = SIMD3<Float>(repeating: stand.scale)
     }
 
     private func applyShot(_ shot: SkyCameraShot) {
@@ -171,19 +256,22 @@ final class SkyWorldScene {
     // MARK: Taps
 
     private func handleTap(at point: CGPoint) {
-        guard let hit = arView.entity(at: point) else { return }
-        var entity: Entity? = hit
-        while let current = entity {
-            if current.name.hasPrefix("island."), let island = SkyIsland(rawValue: String(current.name.dropFirst("island.".count))) {
-                onTap?(island)
-                return
+        // Everything under the finger: Pofuduk stands inside his island's tap sphere, and a tap on him is for him.
+        var island: SkyIsland?
+        for hit in arView.entities(at: point) {
+            var entity: Entity? = hit
+            while let current = entity {
+                if current.name == "pofuduk" {
+                    onTap?(nil)
+                    return
+                }
+                if island == nil, current.name.hasPrefix("island.") {
+                    island = SkyIsland(rawValue: String(current.name.dropFirst("island.".count)))
+                }
+                entity = current.parent
             }
-            if current.name == "pofuduk" {
-                onTap?(nil)
-                return
-            }
-            entity = current.parent
         }
+        if let island { onTap?(island) }
     }
 }
 

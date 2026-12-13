@@ -120,7 +120,7 @@ final class SkyWorldViewModel {
         selection.select(island)
         scene?.highlight(island)
         scene?.moveCamera(to: .island(island))
-        scene?.play(.happy, for: 1.6)
+        scene?.fly(to: island)
         refreshOutfit()
         coordinator.progress.update { $0.visited.insert(island) }
         audio.say(SkyWorldTexts.islandIntro(island))
@@ -142,13 +142,19 @@ final class SkyWorldViewModel {
         selection.deselect()
         scene?.highlight(nil)
         scene?.moveCamera(to: .overview)
+        scene?.fly(to: nil)
         scene?.rest(in: .idle)
         refreshOutfit()
         audio.say(SkyWorldTexts.backToSquare)
     }
 
+    /// Each tap on him shows something else.
+    private static let tapClips: [PofudukAnimation] = [.happy, .jumping, .dancing, .surprised]
+    private var taps = 0
+
     func tapPofuduk() {
-        scene?.play(.happy, for: 1.4)
+        scene?.play(Self.tapClips[taps % Self.tapClips.count], for: 1.8)
+        taps += 1
         audio.say([SkyWorldTexts.praise.randomElement() ?? "Çok güzel!"])
     }
 
@@ -176,12 +182,15 @@ final class SkyWorldViewModel {
 
     /// The game's "Meydana dön": the island card is still there.
     func leaveGame() {
+        let won = session?.wasCompleted
         session = nil
         audio.stopSpeaking()
         audio.clearCaption()
         if let island = selection.selected {
             screen = .island(island)
             scene?.moveCamera(to: .island(island))
+            // How the round went still shows on him when the world comes back.
+            if let won { scene?.play(won ? .victory : .sad, for: won ? 2.6 : 1.8, then: won ? .dancing : .happy, for: 1.8) }
             audio.say(SkyWorldTexts.backToSquare)
         } else {
             screen = .square

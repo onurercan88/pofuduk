@@ -100,7 +100,15 @@ enum SkyWorldEntityFactory {
         let top = r * 0.24
         switch island {
         case .sun:
-            group.addChild(sphere(SkyWorldPalette.sunOrange, radius: 0.38, at: SIMD3<Float>(-r * 0.6, top + 0.75, -r * 0.45), glows: true))
+            let sunPlace = SIMD3<Float>(-r * 0.6, top + 0.75, -r * 0.45)
+            group.addChild(sphere(SkyWorldPalette.sunOrange, radius: 0.38, at: sunPlace, glows: true))
+            for ray in 0..<8 {
+                let angle = Float(ray) * .pi / 4
+                let beam = box(SkyWorldPalette.gold, size: SIMD3<Float>(0.055, 0.17, 0.03),
+                               at: sunPlace + SIMD3<Float>(cos(angle), sin(angle), 0) * 0.56, glows: true)
+                beam.orientation = simd_quatf(angle: angle - .pi / 2, axis: SIMD3<Float>(0, 0, 1))
+                group.addChild(beam)
+            }
             for (i, spot) in [(-0.55, 0.2), (0.45, 0.45), (0.2, -0.5), (-0.2, 0.62), (0.65, -0.1)].enumerated() {
                 let x = Float(spot.0) * r, z = Float(spot.1) * r
                 group.addChild(box(UIColor(red: 0.45, green: 0.72, blue: 0.35, alpha: 1), size: SIMD3<Float>(0.04, 0.22, 0.04), at: SIMD3<Float>(x, top + 0.03, z)))
@@ -136,7 +144,7 @@ enum SkyWorldEntityFactory {
             group.addChild(cloud(blobs: PofudukCloudShape.stormCloudBlobs, color: dark, scale: 1.25).withPosition(SIMD3<Float>(0, top + 0.75, -r * 0.2)))
             for step in 0..<3 {
                 let y = top + 0.42 - Float(step) * 0.17
-                let bolt = box(SkyWorldPalette.gold, size: SIMD3<Float>(0.07, 0.2, 0.05), at: SIMD3<Float>(0.35, y, 0.25), glows: true)
+                let bolt = box(SkyWorldPalette.gold, size: SIMD3<Float>(0.07, 0.2, 0.05), at: SIMD3<Float>(-0.35, y, 0.25), glows: true)   // he lands on the right
                 bolt.orientation = simd_quatf(angle: step % 2 == 0 ? 0.4 : -0.4, axis: SIMD3<Float>(0, 0, 1))
                 bolt.name = "bolt"
                 group.addChild(bolt)

@@ -9,6 +9,7 @@ final class CharacterAnimationController {
     private(set) var current: PofudukAnimation
     private var resting: PofudukAnimation
     private var returnAt: TimeInterval?
+    private var following: (animation: PofudukAnimation, seconds: TimeInterval)?
     private var startedAt: TimeInterval = 0
     var intensity: Double = 1
     /// 0 ... 1, set while a word is being spoken (opens the mouth).
@@ -34,12 +35,26 @@ final class CharacterAnimationController {
         current = animation
         startedAt = time
         returnAt = time + seconds
+        following = nil
+    }
+
+    /// Two clips one after the other (fly, then be glad).
+    func play(_ animation: PofudukAnimation, for seconds: TimeInterval, then next: PofudukAnimation,
+              for after: TimeInterval, at time: TimeInterval) {
+        play(animation, for: seconds, at: time)
+        following = (next, after)
     }
 
     func update(at time: TimeInterval) {
         if let end = returnAt, time >= end {
-            returnAt = nil
-            current = resting
+            if let next = following {
+                following = nil
+                current = next.animation
+                returnAt = time + next.seconds
+            } else {
+                returnAt = nil
+                current = resting
+            }
             startedAt = time
         }
         let pose = PofudukPoseSampler.pose(current, at: time - startedAt, intensity: intensity, speechEnergy: speechEnergy)

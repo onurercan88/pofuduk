@@ -15,10 +15,14 @@ struct SkyWorldView: View {
             if let session = viewModel.session {
                 gameScreen(session)
                     .environment(\.skyOutfit, viewModel.outfit)
+                    .transition(.skyClouds(still: viewModel.reducesMotion))
             } else {
                 square
+                    .transition(.skyClouds(still: viewModel.reducesMotion))
             }
         }
+        // Into a game and back out: through the clouds.
+        .animation(.easeOut(duration: viewModel.reducesMotion ? 0.3 : 0.8), value: viewModel.session == nil)
         .onAppear {
             viewModel.systemReducesMotion = reduceMotion
             viewModel.begin()
@@ -74,8 +78,12 @@ struct SkyWorldView: View {
 
     @ViewBuilder private var world: some View {
         if let scene = viewModel.scene {
-            SkyWorldARViewContainer(scene: scene)
-                .accessibilityHidden(true)
+            ZStack {
+                LinearGradient(colors: [Color(SkyWorldPalette.skyTop), Color(SkyWorldPalette.skyHorizon)],
+                               startPoint: .top, endPoint: .bottom)
+                SkyWorldARViewContainer(scene: scene)
+            }
+            .accessibilityHidden(true)
         } else {
             SkyWorldFlatView(viewModel: viewModel)
         }

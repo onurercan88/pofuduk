@@ -140,7 +140,7 @@ final class Pofuduk3DCharacter {
             group.addChild(f.box(lens, size: SIMD3<Float>(0.1, 0.014, 0.014), at: SIMD3<Float>(0, Self.eyeY + 0.01, frontEye + 0.02)))
         case .rainCoat:
             let yellow = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1)
-            group.addChild(f.sphere(yellow, radius: 1, at: SIMD3<Float>(0, 0.47, -0.06), stretch: SIMD3<Float>(0.30, 0.17, 0.28)))
+            group.addChild(f.sphere(yellow, radius: 1, at: SIMD3<Float>(0, 0.50, -0.04), stretch: SIMD3<Float>(0.31, 0.18, 0.30)))
             group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(-0.24, -0.2, 0.3)))
             group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(0.24, -0.2, 0.3)))
         case .scarf:

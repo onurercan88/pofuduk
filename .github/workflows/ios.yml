@@ -100,6 +100,9 @@ jobs:
           sky square 20
           sky sun 20 -pofuduk.skyIsland sun
           sky storm 20 -pofuduk.skyIsland storm
+          sky rain 20 -pofuduk.skyIsland rainforest
+          sky snow 20 -pofuduk.skyIsland snow
+          sky rainbow 20 -pofuduk.skyIsland rainbow
           # The two games a few seconds into a round (nobody steers).
           sky sun-game 16 -pofuduk.skyIsland sun -pofuduk.skyPlay YES
           sky storm-game 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES

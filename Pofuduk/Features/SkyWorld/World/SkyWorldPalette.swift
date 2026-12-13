@@ -6,7 +6,8 @@ import PofudukCore
 enum SkyWorldPalette {
     static func ui(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r, green: g, blue: b, alpha: 1) }
 
-    static let skyTop = ui(0.62, 0.78, 0.98)
+    static let skyTop = ui(0.55, 0.72, 0.97)
+    static let skyHorizon = ui(0.95, 0.90, 1.0)
     static let cloudWhite = ui(0.99, 0.98, 1.0)
     static let cloudPink = ui(1.0, 0.90, 0.95)
     static let cheek = ui(1.0, 0.62, 0.70)
