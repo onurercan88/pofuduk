@@ -19,6 +19,9 @@ final class StarCatcherViewModel {
     private(set) var hitUntil: TimeInterval = 0
     private(set) var clockNow: TimeInterval = 0
     private(set) var mood: CharacterMood = .idle
+    /// VoiceOver: which way the next gap lies. The count moves even when the words repeat.
+    private(set) var guidance = ""
+    private(set) var guidanceCount = 0
 
     let difficulty: SkyDifficulty
     @ObservationIgnored private let tuning: StarCatcherTuning
@@ -27,6 +30,9 @@ final class StarCatcherViewModel {
     @ObservationIgnored private let audio: GameAudioManager
     @ObservationIgnored private let bestScore: () -> Int
     @ObservationIgnored private var moodUntil: TimeInterval = 0
+    @ObservationIgnored private var lastAdvice: SkyGuide.Advice?
+    @ObservationIgnored private var guidedAt: TimeInterval = 0
+    @ObservationIgnored private var captionAt: TimeInterval = 0
     @ObservationIgnored private var captionUntil: TimeInterval?
     /// Where Pofuduk was when the finger came down.
     @ObservationIgnored private var dragOrigin: (x: Double, y: Double)?
@@ -45,6 +51,7 @@ final class StarCatcherViewModel {
     // MARK: Read by the screen
 
     var stage: SkyRoundStage { clock.stage }
+    var guidesByVoice: Bool { audio.usesVoiceOver }
     var isPlaying: Bool { clock.stage == .playing }
     var maxLives: Int { tuning.lives ?? 0 }
     var hasLives: Bool { tuning.lives != nil }
@@ -83,6 +90,7 @@ final class StarCatcherViewModel {
         reward = nil
         mood = .idle
         hitUntil = 0
+        lastAdvice = nil
         dragOrigin = nil
         audio.clearCaption()
         begin()
@@ -108,6 +116,7 @@ final class StarCatcherViewModel {
         if gameTime > 0, engine.outcome == nil {
             engine.advance(by: gameTime)
             for event in engine.drainEvents() { react(to: event) }
+            guide()
         }
         if clock.stage == .paused { captionUntil? += dt }   // the pause card hides the words, so they wait
         if let until = captionUntil, clockNow > until {
@@ -133,7 +142,22 @@ final class StarCatcherViewModel {
 
     func nudge(dx: Int, dy: Int) {
         guard isPlaying else { return }
-        engine.nudge(dx: dx, dy: dy, step: tuning.assist ? 0.55 : 0.45)
+        if audio.usesVoiceOver, dx != 0 {
+            engine.guidedNudge(dx)   // the advised way goes all the way into the gap
+        } else {
+            engine.nudge(dx: dx, dy: dy, step: tuning.assist ? 0.55 : 0.45)
+        }
+    }
+
+    /// Says the way when it changes, and again after a moment while there is still a step to take.
+    private func guide() {
+        guard audio.usesVoiceOver, clockNow - captionAt > 1.5, let advice = engine.advice else { return }   // let a sentence be heard
+        let overdue = advice.steer != .stay && clockNow - guidedAt > 2
+        guard advice != lastAdvice || overdue else { return }
+        lastAdvice = advice
+        guidedAt = clockNow
+        guidance = advice.steer.words
+        guidanceCount += 1
     }
 
     // MARK: Events
@@ -165,6 +189,7 @@ final class StarCatcherViewModel {
 
     private func caption(_ lines: [String]) {
         audio.show(lines)
+        captionAt = clockNow
         captionUntil = clockNow + SkyWorldTexts.captionSeconds(for: lines)
     }
 

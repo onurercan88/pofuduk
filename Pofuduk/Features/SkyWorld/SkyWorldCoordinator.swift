@@ -24,9 +24,10 @@ final class SkyWorldCoordinator {
     init(store: SkyWorldProgressStoring, makeSpeech: @escaping @MainActor () -> SpeechServicing,
          voice: (identifier: String?, pitch: Float, rate: Float), feedback: WeatherAdventureFeedbackPlaying? = nil,
          wants3D: Bool = true, forcesFlat: Bool = false, gameSeed: UInt64? = nil,
-         homeSoundOn: @escaping () -> Bool = { true }) {
+         homeSoundOn: @escaping () -> Bool = { true }, isVoiceOverRunning: (() -> Bool)? = nil) {
         let progress = GameProgressManager(store: store)
-        let audio = GameAudioManager(makeSpeech: makeSpeech, voice: voice, feedback: feedback)
+        let audio = GameAudioManager(makeSpeech: makeSpeech, voice: voice, feedback: feedback,
+                                     isVoiceOverRunning: isVoiceOverRunning)
         let rewards = RewardManager(progress: progress)
         let difficulty = DifficultyManager(progress: progress)
         audio.isSoundOn = { progress.progress.isSoundOn && homeSoundOn() }

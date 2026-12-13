@@ -307,7 +307,8 @@ _Last updated: 2026-12-08_
 - [x] Gökkuşağı Adası "Gökkuşağını Kurtar" written (2026-12-13): Core engine + clue maker + tests (866 core tests pass), puzzle screens, unit + UI test, five CI pictures. All five island games now exist. Pushed 2026-12-13; CI result pending.
 - [x] Checked against the owner's spec (2026-12-13), part 1: Pofuduk says new badges/accessories/levels, one record rule, Usta score goals, worn accessories on the 2D Pofuduk + wardrobe preview, VoiceOver captions on the square and flying games, why a Rahat answer was wrong (snow, rainbow), wardrobe chip no longer cut off; 873 core tests pass. Pushed; CI pending.
 - [x] Spec part 2, the 3D world (2026-12-13): Pofuduk flies to an island and home, weather on every island, sun rays, drifting puffs, sky gradient, a puffier cloud body, cloud curtain into games, more reactions; reviewed and fixed (tap on him, hidden lightning, rain hood). Pushed; CI and pictures pending.
-- [ ] Next: accessibility and tests (spoken steering in the flying games); 3D game scene for the storm; `PRIVACY.md`/`docs/gizlilik.html` row (owner approval); real-device check. Not in 1.0.20 (live without it); version/build unchanged.
+- [x] Spec part 3 (2026-12-13): with VoiceOver the two flying games say which way the gap lies and one step that way reaches it; tests for coming back and for games being let go; 884 core tests pass. Pushed; CI pending.
+- [ ] Next: 3D game scene for the storm; `PRIVACY.md`/`docs/gizlilik.html` row (owner approval); real-device check. Not in 1.0.20 (live without it); version/build unchanged.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

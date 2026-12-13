@@ -17,6 +17,9 @@ struct StarCatcherIntroCard: View {
                 if !viewModel.difficulty.canLoseLives {
                     Label("Bu modda can kaybetmezsin; acele etme.", systemImage: "leaf.fill").font(PofudukFont.body).labelStyle(SkyBulletStyle())
                 }
+                if viewModel.guidesByVoice {
+                    Label(SkyWorldTexts.guideRule, systemImage: "ear").font(PofudukFont.body).labelStyle(SkyBulletStyle())
+                }
                 if let goal = SkyScoreGoal.goal(for: .starCatcher, difficulty: viewModel.difficulty) {
                     Label(SkyWorldTexts.goalRule(goal), systemImage: "target").font(PofudukFont.body).labelStyle(SkyBulletStyle())
                 }

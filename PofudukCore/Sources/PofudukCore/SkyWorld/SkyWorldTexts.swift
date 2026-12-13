@@ -98,6 +98,9 @@ public enum SkyWorldTexts {
         return lines
     }
 
+    /// Shown with VoiceOver on in the flying games.
+    public static let guideRule = "VoiceOver açıkken yolu söylerim: söylediğim yöne bir kez dokun, boşluğa gideriz."
+
     // MARK: Usta's score goal
 
     public static func goalRule(_ points: Int) -> String { "Usta hedefi: \(points) puan." }
@@ -428,7 +431,7 @@ public enum SkyWorldTexts {
         lines += result(completed: false, tier: .none)
         lines += SkyBadge.allCases.flatMap { newBadge($0) }
         lines += SkyAccessory.allCases.flatMap { newAccessory($0) }
-        lines += levelUp(2) + [goalReachedLine]
+        lines += levelUp(2) + [goalReachedLine, guideRule]
         lines += SnowPuzzle.allCases.map { snowWhy($0) } + RainbowStage.allCases.map { rainbowWhy($0) }
         lines += stormStart + stormShieldGained + stormShieldUsed + stormHit + stormRules
         lines += stormInfoCards.map(\.text)

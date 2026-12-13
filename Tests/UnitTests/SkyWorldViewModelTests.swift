@@ -20,11 +20,12 @@ final class SkyWorldViewModelTests: XCTestCase {
     private lazy var feedback = RecordingFeedback()
     private var closed = 0
 
-    private func makeModel(progress: SkyWorldProgress? = nil) -> SkyWorldViewModel {
+    private func makeModel(progress: SkyWorldProgress? = nil, voiceOver: Bool = false) -> SkyWorldViewModel {
         if let progress { store.save(progress) }
         let voice = voice
         let coordinator = SkyWorldCoordinator(store: store, makeSpeech: { () -> SpeechServicing in voice },
-                                              voice: (nil, 1, 1), feedback: feedback, wants3D: false, forcesFlat: true, gameSeed: 7)
+                                              voice: (nil, 1, 1), feedback: feedback, wants3D: false, forcesFlat: true, gameSeed: 7,
+                                              isVoiceOverRunning: { voiceOver })
         return SkyWorldViewModel(coordinator: coordinator, onClose: { [unowned self] in closed += 1 })
     }
 
@@ -263,6 +264,56 @@ final class SkyWorldViewModelTests: XCTestCase {
         model.leaveGame()
         XCTAssertEqual(model.screen, .island(.storm))
         XCTAssertNil(model.session)
+    }
+
+    func testComingBackWelcomesAgainAndKeepsWhatWasDone() {
+        let first = makeModel()
+        first.begin()
+        first.select(.snow)
+        let again = makeModel()
+        again.begin()
+        XCTAssertEqual(again.audio.captionLines, SkyWorldTexts.welcomeBack)
+        XCTAssertTrue(again.progress.visited.contains(.snow))
+    }
+
+    /// Every game's screen state goes when the player leaves it (nothing piles up over an evening of play).
+    func testALeftGameIsLetGo() {
+        let model = makeModel()
+        model.begin()
+        for island in SkyIsland.allCases {
+            model.select(island)
+            model.play()
+            weak var game: AnyObject?
+            switch model.session {
+            case .star(let it)?: game = it
+            case .storm(let it)?: game = it
+            case .water(let it)?: game = it
+            case .snow(let it)?: game = it
+            case .rainbow(let it)?: game = it
+            case nil: XCTFail("\(island) made no game")
+            }
+            XCTAssertNotNil(game)
+            model.leaveGame()
+            XCTAssertNil(game, "\(island)")
+            model.backToSquare()
+        }
+    }
+
+    func testVoiceOverHearsTheWayAndOneActionThatWayReachesTheGap() {
+        let model = makeModel(voiceOver: true)
+        model.begin()
+        model.select(.storm)
+        model.play()
+        guard case .storm(let game)? = model.session else { return XCTFail("a storm round was made") }
+        XCTAssertTrue(game.guidesByVoice)
+        game.begin()
+        for _ in 0..<(60 * 4) { game.step(by: 1.0 / 60) }
+        XCTAssertGreaterThan(game.guidanceCount, 0)
+        XCTAssertFalse(game.guidance.isEmpty)
+        if let advice = game.engine.advice, advice.steer != .stay {
+            game.nudge(advice.steer == .left ? -1 : 1)
+            XCTAssertEqual(game.engine.advice?.steer, .stay)
+        }
     }
 
     func testWordsSaidDuringARoundLeaveTheSky() {

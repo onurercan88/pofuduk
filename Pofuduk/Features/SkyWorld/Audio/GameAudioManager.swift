@@ -19,6 +19,8 @@ final class GameAudioManager {
     @ObservationIgnored private let makeSpeech: @MainActor () -> SpeechServicing
     @ObservationIgnored private let feedback: WeatherAdventureFeedbackPlaying
     @ObservationIgnored private let isVoiceOverRunning: () -> Bool
+    /// The flying games say the way aloud then.
+    var usesVoiceOver: Bool { isVoiceOverRunning() }
     @ObservationIgnored private var speech: SpeechServicing?
     @ObservationIgnored private var voice: (identifier: String?, pitch: Float, rate: Float)
 

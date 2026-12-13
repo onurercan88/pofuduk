@@ -21,6 +21,9 @@ final class StormEscapeViewModel {
     private(set) var hitUntil: TimeInterval = 0
     private(set) var clockNow: TimeInterval = 0
     private(set) var mood: CharacterMood = .idle
+    /// VoiceOver: which way the next gap lies. The count moves even when the words repeat.
+    private(set) var guidance = ""
+    private(set) var guidanceCount = 0
 
     let difficulty: SkyDifficulty
     @ObservationIgnored private let tuning: StormEscapeTuning
@@ -29,6 +32,9 @@ final class StormEscapeViewModel {
     @ObservationIgnored private let audio: GameAudioManager
     @ObservationIgnored private let bestScore: () -> Int
     @ObservationIgnored private var moodUntil: TimeInterval = 0
+    @ObservationIgnored private var lastAdvice: SkyGuide.Advice?
+    @ObservationIgnored private var guidedAt: TimeInterval = 0
+    @ObservationIgnored private var captionAt: TimeInterval = 0
     @ObservationIgnored private var captionUntil: TimeInterval?
 
     init(difficulty: SkyDifficulty, easyControls: Bool, seed: UInt64? = nil, rewards: RewardManager, audio: GameAudioManager,
@@ -45,6 +51,7 @@ final class StormEscapeViewModel {
     // MARK: Read by the screen
 
     var stage: SkyRoundStage { clock.stage }
+    var guidesByVoice: Bool { audio.usesVoiceOver }
     var isPlaying: Bool { clock.stage == .playing }
     var maxLives: Int { tuning.lives ?? 0 }
     var hasLives: Bool { tuning.lives != nil }
@@ -80,6 +87,7 @@ final class StormEscapeViewModel {
         mood = .idle
         flashUntil = 0
         hitUntil = 0
+        lastAdvice = nil
         audio.clearCaption()
         begin()
     }
@@ -103,6 +111,7 @@ final class StormEscapeViewModel {
         if gameTime > 0, engine.outcome == nil {
             engine.advance(by: gameTime)
             for event in engine.drainEvents() { react(to: event) }
+            guide()
         }
         if clock.stage == .paused { captionUntil? += dt }   // the pause card hides the words, so they wait
         if let until = captionUntil, clockNow > until {
@@ -116,7 +125,24 @@ final class StormEscapeViewModel {
     // MARK: Steering
 
     func steer(to x: Double) { engine.steer(to: x) }
-    func nudge(_ direction: Int) { engine.nudge(direction, step: tuning.assist ? 0.6 : 0.5) }
+    func nudge(_ direction: Int) {
+        if audio.usesVoiceOver {
+            engine.guidedNudge(direction)   // the advised way goes all the way into the gap
+        } else {
+            engine.nudge(direction, step: tuning.assist ? 0.6 : 0.5)
+        }
+    }
+
+    /// Says the way when it changes, and again after a moment while there is still a step to take.
+    private func guide() {
+        guard audio.usesVoiceOver, clockNow - captionAt > 1.5, let advice = engine.advice else { return }   // let a sentence be heard
+        let overdue = advice.steer != .stay && clockNow - guidedAt > 2
+        guard advice != lastAdvice || overdue else { return }
+        lastAdvice = advice
+        guidedAt = clockNow
+        guidance = advice.steer.words
+        guidanceCount += 1
+    }
 
     // MARK: Events
 
@@ -158,6 +184,7 @@ final class StormEscapeViewModel {
 
     private func caption(_ lines: [String]) {
         audio.show(lines)
+        captionAt = clockNow
         captionUntil = clockNow + SkyWorldTexts.captionSeconds(for: lines)
     }
 

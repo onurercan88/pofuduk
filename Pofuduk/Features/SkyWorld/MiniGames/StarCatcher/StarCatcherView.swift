@@ -42,7 +42,12 @@ struct StarCatcherView: View {
         .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice
         // VoiceOver reads the captions itself (Pofuduk's voice stays quiet then).
         .onChange(of: audio.captionCount) { _, _ in
-            AccessibilityNotification.Announcement(audio.captionLines.joined(separator: " ")).post()
+            var words = AttributedString(audio.captionLines.joined(separator: " "))
+            words.accessibilitySpeechAnnouncementPriority = .high   // the spoken way must not cut it off
+            AccessibilityNotification.Announcement(words).post()
+        }
+        .onChange(of: viewModel.guidanceCount) { _, _ in
+            AccessibilityNotification.Announcement(viewModel.guidance).post()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pause() }
