@@ -68,5 +68,9 @@ final class SkyShapeMeshTests: XCTestCase {
                                           at: SkyVec3(0.17, 0.08, eye ?? 0))
         XCTAssertEqual(d, 0, accuracy: 0.005)
         XCTAssertNil(PofudukCloudShape.frontZ(x: 3, y: 3), "a ray that misses the body")
+        // The 3D scarf is a row of balls on the surface at this height, from one side of him to the other.
+        for step in -14...14 {
+            XCTAssertNotNil(PofudukCloudShape.frontZ(x: Float(step) * 0.04, y: -0.2), "scarf ball \(step)")
+        }
     }
 }

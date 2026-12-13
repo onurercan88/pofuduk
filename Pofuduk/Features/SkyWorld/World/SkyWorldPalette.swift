@@ -29,6 +29,14 @@ enum SkyWorldPalette {
         }
     }
 
+    /// Pofuduk's shadow: pale on the square's white cloud, the ground a shade darker on an island.
+    static func shadow(on island: SkyIsland?) -> UIColor {
+        guard let island else { return ui(0.74, 0.76, 0.90) }
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        ground(island).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return ui(red * 0.8, green * 0.8, blue * 0.8)
+    }
+
     /// The colour a screen uses for an island (list rows, cards, flat view).
     static func accent(_ island: SkyIsland) -> Color {
         switch island {

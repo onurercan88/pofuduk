@@ -16,6 +16,21 @@ final class SkyWorldMotionTests: XCTestCase {
         }
     }
 
+    func testOnEveryIslandHisShadowLiesOnTheDomedTop() {
+        XCTAssertEqual(SkyFlight.square.up, SkyVec3(0, 1, 0))
+        for island in SkyIsland.allCases {
+            let placement = SkyWorldLayout.placement(of: island)
+            let stand = SkyFlight.stand(on: island)
+            let feet = stand.position - SkyVec3(0, SkyFlight.shadowDrop * stand.scale, 0) - placement.position
+            // On the squashed ball x²+z²+(y/dome)² = r², a hair above it so the flat shadow shows.
+            let y = (feet.y - 0.01) / SkyWorldLayout.islandDome
+            XCTAssertEqual((feet.x * feet.x + y * y + feet.z * feet.z).squareRoot(), placement.radius, accuracy: 0.001, "\(island)")
+            XCTAssertEqual(stand.up.distance(to: SkyVec3(0, 0, 0)), 1, accuracy: 0.001, "\(island)")
+            XCTAssertGreaterThan(stand.up.z, 0, "\(island): the front of the dome leans towards the camera")
+            XCTAssertGreaterThan(stand.up.y, 0.9, "\(island): a gentle slope")
+        }
+    }
+
     func testAFlightStartsAndEndsWhereItShouldAndRisesInBetween() {
         let from = SkyFlight.stand(on: nil)
         let to = SkyFlight.stand(on: .storm)

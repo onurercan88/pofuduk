@@ -6,21 +6,34 @@ public enum SkyFlight {
     public struct Stand: Equatable, Sendable {
         public var position: SkyVec3
         public var scale: Float
+        /// Straight up out of the ground under him; his shadow lies flat against it.
+        public var up: SkyVec3
 
-        public init(position: SkyVec3, scale: Float) {
+        public init(position: SkyVec3, scale: Float, up: SkyVec3 = SkyVec3(0, 1, 0)) {
             self.position = position
             self.scale = scale
+            self.up = up
         }
     }
 
     public static let square = Stand(position: SkyVec3(0, 1.0, 0), scale: 1.5)
 
+    /// How far under his middle the shadow lies, at scale 1.
+    public static let shadowDrop: Float = 0.5
+
     /// nil: back home on the square.
     public static func stand(on island: SkyIsland?) -> Stand {
         guard let island else { return square }
         let placement = SkyWorldLayout.placement(of: island)
-        let offset = SkyVec3(placement.radius * 0.45, placement.radius * 0.24 + 0.46, placement.radius * 0.62)
-        return Stand(position: placement.position + offset, scale: 0.9)
+        let radius = placement.radius
+        // The island's top is a dome, so the ground at the front of it is lower than in the middle.
+        let x = radius * 0.45, z = radius * 0.62
+        let height = radius * SkyWorldLayout.islandDome
+        let ground = height * (1 - (x * x + z * z) / (radius * radius)).squareRoot()
+        let scale: Float = 0.9
+        let feet = SkyVec3(x, ground + 0.01, z)
+        return Stand(position: placement.position + feet + SkyVec3(0, shadowDrop * scale, 0), scale: scale,
+                     up: SkyVec3(x / (radius * radius), ground / (height * height), z / (radius * radius)).normalized)
     }
 
     /// Seconds in the air; with Reduce Motion he is simply there.
@@ -32,7 +45,8 @@ public enum SkyFlight {
         var position = SkyVec3.lerp(from.position, to.position, e)
         let height = 0.35 + from.position.distance(to: to.position) * 0.12
         position.y += sin(e * .pi) * height
-        return Stand(position: position, scale: from.scale + (to.scale - from.scale) * e)
+        return Stand(position: position, scale: from.scale + (to.scale - from.scale) * e,
+                     up: SkyVec3.lerp(from.up, to.up, e).normalized)
     }
 }
 

@@ -29,6 +29,8 @@ public struct SkyBridge: Equatable, Sendable {
 public enum SkyWorldLayout {
     public static let squareRadius: Float = 1.0
     public static let squarePosition = SkyVec3(0, 0, 0)
+    /// An island's top is a ball of its radius, squashed to this much of its height.
+    public static let islandDome: Float = 0.24
 
     /// Laid out for a tall phone screen: the islands climb upwards and away instead of spreading sideways.
     public static let placements: [SkyIslandPlacement] = [

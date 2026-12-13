@@ -63,11 +63,24 @@ final class Pofuduk3DCharacter {
         bodyPivot.addChild(accessoryRoot)
 
         // A soft round shadow under him (a plain dark disc: no transparency needed).
-        shadow = factory.sphere(UIColor(red: 0.74, green: 0.76, blue: 0.90, alpha: 1), radius: 0.5,
-                                at: SIMD3<Float>(0, -0.5, 0), stretch: SIMD3<Float>(1, 0.02, 0.8))
+        shadow = factory.sphere(SkyWorldPalette.shadow(on: nil), radius: 0.5,
+                                at: SIMD3<Float>(0, -SkyFlight.shadowDrop, 0), stretch: SIMD3<Float>(1, 0.02, 0.8))
         root.addChild(shadow)
         root.addChild(bodyPivot)
         root.name = "pofuduk"
+    }
+
+    // MARK: Ground
+
+    /// The shadow takes the colour of the place he is heading for.
+    func tintShadow(_ color: UIColor) {
+        shadow.model?.materials = [SkyWorldEntityFactory.material(color)]
+    }
+
+    /// Lays the shadow against the ground under him; in the air there is no ground, so no shadow.
+    func setGround(up: SIMD3<Float>, landed: Bool) {
+        shadow.isEnabled = landed
+        shadow.orientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: up)
     }
 
     // MARK: Pose
@@ -86,9 +99,10 @@ final class Pofuduk3DCharacter {
         for (index, eye) in eyes.enumerated() {
             eye.scale = SIMD3<Float>(0.052, 0.072 * open, 0.03)
             let side: Float = index == 0 ? -1 : 1
-            highlights[index].position = SIMD3<Float>(side * Self.eyeX + 0.016 + pose.lookX * 0.012, Self.eyeY + 0.026 + pose.lookY * 0.012,
+            // The glint sinks with the closing eye and goes before it would stick out above it.
+            highlights[index].position = SIMD3<Float>(side * Self.eyeX + 0.016 + pose.lookX * 0.012, Self.eyeY + (0.026 + pose.lookY * 0.012) * open,
                                                       highlights[index].position.z)
-            let shine: Float = open > 0.3 ? 0.012 + 0.012 * pose.sparkle : 0
+            let shine: Float = open > 0.55 ? 0.012 + 0.012 * pose.sparkle : 0
             highlights[index].scale = SIMD3<Float>(repeating: shine)
             let glow: Float = 0.6 + 0.6 * pose.cheekGlow
             cheeks[index].scale = SIMD3<Float>(0.06 * glow, 0.036 * glow, 0.016 * glow)
@@ -137,7 +151,7 @@ final class Pofuduk3DCharacter {
             for side: Float in [-1, 1] {
                 group.addChild(f.sphere(lens, radius: 1, at: SIMD3<Float>(side * Self.eyeX, Self.eyeY, frontEye + 0.02), stretch: SIMD3<Float>(0.085, 0.065, 0.02)))
             }
-            group.addChild(f.box(lens, size: SIMD3<Float>(0.1, 0.014, 0.014), at: SIMD3<Float>(0, Self.eyeY + 0.01, frontEye + 0.02)))
+            group.addChild(f.box(lens, size: SIMD3<Float>(0.19, 0.014, 0.014), at: SIMD3<Float>(0, Self.eyeY + 0.01, frontEye + 0.02)))
         case .rainCoat:
             let yellow = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1)
             group.addChild(f.sphere(yellow, radius: 1, at: SIMD3<Float>(0, 0.50, -0.04), stretch: SIMD3<Float>(0.31, 0.18, 0.30)))
@@ -145,7 +159,12 @@ final class Pofuduk3DCharacter {
             group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(0.24, -0.2, 0.3)))
         case .scarf:
             let red = UIColor(red: 0.93, green: 0.36, blue: 0.40, alpha: 1)
-            group.addChild(f.sphere(red, radius: 1, at: SIMD3<Float>(0, -0.17, 0.02), stretch: SIMD3<Float>(0.5, 0.065, 0.4)))
+            // Balls lying on the front of his body, so it goes round him instead of sticking out like a plank.
+            for step in -14...14 {
+                let x = Float(step) * 0.04
+                guard let z = PofudukCloudShape.frontZ(x: x, y: -0.2) else { continue }
+                group.addChild(f.sphere(red, radius: 0.052, at: SIMD3<Float>(x, -0.2, z)))
+            }
             group.addChild(f.sphere(red, radius: 0.07, at: SIMD3<Float>(0.2, -0.2, 0.36)))
             let tail = f.box(red, size: SIMD3<Float>(0.07, 0.22, 0.03), at: SIMD3<Float>(0.24, -0.32, 0.36))
             tail.orientation = simd_quatf(angle: 0.25, axis: SIMD3<Float>(0, 0, 1))

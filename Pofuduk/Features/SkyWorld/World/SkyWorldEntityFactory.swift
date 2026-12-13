@@ -46,7 +46,11 @@ enum SkyWorldEntityFactory {
         SimpleMaterial(color: color, roughness: .float(roughness), isMetallic: false)
     }
 
-    static func unlit(_ color: UIColor) -> UnlitMaterial { UnlitMaterial(color: color) }
+    /// Exactly the colour asked for: tone mapping (only switchable from iOS 18) turns white snow grey.
+    static func unlit(_ color: UIColor) -> UnlitMaterial {
+        if #available(iOS 18.0, *) { return UnlitMaterial(color: color, applyPostProcessToneMap: false) }
+        return UnlitMaterial(color: color)
+    }
 
     static func part(_ mesh: MeshResource?, _ material: any Material, position: SIMD3<Float> = .zero,
                      scale: SIMD3<Float> = SIMD3<Float>(repeating: 1), name: String = "") -> ModelEntity {
@@ -83,7 +87,7 @@ enum SkyWorldEntityFactory {
         root.name = "island.\(island.rawValue)"
         let ground = SkyWorldPalette.ground(island)
         // Puffy top and a rocky underside, so it reads as something floating.
-        root.addChild(sphere(ground, radius: radius, stretch: SIMD3<Float>(1, 0.24, 1)))
+        root.addChild(sphere(ground, radius: radius, stretch: SIMD3<Float>(1, SkyWorldLayout.islandDome, 1)))
         let underside = cone(SkyWorldPalette.rock, radius: radius * 0.92, height: radius * 1.15, at: SIMD3<Float>(0, -radius * 0.10, 0))
         underside.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
         root.addChild(underside)
@@ -97,7 +101,7 @@ enum SkyWorldEntityFactory {
 
     private static func decoration(for island: SkyIsland, radius r: Float) -> Entity {
         let group = Entity()
-        let top = r * 0.24
+        let top = r * SkyWorldLayout.islandDome
         switch island {
         case .sun:
             let sunPlace = SIMD3<Float>(-r * 0.6, top + 0.75, -r * 0.45)
@@ -109,14 +113,15 @@ enum SkyWorldEntityFactory {
                 beam.orientation = simd_quatf(angle: angle - .pi / 2, axis: SIMD3<Float>(0, 0, 1))
                 group.addChild(beam)
             }
-            for (i, spot) in [(-0.55, 0.2), (0.45, 0.45), (0.2, -0.5), (-0.2, 0.62), (0.65, -0.1)].enumerated() {
+            // The front right of every island stays clear: that is where Pofuduk lands.
+            for (i, spot) in [(-0.55, 0.2), (-0.38, 0.45), (0.2, -0.5), (-0.2, 0.62), (0.65, -0.1)].enumerated() {
                 let x = Float(spot.0) * r, z = Float(spot.1) * r
                 group.addChild(box(UIColor(red: 0.45, green: 0.72, blue: 0.35, alpha: 1), size: SIMD3<Float>(0.04, 0.22, 0.04), at: SIMD3<Float>(x, top + 0.03, z)))
                 let petals: [UIColor] = [SkyWorldPalette.cheek, SkyWorldPalette.gold, SkyWorldPalette.cloudWhite]
                 group.addChild(sphere(petals[i % 3], radius: 0.11, at: SIMD3<Float>(x, top + 0.19, z)))
             }
         case .rainforest:
-            for spot in [(-0.5, 0.1), (0.1, -0.5), (0.5, 0.3), (-0.1, 0.55)] {
+            for spot in [(-0.65, 0.0), (0.0, -0.55), (0.62, -0.25), (-0.4, 0.4)] {
                 let x = Float(spot.0) * r, z = Float(spot.1) * r
                 group.addChild(box(UIColor(red: 0.55, green: 0.38, blue: 0.28, alpha: 1), size: SIMD3<Float>(0.09, 0.4, 0.09), at: SIMD3<Float>(x, top + 0.13, z)))
                 group.addChild(sphere(UIColor(red: 0.30, green: 0.66, blue: 0.40, alpha: 1), radius: 0.32, at: SIMD3<Float>(x, top + 0.51, z)))
@@ -131,11 +136,11 @@ enum SkyWorldEntityFactory {
             }
             group.addChild(sphere(water, radius: 0.35, at: SIMD3<Float>(-0.1, top + 0.01, 0.1), stretch: SIMD3<Float>(1.3, 0.05, 1)))
         case .snow:
-            for spot in [(-0.5, 0.15), (0.45, -0.3), (0.1, 0.5), (-0.1, -0.5)] {
+            for spot in [(-0.5, 0.15), (0.45, -0.3), (-0.35, 0.5), (-0.1, -0.5)] {
                 let x = Float(spot.0) * r, z = Float(spot.1) * r
                 group.addChild(cone(UIColor(red: 0.25, green: 0.52, blue: 0.45, alpha: 1), radius: 0.3, height: 0.55, at: SIMD3<Float>(x, top - 0.11, z)))
                 group.addChild(cone(UIColor(red: 0.30, green: 0.58, blue: 0.50, alpha: 1), radius: 0.22, height: 0.45, at: SIMD3<Float>(x, top + 0.23, z)))
-                group.addChild(cone(SkyWorldPalette.cloudWhite, radius: 0.1, height: 0.18, at: SIMD3<Float>(x, top + 0.58, z)))
+                group.addChild(cone(SkyWorldPalette.cloudWhite, radius: 0.09, height: 0.19, at: SIMD3<Float>(x, top + 0.51, z)))   // hugs the tip
             }
             group.addChild(cone(UIColor(red: 0.62, green: 0.88, blue: 1.0, alpha: 1), radius: 0.2, height: 0.65, at: SIMD3<Float>(r * 0.35, top - 0.08, r * 0.3)))
         case .storm:
@@ -155,7 +160,7 @@ enum SkyWorldEntityFactory {
                                 unlit(color), position: SIMD3<Float>(0, 0.12, -r * 0.35))   // feet inside the dome
                 group.addChild(band)
             }
-            for (index, spot) in [(-0.6, 0.3), (0.55, 0.4), (0.0, 0.7)].enumerated() {
+            for (index, spot) in [(-0.6, 0.3), (0.75, -0.1), (0.0, 0.7)].enumerated() {
                 let colors = [SkyWorldPalette.rainbowBands[4], SkyWorldPalette.rainbowBands[0], SkyWorldPalette.rainbowBands[3]]
                 group.addChild(cone(colors[index], radius: 0.14, height: 0.4, at: SIMD3<Float>(Float(spot.0) * r, top - 0.14, Float(spot.1) * r)))
             }

@@ -173,8 +173,9 @@ final class SkyWorldScene {
         guard island != destination else { return }
         // Start from where he is seen, so a flight that is cut short never jumps.
         let seen = SkyFlight.Stand(position: SkyVec3(character.root.position.x, character.root.position.y, character.root.position.z),
-                                   scale: character.root.scale.x)
+                                   scale: character.root.scale.x, up: stand.up)
         destination = island
+        character.tintShadow(SkyWorldPalette.shadow(on: island))
         let seconds = SkyFlight.duration(reduceMotion: reducesMotion)
         guard seconds > 0 else {
             flight = nil
@@ -241,11 +242,15 @@ final class SkyWorldScene {
         if let destination, let island = islands[destination] {
             let home = SkyWorldLayout.placement(of: destination).position.simd
             let bob = island.position - home
-            let grown = (SkyFlight.stand(on: destination).position.simd - home) * (island.scale.x - 1)
+            // A highlighted island grows: his feet (where the shadow lies) stay on its surface.
+            let landing = SkyFlight.stand(on: destination)
+            let feet = landing.position.simd - SIMD3<Float>(0, SkyFlight.shadowDrop * landing.scale, 0)
+            let grown = (feet - home) * (island.scale.x - 1)
             position += (bob + grown) * settled
         }
         character.root.position = position
         character.root.scale = SIMD3<Float>(repeating: stand.scale)
+        character.setGround(up: stand.up.simd, landed: flight == nil)
     }
 
     private func applyShot(_ shot: SkyCameraShot) {
