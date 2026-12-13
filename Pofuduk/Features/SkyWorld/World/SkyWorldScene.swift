@@ -30,6 +30,9 @@ final class SkyWorldScene {
     private var puffs: [Entity] = []
     private var weather: [SkyIsland: SkyIslandWeatherNode] = [:]
     private var bolts: [Entity] = []
+    /// The island names, shown while the camera rests on the whole square.
+    private var signs: [Entity] = []
+    private var lookingAtSquare = false
     /// Where Pofuduk stands (without the island's bobbing), where he is heading and the flight under way.
     private var stand = SkyFlight.square
     private var destination: SkyIsland?
@@ -56,6 +59,7 @@ final class SkyWorldScene {
         tapTarget.onTap = { [weak self] point in self?.handleTap(at: point) }
         arView.addGestureRecognizer(UITapGestureRecognizer(target: tapTarget, action: #selector(SkyTapTarget.handle(_:))))
         applyShot(camera.shot)
+        showSigns()
         resume()
     }
 
@@ -116,6 +120,7 @@ final class SkyWorldScene {
             anchor.addChild(island)
             islands[placement.island] = island
             bolts += Self.entities(named: "bolt", in: island)
+            signs += Self.entities(named: "sign", in: island)
             let particles = SkyIslandWeatherNode(island: placement.island, radius: placement.radius)
             island.addChild(particles.root)
             weather[placement.island] = particles
@@ -170,6 +175,14 @@ final class SkyWorldScene {
     func moveCamera(to target: SkyCameraTarget) {
         camera.move(to: target.shot, reduceMotion: reducesMotion)
         applyShot(camera.shot)
+        lookingAtSquare = target == .overview
+        showSigns()
+    }
+
+    /// Closer in, a name would be huge or behind the buttons at the top, so it is only shown from the square.
+    private func showSigns() {
+        let show = lookingAtSquare && !camera.isMoving
+        for sign in signs { sign.isEnabled = show }
     }
 
     func highlight(_ island: SkyIsland?) { highlighted = island }
@@ -208,6 +221,7 @@ final class SkyWorldScene {
         let dt = min(deltaTime, 0.1)
         time += dt
         applyShot(camera.advance(by: dt))
+        showSigns()
         animations.update(at: time)
 
         let motion: Float = reducesMotion ? 0 : 1

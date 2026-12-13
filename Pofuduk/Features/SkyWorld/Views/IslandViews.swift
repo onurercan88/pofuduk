@@ -27,6 +27,7 @@ struct IslandListView: View {
                             .accessibilityIdentifier("island-\(info.island.rawValue)")
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)   // every card as tall as the tallest
                 .padding(.vertical, 2)
             }
         }
@@ -50,7 +51,7 @@ struct IslandListView: View {
         .foregroundStyle(PofudukColor.ink)
         .padding(10)
         .frame(width: min(rowWidth, 280), alignment: .center)
-        .frame(minHeight: 96)
+        .frame(minHeight: 96, maxHeight: .infinity)
         .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

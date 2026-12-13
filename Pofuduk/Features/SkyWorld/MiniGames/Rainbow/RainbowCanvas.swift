@@ -165,9 +165,9 @@ struct RainbowBackdrop: View {
                 cloud(at: CGPoint(x: size.width * x, y: size.height * height), width: size.width * 0.26, in: &context)
             }
             let bob = CGFloat(reducesMotion ? 0 : sin(moment * 0.9)) * 4
-            platform(at: CGPoint(x: size.width * 0.1, y: size.height * 0.4 + bob), width: size.width * 0.17,
+            platform(at: CGPoint(x: size.width * 0.1, y: size.height * 0.2 + bob), width: size.width * 0.17,
                      crystal: .blue, in: &context)
-            platform(at: CGPoint(x: size.width * 0.91, y: size.height * 0.36 - bob), width: size.width * 0.14,
+            platform(at: CGPoint(x: size.width * 0.91, y: size.height * 0.18 - bob), width: size.width * 0.14,
                      crystal: .violet, in: &context)
         }
         .accessibilityHidden(true)

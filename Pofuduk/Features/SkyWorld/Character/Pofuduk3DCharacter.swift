@@ -11,6 +11,8 @@ final class Pofuduk3DCharacter {
     /// Put this one into the scene.
     let root = Entity()
     private let bodyPivot = Entity()
+    private let bodyModel: ModelEntity
+    private var faded = false
     private let face = Entity()
     private let eyes: [ModelEntity]
     private let highlights: [ModelEntity]
@@ -21,6 +23,8 @@ final class Pofuduk3DCharacter {
     private var wings: [Entity] = []
     private let shadow: ModelEntity
 
+    private static let bodyColor = UIColor(red: 0.97, green: 0.97, blue: 1.0, alpha: 1)
+    private static let fadedColor = UIColor(red: 0.70, green: 0.70, blue: 0.90, alpha: 1)
     private static let eyeX: Float = 0.17
     private static let eyeY: Float = 0.09
     private static let smileLevels: [Float] = [-0.8, -0.4, 0, 0.4, 0.8]
@@ -32,9 +36,8 @@ final class Pofuduk3DCharacter {
 
     init() {
         let factory = SkyWorldEntityFactory.self
-        let bodyColor = UIColor(red: 0.97, green: 0.97, blue: 1.0, alpha: 1)
-        let body = factory.part(factory.pofudukBody, factory.material(bodyColor, roughness: 0.95), name: "pofuduk.body")
-        bodyPivot.addChild(body)
+        bodyModel = factory.part(factory.pofudukBody, factory.material(Self.bodyColor, roughness: 0.95), name: "pofuduk.body")
+        bodyPivot.addChild(bodyModel)
 
         let frontEye = PofudukCloudShape.frontZ(x: Self.eyeX, y: Self.eyeY) ?? 0.36
         let frontCheek = PofudukCloudShape.frontZ(x: 0.30, y: -0.05) ?? 0.32
@@ -81,6 +84,13 @@ final class Pofuduk3DCharacter {
     func setGround(up: SIMD3<Float>, landed: Bool) {
         shadow.isEnabled = landed
         shadow.orientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: up)
+    }
+
+    /// A paler body while a bump cannot touch him again (the flat drawing fades him).
+    func setFaded(_ value: Bool) {
+        guard value != faded else { return }
+        faded = value
+        bodyModel.model?.materials = [SkyWorldEntityFactory.material(value ? Self.fadedColor : Self.bodyColor, roughness: 0.95)]
     }
 
     // MARK: Pose
@@ -177,9 +187,21 @@ final class Pofuduk3DCharacter {
             group.addChild(f.sphere(blue, radius: 1, at: SIMD3<Float>(0, 0.63, 0), stretch: SIMD3<Float>(0.22, 0.14, 0.2)))
             group.addChild(f.sphere(SkyWorldPalette.cloudWhite, radius: 0.06, at: SIMD3<Float>(0, 0.78, 0)))
         case .umbrella:
-            let pink = UIColor(red: 1.0, green: 0.55, blue: 0.70, alpha: 1)
-            group.addChild(f.box(UIColor(red: 0.55, green: 0.38, blue: 0.28, alpha: 1), size: SIMD3<Float>(0.015, 0.5, 0.015), at: SIMD3<Float>(0.4, 0.55, 0.1)))
-            group.addChild(f.sphere(pink, radius: 1, at: SIMD3<Float>(0.4, 0.84, 0.1), stretch: SIMD3<Float>(0.3, 0.13, 0.3)))
+            // The same coral canopy and brown crook as the flat one.
+            let coral = UIColor(red: 1.0, green: 0.68, blue: 0.58, alpha: 1)
+            let brown = UIColor(red: 0.55, green: 0.38, blue: 0.28, alpha: 1)
+            let top = SIMD3<Float>(0.42, 0.72, 0.3)
+            group.addChild(f.part(f.meshResource(SkyShapeMeshes.arch(radius: 0.13, width: 0.255, depth: 0.08)),
+                                  f.material(coral), position: top))
+            for x: Float in [-0.17, 0, 0.17] {   // the scalloped edge
+                group.addChild(f.sphere(coral, radius: 0.085, at: top + SIMD3<Float>(x, 0, 0), stretch: SIMD3<Float>(1, 0.45, 0.5)))
+            }
+            group.addChild(f.sphere(coral, radius: 0.03, at: top + SIMD3<Float>(0, 0.27, 0)))
+            group.addChild(f.box(brown, size: SIMD3<Float>(0.03, 0.42, 0.03), at: top - SIMD3<Float>(0, 0.21, 0)))
+            let hook = f.part(f.meshResource(SkyShapeMeshes.arch(radius: 0.055, width: 0.03, depth: 0.03)), f.material(brown),
+                              position: top + SIMD3<Float>(-0.055, -0.42, 0))
+            hook.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(0, 0, 1))
+            group.addChild(hook)
         case .stormShield:
             group.addChild(f.sphere(SkyWorldPalette.gold, radius: 1, at: SIMD3<Float>(0, 0.08, -0.46), stretch: SIMD3<Float>(0.42, 0.42, 0.03), glows: true))
         case .rainbowHat:

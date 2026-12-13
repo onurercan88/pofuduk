@@ -310,7 +310,7 @@ _Last updated: 2026-12-08_
 - [x] Spec part 3 (2026-12-13): with VoiceOver the two flying games say which way the gap lies and one step that way reaches it; tests for coming back and for games being let go; 885 core tests pass (4 skipped, live). CI green (run 49120914437, `34bb091`: 128 passed). Not tried with real VoiceOver on a device.
 - [x] Privacy row for the Sky World added to `PRIVACY.md` and the public `docs/gizlilik.html` (owner approved, 2026-12-13); the delete-data dialog now names the Sky World and quiz history.
 - [x] 2026-12-13: the mic is closed when a game, quiz, Sky World, sheet or background takes over (`93a135f`). Spec gaps: fact cards rotate across visits, the storm starts calm and gets busier, bumps and protective energy are put into words, no countdown in Rahat Keşif, island name signs, fuller 3D raincoat and hat, Star Catcher figure leans, game cards modal for VoiceOver, accessibility audit UI test, CI fails if a 3D picture run loses the app.
-- [x] 2026-12-13: 3D scene for the storm game (`StormEscapeStage`; flat world keeps the 2.5D drawing).
+- [x] 2026-12-13: 3D scene for the storm game (`StormEscapeStage`; flat world keeps the 2.5D drawing). 2026-12-14: CI pictures checked and fixed: 3D hazards read as hazards, umbrella shapes, lumpy storm cloud, island names only from the square, island cards, result card, progress track.
 - [ ] Next: real-device check (3D look, frame rate, heat, iOS 17); the other four games stay 2D by design. Not in 1.0.20 (live without it); version/build unchanged.
 
 ## Known limitations

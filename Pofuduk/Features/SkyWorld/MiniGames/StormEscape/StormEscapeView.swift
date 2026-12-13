@@ -222,6 +222,7 @@ struct StormEscapeHUD: View {
             .foregroundStyle(PofudukColor.ink)
             ProgressView(value: engine.progress)
                 .tint(PofudukColor.accent)
+                .background(PofudukColor.surfaceStrong, in: Capsule())   // the empty track vanishes into the sky
                 .accessibilityHidden(true)
             if engine.activeWind != 0 {
                 SkyHUDChip(label: engine.activeWind > 0 ? "Rüzgâr sağa esiyor" : "Rüzgâr sola esiyor", id: "storm-wind") {

@@ -94,8 +94,8 @@ final class StormEscapeStage {
         character.root.scale = SIMD3<Float>(repeating: pulse)
 
         // Rings and the umbrella lie just in front of him.
-        func front(_ x: Double, _ y: Double) -> (position: SkyVec3, shrink: Float) {
-            mapping.place(screenX: x, screenY: y, viewDepth: depth, towardCamera: StormSceneMapping.forwardBias)
+        func front(_ x: Double, _ y: Double, lift: Double = 0) -> (position: SkyVec3, shrink: Float) {
+            mapping.place(screenX: x, screenY: y, viewDepth: depth, towardCamera: StormSceneMapping.forwardBias + lift)
         }
         func ring(_ entity: Entity, shown: Bool, radius: Double) {
             entity.isEnabled = shown
@@ -105,14 +105,15 @@ final class StormEscapeStage {
             entity.scale = SIMD3<Float>(repeating: mapping.metres(points: side * radius, viewDepth: depth) * placed.shrink)
         }
         ring(shieldRing, shown: engine.hasShield, radius: 0.575)
-        ring(protectionRing, shown: engine.isProtected, radius: 0.61)
+        ring(protectionRing, shown: engine.isProtected, radius: 0.65)   // clear of the shield's dashes
         shieldMark.isEnabled = engine.hasShield
         if engine.hasShield {
-            // On the left: on this island he already holds an umbrella on the right.
-            let placed = front(spot.x - side * 0.42, middle - side * 0.4)
+            // Under him, on the ring: beside or above him it would look like one more umbrella to collect.
+            let placed = front(spot.x, middle + side * 0.6, lift: 0.1)
             shieldMark.position = placed.position.simd
-            shieldMark.scale = SIMD3<Float>(repeating: mapping.metres(points: side * 0.12, viewDepth: depth) * placed.shrink)
+            shieldMark.scale = SIMD3<Float>(repeating: mapping.metres(points: side * 0.09, viewDepth: depth) * placed.shrink)
         }
+        character.setFaded(blinking)
         for (index, star) in dizzy.enumerated() {
             star.isEnabled = engine.isDazed
             let angle = Float(still ? 0 : time * 4) + Float(index) * 2 * .pi / 3
@@ -203,7 +204,7 @@ final class StormEscapeStage {
         if let disc = entity.findEntity(named: "disc") {
             disc.isEnabled = warning
             let spot = at(ground.x, ground.y)
-            let size = spot.point * Float(half * (0.25 + 0.75 * thing.warningProgress))
+            let size = spot.point * Float(half * (0.95 + 0.1 * thing.warningProgress))
             disc.position = spot.position
             disc.orientation = flat
             disc.scale = SIMD3<Float>(size, size, size * 0.02)
@@ -212,17 +213,19 @@ final class StormEscapeStage {
             mark.isEnabled = warning
             let spot = at(ground.x, ground.y, lift: 0.4)
             mark.position = spot.position
-            mark.scale = SIMD3<Float>(repeating: spot.point * Float(max(14, half * 0.55)))
+            mark.scale = SIMD3<Float>(repeating: spot.point * Float(max(10, half * 0.48)))   // inside the patch
         }
         if let beam = entity.findEntity(named: "beam") {
             beam.isEnabled = warning
             let bottom = ground.y - half * 0.9
+            let dash = bottom / Double(StormEntityFactory.beamDots) * 0.45
             for (index, dot) in Array(beam.children).enumerated() {
                 // Behind him: the beam must not cross his face.
                 let spot = at(ground.x, bottom * (Double(index) + 0.5) / Double(StormEntityFactory.beamDots),
                               lift: -(StormSceneMapping.forwardBias + 0.7))
                 dot.position = spot.position
-                dot.scale = SIMD3<Float>(repeating: spot.point * Float(1.5 + 1.5 * thing.warningProgress))
+                dot.scale = SIMD3<Float>(spot.point * Float(2 + 1.5 * thing.warningProgress), spot.point * Float(dash),
+                                         spot.point)
             }
         }
         if let bolt = entity.findEntity(named: "bolt") {

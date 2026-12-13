@@ -156,6 +156,7 @@ struct WeatherAdventureCard<Content: View>: View {
             .padding(18)
             .frame(maxWidth: .infinity)
             .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))   // nothing shows through
             .padding(12)
     }
 }

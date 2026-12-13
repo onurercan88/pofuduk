@@ -21,7 +21,7 @@ enum SkyWorldEntityFactory {
     static let pofudukBody = meshResource(PofudukCloudShape.bodyMesh())
     /// The raincoat: a thin layer over the lower body, up to just under the mouth.
     static let coatMesh = meshResource(SkyShapeMeshes.layer(over: PofudukCloudShape.bodyMesh(), below: -0.17, lift: 0.015))
-    static let stormCloudMesh = meshResource(CloudMeshBuilder.build(blobs: PofudukCloudShape.stormCloudBlobs, smoothness: 0.2,
+    static let stormCloudMesh = meshResource(CloudMeshBuilder.build(blobs: PofudukCloudShape.stormCloudBlobs, smoothness: PofudukCloudShape.stormCloudSmoothness,
                                                                       rings: 14, segments: 28))
 
     /// Hand-made mesh data → a RealityKit mesh (nil only if RealityKit refuses it).
@@ -105,6 +105,7 @@ enum SkyWorldEntityFactory {
     /// The island's name on a small sign over it, so it is known before it is tapped; tapping it chooses the island.
     private static func nameSign(_ island: SkyIsland) -> Entity {
         let sign = Entity()
+        sign.name = "sign"
         let letters = MeshResource.generateText(island.name, extrusionDepth: 0.004, font: .systemFont(ofSize: 0.3, weight: .bold))
         let bounds = letters.bounds
         let text = part(letters, unlit(SkyWorldPalette.eye),
@@ -174,11 +175,13 @@ enum SkyWorldEntityFactory {
                 group.addChild(cone(UIColor(red: 0.30, green: 0.58, blue: 0.50, alpha: 1), radius: 0.22, height: 0.45, at: SIMD3<Float>(x, top + 0.23, z)))
                 group.addChild(cone(SkyWorldPalette.cloudWhite, radius: 0.09, height: 0.19, at: SIMD3<Float>(x, top + 0.51, z)))   // hugs the tip
             }
-            group.addChild(cone(UIColor(red: 0.62, green: 0.88, blue: 1.0, alpha: 1), radius: 0.2, height: 0.65, at: SIMD3<Float>(r * 0.35, top - 0.08, r * 0.3)))
+            // At the front middle: Pofuduk lands to the right of it.
+            group.addChild(cone(UIColor(red: 0.62, green: 0.88, blue: 1.0, alpha: 1), radius: 0.16, height: 0.55, at: SIMD3<Float>(-r * 0.05, top - 0.12, r * 0.68)))
         case .storm:
             let dark = UIColor(red: 0.36, green: 0.30, blue: 0.55, alpha: 1)
             // Low over the island, so it belongs to it and stays in view in the close-up.
-            group.addChild(cloud(blobs: PofudukCloudShape.stormCloudBlobs, color: dark, scale: 1.25).withPosition(SIMD3<Float>(0, top + 0.75, -r * 0.2)))
+            group.addChild(part(stormCloudMesh, material(dark, roughness: 0.95), position: SIMD3<Float>(0, top + 0.75, -r * 0.2),
+                                scale: SIMD3<Float>(repeating: 1.25)))
             for step in 0..<3 {
                 let y = top + 0.42 - Float(step) * 0.17
                 let bolt = box(SkyWorldPalette.gold, size: SIMD3<Float>(0.07, 0.2, 0.05), at: SIMD3<Float>(-0.35, y, 0.25), glows: true)   // he lands on the right
@@ -217,14 +220,5 @@ enum SkyWorldEntityFactory {
         }
         root.addChild(holder)
         return root
-    }
-}
-
-extension Entity {
-    /// Chaining helper for building scenes.
-    @discardableResult
-    func withPosition(_ position: SIMD3<Float>) -> Self {
-        self.position = position
-        return self
     }
 }

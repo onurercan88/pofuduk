@@ -9,11 +9,13 @@ import PofudukCore
 enum StormEntityFactory {
     private typealias Make = SkyWorldEntityFactory
 
-    private static let gemMesh = Make.meshResource(SkyShapeMeshes.gem(radius: 1))
     private static let archMesh = Make.meshResource(SkyShapeMeshes.arch(radius: 1, width: 0.11, depth: 0.04))
     private static let frownMesh = Make.meshResource(SkyShapeMeshes.crescent(width: 0.18, thickness: 0.03, curve: -0.8))
     private static let sparkleMesh = Make.meshResource(SkyShapeMeshes.star(points: 4, outerRadius: 1, innerRadius: 0.28,
                                                                            thickness: 0.2))
+    /// The umbrella pickup: a half disc for the canopy and a small one, upside down, for the handle's hook.
+    private static let canopyMesh = Make.meshResource(SkyShapeMeshes.arch(radius: 0.5, width: 0.98, depth: 0.2))
+    private static let hookMesh = Make.meshResource(SkyShapeMeshes.arch(radius: 0.2, width: 0.12, depth: 0.1))
 
     private static let navy = SkyWorldPalette.ui(0.10, 0.14, 0.40)
     private static let ice = SkyWorldPalette.ui(0.72, 0.89, 1.0)
@@ -21,12 +23,16 @@ enum StormEntityFactory {
     private static let cloudEdge = SkyWorldPalette.ui(0.86, 0.82, 1.0)
     private static let deepPurple = SkyWorldPalette.ui(0.35, 0.12, 0.45)
     private static let boltYellow = SkyWorldPalette.ui(1.0, 0.90, 0.30)
+    // Quieter than the things that can be touched: the warning patch, its dashed line and the wind.
+    private static let warningGround = SkyWorldPalette.ui(0.67, 0.59, 0.44)
+    private static let beamTint = SkyWorldPalette.ui(0.80, 0.75, 0.92)
+    private static let windTint = SkyWorldPalette.ui(0.74, 0.71, 0.86)
     static let shieldPink = SkyWorldPalette.ui(1.0, 0.55, 0.75)
     static let protectionMint = SkyWorldPalette.ui(0.55, 0.95, 0.85)
 
     /// The bolt has this many pieces in each of its three layers.
     static let boltSteps = 7
-    static let beamDots = 8
+    static let beamDots = 24
 
     static func template(_ kind: StormDrawn.Kind) -> Entity {
         switch kind {
@@ -44,9 +50,10 @@ enum StormEntityFactory {
 
     private static func hail() -> Entity {
         let root = Entity()
-        let stone = Make.part(gemMesh, Make.material(ice, roughness: 0.25), scale: SIMD3<Float>(repeating: 0.92), name: "tumble")
+        // A round ball of ice, as the flat drawing has it (a cut stone would look like something to collect).
+        let stone = Make.part(Make.unitSphere, Make.material(ice, roughness: 0.25), scale: SIMD3<Float>(repeating: 0.92), name: "tumble")
         root.addChild(stone)
-        // Two bright facets, so it reads as ice and not only by its colour.
+        // Two bright glints, so it reads as ice and not only by its colour.
         for spot in [SIMD3<Float>(-0.28, 0.32, 0.95), SIMD3<Float>(0.30, -0.30, 0.95)] {
             let sliver = Make.box(.white, size: SIMD3<Float>(0.40, 0.09, 0.04), at: spot, glows: true)
             sliver.orientation = turn(0.8)
@@ -89,7 +96,7 @@ enum StormEntityFactory {
     }
 
     /// Three sets of parts, shown one at a time and placed every frame: the gathering cloud, the warning on the ground
-    /// (dashed ring, growing disc, "!", dotted beam) and the zigzag bolt.
+    /// (dashed ring, growing patch, "!", dashed line from above) and the zigzag bolt.
     private static func lightning() -> Entity {
         let root = Entity()
 
@@ -100,22 +107,19 @@ enum StormEntityFactory {
         let ring = circle(.white, dashes: 14)
         ring.name = "ring"
         root.addChild(ring)
-        let disc = Make.sphere(boltYellow, radius: 1, stretch: SIMD3<Float>(1, 1, 0.02), glows: true)
+        let disc = Make.sphere(warningGround, radius: 1, stretch: SIMD3<Float>(1, 1, 0.02), glows: true)
         disc.name = "disc"
         root.addChild(disc)
 
         let mark = Entity()
         mark.name = "mark"
-        // Its own yellow backing, so it reads on the dark ground however small the growing disc still is.
-        mark.addChild(Make.sphere(boltYellow, radius: 1, at: SIMD3<Float>(0, 0, -0.3),
-                                  stretch: SIMD3<Float>(0.6, 1.1, 0.05), glows: true))
         mark.addChild(Make.box(deepPurple, size: SIMD3<Float>(0.34, 1.1, 0.1), at: SIMD3<Float>(0, 0.3, 0), glows: true))
         mark.addChild(Make.sphere(deepPurple, radius: 0.21, at: SIMD3<Float>(0, -0.6, 0), glows: true))
         root.addChild(mark)
 
         let beam = Entity()
         beam.name = "beam"
-        for _ in 0..<beamDots { beam.addChild(Make.sphere(.white, radius: 0.5, glows: true)) }
+        for _ in 0..<beamDots { beam.addChild(Make.box(beamTint, size: SIMD3<Float>(1, 1, 0.1), glows: true)) }
         root.addChild(beam)
 
         let bolt = Entity()
@@ -156,15 +160,18 @@ enum StormEntityFactory {
 
     private static func umbrella() -> Entity {
         let root = Entity()
-        let brown = SkyWorldPalette.ui(0.55, 0.38, 0.28)
-        root.addChild(Make.part(Make.unitCone, Make.material(shieldPink), position: SIMD3<Float>(0, 0.15, 0),
-                                scale: SIMD3<Float>(1, 0.7, 0.6)))
-        for index in 0..<5 {
-            let x = -0.8 + 0.4 * Float(index)
-            root.addChild(Make.sphere(shieldPink, radius: 0.19, at: SIMD3<Float>(x, 0.15, 0.1), glows: true))
+        root.addChild(Make.part(canopyMesh, Make.unlit(shieldPink), position: SIMD3<Float>(0, 0.05, 0)))
+        // A dark rim like the other pickups have.
+        root.addChild(Make.part(canopyMesh, Make.unlit(navy), position: SIMD3<Float>(0, 0, -0.2),
+                                scale: SIMD3<Float>(1.16, 1.16, 0.2)))
+        for x: Float in [-0.66, 0, 0.66] {   // the scalloped edge
+            root.addChild(Make.sphere(shieldPink, radius: 0.33, at: SIMD3<Float>(x, 0.07, 0),
+                                      stretch: SIMD3<Float>(1, 0.4, 0.25), glows: true))
         }
-        root.addChild(Make.box(brown, size: SIMD3<Float>(0.11, 0.9, 0.11), at: SIMD3<Float>(0, -0.3, 0)))
-        root.addChild(Make.sphere(brown, radius: 0.13, at: SIMD3<Float>(0.14, -0.75, 0)))
+        root.addChild(Make.box(shieldPink, size: SIMD3<Float>(0.13, 0.8, 0.1), at: SIMD3<Float>(0, -0.32, 0), glows: true))
+        let hook = Make.part(hookMesh, Make.unlit(shieldPink), position: SIMD3<Float>(-0.2, -0.72, 0))
+        hook.orientation = turn(.pi)
+        root.addChild(hook)
         return root
     }
 
@@ -214,10 +221,10 @@ enum StormEntityFactory {
     /// A wind arrow of length 1, pointing along +x from its origin.
     static func windArrow() -> Entity {
         let root = Entity()
-        root.addChild(Make.box(.white, size: SIMD3<Float>(1, 0.07, 0.02), at: SIMD3<Float>(0.5, 0, 0), glows: true))
+        root.addChild(Make.box(windTint, size: SIMD3<Float>(1, 0.07, 0.02), at: SIMD3<Float>(0.5, 0, 0), glows: true))
         for side: Float in [-1, 1] {
             let angle = side * 0.6
-            let head = Make.box(.white, size: SIMD3<Float>(0.24, 0.07, 0.02),
+            let head = Make.box(windTint, size: SIMD3<Float>(0.24, 0.07, 0.02),
                                 at: SIMD3<Float>(1 - cos(angle) * 0.11, -sin(angle) * 0.11, 0), glows: true)
             head.orientation = turn(angle)
             root.addChild(head)
