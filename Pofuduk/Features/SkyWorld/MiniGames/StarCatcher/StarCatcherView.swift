@@ -35,7 +35,7 @@ struct StarCatcherView: View {
         }
         .background(Color(red: 0.52, green: 0.78, blue: 0.98).ignoresSafeArea())
         .onAppear {
-            driver.onFrame = { dt in viewModel.step(by: dt) }
+            driver.onFrame = { [viewModel] dt in viewModel.step(by: dt) }
             driver.start()
         }
         .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice

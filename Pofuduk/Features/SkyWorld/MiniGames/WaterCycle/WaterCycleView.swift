@@ -52,7 +52,7 @@ struct WaterCycleView: View {
             overlay
         }
         .onAppear {
-            driver.onFrame = { dt in viewModel.step(by: dt) }
+            driver.onFrame = { [viewModel] dt in viewModel.step(by: dt) }
             driver.start()
         }
         .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice
