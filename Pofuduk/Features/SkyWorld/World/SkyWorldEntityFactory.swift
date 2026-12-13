@@ -19,6 +19,8 @@ enum SkyWorldEntityFactory {
     static let unitCone = meshResource(SkyShapeMeshes.cone(radius: 1, height: 1, segments: 18))
     static let starMesh = meshResource(SkyShapeMeshes.star(outerRadius: 0.30, innerRadius: 0.14, thickness: 0.09))
     static let pofudukBody = meshResource(PofudukCloudShape.bodyMesh())
+    /// The raincoat: a thin layer over the lower body, up to just under the mouth.
+    static let coatMesh = meshResource(SkyShapeMeshes.layer(over: PofudukCloudShape.bodyMesh(), below: -0.17, lift: 0.015))
     static let stormCloudMesh = meshResource(CloudMeshBuilder.build(blobs: PofudukCloudShape.stormCloudBlobs, smoothness: 0.2,
                                                                       rings: 14, segments: 28))
 
@@ -96,7 +98,37 @@ enum SkyWorldEntityFactory {
         spike.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
         root.addChild(spike)
         root.addChild(decoration(for: island, radius: radius))
+        root.addChild(nameSign(island))
         return root
+    }
+
+    /// The island's name on a small sign over it, so it is known before it is tapped; tapping it chooses the island.
+    private static func nameSign(_ island: SkyIsland) -> Entity {
+        let sign = Entity()
+        let letters = MeshResource.generateText(island.name, extrusionDepth: 0.004, font: .systemFont(ofSize: 0.3, weight: .bold))
+        let bounds = letters.bounds
+        let text = part(letters, unlit(SkyWorldPalette.eye),
+                        position: SIMD3<Float>(-bounds.center.x, -bounds.center.y, 0.012))
+        let plate = part(MeshResource.generatePlane(width: bounds.extents.x + 0.24, height: bounds.extents.y + 0.16,
+                                                    cornerRadius: 0.14), unlit(SkyWorldPalette.cloudWhite))
+        sign.addChild(plate)
+        sign.addChild(text)
+        sign.position = SIMD3<Float>(0, signHeight(island), 0)
+        sign.components.set(CollisionComponent(shapes: [.generateBox(size: SIMD3<Float>(bounds.extents.x + 0.24,
+                                                                                        bounds.extents.y + 0.16, 0.1))]))
+        return sign
+    }
+
+    /// Just above what stands on each island (the bridges cross in front of anything under it). The rainbow island's
+    /// arch already reaches the top bar, so its sign sits inside the arch.
+    private static func signHeight(_ island: SkyIsland) -> Float {
+        switch island {
+        case .sun: return 1.99
+        case .rainforest: return 1.54
+        case .snow: return 1.29
+        case .storm: return 1.94
+        case .rainbow: return 0.9
+        }
     }
 
     private static func decoration(for island: SkyIsland, radius r: Float) -> Entity {

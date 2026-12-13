@@ -16,6 +16,8 @@ final class StarCatcherViewModel {
     /// What Pofuduk says about the round (without the news, which the card lists).
     private(set) var resultLines: [String] = []
     private(set) var attempt = 0
+    /// Rounds of this game finished before this screen opened: each visit starts at the next card.
+    @ObservationIgnored var factsSeen = 0
     private(set) var hitUntil: TimeInterval = 0
     private(set) var clockNow: TimeInterval = 0
     private(set) var mood: CharacterMood = .idle
@@ -34,6 +36,7 @@ final class StarCatcherViewModel {
     @ObservationIgnored private var guidedAt: TimeInterval = 0
     @ObservationIgnored private var captionAt: TimeInterval = 0
     @ObservationIgnored private var captionUntil: TimeInterval?
+    @ObservationIgnored private var bumpSaidAt: TimeInterval = -60
     /// Where Pofuduk was when the finger came down.
     @ObservationIgnored private var dragOrigin: (x: Double, y: Double)?
 
@@ -59,7 +62,7 @@ final class StarCatcherViewModel {
     var showsTime: Bool { difficulty.hasTimePressure }
     var isHitFlashing: Bool { clockNow < hitUntil }
     var secondsLeft: Int { engine.secondsLeft }
-    var infoCard: SkyInfoCard { SkyWorldTexts.starFact(at: attempt) }
+    var infoCard: SkyInfoCard { SkyWorldTexts.starFact(at: factsSeen + attempt) }
     var accessibilitySummary: String {
         var parts: [String] = []
         if showsTime { parts.append("Kalan süre \(engine.secondsLeft) saniye") }
@@ -91,6 +94,7 @@ final class StarCatcherViewModel {
         mood = .idle
         hitUntil = 0
         lastAdvice = nil
+        bumpSaidAt = -60
         dragOrigin = nil
         audio.clearCaption()
         begin()
@@ -164,11 +168,12 @@ final class StarCatcherViewModel {
 
     private func react(to event: StarEvent) {
         switch event {
-        case .hit:
+        case .hit(let livesLeft):
             audio.play(.hit)
             audio.haptic(.damage)
             hitUntil = clockNow + 0.5
             set(.surprised, for: 1.0)
+            sayBump(SkyWorldTexts.starHit, livesLeft: livesLeft)
         case .starCollected:
             audio.play(.star)
             audio.haptic(.collect)
@@ -185,6 +190,20 @@ final class StarCatcherViewModel {
         case .finished:
             break
         }
+    }
+
+    /// A bump is also put into words (VoiceOver reads them; with the sound off they are what is noticed). A lost life
+    /// is always told; without lives not more often than every few seconds. The last one is told by the result.
+    private func sayBump(_ words: [String], livesLeft: Int?) {
+        if let livesLeft {
+            guard livesLeft > 0 else { return }
+            caption(words + [SkyWorldTexts.livesLeft(livesLeft)])
+        } else if clockNow - bumpSaidAt > 8 {
+            caption(words)
+        } else {
+            return
+        }
+        bumpSaidAt = clockNow
     }
 
     private func caption(_ lines: [String]) {

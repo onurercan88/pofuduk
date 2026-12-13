@@ -21,6 +21,20 @@ final class SkyShapeMeshTests: XCTestCase {
         assertSound(PofudukCloudShape.bodyMesh(rings: 12, segments: 24), "cloud body")
     }
 
+    func testACoatLiesJustOutsideTheLowerBodyWithAStraightHem() {
+        let body = PofudukCloudShape.bodyMesh()
+        let coat = SkyShapeMeshes.layer(over: body, below: -0.17, lift: 0.015)
+        assertSound(coat, "coat")
+        XCTAssertTrue(coat.positions.allSatisfy { $0.y <= -0.17 + 0.015 + 1e-5 }, "nothing above the hem")
+        XCTAssertTrue(coat.positions.contains { $0.y > -0.18 }, "it reaches the hem")
+        // Outside the true surface almost everywhere; where a flat triangle cuts a tight curve, only a hair inside.
+        let heights = coat.positions.map {
+            CloudMeshBuilder.distance(PofudukCloudShape.blobs, smoothness: PofudukCloudShape.smoothness, at: $0)
+        }
+        XCTAssertGreaterThan(heights.min() ?? -1, -0.004, "it does not sink into him")
+        XCTAssertGreaterThan(heights.filter { $0 > 0.008 }.count, heights.count * 9 / 10, "it lies over him")
+    }
+
     func testStarHasFivePointsAndPuffsOutOnBothSides() {
         let star = SkyShapeMeshes.star(outerRadius: 0.2, innerRadius: 0.09, thickness: 0.06)
         XCTAssertEqual(star.triangleCount, 20, "10 rim edges x front and back")

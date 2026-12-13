@@ -17,6 +17,8 @@ final class WaterCycleViewModel {
     /// What Pofuduk says about the round (without the news, which the card lists).
     private(set) var resultLines: [String] = []
     private(set) var attempt = 0
+    /// Rounds of this game finished before this screen opened: each visit starts at the next card.
+    @ObservationIgnored var factsSeen = 0
     private(set) var clockNow: TimeInterval = 0
 
     let difficulty: SkyDifficulty
@@ -49,7 +51,7 @@ final class WaterCycleViewModel {
     var maxLives: Int { tuning.lives ?? 0 }
     var hasLives: Bool { tuning.lives != nil }
     var secondsLeft: Int? { engine.timeLeft.map { Int($0.rounded(.up)) } }
-    var infoCard: SkyInfoCard { SkyWorldTexts.waterFact(at: attempt) }
+    var infoCard: SkyInfoCard { SkyWorldTexts.waterFact(at: factsSeen + attempt) }
 
     var mood: CharacterMood {
         if let reaction { return reaction }

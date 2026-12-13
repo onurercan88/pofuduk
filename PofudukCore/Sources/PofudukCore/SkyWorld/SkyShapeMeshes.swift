@@ -111,6 +111,42 @@ public enum SkyShapeMeshes {
         return b.mesh
     }
 
+    /// A thin layer over the part of `mesh` below the height `top`, lifted off along its normals: a coat that follows
+    /// the body. Triangles that cross the line are cut on it, so the hem is straight.
+    public static func layer(over mesh: CloudMesh, below top: Float, lift: Float) -> CloudMesh {
+        var result = CloudMesh()
+        var index = 0
+        while index + 2 < mesh.indices.count {
+            let corners = (0..<3).map { offset -> (position: SkyVec3, normal: SkyVec3) in
+                let vertex = Int(mesh.indices[index + offset])
+                return (mesh.positions[vertex], mesh.normals[vertex])
+            }
+            index += 3
+            var kept: [(position: SkyVec3, normal: SkyVec3)] = []
+            for (n, corner) in corners.enumerated() {
+                let next = corners[(n + 1) % 3]
+                let inside = corner.position.y <= top
+                if inside { kept.append(corner) }
+                if inside != (next.position.y <= top) {
+                    let t = (top - corner.position.y) / (next.position.y - corner.position.y)
+                    kept.append((SkyVec3.lerp(corner.position, next.position, t),
+                                 SkyVec3.lerp(corner.normal, next.normal, t).normalized))
+                }
+            }
+            guard kept.count >= 3 else { continue }
+            let base = UInt32(result.positions.count)
+            for vertex in kept {
+                result.positions.append(vertex.position + vertex.normal * lift)
+                result.normals.append(vertex.normal)
+                result.uvs += [0, 0]
+            }
+            for corner in 1..<(kept.count - 1) {
+                result.indices += [base, base + UInt32(corner), base + UInt32(corner + 1)]
+            }
+        }
+        return result
+    }
+
     private static func thicknessScale(_ t: Float) -> Float { 0.35 + 0.65 * sin(t * .pi) }
 }
 

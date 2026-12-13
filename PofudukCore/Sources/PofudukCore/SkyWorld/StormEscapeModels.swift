@@ -158,13 +158,17 @@ public enum StormEscapePlanner {
         let end = tuning.duration - 1.0
 
         while time <= end {
+            // The valley gets busier as he flies on: roomy, calm rows first, the mode's full measure from 60 % of the way.
+            let intensity = min(1, time / (tuning.duration * 0.6))
             // Where the open gap goes: within what Pofuduk can reach from the last one.
             let budget = max(0, (time - previousTime) - (waves.isEmpty ? 0 : tail) - reaction - lead)
             let reach = tuning.playerSpeed * reachFactor * budget
             let safe = min(max(previousSafe + uniform(-reach, reach), -safeLimit), safeLimit)
             waves.append(StormWave(time: time, safeX: safe))
 
-            let count = Int.random(in: tuning.hazardCount, using: &rng)
+            let extra = tuning.hazardCount.upperBound - tuning.hazardCount.lowerBound
+            let most = tuning.hazardCount.lowerBound + Int((Double(extra) * intensity).rounded())
+            let count = Int.random(in: tuning.hazardCount.lowerBound...most, using: &rng)
             for _ in 0..<count {
                 let kindRoll = uniform(0, 1)
                 let kind: StormHazardKind = kindRoll < 0.4 ? .lightning : (kindRoll < 0.75 ? .hail : .stormCloud)
@@ -176,7 +180,7 @@ public enum StormEscapePlanner {
                 case .hail: halfWidth = 0.07; contact = 0.22
                 case .stormCloud:
                     halfWidth = 0.20; contact = 0.5
-                    drift = uniform(-tuning.cloudDrift, tuning.cloudDrift)
+                    drift = uniform(-tuning.cloudDrift, tuning.cloudDrift) * (0.5 + 0.5 * intensity)
                 }
                 // Keep the gap clear, also for what a cloud drifts during its contact.
                 let keepAway = halfWidth + tuning.effectiveHalfWidth + slack + abs(drift) * contact / 2
@@ -192,11 +196,11 @@ public enum StormEscapePlanner {
             }
 
             // The gap to the next row: a gust, and a pickup on the way.
-            let gap = uniform(tuning.gapRange.lowerBound, tuning.gapRange.upperBound)
+            let gap = uniform(tuning.gapRange.lowerBound, tuning.gapRange.upperBound) * (1 + 0.3 * (1 - intensity))
             let nextTime = time + gap
             let nextSafeGuess = safe
             if nextTime <= end {
-                if tuning.windPush > 0, uniform(0, 1) < tuning.windChance {
+                if tuning.windPush > 0, uniform(0, 1) < tuning.windChance * intensity {
                     let start = time + tail + 0.15
                     let stop = nextTime - lead - reaction
                     if stop - start >= 0.5 {

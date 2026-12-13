@@ -154,9 +154,12 @@ final class Pofuduk3DCharacter {
             group.addChild(f.box(lens, size: SIMD3<Float>(0.19, 0.014, 0.014), at: SIMD3<Float>(0, Self.eyeY + 0.01, frontEye + 0.02)))
         case .rainCoat:
             let yellow = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1)
-            group.addChild(f.sphere(yellow, radius: 1, at: SIMD3<Float>(0, 0.50, -0.04), stretch: SIMD3<Float>(0.31, 0.18, 0.30)))
-            group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(-0.24, -0.2, 0.3)))
-            group.addChild(f.sphere(yellow, radius: 0.05, at: SIMD3<Float>(0.24, -0.2, 0.3)))
+            if let coat = f.coatMesh { group.addChild(f.part(coat, f.material(yellow))) }
+            group.addChild(f.sphere(yellow, radius: 1, at: SIMD3<Float>(0, 0.50, -0.04), stretch: SIMD3<Float>(0.31, 0.18, 0.30)))   // the hood
+            for y: Float in [-0.23, -0.30] {   // buttons
+                guard let z = PofudukCloudShape.frontZ(x: 0, y: y) else { continue }
+                group.addChild(f.sphere(SkyWorldPalette.cloudWhite, radius: 0.022, at: SIMD3<Float>(0, y, z + 0.018)))
+            }
         case .scarf:
             let red = UIColor(red: 0.93, green: 0.36, blue: 0.40, alpha: 1)
             // Balls lying on the front of his body, so it goes round him instead of sticking out like a plank.
@@ -180,9 +183,16 @@ final class Pofuduk3DCharacter {
         case .stormShield:
             group.addChild(f.sphere(SkyWorldPalette.gold, radius: 1, at: SIMD3<Float>(0, 0.08, -0.46), stretch: SIMD3<Float>(0.42, 0.42, 0.03), glows: true))
         case .rainbowHat:
-            let hat = f.part(f.unitCone, f.material(SkyWorldPalette.rainbowBands[6]), position: SIMD3<Float>(0.03, 0.58, 0),
-                             scale: SIMD3<Float>(0.14, 0.32, 0.14))
+            // Seven colours in rings, like the flat one: each smaller cone covers the top of the one below it.
+            let hat = Entity()
+            hat.position = SIMD3<Float>(0.03, 0.58, 0)
             hat.orientation = simd_quatf(angle: -0.18, axis: SIMD3<Float>(0, 0, 1))
+            for (band, color) in SkyWorldPalette.rainbowBands.enumerated() {
+                let rise = Float(band) * 0.04
+                let width = 0.14 * (1 - rise / 0.32) + 0.004 * Float(band)
+                hat.addChild(f.part(f.unitCone, f.material(color), position: SIMD3<Float>(0, rise, 0),
+                                    scale: SIMD3<Float>(width, 0.32 - rise, width)))
+            }
             group.addChild(hat)
             group.addChild(f.part(SkyWorldEntityFactory.starMesh, f.unlit(SkyWorldPalette.gold), position: SIMD3<Float>(0.07, 0.9, 0.0), scale: SIMD3<Float>(repeating: 0.45)))
         case .wings:

@@ -117,8 +117,21 @@ struct WeatherAdventureLaneButton: View {
 }
 
 /// The card the start, pause and result screens sit on.
+private struct GameCardIsModalKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// VoiceOver stays on the card while one covers the game (the Sky World's games).
+    var gameCardIsModal: Bool {
+        get { self[GameCardIsModalKey.self] }
+        set { self[GameCardIsModalKey.self] = newValue }
+    }
+}
+
 struct WeatherAdventureCard<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.gameCardIsModal) private var isModal
 
     var body: some View {
         // Scrolls only when it has to (small phone, large text).
@@ -128,7 +141,15 @@ struct WeatherAdventureCard<Content: View>: View {
         }
     }
 
-    private var card: some View {
+    @ViewBuilder private var card: some View {
+        if isModal {
+            face.accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+        } else {
+            face
+        }
+    }
+
+    private var face: some View {
         VStack(spacing: 12) { content }
             .multilineTextAlignment(.center)
             .foregroundStyle(PofudukColor.ink)

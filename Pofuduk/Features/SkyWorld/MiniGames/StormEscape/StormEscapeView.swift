@@ -180,9 +180,11 @@ struct StormEscapeHUD: View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
                 SkyPauseButton(id: "storm-pause", action: onPause)
-                SkyHUDChip(label: "Kalan süre \(viewModel.secondsLeft) saniye", id: "storm-time") {
-                    Image(systemName: "timer")
-                    Text("\(viewModel.secondsLeft)").monospacedDigit()
+                if viewModel.showsTime {
+                    SkyHUDChip(label: "Kalan süre \(viewModel.secondsLeft) saniye", id: "storm-time") {
+                        Image(systemName: "timer")
+                        Text("\(viewModel.secondsLeft)").monospacedDigit()
+                    }
                 }
                 SkyHUDChip(label: viewModel.hasLives ? "Can: \(engine.lives ?? 0)" : "Can yok, rahat keşif", id: "storm-lives") {
                     if viewModel.hasLives {

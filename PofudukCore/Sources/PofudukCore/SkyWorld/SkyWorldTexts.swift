@@ -118,13 +118,16 @@ public enum SkyWorldTexts {
         "Parmağını sağa sola sürükle ya da oklara dokun.",
         "Yıldırımın düşeceği yer önce parlar: oradan uzaklaş.",
         "Dolu tanelerinden ve gezgin bulutlardan kaç.",
-        "Yıldız, güneş ve şemsiye kalkanı topla."
+        "Yıldız, güneş, şemsiye kalkanı ve koruyucu enerji topla."
     ]
     public static let stormStart = ["Fırtına Vadisi'nde hazır mıyız?", "Yıldırımlar çok gürültülü ama merak etme, ben yanındayım!"]
     public static let stormWarning = "Dikkat!"
     public static let stormShieldGained = ["Şemsiye kalkanı! Bir kez korur."]
     public static let stormShieldUsed = ["Kalkanım seni korudu!"]
     public static let stormHit = ["Hop! Sorun değil."]
+    public static let stormEnergyGained = ["Koruyucu enerji! Kısa süre korunuyorsun."]
+    /// Said after a bump in a mode with lives, so a lost one is heard and read, not only seen.
+    public static func livesLeft(_ count: Int) -> String { "\(count) can kaldı." }
     public static let stormDisclaimer = "Oyundaki yıldırımlar kurgusaldır; gerçek bir hava uyarısı değildir."
 
     public static let stormInfoCards: [SkyInfoCard] = [
@@ -433,7 +436,8 @@ public enum SkyWorldTexts {
         lines += SkyAccessory.allCases.flatMap { newAccessory($0) }
         lines += levelUp(2) + [goalReachedLine, guideRule]
         lines += SnowPuzzle.allCases.map { snowWhy($0) } + RainbowStage.allCases.map { rainbowWhy($0) }
-        lines += stormStart + stormShieldGained + stormShieldUsed + stormHit + stormRules
+        lines += stormStart + stormShieldGained + stormShieldUsed + stormHit + stormEnergyGained + stormRules
+        lines += [livesLeft(1), livesLeft(2)]
         lines += stormInfoCards.map(\.text)
         lines += starStart + starRainbow + starHit + starRules
         lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { starResult(completed: $0 != .none, tier: $0) }

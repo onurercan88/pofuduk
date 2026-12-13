@@ -90,6 +90,9 @@ struct StarCatcherView: View {
     private func pofuduk(at spot: CGPoint, engine: StarCatcherEngine, projection: StarProjection) -> some View {
         let opacity: Double = engine.isInvulnerable ? (reducesMotion ? 0.6 : 0.55 + 0.45 * abs(sin(viewModel.clockNow * 8))) : 1
         let size = projection.length(0.56)   // as wide as fits at the side limits
+        // He leans into the way he is steering and stretches a little when climbing or diving.
+        let lean = reducesMotion ? 0 : max(-1, min(1, (engine.targetX - engine.playerX) * 3))
+        let climb = reducesMotion ? 0 : max(-1, min(1, (engine.targetY - engine.playerY) * 3))
         return ZStack {
             if engine.isRainbowTime {
                 Circle()
@@ -101,6 +104,8 @@ struct StarCatcherView: View {
                             time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false,
                             accessories: skyOutfit)
                 .sized(size)
+                .scaleEffect(x: 1 - abs(climb) * 0.04, y: 1 + abs(climb) * 0.07)
+                .rotationEffect(.degrees(lean * 16))
                 .opacity(opacity)
         }
         .position(spot)

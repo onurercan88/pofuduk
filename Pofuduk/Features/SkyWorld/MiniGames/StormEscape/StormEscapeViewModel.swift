@@ -16,6 +16,8 @@ final class StormEscapeViewModel {
     /// What Pofuduk says about the round (without the news, which the card lists).
     private(set) var resultLines: [String] = []
     private(set) var attempt = 0
+    /// Rounds of this game finished before this screen opened: each visit starts at the next card.
+    @ObservationIgnored var factsSeen = 0
     /// What the screen should show for a moment (cleared by `step`).
     private(set) var flashUntil: TimeInterval = 0
     private(set) var hitUntil: TimeInterval = 0
@@ -36,6 +38,7 @@ final class StormEscapeViewModel {
     @ObservationIgnored private var guidedAt: TimeInterval = 0
     @ObservationIgnored private var captionAt: TimeInterval = 0
     @ObservationIgnored private var captionUntil: TimeInterval?
+    @ObservationIgnored private var bumpSaidAt: TimeInterval = -60
 
     init(difficulty: SkyDifficulty, easyControls: Bool, seed: UInt64? = nil, rewards: RewardManager, audio: GameAudioManager,
          bestScore: @escaping () -> Int) {
@@ -58,11 +61,17 @@ final class StormEscapeViewModel {
     var isHitFlashing: Bool { clockNow < hitUntil }
     var isLightningFlashing: Bool { clockNow < flashUntil }
     var secondsLeft: Int { engine.secondsLeft }
-    var infoCard: SkyInfoCard { SkyWorldTexts.stormFact(at: attempt) }
+    /// Rahat Keşif shows no countdown of seconds, only how far the flight has come.
+    var showsTime: Bool { difficulty.hasTimePressure }
+    var infoCard: SkyInfoCard { SkyWorldTexts.stormFact(at: factsSeen + attempt) }
     var accessibilitySummary: String {
-        var parts = ["Kalan süre \(engine.secondsLeft) saniye", "\(engine.stars) yıldız", "\(engine.suns) güneş"]
+        var parts: [String] = []
+        if showsTime { parts.append("Kalan süre \(engine.secondsLeft) saniye") }
+        parts.append("\(engine.stars) yıldız")
+        parts.append("\(engine.suns) güneş")
         if let lives = engine.lives { parts.append("\(lives) can") }
         if engine.hasShield { parts.append("şemsiye kalkanı var") }
+        if engine.isProtected { parts.append("koruyucu enerji açık") }
         return parts.joined(separator: ", ")
     }
 
@@ -88,6 +97,7 @@ final class StormEscapeViewModel {
         flashUntil = 0
         hitUntil = 0
         lastAdvice = nil
+        bumpSaidAt = -60
         audio.clearCaption()
         begin()
     }
@@ -152,11 +162,12 @@ final class StormEscapeViewModel {
             audio.play(.tick)
         case .lightningStrike:
             flashUntil = clockNow + 0.18
-        case .hit:
+        case .hit(let livesLeft):
             audio.play(.hit)
             audio.haptic(.damage)
             hitUntil = clockNow + 0.5
             set(.surprised, for: 1.0)
+            sayBump(SkyWorldTexts.stormHit, livesLeft: livesLeft)
         case .shieldBlocked:
             audio.play(.shield)
             audio.haptic(.shield)
@@ -176,10 +187,26 @@ final class StormEscapeViewModel {
             caption(SkyWorldTexts.stormShieldGained)
         case .energyGained:
             audio.play(.sun)
+            audio.haptic(.shield)
+            caption(SkyWorldTexts.stormEnergyGained)
             set(.celebrating, for: 1.0)
         case .finished:
             break
         }
+    }
+
+    /// A bump is also put into words (VoiceOver reads them; with the sound off they are what is noticed). A lost life
+    /// is always told; without lives not more often than every few seconds. The last one is told by the result.
+    private func sayBump(_ words: [String], livesLeft: Int?) {
+        if let livesLeft {
+            guard livesLeft > 0 else { return }
+            caption(words + [SkyWorldTexts.livesLeft(livesLeft)])
+        } else if clockNow - bumpSaidAt > 8 {
+            caption(words)
+        } else {
+            return
+        }
+        bumpSaidAt = clockNow
     }
 
     private func caption(_ lines: [String]) {

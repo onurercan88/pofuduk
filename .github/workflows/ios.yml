@@ -88,6 +88,7 @@ jobs:
           sleep 40
           xcrun simctl io "$SIM_ID" screenshot "screenshots/live-ankara-light.png"
           # The 3D Sky World. The UI tests use the flat one, so this is the only place the RealityKit scene runs.
+          sky_failed=0
           sky() { # name, seconds before the picture, extra launch arguments
             local name="$1" wait="$2"; shift 2
             xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
@@ -95,7 +96,7 @@ jobs:
             sleep "$wait"
             xcrun simctl io "$SIM_ID" screenshot "screenshots/check-sky3d-$name.png"
             if xcrun simctl spawn "$SIM_ID" launchctl list | grep com.pofuduk.app >/dev/null; then
-              echo "SKY3D $name: app running"; else echo "SKY3D $name: APP NOT RUNNING"; fi
+              echo "SKY3D $name: app running"; else echo "SKY3D $name: APP NOT RUNNING"; sky_failed=$((sky_failed+1)); fi
           }
           sky square 20
           sky sun 20 -pofuduk.skyIsland sun
@@ -128,6 +129,7 @@ jobs:
           echo "--- app network log"
           xcrun simctl spawn "$SIM_ID" log show --last 5m --style compact --predicate 'subsystem == "com.pofuduk.app"' | tail -n 20 || true
           ls -la screenshots
+          [ "$sky_failed" -eq 0 ] || { echo "SKY3D: the app was gone after $sky_failed pictures"; exit 1; }
       - name: Screen recording (guided tour, no audio)
         # Best effort: never blocks the run, never runs longer than 15 minutes.
         timeout-minutes: 15

@@ -40,16 +40,26 @@ struct SkyWorldFlatView: View {
         let selected = viewModel.selection.selected == island
         let diameter = max(54, radius * 2)
         return Button { viewModel.select(island) } label: {
-            ZStack {
-                Ellipse().fill(Color(SkyWorldPalette.ground(island)))
-                Ellipse().stroke(selected ? PofudukColor.accent : Color.white.opacity(0.8), lineWidth: selected ? 5 : 2)
-                Image(systemName: SkyWorldPalette.symbol(island))
-                    .font(.system(size: diameter * 0.34, weight: .semibold))
-                    .foregroundStyle(SkyWorldPalette.accent(island))
+            VStack(spacing: 2) {
+                ZStack {
+                    Ellipse().fill(Color(SkyWorldPalette.ground(island)))
+                    Ellipse().stroke(selected ? PofudukColor.accent : Color.white.opacity(0.8), lineWidth: selected ? 5 : 2)
+                    Image(systemName: SkyWorldPalette.symbol(island))
+                        .font(.system(size: diameter * 0.34, weight: .semibold))
+                        .foregroundStyle(SkyWorldPalette.accent(island))
+                }
+                .frame(width: diameter, height: diameter * 0.7)
+                Text(island.name)
+                    .font(PofudukFont.caption)
+                    .foregroundStyle(PofudukColor.ink)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(PofudukColor.surfaceStrong, in: Capsule())
             }
-            .frame(width: diameter, height: diameter * 0.7)
         }
-        .position(center)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)   // the islands float close to each other
+        .position(x: center.x, y: center.y + 11)      // the island itself stays where the 3D one is
         .accessibilityLabel(island.name)
         .accessibilityIdentifier("flat-island-\(island.rawValue)")
     }

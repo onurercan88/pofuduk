@@ -15,6 +15,7 @@ struct SkyWorldView: View {
             if let session = viewModel.session {
                 gameScreen(session)
                     .environment(\.skyOutfit, viewModel.outfit)
+                    .environment(\.gameCardIsModal, true)
                     .transition(.skyClouds(still: viewModel.reducesMotion))
             } else {
                 square

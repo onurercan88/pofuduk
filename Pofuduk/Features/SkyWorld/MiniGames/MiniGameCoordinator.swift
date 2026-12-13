@@ -68,31 +68,37 @@ final class MiniGameCoordinator {
 
     func makeSession(for game: SkyGame) -> MiniGameSession? {
         let progress = progress
+        let seen = progress.progress.timesPlayed[game.rawValue] ?? 0
         switch game {
         case .starCatcher:
             let model = StarCatcherViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
                                              rewards: rewards, audio: audio,
                                              bestScore: { progress.progress.bestScore(.starCatcher) })
+            model.factsSeen = seen
             return .star(model)
         case .stormEscape:
             let model = StormEscapeViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
                                              rewards: rewards, audio: audio,
                                              bestScore: { progress.progress.bestScore(.stormEscape) })
+            model.factsSeen = seen
             return .storm(model)
         case .waterCycle:
             let model = WaterCycleViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
                                             rewards: rewards, audio: audio,
                                             bestScore: { progress.progress.bestScore(.waterCycle) })
+            model.factsSeen = seen
             return .water(model)
         case .snowflakeWorkshop:
             let model = SnowflakeViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
                                            rewards: rewards, audio: audio,
                                            bestScore: { progress.progress.bestScore(.snowflakeWorkshop) })
+            model.factsSeen = seen
             return .snow(model)
         case .rainbowRescue:
             let model = RainbowViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
                                          rewards: rewards, audio: audio,
                                          bestScore: { progress.progress.bestScore(.rainbowRescue) })
+            model.factsSeen = seen
             return .rainbow(model)
         }
     }

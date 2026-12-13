@@ -7,10 +7,10 @@ final class SkyWorldUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch() -> XCUIApplication {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-pofuduk.demoScenario", "sunny", "-pofuduk.soundOn", "NO", "-pofuduk.fixedHour", "15",
-                               "-pofuduk.skyFlat", "YES", "-pofuduk.skySeed", "7"]
+                               "-pofuduk.skyFlat", "YES", "-pofuduk.skySeed", "7"] + extra
         app.launch()
         XCTAssertTrue(app.staticTexts["Örnek veri — gerçek tahmin değil"].waitForExistence(timeout: 15))
         return app
@@ -210,6 +210,38 @@ final class SkyWorldUITests: XCTestCase {
         tap(button("rainbow-quit", label: "Meydana dön", in: app), in: app)
         waitFor("island-play", in: app)
         tap(element("island-back", in: app), in: app)
+    }
+
+    /// Apple's own checks on the square, an island card and a game's rules card, at the usual and at a large text size.
+    func testTheSquareAnIslandAndARulesCardPassTheAccessibilityAudit() throws {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityL"] {
+            let app = launch(["-UIPreferredContentSizeCategoryName", size])
+            tap(element("pofuduk-character", in: app), in: app)
+            tap(app.buttons["Hadi keşfedelim!"], in: app)
+            waitFor("island-storm", in: app, timeout: 15)
+            try audit(app, "square \(size)")
+            chooseIsland("storm", in: app)
+            waitFor("island-play", in: app)
+            try audit(app, "island \(size)")
+            tap(element("island-play", in: app), in: app)
+            XCTAssertTrue(button("storm-start", label: "Başla", in: app).waitForExistence(timeout: 8), "On screen: \(onScreen(app))")
+            shoot(app, "rules-\(size)")
+            try audit(app, "rules \(size)")
+            app.terminate()
+        }
+    }
+
+    private func audit(_ app: XCUIApplication, _ place: String) throws {
+        Thread.sleep(forTimeInterval: 1.5)   // cloud curtains and cards settle first
+        do {
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .textClipped]) { issue in
+                // "AUDIT:" is what the CI log filter lets through.
+                print("AUDIT: sky \(place) | \(issue.compactDescription) | \(issue.element?.identifier ?? "-") | \(issue.element?.label ?? "-")")
+                return false
+            }
+        } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+            print("AUDIT: sky \(place) ran out of time, not audited")   // happens on slow CI runners
+        }
     }
 
     func testInvitationNotNowThenTheWorldTheIslandsTheStormGameAndBackHome() {

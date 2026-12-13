@@ -17,6 +17,8 @@ final class RainbowViewModel {
     /// What Pofuduk says about the round (without the news, which the card lists).
     private(set) var resultLines: [String] = []
     private(set) var attempt = 0
+    /// Rounds of this game finished before this screen opened: each visit starts at the next card.
+    @ObservationIgnored var factsSeen = 0
     private(set) var clockNow: TimeInterval = 0
 
     let difficulty: SkyDifficulty
@@ -54,7 +56,7 @@ final class RainbowViewModel {
     var isSecondBow: Bool { tuning.secondBow }
     var secondsLeft: Int? { engine.timeLeft.map { Int($0.rounded(.up)) } }
     var lookSecondsLeft: Int? { engine.lookLeft.map { Int($0.rounded(.up)) } }
-    var infoCard: SkyInfoCard { SkyWorldTexts.rainbowFact(at: attempt) }
+    var infoCard: SkyInfoCard { SkyWorldTexts.rainbowFact(at: factsSeen + attempt) }
 
     /// What Pofuduk asks now.
     var prompt: String {

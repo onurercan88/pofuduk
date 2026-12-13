@@ -136,6 +136,9 @@ struct StormEscapeCanvas: View {
             context.fill(Path(ellipseIn: rect), with: .color(color))
         }
         let outline = Path(ellipseIn: CGRect(x: center.x - half * 1.05, y: center.y - half * 0.75, width: half * 2.1, height: half * 1.5))
+        // A light edge under the dark dashes, so the cloud stands out from the dark valley.
+        let strong = context.environment.colorSchemeContrast == .increased
+        context.stroke(outline, with: .color(.white.opacity(strong ? 1 : 0.55)), lineWidth: max(3, half * (strong ? 0.16 : 0.1)))
         context.stroke(outline, with: .color(Color(red: 0.12, green: 0.10, blue: 0.28).opacity(0.7)), style: StrokeStyle(lineWidth: max(2, half * 0.06), dash: [6, 5]))
         // A cross little face.
         let eye = max(2.5, half * 0.07)

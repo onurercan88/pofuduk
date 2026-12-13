@@ -42,6 +42,20 @@ final class StormEscapeTests: XCTestCase {
         XCTAssertEqual(pickups, [.star, .sun, .shield, .energy])
     }
 
+    func testTheValleyGetsBusierAsHeFliesOn() {
+        for difficulty in SkyDifficulty.allCases {
+            var early = 0, late = 0
+            for seed in 1...30 {
+                let plan = StormEscapePlanner.make(tuning: .make(difficulty), seed: UInt64(seed))
+                let third = plan.tuning.duration / 3
+                early += plan.hazards.filter { $0.arrival < third }.count
+                late += plan.hazards.filter { $0.arrival >= 2 * third }.count
+                XCTAssertTrue(plan.winds.allSatisfy { $0.start > plan.tuning.firstWave }, "\(difficulty) \(seed)")
+            }
+            XCTAssertGreaterThan(Double(late), Double(early) * 1.2, "\(difficulty)")
+        }
+    }
+
     // MARK: Fairness
 
     /// A player who knows nothing in advance beyond the open gap, and reacts late: only after the previous row has

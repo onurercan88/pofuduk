@@ -329,7 +329,46 @@ final class SkyWorldViewModelTests: XCTestCase {
         game.resume()
         XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.stormStart, "time on the pause card does not count")
         for _ in 0..<(60 * 3) { game.step(by: 1.0 / 60) }
-        XCTAssertTrue(model.audio.captionLines.isEmpty)
+        // He has not steered, so a bump may have put its own words there since.
+        XCTAssertNotEqual(model.audio.captionLines, SkyWorldTexts.stormStart)
+    }
+
+    /// Nobody steers: every lost life is put into words, which VoiceOver reads and a muted player sees.
+    func testABumpIsPutIntoWords() {
+        for island in [SkyIsland.storm, .sun] {
+            let model = makeModel()
+            model.begin()
+            model.select(island)
+            model.play()
+            var said: [[String]] = []
+            func play(_ step: () -> Void) {
+                for _ in 0..<(60 * 40) {
+                    step()
+                    if said.last != model.audio.captionLines { said.append(model.audio.captionLines) }
+                }
+            }
+            switch model.session {
+            case .storm(let game)?: game.begin(); play { game.step(by: 1.0 / 60) }
+            case .star(let game)?: game.begin(); play { game.step(by: 1.0 / 60) }
+            default: XCTFail("\(island) made no flying game")
+            }
+            let words = island == .storm ? SkyWorldTexts.stormHit : SkyWorldTexts.starHit
+            XCTAssertTrue(said.contains(words + [SkyWorldTexts.livesLeft(2)]), "\(island): \(said)")
+        }
+    }
+
+    /// The cards teach something new on every visit, not the first fact each time.
+    func testEveryVisitStartsAtTheNextFactCard() {
+        var progress = SkyWorldProgress()
+        progress.timesPlayed[SkyGame.stormEscape.rawValue] = 2
+        let model = makeModel(progress: progress)
+        model.begin()
+        model.select(.storm)
+        model.play()
+        guard case .storm(let game)? = model.session else { return XCTFail("a storm round was made") }
+        XCTAssertEqual(game.infoCard, SkyWorldTexts.stormFact(at: 2))
+        game.restart()
+        XCTAssertEqual(game.infoCard, SkyWorldTexts.stormFact(at: 3))
     }
 
     func testAWholeEasyStormRoundIsWonAndRewarded() throws {
@@ -373,6 +412,23 @@ final class SkyWorldViewModelTests: XCTestCase {
         model.begin()
         XCTAssertTrue(voice.spokenSentences.isEmpty, "sound off: nothing is spoken")
         XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.welcome, "but it is all shown as text")
+    }
+
+    /// Nothing of the world stays behind once it is closed.
+    func testClosingTheWorldLetsItGo() {
+        weak var world: SkyWorldViewModel?
+        weak var coordinator: SkyWorldCoordinator?
+        do {
+            let model = makeModel()
+            model.begin()
+            model.select(.storm)
+            model.play()
+            model.close()
+            world = model
+            coordinator = model.coordinator
+        }
+        XCTAssertNil(world)
+        XCTAssertNil(coordinator)
     }
 
     func testOnlyEarnedAccessoriesCanBeWorn() {
