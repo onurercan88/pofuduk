@@ -33,10 +33,15 @@ struct HomeView: View {
                 Task { await viewModel.sceneDidBecomeActive() }
             } else {
                 viewModel.adventure.appBecameInactive()
+                // Only in the background: the permission question itself makes the app inactive.
+                if phase == .background { viewModel.conversation.cancelListening() }
             }
         }
         .onChange(of: viewModel.isCovered) { _, isCovered in
-            if isCovered { viewModel.adventure.appBecameInactive() }
+            if isCovered {
+                viewModel.adventure.appBecameInactive()
+                viewModel.conversation.cancelListening()   // the microphone button is out of sight
+            }
         }
         .sheet(isPresented: $viewModel.showTranscript) {
             TranscriptSheet(sentences: viewModel.track.sentences, size: viewModel.preferences.subtitleSize)

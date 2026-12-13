@@ -44,7 +44,9 @@ final class HomeViewModelTests: XCTestCase {
         var startError: Error?
         private(set) var onResult: ((String, Bool) -> Void)?
         private(set) var stopCount = 0
-        func requestAuthorization() async -> Bool { authorized }
+        /// Runs while the permission question is "open".
+        var duringAuthorization: (@MainActor () -> Void)?
+        func requestAuthorization() async -> Bool { duringAuthorization?(); return authorized }
         func start(onResult: @escaping (String, Bool) -> Void) async throws {
             if let startError { throw startError }
             self.onResult = onResult
@@ -461,6 +463,61 @@ final class HomeViewModelTests: XCTestCase {
         recognizer.onResult?("", true)
         XCTAssertFalse(vm.conversation.isListening)
         XCTAssertFalse(vm.conversation.microphoneMessage?.contains("duyamadım") == true)
+    }
+
+    func testOpeningAGameClosesTheMicrophoneWithoutSending() async throws {
+        let openings: [(String, @MainActor (HomeViewModel) -> Void)] = [("quiz", { $0.openQuiz() }), ("sky world", { $0.openSkyWorld() })]
+        for (name, open) in openings {
+            let recognizer = StubRecognizer()
+            let vm = makeDemoViewModel(speech: PreviewSpeechService(), recognizer: recognizer)
+            await vm.onAppear()
+            await vm.conversation.toggleListening()
+            recognizer.onResult?("Yarın hava", false)
+            let stops = recognizer.stopCount
+
+            open(vm)
+            XCTAssertFalse(vm.conversation.isListening, name)
+            XCTAssertGreaterThan(recognizer.stopCount, stops, "\(name): the microphone is released")
+            XCTAssertEqual(vm.conversation.inputText, "Yarın hava", "\(name): what was heard stays in the field")
+
+            recognizer.onResult?("Yarın hava nasıl", true)   // a result that arrives late changes nothing
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertTrue(vm.conversation.history.isEmpty, "\(name): nothing was asked")
+        }
+    }
+
+    func testAGameOpenedDuringThePermissionQuestionNeverStartsTheMicrophone() async {
+        let recognizer = StubRecognizer()
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), recognizer: recognizer)
+        await vm.onAppear()
+        recognizer.duringAuthorization = { vm.openQuiz() }
+        await vm.conversation.toggleListening()
+        XCTAssertFalse(vm.conversation.isListening)
+        XCTAssertNil(recognizer.onResult, "the recognizer was never started")
+    }
+
+    func testAskingAnotherWayOrAskingToHearHimClosesTheMicrophone() async {
+        let recognizer = StubRecognizer()
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech, recognizer: recognizer)
+        await vm.onAppear()
+
+        await vm.conversation.toggleListening()
+        await vm.conversation.ask("Yarın hava nasıl?")
+        XCTAssertFalse(vm.conversation.isListening)
+        XCTAssertEqual(vm.conversation.history.count, 2, "the typed question only")
+
+        await vm.conversation.toggleListening()
+        vm.togglePause()
+        XCTAssertFalse(vm.conversation.isListening)
+    }
+
+    func testOpeningNothingWhileNotListeningLeavesTheAudioSessionAlone() async {
+        let recognizer = StubRecognizer()
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), recognizer: recognizer)
+        await vm.onAppear()
+        vm.openQuiz()
+        XCTAssertEqual(recognizer.stopCount, 0)
     }
 
     private func makeLiveViewModel(location: StubLocationService,

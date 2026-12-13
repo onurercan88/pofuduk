@@ -41,6 +41,8 @@ final class ConversationViewModel {
     @ObservationIgnored private let recognizer: SpeechRecognizing
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var listenTimeout: Task<Void, Never>?
+    /// Counts microphone sessions: a cancelled one (also one still waiting for permission) may not come back.
+    @ObservationIgnored private var listenAttempt = 0
 
     init(service: WeatherQueryService, recognizer: SpeechRecognizing, now: @escaping () -> Date) {
         self.service = service
@@ -58,6 +60,7 @@ final class ConversationViewModel {
     }
 
     func ask(_ text: String) async {
+        cancelListening()   // a suggestion tapped or a question typed while listening: that one is asked, not both
         history.append(Message(fromUser: true, text: text))
         isThinking = true
         let query = manager.interpret(text, now: now())
@@ -85,7 +88,11 @@ final class ConversationViewModel {
     func toggleListening() async {
         if isListening { finishListening(); return }
         microphoneMessage = nil
-        guard await recognizer.requestAuthorization() else {
+        listenAttempt += 1
+        let attempt = listenAttempt
+        let authorized = await recognizer.requestAuthorization()
+        guard attempt == listenAttempt else { return }   // something else took over meanwhile
+        guard authorized else {
             microphoneMessage = "Sesli soru için mikrofon ve konuşma tanıma izni gerekiyor. Yazarak da sorabilirsin."
             return
         }
@@ -93,19 +100,23 @@ final class ConversationViewModel {
         isListening = true
         do {
             try await recognizer.start { [weak self] text, isFinal in
-                guard let self, self.isListening else { return }
+                guard let self, self.isListening, attempt == self.listenAttempt else { return }
                 // An error ends recognition with empty text; keep what was heard until then.
                 if !text.isEmpty || !isFinal { self.inputText = text }
                 if isFinal { self.finishListening() }
             }
         } catch {
+            guard attempt == listenAttempt else { return }
             isListening = false
             recognizer.stop()
             microphoneMessage = "Şu an konuşma tanıma kullanılamıyor. Yazarak sorabilirsin."
             return
         }
-        // Tapped again while the microphone was still starting.
-        guard isListening else { recognizer.stop(); return }
+        // Tapped again, or taken over, while the microphone was still starting.
+        guard isListening, attempt == listenAttempt else {
+            if !isListening { recognizer.stop() }
+            return
+        }
         if !recognizer.isOnDeviceSupported {
             microphoneMessage = "Bu cihazda konuşman tanınmak üzere Apple'a gönderilir."
         }
@@ -114,6 +125,17 @@ final class ConversationViewModel {
             guard !Task.isCancelled else { return }
             self?.finishListening()
         }
+    }
+
+    /// Closes the microphone without sending, because something else (a game, another screen) takes over and the
+    /// button that would end listening is out of sight. What was heard so far stays in the question field.
+    func cancelListening() {
+        listenAttempt += 1
+        guard isListening else { return }   // stopping the recognizer also closes the shared audio session
+        isListening = false
+        listenTimeout?.cancel()
+        microphoneMessage = nil
+        recognizer.stop()
     }
 
     private func finishListening() {

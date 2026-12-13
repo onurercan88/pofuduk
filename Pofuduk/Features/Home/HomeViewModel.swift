@@ -204,6 +204,7 @@ final class HomeViewModel {
     }
 
     func openQuiz() {
+        conversation.cancelListening()
         stop()
         quiz = container.makeQuizViewModel(defaults: defaults)
         showQuiz = true
@@ -257,6 +258,7 @@ final class HomeViewModel {
     /// "Hadi keşfedelim!": Pofuduk cheers, then the Sky World opens (on top of the home screen, which stays as it was).
     func acceptSkyWorld() {
         guard adventure.stage == .invitation else { return }
+        conversation.cancelListening()   // now, not after the cheer: an open microphone could answer in between
         stop()
         spoken = nil
         track.load(presentable(briefing?.sentences ?? []))
@@ -272,6 +274,7 @@ final class HomeViewModel {
 
     func openSkyWorld() {
         guard !showSkyWorld else { return }
+        conversation.cancelListening()
         stop()
         skyWorld = SkyWorldViewModel(coordinator: container.makeSkyWorldCoordinator(defaults: defaults), onClose: { [weak self] in
             self?.closeSkyWorld()
@@ -295,6 +298,7 @@ final class HomeViewModel {
     /// "Hızlı oyun: Hava Macerası": the home voice stops and the bubble goes back to the weather briefing.
     func acceptGame() {
         guard adventure.stage == .invitation else { return }
+        conversation.cancelListening()   // the game takes the ask bar away, and with it the way to stop listening
         stop()
         spoken = nil
         track.load(presentable(briefing?.sentences ?? []))
@@ -313,7 +317,10 @@ final class HomeViewModel {
                                            laugh: TapReaction.laugh(forTap: tapCount), startedAt: Date())
         tapCount += 1
         tapReaction = playback
-        if isSoundOn, container.speech.hasTurkishVoice { container.speech.playEffect(playback.laugh) }
+        // Not into an open microphone: playing anything would also end the recording session.
+        if isSoundOn, !conversation.isListening, container.speech.hasTurkishVoice {
+            container.speech.playEffect(playback.laugh)
+        }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(TapReaction.duration))
             self?.tapReaction = nil
@@ -349,7 +356,7 @@ final class HomeViewModel {
         var first = answer
         first.followUps = []
         if !answer.followUps.isEmpty {
-            if isSoundOn, container.speech.hasTurkishVoice {
+            if isSoundOn, !conversation.isListening, container.speech.hasTurkishVoice {
                 pendingParts = answer.followUps
             } else {
                 first.sentences = ([answer.sentences] + answer.followUps.map(\.sentences)).flatMap { $0 }
@@ -575,7 +582,8 @@ final class HomeViewModel {
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
         track.load(sentences)
-        if isSoundOn, !showQuiz, !showSkyWorld, !adventure.isPanelOpen, container.speech.hasTurkishVoice {
+        if isSoundOn, !showQuiz, !showSkyWorld, !adventure.isPanelOpen, !conversation.isListening,
+           container.speech.hasTurkishVoice {
             container.speech.speak(sentences, rate: speechRate)
             startSpeechWatchdog()
         } else {
@@ -597,6 +605,7 @@ final class HomeViewModel {
     }
 
     func togglePause() {
+        conversation.cancelListening()   // asking to hear him wins over the open microphone
         switch track.status {
         case .speaking: container.speech.pause()
         case .paused: container.speech.resume()
