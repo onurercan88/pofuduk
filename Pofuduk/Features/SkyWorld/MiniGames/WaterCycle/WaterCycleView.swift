@@ -26,14 +26,27 @@ struct WaterCycleView: View {
             GeometryReader { screen in
                 VStack(spacing: 8) {
                     WaterCycleHUD(viewModel: viewModel, onPause: { viewModel.pause() })
+                        .padding(.horizontal, 12)
+                    // The picture is as wide as the screen, so its ground has no edges.
                     GeometryReader { geometry in
                         picture(size: geometry.size)
                     }
-                    if viewModel.stage == .playing {
-                        panel(maxHeight: screen.size.height * 0.55)
+                    .zIndex(1)   // a dragged piece stays above the panel
+                    VStack(spacing: 0) {
+                        if viewModel.stage == .playing {
+                            panel(maxHeight: screen.size.height * 0.55)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity)
+                    // The picture's ground goes on under the panel to the bottom of the screen.
+                    .background(alignment: .top) {
+                        WaterSceneCanvas.groundColor(for: viewModel.engine.stage, phase: viewModel.engine.phase)
+                            .frame(height: 1000)
+                            .offset(y: -9)
+                            .allowsHitTesting(false)
                     }
                 }
-                .padding(.horizontal, 12)
                 .padding(.bottom, 8)
             }
             overlay
@@ -69,7 +82,7 @@ struct WaterCycleView: View {
             CharacterFigure(appearance: CharacterAppearance(mood: viewModel.mood, theme: .rainy),
                             time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
                 .sized(side)
-                .position(x: side / 2, y: size.height - side / 2)
+                .position(x: side / 2 + 8, y: size.height - side / 2)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             if engine.phase == .action, viewModel.stage == .playing {
@@ -193,6 +206,7 @@ struct WaterCycleHUD: View {
                         }
                     } else {
                         Image(systemName: "leaf.fill")
+                        Text("Rahat")
                     }
                 }
                 if let seconds = viewModel.secondsLeft {

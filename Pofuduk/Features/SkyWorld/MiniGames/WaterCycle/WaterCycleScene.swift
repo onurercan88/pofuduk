@@ -33,6 +33,18 @@ struct WaterSceneCanvas: View {
     let time: TimeInterval
     let reducesMotion: Bool
 
+    private static let landColor = Color(red: 0.42, green: 0.72, blue: 0.4)
+    private static let mountainColor = Color(red: 0.3, green: 0.52, blue: 0.45)
+
+    /// The colour at the bottom of the picture.
+    static func groundColor(for stage: WaterStage, phase: WaterPhase) -> Color {
+        if phase == .ordering || phase == .finished { return landColor }
+        switch stage {
+        case .evaporation, .rising, .ground: return landColor
+        case .condensation, .cloud, .rain: return mountainColor
+        }
+    }
+
     private var motion: Double { reducesMotion ? 0 : time }
     /// The pieces are all in place (the explanation is up).
     private var isDone: Bool { phase == .explanation }
@@ -57,7 +69,7 @@ struct WaterSceneCanvas: View {
     // MARK: Steps
 
     private func evaporation(in context: inout GraphicsContext, size: CGSize) {
-        sun(in: &context, at: CGPoint(x: size.width * 0.86, y: 0), radius: size.width * 0.11)
+        sun(in: &context, at: CGPoint(x: size.width * 0.84, y: size.width * 0.11 + 4), radius: size.width * 0.11)
         land(in: &context, size: size)
         let shrink = 1 - Double(min(done, 3)) * 0.14
         water(in: &context, center: CGPoint(x: size.width * 0.55, y: size.height * 0.86),
@@ -112,7 +124,8 @@ struct WaterSceneCanvas: View {
 
     private func raining(in context: inout GraphicsContext, size: CGSize) {
         mountains(in: &context, size: size)
-        cloud(in: &context, center: CGPoint(x: size.width * 0.5, y: size.height * 0.3), width: size.width * 0.7, opacity: 0.95)
+        cloud(in: &context, center: CGPoint(x: size.width * 0.5, y: max(size.height * 0.3, size.width * 0.24)),
+              width: size.width * 0.7, opacity: 0.95)
         let spot = stage.action.moves[0].to
         let center = CGPoint(x: size.width * spot.x, y: size.height * spot.y)
         drop(in: &context, at: CGPoint(x: center.x, y: center.y + (isDone ? size.height * 0.16 : 0)),
@@ -121,12 +134,12 @@ struct WaterSceneCanvas: View {
     }
 
     private func ground(in context: inout GraphicsContext, size: CGSize) {
-        cloud(in: &context, center: CGPoint(x: size.width * 0.52, y: size.height * 0.04), width: size.width * 0.5, opacity: 0.95)
-        land(in: &context, size: size)
+        cloud(in: &context, center: CGPoint(x: size.width * 0.52, y: size.width * 0.17), width: size.width * 0.5, opacity: 0.95)
+        land(in: &context, size: size, crest: 0.48)   // high enough to carry the river, the lake and the soil
         // River, lake and soil with plants, where the three places are.
         var river = Path()
-        river.move(to: CGPoint(x: size.width * 0.04, y: size.height * 0.5))
-        river.addCurve(to: CGPoint(x: size.width * 0.3, y: size.height),
+        river.move(to: CGPoint(x: size.width * 0.04, y: size.height * 0.55))
+        river.addCurve(to: CGPoint(x: size.width * 0.4, y: size.height * 0.87),   // into the lake
                        control1: CGPoint(x: size.width * 0.4, y: size.height * 0.58),
                        control2: CGPoint(x: size.width * 0.02, y: size.height * 0.82))
         context.stroke(river, with: .color(Color(red: 0.32, green: 0.62, blue: 0.93)),
@@ -165,17 +178,17 @@ struct WaterSceneCanvas: View {
             center: center, startRadius: 0, endRadius: radius))
     }
 
-    private func land(in context: inout GraphicsContext, size: CGSize) {
+    private func land(in context: inout GraphicsContext, size: CGSize, crest: Double = 0.78) {
         var hill = Path()
-        hill.move(to: CGPoint(x: 0, y: size.height * 0.84))
-        hill.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.82),
-                          control: CGPoint(x: size.width * 0.5, y: size.height * 0.72))
+        hill.move(to: CGPoint(x: 0, y: size.height * (crest + 0.06)))
+        hill.addQuadCurve(to: CGPoint(x: size.width, y: size.height * (crest + 0.04)),
+                          control: CGPoint(x: size.width * 0.5, y: size.height * (crest - 0.06)))
         hill.addLine(to: CGPoint(x: size.width, y: size.height))
         hill.addLine(to: CGPoint(x: 0, y: size.height))
         hill.closeSubpath()
-        context.fill(hill, with: .color(Color(red: 0.42, green: 0.72, blue: 0.4)))
+        context.fill(hill, with: .color(Self.landColor))
         for x in [0.08, 0.3, 0.8, 0.94] {
-            plants(in: &context, at: CGPoint(x: size.width * x, y: size.height * 0.82), height: size.height * 0.1)
+            plants(in: &context, at: CGPoint(x: size.width * x, y: size.height * 0.84), height: min(size.height * 0.09, 44))
         }
     }
 
@@ -184,9 +197,10 @@ struct WaterSceneCanvas: View {
             var leaf = Path()
             leaf.move(to: base)
             leaf.addQuadCurve(to: CGPoint(x: base.x + height * lean, y: base.y - height),
-                              control: CGPoint(x: base.x - height * 0.2, y: base.y - height * 0.6))
-            context.stroke(leaf, with: .color(Color(red: 0.18, green: 0.5, blue: 0.26)),
-                           style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                              control: CGPoint(x: base.x + height * (lean * 0.7 - 0.3), y: base.y - height * 0.7))
+            leaf.addQuadCurve(to: base,
+                              control: CGPoint(x: base.x + height * (lean * 0.4 + 0.3), y: base.y - height * 0.4))
+            context.fill(leaf, with: .color(Color(red: 0.18, green: 0.5, blue: 0.26)))
         }
     }
 
@@ -205,7 +219,7 @@ struct WaterSceneCanvas: View {
         }
         range.addLine(to: CGPoint(x: size.width, y: size.height))
         range.closeSubpath()
-        context.fill(range, with: .color(Color(red: 0.3, green: 0.52, blue: 0.45)))
+        context.fill(range, with: .color(Self.mountainColor))
     }
 
     private func cloud(in context: inout GraphicsContext, center: CGPoint, width: CGFloat, opacity: Double) {

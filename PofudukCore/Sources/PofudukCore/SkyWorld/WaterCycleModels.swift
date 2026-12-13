@@ -94,7 +94,7 @@ public enum WaterStage: Int, CaseIterable, Sendable {
     public var action: WaterAction {
         switch self {
         case .evaporation:
-            let puddle = WaterSpot(0.55, 0.80)
+            let puddle = WaterSpot(0.55, 0.86)   // the middle of the drawn puddle
             return .gather(to: puddle, from: [WaterSpot(0.16, 0.16), WaterSpot(0.50, 0.11), WaterSpot(0.85, 0.20)],
                            label: "Güneş ışını", destination: "suya")
         case .rising:
@@ -116,7 +116,7 @@ public enum WaterStage: Int, CaseIterable, Sendable {
         case .ground:
             return .choose(from: WaterSpot(0.52, 0.16),
                            among: [(WaterSpot(0.17, 0.60), "Dereye götür"), (WaterSpot(0.52, 0.82), "Göle götür"),
-                                   (WaterSpot(0.84, 0.60), "Toprağa götür")])
+                                   (WaterSpot(0.84, 0.68), "Toprağa götür")])
         }
     }
 }
