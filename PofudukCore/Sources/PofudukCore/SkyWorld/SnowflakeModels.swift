@@ -62,6 +62,7 @@ public enum SnowGeometry {
     /// The centre plate's corners point along the arms.
     public static let coreRadius = 0.16
     static let shaftHalfWidth = 0.045
+    static let pieceOverlap = 0.008
     static let twigHalfWidth = 0.025
     static let plateRadius = 0.095
     /// A ring turns by this much at a time; four turns bring it back to looking the same (the arms repeat every 60°).
@@ -84,7 +85,9 @@ public enum SnowGeometry {
     public static func armPart(_ arm: SnowArm, ring: Int) -> [SnowPolygon] {
         let edges = ringEdges(arm.branches.count)
         guard ring >= 0, ring < arm.branches.count else { return [] }
-        var shapes = [strip(from: SnowPoint(0, edges[ring]), to: SnowPoint(0, edges[ring + 1]), halfWidth: shaftHalfWidth)]
+        // Each piece starts a little inside the one before it: edges that only touch leave a hairline when drawn.
+        let start = edges[ring] - (ring > 0 ? pieceOverlap : 0)
+        var shapes = [strip(from: SnowPoint(0, start), to: SnowPoint(0, edges[ring + 1]), halfWidth: shaftHalfWidth)]
         shapes += growth(arm.branches[ring], place: ring, of: arm.branches.count)
         if ring == arm.branches.count - 1 { shapes.append(hexagon(at: SnowPoint(0, 1), radius: 0.07)) }
         return shapes
@@ -130,6 +133,18 @@ public enum SnowGeometry {
             }
         }
         return shapes
+    }
+
+    /// The turned crystal ring by ring, the centre plate with the innermost: drawn in this order, every ring keeps
+    /// its own outline where a long twig reaches into the next one.
+    public static func ringPieces(_ arm: SnowArm, turns: [Int]) -> [[SnowPolygon]] {
+        arm.branches.indices.map { ring in
+            let turn = ring < turns.count ? Double(turns[ring]) * turnDegrees : 0
+            let around = (0..<armCount).flatMap { index in
+                armPart(arm, ring: ring).map { polygon in polygon.map { $0.turned(by: armAngle(index) + turn) } }
+            }
+            return ring == 0 ? [core] + around : around
+        }
     }
 
     static func strip(from a: SnowPoint, to b: SnowPoint, halfWidth: Double) -> SnowPolygon {

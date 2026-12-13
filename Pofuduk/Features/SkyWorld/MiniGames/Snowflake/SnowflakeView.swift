@@ -340,6 +340,7 @@ struct SnowflakePanel: View {
                 spoken(SkyWorldTexts.snowFactLine(engine.puzzle))
                     .font(PofudukFont.body)
                     .accessibilityIdentifier("snow-fact")
+                Text("Kristali çevir").font(PofudukFont.caption)
                 HStack(spacing: 8) {
                     turnButton("arrow.left", "Kristali sola çevir", id: "snow-turn-left", yaw: -15, pitch: 0)
                     turnButton("arrow.right", "Kristali sağa çevir", id: "snow-turn-right", yaw: 15, pitch: 0)
@@ -358,6 +359,8 @@ struct SnowflakePanel: View {
         .padding(14)
         .frame(maxWidth: .infinity)
         .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Solid underneath: the scenery behind would show through as smudges.
+        .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onChange(of: viewModel.engine.phase) { _, _ in shownAt = Date() }
     }
 
@@ -447,7 +450,8 @@ struct SnowflakePanel: View {
     private func ringState(_ ring: Int) -> String {
         let turns = viewModel.engine.turns
         guard turns.indices.contains(ring) else { return "" }
-        return turns[ring] == 0 ? "yerinde" : "\(turns[ring] * Int(SnowGeometry.turnDegrees))° dönük"
+        // No degrees: the arms repeat every 60°, so "45° one way" looks like "15° the other".
+        return turns[ring] == 0 ? "yerinde" : "kaymış"
     }
 
     private var ringButtons: some View {

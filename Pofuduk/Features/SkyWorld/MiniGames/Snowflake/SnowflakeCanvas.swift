@@ -27,8 +27,9 @@ struct SnowBackdrop: View {
             mountain(in: &context, size: size, peak: CGPoint(x: 0.5, y: 0.62), width: 0.8,
                      color: Color(red: 0.66, green: 0.78, blue: 0.92))
             ground(in: &context, size: size)
-            for (x, height) in [(0.06, 0.12), (0.16, 0.08), (0.9, 0.13), (0.8, 0.09)] {
-                pine(in: &context, at: CGPoint(x: size.width * x, y: size.height * 0.9), height: size.height * height)
+            // All of it stands above the panel below the plate; behind the panel it would only smudge it.
+            for (x, height) in [(0.06, 0.1), (0.16, 0.07), (0.9, 0.11), (0.8, 0.08)] {
+                pine(in: &context, at: CGPoint(x: size.width * x, y: size.height * 0.72), height: size.height * height)
             }
             arch(in: &context, size: size)
             snow(in: &context, size: size)
@@ -61,13 +62,14 @@ struct SnowBackdrop: View {
 
     private func ground(in context: inout GraphicsContext, size: CGSize) {
         var hill = Path()
-        hill.move(to: CGPoint(x: 0, y: size.height * 0.86))
-        hill.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.84),
-                          control: CGPoint(x: size.width * 0.5, y: size.height * 0.8))
+        hill.move(to: CGPoint(x: 0, y: size.height * 0.71))
+        hill.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.7),
+                          control: CGPoint(x: size.width * 0.5, y: size.height * 0.66))
         hill.addLine(to: CGPoint(x: size.width, y: size.height))
         hill.addLine(to: CGPoint(x: 0, y: size.height))
         hill.closeSubpath()
-        context.fill(hill, with: .color(Color(red: 0.96, green: 0.98, blue: 1)))
+        // Snow in shade, so the white panel still stands out on it.
+        context.fill(hill, with: .color(Color(red: 0.84, green: 0.91, blue: 0.99)))
     }
 
     private func pine(in context: inout GraphicsContext, at base: CGPoint, height: CGFloat) {
@@ -86,8 +88,8 @@ struct SnowBackdrop: View {
 
     /// The mouth of an ice cave with a few icicles.
     private func arch(in context: inout GraphicsContext, size: CGSize) {
-        let centre = CGPoint(x: size.width * 0.5, y: size.height * 0.93)
-        let radius = size.width * 0.16
+        let centre = CGPoint(x: size.width * 0.5, y: size.height * 0.72)
+        let radius = size.width * 0.13
         var mouth = Path()
         mouth.addArc(center: centre, radius: radius, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
         context.stroke(mouth, with: .color(Color(red: 0.7, green: 0.86, blue: 0.98)), lineWidth: 14)
@@ -170,7 +172,8 @@ struct SnowCrystalCanvas: View {
                 gap(at: index, in: &context, frame: frame)
             case .rings(let arm, let turns):
                 guides(arm, in: &context, frame: frame)
-                draw(SnowGeometry.crystal(arm, turns: turns), in: &context, frame: frame)
+                // Ring by ring, so it shows which part turns with which button.
+                for pieces in SnowGeometry.ringPieces(arm, turns: turns) { draw(pieces, in: &context, frame: frame) }
             case .broken(let arm, let survives, let draft):
                 broken(arm, survives: survives, draft: draft, in: &context, frame: frame)
             case .hidden:

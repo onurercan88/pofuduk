@@ -235,7 +235,7 @@ public enum SkyWorldTexts {
         case .missingArm: return "Bu kristalin bir kolu eksik. Diğerlerine bak: hangisi oraya uyar?"
         case .rings: return "Halkalar kaymış. Onları çevirip kolları yeniden hizala."
         case .symmetry:
-            return "Kristalin bazı dalları kırılmış. Altı kol birbirinin aynısıydı: kalan izlere bakıp kolu tamamla."
+            return "Kristalin bazı dalları kırılmış. Altı kol birbirinin aynısıydı: kalan izlere bak, düğmelere dokunup dalları değiştir ve kolu tamamla."
         case .memory: return "Gördüğün kristalin kolu hangisiydi?"
         }
     }

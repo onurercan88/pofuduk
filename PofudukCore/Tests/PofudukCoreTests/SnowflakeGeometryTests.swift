@@ -49,6 +49,14 @@ final class SnowflakeGeometryTests: XCTestCase {
         }
     }
 
+    func testTheRingsDrawnOneByOneAreTheSameCrystal() {
+        let arm = SnowArm([.short, .long, .plate])
+        let turns = [1, 0, 3]
+        let pieces = SnowGeometry.ringPieces(arm, turns: turns)
+        XCTAssertEqual(pieces.count, 3, "one group to a ring")
+        assertSamePoints(points(pieces.flatMap { $0 }), points(SnowGeometry.crystal(arm, turns: turns)))
+    }
+
     func testAMissingArmLeavesFive() {
         let arm = SnowArm([.short, .short])
         let one = SnowGeometry.arm(arm).count
@@ -59,6 +67,15 @@ final class SnowflakeGeometryTests: XCTestCase {
     func testAnArmStaysInsideItsUnit() {
         for p in points(SnowGeometry.arm(SnowArm([.long, .long, .plate]))) {
             XCTAssertTrue((-0.4...0.4).contains(p.x) && (0.0...1.1).contains(p.y), "\(p)")
+        }
+    }
+
+    func testTheArmsPiecesOverlapSoNoHairlineShows() {
+        let arm = SnowArm([.short, .long, .plate])
+        for ring in 1..<3 {
+            let inner = SnowGeometry.armPart(arm, ring: ring - 1)[0].map(\.y).max()!
+            let outer = SnowGeometry.armPart(arm, ring: ring)[0].map(\.y).min()!
+            XCTAssertLessThan(outer, inner - 0.004, "ring \(ring)")
         }
     }
 
