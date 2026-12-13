@@ -8,6 +8,7 @@ struct StormEscapeView: View {
     let viewModel: StormEscapeViewModel
     let audio: GameAudioManager
     let reducesMotion: Bool
+    @Environment(\.skyOutfit) private var skyOutfit
     let onExit: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -37,6 +38,10 @@ struct StormEscapeView: View {
             driver.start()
         }
         .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice
+        // VoiceOver reads the captions itself (Pofuduk's voice stays quiet then).
+        .onChange(of: audio.captionCount) { _, _ in
+            AccessibilityNotification.Announcement(audio.captionLines.joined(separator: " ")).post()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pause() }
         }
@@ -80,7 +85,8 @@ struct StormEscapeView: View {
         let side = StormProjection(size: size).halfWidth * 0.55
         return ZStack {
             CharacterFigure(appearance: CharacterAppearance(mood: engine.isDazed ? .surprised : viewModel.mood, theme: .stormy),
-                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
+                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false,
+                            accessories: skyOutfit.filter { $0 != .stormShield })
                 .sized(side)
                 .opacity(opacity)
             if engine.hasShield {

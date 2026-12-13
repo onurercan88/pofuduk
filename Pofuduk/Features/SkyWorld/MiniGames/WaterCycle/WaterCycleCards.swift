@@ -17,6 +17,9 @@ struct WaterCycleIntroCard: View {
                 if !viewModel.difficulty.canLoseLives {
                     Label("Bu modda can kaybetmezsin; acele etme.", systemImage: "leaf.fill").font(PofudukFont.body).labelStyle(SkyBulletStyle())
                 }
+                if let goal = SkyScoreGoal.goal(for: .waterCycle, difficulty: viewModel.difficulty) {
+                    Label(SkyWorldTexts.goalRule(goal), systemImage: "target").font(PofudukFont.body).labelStyle(SkyBulletStyle())
+                }
             }
             WeatherAdventureButton(title: "Başla") { viewModel.begin() }.accessibilityIdentifier("water-start")
             WeatherAdventureButton(title: SkyWorldTexts.quit, prominent: false, action: onExit).accessibilityIdentifier("water-quit")
@@ -36,13 +39,13 @@ struct WaterCycleResultCard: View {
             Text(result?.completed == true ? "Döngü tamam!" : "Güzel deneme!")
                 .font(PofudukFont.title)
                 .accessibilityAddTraits(.isHeader)
-            WeatherAdventureSpokenText(sentences: audio.captionLines, track: audio.track)
+            WeatherAdventureSpokenText(sentences: viewModel.resultLines, track: audio.track)
                 .font(PofudukFont.body)
             VStack(spacing: 4) {
                 Text("Puan: \(result?.score ?? 0)").font(PofudukFont.headline).accessibilityIdentifier("water-score")
                 Text("İlk denemede doğru: \(viewModel.engine.firstTries) / \(WaterStage.allCases.count)")
                 if let reward = viewModel.reward {
-                    SkyRewardLines(reward: reward, best: max(viewModel.bestBefore, result?.score ?? 0), idPrefix: "water")
+                    SkyRewardLines(reward: reward, best: max(viewModel.bestBefore, result?.score ?? 0), idPrefix: "water", result: result)
                 }
             }
             .font(PofudukFont.body)

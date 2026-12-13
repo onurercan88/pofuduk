@@ -17,6 +17,9 @@ struct StarCatcherIntroCard: View {
                 if !viewModel.difficulty.canLoseLives {
                     Label("Bu modda can kaybetmezsin; acele etme.", systemImage: "leaf.fill").font(PofudukFont.body).labelStyle(SkyBulletStyle())
                 }
+                if let goal = SkyScoreGoal.goal(for: .starCatcher, difficulty: viewModel.difficulty) {
+                    Label(SkyWorldTexts.goalRule(goal), systemImage: "target").font(PofudukFont.body).labelStyle(SkyBulletStyle())
+                }
             }
             WeatherAdventureButton(title: "Başla") { viewModel.begin() }.accessibilityIdentifier("star-start")
             WeatherAdventureButton(title: SkyWorldTexts.quit, prominent: false, action: onExit).accessibilityIdentifier("star-quit")
@@ -36,13 +39,13 @@ struct StarCatcherResultCard: View {
             Text(result?.completed == true ? "Uçuş tamam!" : "Güzel deneme!")
                 .font(PofudukFont.title)
                 .accessibilityAddTraits(.isHeader)
-            WeatherAdventureSpokenText(sentences: audio.captionLines, track: audio.track)
+            WeatherAdventureSpokenText(sentences: viewModel.resultLines, track: audio.track)
                 .font(PofudukFont.body)
             VStack(spacing: 4) {
                 Text("Puan: \(result?.score ?? 0)").font(PofudukFont.headline).accessibilityIdentifier("star-score")
                 Text("Topladığın: \(viewModel.engine.stars) yıldız, \(viewModel.engine.suns) güneş parçacığı")
                 if let reward = viewModel.reward {
-                    SkyRewardLines(reward: reward, best: max(viewModel.bestBefore, result?.score ?? 0), idPrefix: "star")
+                    SkyRewardLines(reward: reward, best: max(viewModel.bestBefore, result?.score ?? 0), idPrefix: "star", result: result)
                 }
             }
             .font(PofudukFont.body)

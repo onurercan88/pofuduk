@@ -35,7 +35,10 @@ struct SkyCharacterSheet: View {
         let progress = viewModel.progress
         List {
             Section {
-                Text("Bir adaya gidince Pofuduk o adanın kıyafetini giyer. Seçtiklerin meydanda ve ana ekranda değil, burada görünür.")
+                if !progress.unlockedAccessories.isEmpty {
+                    preview(SkyAccessorySlot.allCases.compactMap { progress.equippedAccessories[$0] })
+                }
+                Text("Seçtiklerin Gökyüzü Dünyası'nda, meydanda ve oyunlarda Pofuduk'un üstünde görünür. Bir adada o adanın kıyafeti de eklenir.")
                     .font(PofudukFont.caption)
             }
             if progress.unlockedAccessories.isEmpty {
@@ -51,6 +54,20 @@ struct SkyCharacterSheet: View {
             }
         }
         .navigationTitle(SkyWorldTexts.characterTitle)
+    }
+
+    /// Pofuduk as he looks with the picks on.
+    private func preview(_ worn: [SkyAccessory]) -> some View {
+        CharacterFigure(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), time: CharacterFigure.stillTime,
+                        accessories: worn)
+            .sized(130)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 30)
+            .padding(.bottom, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(worn.isEmpty ? "Pofuduk, aksesuarsız"
+                                : "Pofuduk'un üstünde: \(worn.map(\.name).joined(separator: ", "))")
+            .accessibilityIdentifier("sky-wardrobe-preview")
     }
 
     @ViewBuilder private func row(_ item: SkyAccessory, progress: SkyWorldProgress) -> some View {

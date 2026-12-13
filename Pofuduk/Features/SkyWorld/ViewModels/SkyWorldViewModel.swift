@@ -124,7 +124,15 @@ final class SkyWorldViewModel {
         refreshOutfit()
         coordinator.progress.update { $0.visited.insert(island) }
         audio.say(SkyWorldTexts.islandIntro(island))
-        AccessibilityNotification.Announcement("\(island.name). \(island.game.title). Oyna düğmesi aşağıda.").post()
+    }
+
+    /// What VoiceOver reads for the caption on the square (Pofuduk's voice stays quiet while it runs). On a newly
+    /// chosen island it also names the game and says where the button is.
+    var captionAnnouncement: String? {
+        guard !audio.captionLines.isEmpty else { return nil }
+        let words = audio.captionLines.joined(separator: " ")
+        guard let island = selection.selected, audio.captionLines == SkyWorldTexts.islandIntro(island) else { return words }
+        return "\(island.name). \(island.game.title). \(words) Oyna düğmesi aşağıda."
     }
 
     /// Back to the square: the camera cancels whatever it was doing and returns.
@@ -182,10 +190,12 @@ final class SkyWorldViewModel {
 
     // MARK: Character, settings
 
-    func refreshOutfit() {
-        let items = SkyOutfit.resolve(equipped: progress.equippedAccessories, island: selection.selected)
-        scene?.setOutfit(items)
+    /// The player's picks, with the chosen island's outfit over them.
+    var outfit: [SkyAccessory] {
+        SkyOutfit.resolve(equipped: progress.equippedAccessories, island: selection.selected)
     }
+
+    func refreshOutfit() { scene?.setOutfit(outfit) }
 
     func toggleAccessory(_ item: SkyAccessory) {
         coordinator.progress.update { progress in

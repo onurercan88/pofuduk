@@ -65,6 +65,8 @@ struct CharacterFigure: View {
     let time: TimeInterval
     /// false: no shadow on the ground (Pofuduk flying in the mini game).
     var showsShadow = true
+    /// Sky World items he wears on top of the weather look (none elsewhere).
+    var accessories: [SkyAccessory] = []
 
     /// A frozen moment with open eyes, for still renders and Reduce Motion.
     static let stillTime: TimeInterval = 1.0
@@ -95,6 +97,7 @@ struct CharacterFigure: View {
         let reaction = self.reaction
         let motion = currentMotion(dancing: reaction?.kind == .dance ? reaction?.progress : nil)
         let tossing = reaction?.kind == .tossGlasses
+        let worn = SkyOutfit.drawn(accessories, on: appearance)
         ZStack {
             // Ground shadow
             if showsShadow {
@@ -112,6 +115,7 @@ struct CharacterFigure: View {
                         .position(x: 156, y: 18)
                 }
                 if theme == .windy, mood != .sleeping { KiteView(time: time) }
+                if !worn.isEmpty { WornBehind(items: worn, time: time) }
 
                 CloudBody()
                     .fill(LinearGradient(colors: [PofudukColor.cloudTop, PofudukColor.cloudBottom],
@@ -126,8 +130,12 @@ struct CharacterFigure: View {
                     )
                     .shadow(color: PofudukColor.cloudShade.opacity(0.6), radius: 12, y: 6)
 
-                FaceView(mood: mood, theme: theme, time: time, wearsSunglasses: wearsSunglasses && !tossing,
+                FaceView(mood: mood, theme: theme, time: time,
+                         wearsSunglasses: (wearsSunglasses && !tossing) || worn.contains(.sunglasses),
                          speechCue: appearance.speechCue)
+
+                // Under the scarf, so it does not hide it.
+                if worn.contains(.rainCoat) { WornCoat() }
 
                 if theme == .snowy || theme == .windy {
                     ScarfView(time: time, windy: theme == .windy).position(x: 100, y: 167)
@@ -144,6 +152,8 @@ struct CharacterFigure: View {
                         .modifier(HatFlip(progress: reaction?.kind == .spinUmbrellaHat ? reaction?.progress : nil))
                         .position(x: 106, y: 6)
                 }
+
+                if !worn.isEmpty { WornInFront(items: worn, time: time) }
 
                 MoodDecorations(mood: mood, time: time)
             }

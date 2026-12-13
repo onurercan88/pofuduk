@@ -8,6 +8,7 @@ struct StarCatcherView: View {
     let viewModel: StarCatcherViewModel
     let audio: GameAudioManager
     let reducesMotion: Bool
+    @Environment(\.skyOutfit) private var skyOutfit
     let onExit: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -39,6 +40,10 @@ struct StarCatcherView: View {
             driver.start()
         }
         .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice
+        // VoiceOver reads the captions itself (Pofuduk's voice stays quiet then).
+        .onChange(of: audio.captionCount) { _, _ in
+            AccessibilityNotification.Announcement(audio.captionLines.joined(separator: " ")).post()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pause() }
         }
@@ -88,7 +93,8 @@ struct StarCatcherView: View {
                     .frame(width: size * 1.1, height: size * 1.1)
             }
             CharacterFigure(appearance: CharacterAppearance(mood: engine.isDazed ? .surprised : viewModel.mood, theme: .sunny),
-                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
+                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false,
+                            accessories: skyOutfit)
                 .sized(size)
                 .opacity(opacity)
         }

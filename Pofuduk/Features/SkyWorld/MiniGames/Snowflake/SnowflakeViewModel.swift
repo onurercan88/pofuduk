@@ -14,6 +14,8 @@ final class SnowflakeViewModel {
     private(set) var result: SkyGameResult?
     private(set) var reward: SkyRewardOutcome?
     private(set) var bestBefore = 0
+    /// What Pofuduk says about the round (without the news, which the card lists).
+    private(set) var resultLines: [String] = []
     private(set) var attempt = 0
     private(set) var clockNow: TimeInterval = 0
     /// How the finished crystal is being held.
@@ -165,6 +167,12 @@ final class SnowflakeViewModel {
         audio.say(lines)
     }
 
+    /// The hint, with why the answer was wrong in Rahat Keşif: shown and said alike.
+    var hintLines: [String] {
+        guard let hint = engine.hint else { return [] }
+        return difficulty.explainsMistakes ? [hint, SkyWorldTexts.snowWhy(engine.puzzle)] : [hint]
+    }
+
     private func react() {
         for event in engine.drainEvents() {
             switch event {
@@ -172,7 +180,7 @@ final class SnowflakeViewModel {
                 audio.play(.hit)
                 audio.haptic(.damage)
                 set(.thinking, for: 1.5)
-                if let hint = engine.hint, engine.outcome == nil { audio.say([hint]) }
+                if !hintLines.isEmpty, engine.outcome == nil { audio.say(hintLines) }
             case .moved:
                 audio.play(.tick)
                 audio.haptic(.collect)
@@ -199,11 +207,13 @@ final class SnowflakeViewModel {
         guard let finished = engine.result(difficulty: difficulty) else { return }
         bestBefore = bestScore()
         result = finished
-        reward = rewards.record(finished)
+        let news = rewards.record(finished)
+        reward = news
         reaction = nil
         audio.play(completed ? .victory : .gameOver)
         audio.haptic(completed ? .success : .failure)
-        audio.say(SkyWorldTexts.snowResult(completed: completed, tier: finished.tier))
+        resultLines = SkyWorldTexts.snowResult(completed: completed, tier: finished.tier)
+        audio.say(resultLines + SkyWorldTexts.rewardNews(news, for: finished))
     }
 
     #if DEBUG

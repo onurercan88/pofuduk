@@ -135,6 +135,20 @@ public enum SkyOutfit {
         }
         return SkyAccessorySlot.allCases.compactMap { bySlot[$0] }
     }
+
+    /// The worn items the flat (2D) Pofuduk still has to draw: what his weather look already shows is left out, and
+    /// nothing goes on his head where the little storm umbrella sits.
+    public static func drawn(_ items: [SkyAccessory], on appearance: CharacterAppearance) -> [SkyAccessory] {
+        items.filter { item in
+            switch item {
+            case .sunglasses: return !appearance.wearsSunglasses
+            case .scarf: return appearance.theme != .snowy && appearance.theme != .windy
+            case .umbrella: return appearance.theme != .rainy && appearance.theme != .stormy
+            case .beanie, .rainbowHat: return appearance.theme != .stormy
+            case .rainCoat, .stormShield, .wings, .cloudTrail: return true
+            }
+        }
+    }
 }
 
 /// The player's level follows the stars: 5·n·(n−1) stars for level n (10, 30, 60, 100, ...).
@@ -224,11 +238,10 @@ public enum SkyRewardEngine {
         progress.timesPlayed[result.game.rawValue, default: 0] += 1
         progress.visited.insert(result.game.island)
 
+        // "New best" means the record the cards show: the best in any difficulty. Each difficulty keeps its own too.
+        outcome.isNewBest = result.score > progress.bestScore(result.game)
         let key = progress.bestKey(result.game, result.difficulty)
-        if result.score > (progress.bestScores[key] ?? 0) {
-            progress.bestScores[key] = result.score
-            outcome.isNewBest = result.score > 0
-        }
+        if result.score > (progress.bestScores[key] ?? 0) { progress.bestScores[key] = result.score }
 
         var stars = result.tier.rawValue
         if result.completed {

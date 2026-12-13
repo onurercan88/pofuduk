@@ -17,6 +17,9 @@ struct StormEscapeIntroCard: View {
                 if !viewModel.difficulty.canLoseLives {
                     Label("Bu modda can kaybetmezsin; acele etme.", systemImage: "leaf.fill").font(PofudukFont.body).labelStyle(SkyBulletStyle())
                 }
+                if let goal = SkyScoreGoal.goal(for: .stormEscape, difficulty: viewModel.difficulty) {
+                    Label(SkyWorldTexts.goalRule(goal), systemImage: "target").font(PofudukFont.body).labelStyle(SkyBulletStyle())
+                }
             }
             Text(SkyWorldTexts.stormDisclaimer).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
             WeatherAdventureButton(title: "Başla") { viewModel.begin() }.accessibilityIdentifier("storm-start")
@@ -38,13 +41,13 @@ struct StormEscapeResultCard: View {
             Text(result?.completed == true ? "Vadiyi geçtin!" : "Güzel deneme!")
                 .font(PofudukFont.title)
                 .accessibilityAddTraits(.isHeader)
-            WeatherAdventureSpokenText(sentences: audio.captionLines, track: audio.track)
+            WeatherAdventureSpokenText(sentences: viewModel.resultLines, track: audio.track)
                 .font(PofudukFont.body)
             VStack(spacing: 4) {
                 Text("Puan: \(result?.score ?? 0)").font(PofudukFont.headline).accessibilityIdentifier("storm-score")
                 Text("Topladığın: \(viewModel.engine.stars) yıldız, \(viewModel.engine.suns) güneş")
                 if let reward {
-                    SkyRewardLines(reward: reward, best: max(viewModel.bestBefore, result?.score ?? 0), idPrefix: "storm")
+                    SkyRewardLines(reward: reward, best: max(viewModel.bestBefore, result?.score ?? 0), idPrefix: "storm", result: result)
                 }
             }
             .font(PofudukFont.body)

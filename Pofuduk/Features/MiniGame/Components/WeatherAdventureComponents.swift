@@ -13,7 +13,9 @@ struct WeatherAdventureSpokenText: View {
     private var attributed: AttributedString {
         let text = sentences.joined(separator: " ")
         var attributed = AttributedString(text)
-        guard track.sentences == sentences, track.status == .speaking, let index = track.currentIndex,
+        // The shown text may be the start of what is being said (a result card leaves the news to its list).
+        guard track.sentences.starts(with: sentences), track.status == .speaking, let index = track.currentIndex,
+              index < sentences.count,
               let word = track.wordRange else { return attributed }
         let start = sentences.prefix(index).reduce(0) { $0 + $1.utf16.count + 1 } + word.location
         guard start >= 0, word.length > 0, start + word.length <= text.utf16.count else { return attributed }

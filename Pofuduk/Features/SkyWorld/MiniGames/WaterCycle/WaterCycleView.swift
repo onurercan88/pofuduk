@@ -8,6 +8,7 @@ struct WaterCycleView: View {
     let viewModel: WaterCycleViewModel
     let audio: GameAudioManager
     let reducesMotion: Bool
+    @Environment(\.skyOutfit) private var skyOutfit
     let onExit: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -80,7 +81,8 @@ struct WaterCycleView: View {
                              time: viewModel.clockNow, reducesMotion: reducesMotion)
                 .accessibilityHidden(true)
             CharacterFigure(appearance: CharacterAppearance(mood: viewModel.mood, theme: .rainy),
-                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
+                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false,
+                            accessories: skyOutfit)
                 .sized(side)
                 .position(x: side / 2 + 8, y: size.height - side / 2)
                 .allowsHitTesting(false)

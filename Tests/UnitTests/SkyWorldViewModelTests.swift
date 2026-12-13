@@ -56,6 +56,19 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertEqual(model.selection.cameraTarget, .overview, "going back cancels the approach")
     }
 
+    func testVoiceOverHearsTheIslandByNameWithWhereTheButtonIs() {
+        let model = makeModel()
+        model.begin()
+        XCTAssertEqual(model.captionAnnouncement, SkyWorldTexts.welcome.joined(separator: " "))
+        model.select(.sun)
+        let words = model.captionAnnouncement ?? ""
+        XCTAssertTrue(words.hasPrefix("\(SkyIsland.sun.name). \(SkyIsland.sun.game.title). "))
+        XCTAssertTrue(words.hasSuffix(" Oyna düğmesi aşağıda."))
+        model.tapPofuduk()
+        XCTAssertFalse(model.captionAnnouncement?.hasSuffix("Oyna düğmesi aşağıda.") ?? true,
+                       "only the island's own introduction gets the extra words")
+    }
+
     func testTheIslandListShowsAllFiveWithTheirScoresAndWhichOnesArePlayable() {
         var progress = SkyWorldProgress()
         progress.bestScores["stormEscape.adventure"] = 120
@@ -105,6 +118,8 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertEqual(game.result?.completed, true)
         XCTAssertTrue(model.progress.badges.contains(.rainbow))
         XCTAssertGreaterThan(model.progress.bestScore(.rainbowRescue), 0)
+        XCTAssertEqual(game.mood, .celebrating)
+        XCTAssertTrue(model.audio.captionLines.contains(SkyWorldTexts.newBadge(.rainbow)[0]), "he says what was won")
         game.restart()
         XCTAssertEqual(game.stage, .playing)
         XCTAssertNil(game.result)

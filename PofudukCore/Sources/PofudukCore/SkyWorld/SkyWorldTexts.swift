@@ -88,6 +88,21 @@ public enum SkyWorldTexts {
 
     public static func levelUp(_ level: Int) -> [String] { ["Seviye atladın! Şimdi \(level). seviyedesin."] }
 
+    /// What Pofuduk adds after a round's words when something new was earned (nothing new: nothing to add).
+    public static func rewardNews(_ outcome: SkyRewardOutcome, for result: SkyGameResult) -> [String] {
+        var lines = SkyScoreGoal.isReached(by: result) ? [goalReachedLine] : []
+        lines += outcome.newBadges.flatMap { newBadge($0) }
+        lines += outcome.newAccessories.map { newAccessory($0)[0] }
+        if let item = outcome.newAccessories.first { lines += newAccessory(item).dropFirst() }
+        if outcome.leveledUp { lines += levelUp(outcome.levelAfter) }
+        return lines
+    }
+
+    // MARK: Usta's score goal
+
+    public static func goalRule(_ points: Int) -> String { "Usta hedefi: \(points) puan." }
+    public static let goalReachedLine = "Usta hedefine ulaştın!"
+
     /// How long words said during a round stay on screen: at least four seconds, longer for longer lines (about
     /// thirteen characters a second, an easy reading pace).
     public static func captionSeconds(for lines: [String]) -> TimeInterval {
@@ -361,6 +376,25 @@ public enum SkyWorldTexts {
         rainbowInfoCards[((index % rainbowInfoCards.count) + rainbowInfoCards.count) % rainbowInfoCards.count]
     }
 
+    // MARK: Why an answer was wrong (Rahat Keşif)
+
+    public static func snowWhy(_ puzzle: SnowPuzzle) -> String {
+        switch puzzle {
+        case .missingArm: return "Çünkü altı kol birlikte, aynı havada büyür; bu yüzden birbirine benzer."
+        case .rings: return "Çünkü buz altı köşeli dizilir; parçalar altı yönde de aynı yere oturur."
+        case .symmetry: return "Çünkü simetride her kol ötekilerin aynısıdır: dallar aynı yerde ve aynı boydadır."
+        case .memory: return "Çünkü altı kol birbirinin aynısıdır; tek bir kolu aklında tutman yeter."
+        }
+    }
+
+    public static func rainbowWhy(_ stage: RainbowStage) -> String {
+        switch stage {
+        case .order, .missing: return "Çünkü gökkuşağında renkler hep aynı sırayla dizilir: kırmızı en dışta, mor en içte."
+        case .memory: return "Bu sıra her turda değişir; renkleri içinden art arda söylemek aklında tutmana yardım eder."
+        case .clues: return "Çünkü doğru sırada bütün ipuçları aynı anda tutar."
+        }
+    }
+
     // MARK: Character screen
 
     public static let characterTitle = "Pofuduk'u Hazırla"
@@ -394,7 +428,8 @@ public enum SkyWorldTexts {
         lines += result(completed: false, tier: .none)
         lines += SkyBadge.allCases.flatMap { newBadge($0) }
         lines += SkyAccessory.allCases.flatMap { newAccessory($0) }
-        lines += levelUp(2)
+        lines += levelUp(2) + [goalReachedLine]
+        lines += SnowPuzzle.allCases.map { snowWhy($0) } + RainbowStage.allCases.map { rainbowWhy($0) }
         lines += stormStart + stormShieldGained + stormShieldUsed + stormHit + stormRules
         lines += stormInfoCards.map(\.text)
         lines += starStart + starRainbow + starHit + starRules

@@ -335,7 +335,7 @@ final class SkyWorldUITests: XCTestCase {
         shoot(app, "settings")
         tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
         tap(element("sky-characters", in: app), in: app)
-        XCTAssertTrue(text("Bir adaya gidince", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        XCTAssertTrue(text("Seçtiklerin Gökyüzü Dünyası", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
         XCTAssertFalse(text("Henüz açılmış aksesuar yok", in: app).exists, "the snow workshop earned the scarf")
         tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
 

@@ -8,6 +8,7 @@ struct SnowflakeView: View {
     let viewModel: SnowflakeViewModel
     let audio: GameAudioManager
     let reducesMotion: Bool
+    @Environment(\.skyOutfit) private var skyOutfit
     let onExit: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -68,7 +69,8 @@ struct SnowflakeView: View {
             .frame(width: side, height: side)
             .position(x: size.width / 2, y: size.height / 2)
             CharacterFigure(appearance: CharacterAppearance(mood: viewModel.mood, theme: .snowy),
-                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
+                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false,
+                            accessories: skyOutfit)
                 .sized(figure)
                 .position(x: (size.width - side) / 2 + figure / 2, y: (size.height + side) / 2 - figure / 2)
                 .allowsHitTesting(false)
@@ -374,8 +376,8 @@ struct SnowflakePanel: View {
     }
 
     @ViewBuilder private var hint: some View {
-        if let text = viewModel.engine.hint {
-            Label(text, systemImage: "lightbulb.fill")
+        if !viewModel.hintLines.isEmpty {
+            Label(viewModel.hintLines.joined(separator: " "), systemImage: "lightbulb.fill")
                 .font(PofudukFont.body)
                 .labelStyle(SkyBulletStyle())
                 .accessibilityIdentifier("snow-hint")

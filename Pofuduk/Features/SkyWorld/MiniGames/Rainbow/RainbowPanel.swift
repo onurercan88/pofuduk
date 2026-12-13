@@ -109,8 +109,8 @@ struct RainbowPanel: View {
     }
 
     @ViewBuilder private var hint: some View {
-        if let text = viewModel.engine.hint {
-            Label(text, systemImage: "lightbulb.fill")
+        if !viewModel.hintLines.isEmpty {
+            Label(viewModel.hintLines.joined(separator: " "), systemImage: "lightbulb.fill")
                 .font(PofudukFont.body)
                 .labelStyle(SkyBulletStyle())
                 .accessibilityIdentifier("rainbow-hint")

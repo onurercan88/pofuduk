@@ -14,6 +14,7 @@ struct SkyWorldView: View {
         ZStack {
             if let session = viewModel.session {
                 gameScreen(session)
+                    .environment(\.skyOutfit, viewModel.outfit)
             } else {
                 square
             }
@@ -57,6 +58,10 @@ struct SkyWorldView: View {
                 .opacity(cloudFade)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+        // `initial`: coming back from a game, the words are already there when the square appears.
+        .onChange(of: viewModel.audio.captionCount, initial: true) { _, _ in
+            if let words = viewModel.captionAnnouncement { AccessibilityNotification.Announcement(words).post() }
         }
     }
 

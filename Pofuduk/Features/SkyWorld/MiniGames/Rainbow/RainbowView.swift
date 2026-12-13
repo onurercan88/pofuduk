@@ -7,6 +7,7 @@ struct RainbowView: View {
     let viewModel: RainbowViewModel
     let audio: GameAudioManager
     let reducesMotion: Bool
+    @Environment(\.skyOutfit) private var skyOutfit
     let onExit: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -62,7 +63,8 @@ struct RainbowView: View {
                 .accessibilityLabel("Gökkuşağı: \(RainbowStage.allCases.count) parçadan \(engine.solved) tanesi onarıldı.")
                 .accessibilityIdentifier("rainbow-arch")
             CharacterFigure(appearance: CharacterAppearance(mood: viewModel.mood, theme: .sunny),
-                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false)
+                            time: reducesMotion ? CharacterFigure.stillTime : viewModel.clockNow, showsShadow: false,
+                            accessories: skyOutfit)
                 .sized(figure)
                 .position(x: size.width / 2, y: size.height / 2 + radius / 2 - figure / 2)
                 .allowsHitTesting(false)

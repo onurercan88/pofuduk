@@ -13,6 +13,8 @@ final class StormEscapeViewModel {
     private(set) var result: SkyGameResult?
     private(set) var reward: SkyRewardOutcome?
     private(set) var bestBefore = 0
+    /// What Pofuduk says about the round (without the news, which the card lists).
+    private(set) var resultLines: [String] = []
     private(set) var attempt = 0
     /// What the screen should show for a moment (cleared by `step`).
     private(set) var flashUntil: TimeInterval = 0
@@ -169,12 +171,14 @@ final class StormEscapeViewModel {
         guard let outcome = engine.outcome, let finished = engine.result(difficulty: difficulty) else { return }
         bestBefore = bestScore()
         result = finished
-        reward = rewards.record(finished)
+        let news = rewards.record(finished)
+        reward = news
         let completed = outcome == .completed
         mood = completed ? .celebrating : .happy
         audio.play(completed ? .victory : .gameOver)
         audio.haptic(completed ? .success : .failure)
         captionUntil = nil   // the result's words stay on the card
-        audio.say(SkyWorldTexts.result(completed: completed, tier: finished.tier))
+        resultLines = SkyWorldTexts.result(completed: completed, tier: finished.tier)
+        audio.say(resultLines + SkyWorldTexts.rewardNews(news, for: finished))
     }
 }

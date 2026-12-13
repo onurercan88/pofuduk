@@ -10,6 +10,18 @@ extension CharacterFigure {
     }
 }
 
+private struct SkyOutfitKey: EnvironmentKey {
+    static let defaultValue: [SkyAccessory] = []
+}
+
+extension EnvironmentValues {
+    /// What Pofuduk wears in the game on screen: the player's picks under the island's outfit.
+    var skyOutfit: [SkyAccessory] {
+        get { self[SkyOutfitKey.self] }
+        set { self[SkyOutfitKey.self] = newValue }
+    }
+}
+
 /// One rounded value in the bar above a game.
 struct SkyHUDChip<Content: View>: View {
     let label: String
@@ -66,11 +78,17 @@ struct SkyRewardLines: View {
     /// The record to compare with, when this round did not beat it.
     let best: Int
     let idPrefix: String
+    /// The round itself, for Usta's score goal.
+    var result: SkyGameResult?
 
     var body: some View {
         Text("Kazandığın yıldız: \(reward.starsEarned)").accessibilityIdentifier("\(idPrefix)-stars-earned")
         if reward.isNewBest { Text("Yeni en yüksek puan!").font(PofudukFont.headline) }
         else { Text("\(SkyWorldTexts.bestScoreLabel): \(best)") }
+        if let result, let goal = SkyScoreGoal.goal(for: result.game, difficulty: result.difficulty) {
+            if result.score >= goal { Label(SkyWorldTexts.goalReachedLine, systemImage: "target") }
+            else { Text(SkyWorldTexts.goalRule(goal)) }
+        }
         ForEach(reward.newBadges) { badge in Label("Yeni rozet: \(badge.name)", systemImage: badge.symbolName) }
         ForEach(reward.newAccessories) { item in Label("Yeni aksesuar: \(item.name)", systemImage: "sparkles") }
         if reward.leveledUp { Label("Seviye \(reward.levelAfter)!", systemImage: "arrow.up.circle.fill") }
