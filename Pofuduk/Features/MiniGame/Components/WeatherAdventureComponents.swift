@@ -142,6 +142,8 @@ struct WeatherAdventureButton: View {
     var prominent = true
     let action: () -> Void
 
+    @Environment(\.isEnabled) private var isEnabled
+
     var body: some View {
         if prominent {
             button.buttonStyle(.borderedProminent).tint(PofudukColor.accent)
@@ -154,8 +156,9 @@ struct WeatherAdventureButton: View {
         Button(action: action) {
             Text(title)
                 .font(PofudukFont.headline)
-                // Set here: the card colours its text ink, which would be unreadable on the filled button.
-                .foregroundStyle(prominent ? Color.white : PofudukColor.accent)
+                // Set here: the card colours its text ink, which would be unreadable on the filled button. A button
+                // that is off turns pale, where white would vanish.
+                .foregroundStyle(prominent ? (isEnabled ? Color.white : PofudukColor.inkSecondary) : PofudukColor.accent)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }

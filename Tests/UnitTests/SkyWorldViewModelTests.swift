@@ -74,11 +74,11 @@ final class SkyWorldViewModelTests: XCTestCase {
     func testAnIslandWithoutAGameYetSaysSoHonestly() {
         let model = makeModel()
         model.begin()
-        model.select(.snow)
+        model.select(.rainbow)
         model.play()
-        XCTAssertEqual(model.screen, .island(.snow), "it stays on the card")
+        XCTAssertEqual(model.screen, .island(.rainbow), "it stays on the card")
         XCTAssertNil(model.session)
-        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.snowflakeWorkshop))
+        XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.comingSoon(.rainbowRescue))
     }
 
     func testAWholeWaterJourneyIsSpokenPlayedAndRewarded() throws {
@@ -123,6 +123,50 @@ final class SkyWorldViewModelTests: XCTestCase {
         game.resume()
         game.choose(game.engine.question.answer)
         XCTAssertEqual(game.engine.phase, .action)
+    }
+
+    func testAWholeSnowWorkshopIsSpokenPlayedAndRewarded() throws {
+        let model = makeModel()
+        model.begin()
+        model.select(.snow)
+        model.play()
+        XCTAssertEqual(model.screen, .playing(.snowflakeWorkshop))
+        guard case .snow(let game)? = model.session else { return XCTFail("a workshop was made") }
+        game.begin()
+        XCTAssertTrue(game.isPlaying, "a puzzle has no countdown")
+        XCTAssertEqual(model.audio.captionLines, [SkyWorldTexts.snowPrompt(.missingArm)])
+        while game.engine.phase != .finished {
+            let puzzle = game.engine.puzzle
+            game.solveForScreenshot()
+            XCTAssertEqual(game.engine.phase, .explanation, "\(puzzle)")
+            XCTAssertEqual(model.audio.captionLines, [SkyWorldTexts.snowCorrect, SkyWorldTexts.snowFactLine(puzzle)])
+            game.next()
+        }
+        XCTAssertEqual(game.stage, .finished)
+        XCTAssertEqual(game.result?.completed, true)
+        XCTAssertGreaterThan(game.reward?.starsEarned ?? 0, 0)
+        XCTAssertTrue(model.progress.badges.contains(.snowCrystal))
+        XCTAssertGreaterThan(model.progress.bestScore(.snowflakeWorkshop), 0)
+        game.restart()
+        XCTAssertEqual(game.stage, .playing)
+        XCTAssertNil(game.result)
+        XCTAssertEqual(game.engine.puzzle, .missingArm)
+    }
+
+    func testAPausedWorkshopTakesNoAnswer() throws {
+        let model = makeModel()
+        model.begin()
+        model.select(.snow)
+        model.play()
+        guard case .snow(let game)? = model.session else { return XCTFail("a workshop was made") }
+        game.begin()
+        let right = try XCTUnwrap(game.engine.options.firstIndex(of: game.engine.arm))
+        game.pause()
+        game.pick(right)
+        XCTAssertEqual(game.engine.phase, .puzzle)
+        game.resume()
+        game.pick(right)
+        XCTAssertEqual(game.engine.phase, .explanation)
     }
 
     func testPlayingTheStarGameMovesOnTheClockAndAFingerSteers() throws {

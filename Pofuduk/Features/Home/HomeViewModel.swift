@@ -452,8 +452,8 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
         // CI screenshots of the 3D Sky World (the UI tests use the flat one): `-pofuduk.openSkyWorld YES`, plus
         // `-pofuduk.skyIsland sun` for an island close-up, plus `-pofuduk.skyPlay YES` for a round of its game
-        // (`-pofuduk.skySteps 5` plays that many steps of the water game first, `-pofuduk.skyAnswer YES` answers the
-        // question then on screen, to show its pieces).
+        // (`-pofuduk.skySteps 5` plays that many steps of the water or snow game first, `-pofuduk.skyAnswer YES`
+        // answers the question or solves the crystal then on screen, to show what comes after it).
         if defaults.bool(forKey: "pofuduk.openSkyWorld") {
             openSkyWorld()
             if let island = defaults.string(forKey: "pofuduk.skyIsland").flatMap(SkyIsland.init(rawValue:)) {
@@ -474,6 +474,16 @@ final class HomeViewModel {
                         }
                         if defaults.bool(forKey: "pofuduk.skyAnswer") {
                             game.choose(game.engine.question.answer)
+                        }
+                    case .snow(let game)?:
+                        game.begin()
+                        for _ in 0..<defaults.integer(forKey: "pofuduk.skySteps") {
+                            game.solveForScreenshot()
+                            game.next()
+                        }
+                        game.ready()   // shows the choices of a memory crystal; does nothing elsewhere
+                        if defaults.bool(forKey: "pofuduk.skyAnswer") {
+                            game.solveForScreenshot()
                         }
                     case nil: break
                     }

@@ -56,6 +56,7 @@ final class SkyWorldUITests: XCTestCase {
         waitFor("island-\(island)", in: app, timeout: 10, file: file, line: line)
         let lists = app.scrollViews.containing(.any, identifier: "island-\(island)")
         for _ in 0..<6 where !item.isHittable { lists.allElementsBoundByIndex.last?.swipeLeft() }
+        for _ in 0..<6 where !item.isHittable { lists.allElementsBoundByIndex.last?.swipeRight() }
         item.tap()
     }
 
@@ -66,6 +67,85 @@ final class SkyWorldUITests: XCTestCase {
 
     private func text(_ part: String, in app: XCUIApplication) -> XCUIElement {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    /// The snow panel takes no "Devam", "Hazırım" or arm in its first moment (a double tap must not act twice).
+    private func tapSettled(_ element: XCUIElement, in app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 0.6)
+        tap(element, in: app)
+    }
+
+    /// "Kar Tanesi Atölyesi" from the rules to the result, solving each puzzle by what the screen says (any seed).
+    /// The mode is Rahat Keşif: two rings, two places and no life to lose.
+    private func playTheSnowWorkshop(_ app: XCUIApplication) {
+        tap(element("island-play", in: app), in: app)
+        XCTAssertTrue(button("snow-start", label: "Başla", in: app).waitForExistence(timeout: 8),
+                      "the rules did not open. On screen: \(onScreen(app))")
+        shoot(app, "snow-rules")
+        tap(button("snow-start", label: "Başla", in: app), in: app)
+        let fact = element("snow-fact", in: app)
+        let crystal = element("snow-crystal", in: app)
+        let next = button("snow-next", label: "Devam", in: app)
+
+        // The missing arm: try the arms until one fits.
+        waitFor("snow-option-0", in: app)
+        shoot(app, "snow-missing")
+        for option in 0..<3 {
+            tapSettled(element("snow-option-\(option)", in: app), in: app)
+            if fact.waitForExistence(timeout: 2) { break }
+        }
+        waitFor("snow-fact", in: app)
+        shoot(app, "snow-explanation")
+        tap(button("snow-turn-left", label: "Kristali sola çevir", in: app), in: app)
+        tapSettled(next, in: app)
+
+        // The rings: turn each until it says it is in place.
+        waitFor("snow-ring-0", in: app)
+        shoot(app, "snow-rings")
+        tap(button("snow-pause", label: "Duraklat", in: app), in: app)
+        tap(button("snow-resume", label: "Devam et", in: app), in: app)
+        for ring in 0..<2 {
+            let handle = element("snow-ring-\(ring)", in: app)
+            for _ in 0..<8 {
+                guard handle.exists, handle.value as? String != "yerinde" else { break }
+                handle.tap()
+            }
+        }
+        waitFor("snow-fact", in: app)
+        tapSettled(next, in: app)
+
+        // Symmetry: the whole arm is told in words; build the same.
+        waitFor("snow-place-0", in: app)
+        shoot(app, "snow-symmetry")
+        let told = crystal.label
+        for (place, name) in ["içte", "dışta"].enumerated() {
+            let kinds = ["dal yok", "kısa dal", "uzun dal", "plaka"]
+            guard let kind = kinds.first(where: { told.contains("\(name) \($0)") }) else { return XCTFail("no arm told: \(told)") }
+            let handle = element("snow-place-\(place)", in: app)
+            waitFor("snow-place-\(place)", in: app)
+            for _ in 0..<5 where !handle.label.contains(": \(kind)") { handle.tap() }
+        }
+        tap(button("snow-check", label: "Kontrol et", in: app), in: app)
+        waitFor("snow-fact", in: app)
+        tapSettled(next, in: app)
+
+        // Memory: note the arm while the crystal shows, then find it.
+        XCTAssertTrue(button("snow-ready", label: "Hazırım", in: app).waitForExistence(timeout: 8), "On screen: \(onScreen(app))")
+        shoot(app, "snow-look")
+        let seen = (crystal.label.components(separatedBy: "Her kolda ").last ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        tapSettled(button("snow-ready", label: "Hazırım", in: app), in: app)
+        waitFor("snow-option-0", in: app)
+        shoot(app, "snow-memory")
+        let remembered = NSPredicate(format: "identifier BEGINSWITH 'snow-option-' AND label ENDSWITH %@", ": \(seen)")
+        tapSettled(app.descendants(matching: .any).matching(remembered).firstMatch, in: app)
+        waitFor("snow-fact", in: app)
+        tapSettled(next, in: app)
+
+        waitFor("snow-score", in: app)
+        shoot(app, "snow-result")
+        tap(button("snow-quit", label: "Meydana dön", in: app), in: app)
+        waitFor("island-play", in: app)
+        tap(element("island-back", in: app), in: app)
     }
 
     func testInvitationNotNowThenTheWorldTheIslandsTheStormGameAndBackHome() {
@@ -104,10 +184,18 @@ final class SkyWorldUITests: XCTestCase {
         shoot(app, "island")
         tap(element("island-back", in: app), in: app)
         waitFor("island-storm", in: app)
-        chooseIsland("snow", in: app)
+        chooseIsland("rainbow", in: app)
         tap(element("island-play", in: app), in: app)
         XCTAssertTrue(text("çok yakında", in: app).waitForExistence(timeout: 5), "an island without its game yet says so. On screen: \(onScreen(app))")
         tap(element("island-back", in: app), in: app)
+
+        // Nothing is earned yet.
+        tap(element("sky-characters", in: app), in: app)
+        XCTAssertTrue(text("Henüz açılmış aksesuar yok", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
+
+        chooseIsland("snow", in: app)
+        playTheSnowWorkshop(app)
 
         // Yağmur Ormanı, Su Döngüsü Macerası: rules, the first question, its pieces, the explanation, pause, quit.
         chooseIsland("rainforest", in: app)
@@ -185,7 +273,8 @@ final class SkyWorldUITests: XCTestCase {
         shoot(app, "settings")
         tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
         tap(element("sky-characters", in: app), in: app)
-        XCTAssertTrue(text("Henüz açılmış aksesuar yok", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        XCTAssertTrue(text("Bir adaya gidince", in: app).waitForExistence(timeout: 5), "On screen: \(onScreen(app))")
+        XCTAssertFalse(text("Henüz açılmış aksesuar yok", in: app).exists, "the snow workshop earned the scarf")
         tap(button("sky-sheet-done", label: "Tamam", in: app), in: app)
 
         // Home again, as it was.

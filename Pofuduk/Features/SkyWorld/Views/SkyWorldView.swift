@@ -111,6 +111,10 @@ struct SkyWorldView: View {
             WaterCycleView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
                 viewModel.leaveGame()
             }
+        case .snow(let game):
+            SnowflakeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
+                viewModel.leaveGame()
+            }
         case .storm(let game):
             StormEscapeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
                 viewModel.leaveGame()

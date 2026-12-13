@@ -6,12 +6,14 @@ enum MiniGameSession {
     case star(StarCatcherViewModel)
     case storm(StormEscapeViewModel)
     case water(WaterCycleViewModel)
+    case snow(SnowflakeViewModel)
 
     var game: SkyGame {
         switch self {
         case .star: return .starCatcher
         case .storm: return .stormEscape
         case .water: return .waterCycle
+        case .snow: return .snowflakeWorkshop
         }
     }
 
@@ -22,6 +24,7 @@ enum MiniGameSession {
         case .star(let game): game.pause()
         case .storm(let game): game.pause()
         case .water(let game): game.pause()
+        case .snow(let game): game.pause()
         }
     }
 }
@@ -44,7 +47,7 @@ final class MiniGameCoordinator {
     }
 
     /// Games that can be played now.
-    static let playableGames: Set<SkyGame> = [.starCatcher, .waterCycle, .stormEscape]
+    static let playableGames: Set<SkyGame> = [.starCatcher, .waterCycle, .snowflakeWorkshop, .stormEscape]
 
     func isPlayable(_ game: SkyGame) -> Bool { Self.playableGames.contains(game) }
 
@@ -66,7 +69,12 @@ final class MiniGameCoordinator {
                                             rewards: rewards, audio: audio,
                                             bestScore: { progress.progress.bestScore(.waterCycle) })
             return .water(model)
-        case .snowflakeWorkshop, .rainbowRescue:
+        case .snowflakeWorkshop:
+            let model = SnowflakeViewModel(difficulty: difficulty.difficulty, easyControls: difficulty.easyControls, seed: seed,
+                                           rewards: rewards, audio: audio,
+                                           bestScore: { progress.progress.bestScore(.snowflakeWorkshop) })
+            return .snow(model)
+        case .rainbowRescue:
             return nil
         }
     }

@@ -107,6 +107,12 @@ jobs:
           sky rain-pieces 16 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES -pofuduk.skyAnswer YES
           sky rain-ground 30 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES -pofuduk.skySteps 5 -pofuduk.skyAnswer YES
           sky rain-order 30 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES -pofuduk.skySteps 6
+          # The snow workshop: each puzzle (the earlier ones solved by the debug hook) and a finished crystal.
+          sky snow-game 16 -pofuduk.skyIsland snow -pofuduk.skyPlay YES
+          sky snow-crystal 20 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skyAnswer YES
+          sky snow-rings 20 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skySteps 1
+          sky snow-symmetry 20 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skySteps 2
+          sky snow-memory 30 -pofuduk.skyIsland snow -pofuduk.skyPlay YES -pofuduk.skySteps 3
           xcrun simctl spawn "$SIM_ID" log show --last 3m --style compact --predicate 'subsystem == "com.pofuduk.app" AND category == "skyworld"' | tail -n 5 | sed 's/^/SKY3D log: /' || true
           echo "--- host reachability"
           curl -s --max-time 10 -o /dev/null -w "open-meteo %{http_code} %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=39.93&longitude=32.86&current=temperature_2m" || true

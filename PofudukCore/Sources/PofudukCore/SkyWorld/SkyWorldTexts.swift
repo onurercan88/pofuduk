@@ -56,7 +56,7 @@ public enum SkyWorldTexts {
 
     /// An island whose game is not ready yet says so honestly.
     public static func comingSoon(_ game: SkyGame) -> [String] {
-        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Güneş Adası, Yağmur Ormanı ve Fırtına Vadisi seni bekliyor."]
+        ["\(game.title) çok yakında hazır olacak!", "Şimdilik Güneş Adası, Yağmur Ormanı, Karlı Dağlar ve Fırtına Vadisi seni bekliyor."]
     }
 
     public static let hintOffer = "İpucu ister misin?"
@@ -206,6 +206,81 @@ public enum SkyWorldTexts {
         waterInfoCards[((index % waterInfoCards.count) + waterInfoCards.count) % waterInfoCards.count]
     }
 
+    // MARK: Snowy Mountains
+
+    public static let snowRules: [String] = [
+        "Dört bulmacanın her birinde bir kar kristali tamamlayacağız.",
+        "Dokunarak seç ve çevir; istersen parçaları sürükle.",
+        "Biten kristali parmağınla çevirip farklı açılardan inceleyebilirsin."
+    ]
+    public static let snowCorrect = "Harika, kristal tamam!"
+    public static let snowThinkAgain = "Bir daha düşün."
+    public static let snowTimeUp = "Süre doldu. Sorun değil, bir daha dene."
+    public static let snowArmHint = "Diğer kollara bir daha bak: nerede dal var, uzun mu kısa mı?"
+    public static let snowMemoryHint = "Kristale bir kez daha bakalım."
+    public static let snowLookPrompt = "Bu kristale iyi bak. Sonra onu saklayacağız."
+    public static let snowLinkedRings = "Dikkat: bir halkayı çevirince dışındaki halka da döner."
+
+    /// `place` is one of `SnowArm.placeNames`.
+    public static func snowSymmetryHint(_ place: String) -> String {
+        switch place {
+        case "içte": return "İçteki yere bir daha bak."
+        case "ortada": return "Ortadaki yere bir daha bak."
+        default: return "Dıştaki yere bir daha bak."
+        }
+    }
+
+    public static func snowPrompt(_ puzzle: SnowPuzzle) -> String {
+        switch puzzle {
+        case .missingArm: return "Bu kristalin bir kolu eksik. Diğerlerine bak: hangisi oraya uyar?"
+        case .rings: return "Halkalar kaymış. Onları çevirip kolları yeniden hizala."
+        case .symmetry:
+            return "Kristalin bazı dalları kırılmış. Altı kol birbirinin aynısıydı: kalan izlere bakıp kolu tamamla."
+        case .memory: return "Gördüğün kristalin kolu hangisiydi?"
+        }
+    }
+
+    /// What a finished crystal teaches.
+    public static func snowFactLine(_ puzzle: SnowPuzzle) -> String {
+        switch puzzle {
+        case .missingArm:
+            return "Buzdaki su molekülleri altıgen düzende dizilir. Bu yüzden düzgün büyüyen kar kristalleri altı köşeli ya da altı kollu olur."
+        case .rings:
+            return "Kar, donmuş yağmur damlası değildir. Bulutta su buharı minik bir taneciğin üstünde buza dönüşür ve kristal dışa doğru büyür."
+        case .symmetry:
+            return "Kristalin şekli havanın sıcaklığına ve nemine bağlıdır. Gerçek kristaller çoğu zaman biraz düzensizdir."
+        case .memory:
+            return "Su soğuyunca 0 derecede donabilir. Buz, sudan daha az yoğundur; bu yüzden suyun üstünde yüzer."
+        }
+    }
+
+    /// What Pofuduk says when the workshop closes.
+    public static func snowResult(completed: Bool, tier: SkyTier) -> [String] {
+        guard completed else { return ["Güzel denedin! Kristallerimiz seni bekliyor.", "İstersen birlikte bir daha deneyelim."] }
+        switch tier {
+        case .gold: return ["Muhteşem! Dört kristali de tamamladın.", "Atölyemiz ışıl ışıl!"]
+        case .silver: return ["Çok güzel! Dört kristal de hazır."]
+        default: return ["Başardık! Kristallerimiz tamam."]
+        }
+    }
+
+    public static let snowInfoCards: [SkyInfoCard] = [
+        SkyInfoCard(id: "snow.white", title: "Kar neden beyaz?",
+                    text: "Buzun kendisi saydamdır. Kar beyaz görünür, çünkü ışık pek çok buz yüzeyinden her yöne saçılır."),
+        SkyInfoCard(id: "snow.blanket", title: "Kar bir battaniye gibi",
+                    text: "Kar tanelerinin arasında çok hava kalır. Bu yüzden kar örtüsü, altındaki toprağı ve bitkileri soğuktan korur."),
+        SkyInfoCard(id: "snow.flake", title: "Kar tanesi nedir?",
+                    text: "Bir kar tanesi tek bir kristal ya da birbirine tutunmuş pek çok kristal olabilir."),
+        SkyInfoCard(id: "snow.shapes", title: "Her kristal yıldız değil",
+                    text: "Kar kristalleri ince plaka, iğne ya da sütun biçiminde de olabilir."),
+        SkyInfoCard(id: "snow.cold", title: "Sıfırın altında sıvı",
+                    text: "Bulutlardaki minik su damlaları bazen sıfırın altında bile sıvı kalabilir.")
+    ]
+
+    public static func snowFact(at index: Int) -> SkyInfoCard {
+        snowInfoCards[((index % snowInfoCards.count) + snowInfoCards.count) % snowInfoCards.count]
+    }
+
     // MARK: Character screen
 
     public static let characterTitle = "Pofuduk'u Hazırla"
@@ -252,6 +327,11 @@ public enum SkyWorldTexts {
         }
         lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { waterResult(completed: $0 != .none, tier: $0) }
         lines += waterInfoCards.flatMap { [$0.title, $0.text] }
+        lines += snowRules + [snowCorrect, snowThinkAgain, snowTimeUp, snowArmHint, snowMemoryHint, snowLookPrompt, snowLinkedRings]
+        lines += SnowArm.placeNames(3).map { snowSymmetryHint($0) }
+        lines += SnowPuzzle.allCases.flatMap { [$0.title, snowPrompt($0), snowFactLine($0)] }
+        lines += [SkyTier.none, .bronze, .silver, .gold].flatMap { snowResult(completed: $0 != .none, tier: $0) }
+        lines += snowInfoCards.flatMap { [$0.title, $0.text] }
         lines += SkyGame.allCases.map(\.summary)
         lines += SkyIsland.allCases.map(\.atmosphere)
         return lines
