@@ -102,8 +102,10 @@ struct SkyInfoCardBox: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(card.title).font(PofudukFont.headline)
+            // The whole fact, however long: the card scrolls when the screen is too short for it.
+            Text(card.title).font(PofudukFont.headline).fixedSize(horizontal: false, vertical: true)
             Text(card.text).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
         .frame(maxWidth: .infinity)
