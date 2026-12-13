@@ -135,10 +135,12 @@ struct WaterSceneCanvas: View {
 
     private func ground(in context: inout GraphicsContext, size: CGSize) {
         cloud(in: &context, center: CGPoint(x: size.width * 0.52, y: size.width * 0.17), width: size.width * 0.5, opacity: 0.95)
-        land(in: &context, size: size, crest: 0.48)   // high enough to carry the river, the lake and the soil
+        // High enough to carry the river, the lake and the soil; the usual plants would peek out from under them.
+        land(in: &context, size: size, crest: 0.48, withPlants: false)
+        plants(in: &context, at: CGPoint(x: size.width * 0.54, y: size.height * 0.67), height: 36)
         // River, lake and soil with plants, where the three places are.
         var river = Path()
-        river.move(to: CGPoint(x: size.width * 0.04, y: size.height * 0.55))
+        river.move(to: CGPoint(x: size.width * -0.06, y: size.height * 0.58))   // comes in from off screen
         river.addCurve(to: CGPoint(x: size.width * 0.4, y: size.height * 0.87),   // into the lake
                        control1: CGPoint(x: size.width * 0.4, y: size.height * 0.58),
                        control2: CGPoint(x: size.width * 0.02, y: size.height * 0.82))
@@ -178,7 +180,7 @@ struct WaterSceneCanvas: View {
             center: center, startRadius: 0, endRadius: radius))
     }
 
-    private func land(in context: inout GraphicsContext, size: CGSize, crest: Double = 0.78) {
+    private func land(in context: inout GraphicsContext, size: CGSize, crest: Double = 0.78, withPlants: Bool = true) {
         var hill = Path()
         hill.move(to: CGPoint(x: 0, y: size.height * (crest + 0.06)))
         hill.addQuadCurve(to: CGPoint(x: size.width, y: size.height * (crest + 0.04)),
@@ -187,6 +189,7 @@ struct WaterSceneCanvas: View {
         hill.addLine(to: CGPoint(x: 0, y: size.height))
         hill.closeSubpath()
         context.fill(hill, with: .color(Self.landColor))
+        guard withPlants else { return }
         for x in [0.08, 0.3, 0.8, 0.94] {
             plants(in: &context, at: CGPoint(x: size.width * x, y: size.height * 0.84), height: min(size.height * 0.09, 44))
         }
