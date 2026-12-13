@@ -39,6 +39,7 @@ final class StormEscapeViewModel {
     @ObservationIgnored private var captionAt: TimeInterval = 0
     @ObservationIgnored private var captionUntil: TimeInterval?
     @ObservationIgnored private var bumpSaidAt: TimeInterval = -60
+    @ObservationIgnored private var isFrozen = false
 
     init(difficulty: SkyDifficulty, easyControls: Bool, seed: UInt64? = nil, rewards: RewardManager, audio: GameAudioManager,
          bestScore: @escaping () -> Int) {
@@ -118,7 +119,7 @@ final class StormEscapeViewModel {
         if clock.stage == .countdown, clock.countdownLabel != previousLabel, clock.countdownLabel != nil {
             audio.play(clock.countdownLabel == "BAŞLA!" ? .start : .tick)
         }
-        if gameTime > 0, engine.outcome == nil {
+        if gameTime > 0, engine.outcome == nil, !isFrozen {
             engine.advance(by: gameTime)
             for event in engine.drainEvents() { react(to: event) }
             guide()
@@ -131,6 +132,17 @@ final class StormEscapeViewModel {
         if clockNow > moodUntil, mood != .idle, engine.outcome == nil { mood = .idle }
         if engine.outcome != nil, clock.stage != .finished { finish() }
     }
+
+    #if DEBUG
+    /// CI pictures: one of everything, standing still.
+    func freezeShowcase() {
+        engine = StormEscapeEngine(plan: .showcase(tuning: tuning))
+        engine.advance(by: StormEscapePlan.showcaseTime)
+        _ = engine.drainEvents()
+        isFrozen = true
+        clock.startWithoutCountdown()
+    }
+    #endif
 
     // MARK: Steering
 

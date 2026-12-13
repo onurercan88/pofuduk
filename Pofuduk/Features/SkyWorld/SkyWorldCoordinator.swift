@@ -16,6 +16,8 @@ final class SkyWorldCoordinator {
     let islands = IslandManager(playableGames: MiniGameCoordinator.playableGames)
     let games: MiniGameCoordinator
     let scene: SkyWorldScene?
+    /// The 3D valley of Fırtınadan Kaçış: made for the first storm round, kept for the next ones. None in the flat world.
+    private(set) var stormScene: StormEscapeScene?
     /// UI tests (and anyone who prefers it) get the flat world.
     let forcesFlat: Bool
     /// The home screen's speaker button.
@@ -43,6 +45,10 @@ final class SkyWorldCoordinator {
         #if DEBUG
         Logger(subsystem: "com.pofuduk.app", category: "skyworld").notice("Sky World: \(canDraw3D ? "3D" : "flat", privacy: .public)")
         #endif
+    }
+
+    func prepareStormScene() {
+        if scene != nil, stormScene == nil { stormScene = StormEscapeScene() }
     }
 
     /// The world is closed: voice, sounds and the per-frame drawing stop.

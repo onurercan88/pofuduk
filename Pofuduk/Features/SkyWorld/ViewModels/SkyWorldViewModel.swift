@@ -47,6 +47,7 @@ final class SkyWorldViewModel {
     var selection: IslandSelectionManager { coordinator.selection }
     var audio: GameAudioManager { coordinator.audio }
     var scene: SkyWorldScene? { coordinator.scene }
+    var stormScene: StormEscapeScene? { coordinator.stormScene }
     var isFlat: Bool { scene == nil }
     var reducesMotion: Bool { systemReducesMotion || progress.reducesCameraMotion }
     var isMutedAtHome: Bool { !coordinator.homeSoundOn() }
@@ -176,6 +177,8 @@ final class SkyWorldViewModel {
         audio.stopSpeaking()
         audio.clearCaption()
         coordinator.progress.update { $0.lastPlayed = game }
+        if case .storm = session { coordinator.prepareStormScene() }
+        scene?.stop()   // the game covers the world
         self.session = session
         screen = .playing(game)
     }
@@ -186,6 +189,7 @@ final class SkyWorldViewModel {
         session = nil
         audio.stopSpeaking()
         audio.clearCaption()
+        scene?.resume()
         if let island = selection.selected {
             screen = .island(island)
             scene?.moveCamera(to: .island(island))

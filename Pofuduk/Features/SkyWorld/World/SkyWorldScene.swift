@@ -56,13 +56,19 @@ final class SkyWorldScene {
         tapTarget.onTap = { [weak self] point in self?.handleTap(at: point) }
         arView.addGestureRecognizer(UITapGestureRecognizer(target: tapTarget, action: #selector(SkyTapTarget.handle(_:))))
         applyShot(camera.shot)
+        resume()
+    }
+
+    /// The per-frame work (again, once a game that covered the world is over).
+    func resume() {
+        guard subscription == nil else { return }
         subscription = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
             let delta = event.deltaTime
             MainActor.assumeIsolated { self?.update(deltaTime: delta) }
         }
     }
 
-    /// Stops the per-frame work (the world is closed or covered).
+    /// Stops the per-frame work (the world is closed or covered by a game).
     func stop() {
         subscription?.cancel()
         subscription = nil

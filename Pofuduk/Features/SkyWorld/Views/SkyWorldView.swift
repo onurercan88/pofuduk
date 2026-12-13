@@ -134,7 +134,8 @@ struct SkyWorldView: View {
                 viewModel.leaveGame()
             }
         case .storm(let game):
-            StormEscapeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion) {
+            StormEscapeView(viewModel: game, audio: viewModel.audio, reducesMotion: viewModel.reducesMotion,
+                            scene3D: viewModel.stormScene) {
                 viewModel.leaveGame()
             }
         }

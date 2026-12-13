@@ -106,7 +106,10 @@ jobs:
           sky rainbow 20 -pofuduk.skyIsland rainbow
           # The two games a few seconds into a round (nobody steers).
           sky sun-game 16 -pofuduk.skyIsland sun -pofuduk.skyPlay YES
-          sky storm-game 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES
+          sky storm-game 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES -pofuduk.skySeed 7
+          # The 3D valley with one of everything standing still, and the flat drawing of the same moment.
+          sky storm-show 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES -pofuduk.stormShowcase YES
+          sky storm-show-flat 16 -pofuduk.skyIsland storm -pofuduk.skyPlay YES -pofuduk.stormShowcase YES -pofuduk.skyFlat YES
           sky rain-game 16 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES
           sky rain-pieces 16 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES -pofuduk.skyAnswer YES
           sky rain-ground 30 -pofuduk.skyIsland rainforest -pofuduk.skyPlay YES -pofuduk.skySteps 5 -pofuduk.skyAnswer YES
@@ -124,6 +127,7 @@ jobs:
           sky rainbow-clues 20 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES -pofuduk.skySteps 3
           sky rainbow-result 30 -pofuduk.skyIsland rainbow -pofuduk.skyPlay YES -pofuduk.skySteps 4
           xcrun simctl spawn "$SIM_ID" log show --last 3m --style compact --predicate 'subsystem == "com.pofuduk.app" AND category == "skyworld"' | tail -n 5 | sed 's/^/SKY3D log: /' || true
+          xcrun simctl spawn "$SIM_ID" log show --last 15m --style compact --predicate 'subsystem == "com.pofuduk.app" AND category == "skyworld"' | grep STORM3D | tail -n 2 | sed 's/^/SKY3D log: /' || true
           echo "--- host reachability"
           curl -s --max-time 10 -o /dev/null -w "open-meteo %{http_code} %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=39.93&longitude=32.86&current=temperature_2m" || true
           echo "--- app network log"

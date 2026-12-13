@@ -1,57 +1,36 @@
 import SwiftUI
 import PofudukCore
 
-/// Where things are on screen: the valley seen from behind Pofuduk, far things small and high, near things big and low.
+/// The core's field numbers as CoreGraphics values.
 struct StormProjection {
     let size: CGSize
 
-    var horizon: CGFloat { size.height * 0.30 }
-    var playerY: CGFloat { size.height * 0.66 }
-    var halfWidth: CGFloat { size.width * 0.44 }
-    var centerX: CGFloat { size.width / 2 }
+    private var field: StormFieldProjection { StormFieldProjection(width: Double(size.width), height: Double(size.height)) }
 
-    func scale(depth: Double) -> CGFloat { 1 - 0.66 * CGFloat(min(1, max(0, depth))) }
+    var horizon: CGFloat { CGFloat(field.horizon) }
+    var halfWidth: CGFloat { CGFloat(field.halfWidth) }
+    var centerX: CGFloat { CGFloat(field.centerX) }
 
     func point(x: Double, depth: Double) -> CGPoint {
-        let d = Double(min(1, max(0, depth)))
-        let t = CGFloat(pow(d, 0.85))
-        let px = centerX + CGFloat(x) * halfWidth * scale(depth: depth)
-        return CGPoint(x: px, y: playerY - (playerY - horizon) * t)
+        let point = field.point(x: x, depth: depth)
+        return CGPoint(x: point.x, y: point.y)
     }
 
-    func width(_ units: Double, depth: Double) -> CGFloat { CGFloat(units) * halfWidth * scale(depth: depth) }
+    func width(_ units: Double, depth: Double) -> CGFloat { CGFloat(field.length(units, depth: depth)) }
 
     /// A finger's horizontal position as a playing position, -1 ... 1.
-    func lane(forScreenX px: CGFloat) -> Double { Double(max(-1, min(1, (px - centerX) / halfWidth))) }
+    func lane(forScreenX px: CGFloat) -> Double { field.lane(forScreenX: Double(px)) }
 }
 
-/// Draws the storm valley from the engine's state. Nothing here decides anything about the game.
-struct StormEscapeCanvas: View {
-    let engine: StormEscapeEngine
-    let time: TimeInterval
-    let reducesMotion: Bool
-
+/// The valley's sky, mountains and ground. Under the flat things, and under the 3D ones.
+struct StormEscapeBackdrop: View {
     var body: some View {
-        Canvas { context, size in
-            let projection = StormProjection(size: size)
-            drawBackdrop(&context, size: size, projection: projection)
-            drawWind(&context, size: size)
-            var things: [(depth: Double, draw: (inout GraphicsContext) -> Void)] = []
-            for hazard in engine.visibleHazards where hazard.phase != .passed || hazard.kind != .lightning {
-                things.append((hazard.depth, { drawHazard(&$0, hazard, projection) }))
-            }
-            for pickup in engine.visiblePickups {
-                let depth = engine.depth(of: pickup)
-                things.append((depth, { drawPickup(&$0, pickup, depth: depth, projection) }))
-            }
-            for thing in things.sorted(by: { $0.depth > $1.depth }) { thing.draw(&context) }
-        }
-        .accessibilityHidden(true)
+        Canvas { context, size in Self.draw(&context, size: size) }
+            .accessibilityHidden(true)
     }
 
-    // MARK: Backdrop
-
-    private func drawBackdrop(_ context: inout GraphicsContext, size: CGSize, projection p: StormProjection) {
+    static func draw(_ context: inout GraphicsContext, size: CGSize) {
+        let p = StormProjection(size: size)
         let skyRect = CGRect(x: 0, y: 0, width: size.width, height: p.horizon + 2)
         let sky = Gradient(colors: [Color(red: 0.27, green: 0.24, blue: 0.50), Color(red: 0.74, green: 0.60, blue: 0.86)])
         context.fill(Path(skyRect), with: .linearGradient(sky, startPoint: .zero, endPoint: CGPoint(x: 0, y: p.horizon)))
@@ -79,16 +58,40 @@ struct StormEscapeCanvas: View {
             context.stroke(line, with: .color(.white.opacity(0.12)), lineWidth: 1.5)
         }
     }
+}
+
+/// Draws the storm valley from the engine's state. Nothing here decides anything about the game.
+struct StormEscapeCanvas: View {
+    let engine: StormEscapeEngine
+    let time: TimeInterval
+    let reducesMotion: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let projection = StormProjection(size: size)
+            StormEscapeBackdrop.draw(&context, size: size)
+            drawWind(&context, size: size)
+            var things: [(depth: Double, draw: (inout GraphicsContext) -> Void)] = []
+            for hazard in engine.visibleHazards where hazard.phase != .passed || hazard.kind != .lightning {
+                things.append((hazard.depth, { drawHazard(&$0, hazard, projection) }))
+            }
+            for pickup in engine.visiblePickups {
+                let depth = engine.depth(of: pickup)
+                things.append((depth, { drawPickup(&$0, pickup, depth: depth, projection) }))
+            }
+            for thing in things.sorted(by: { $0.depth > $1.depth }) { thing.draw(&context) }
+        }
+        .accessibilityHidden(true)
+    }
 
     private func drawWind(_ context: inout GraphicsContext, size: CGSize) {
         let wind = engine.activeWind
         guard wind != 0 else { return }
         let direction: CGFloat = wind > 0 ? 1 : -1
-        for index in 0..<9 {
-            let row = size.height * (0.12 + 0.09 * CGFloat(index))
-            let travel = reducesMotion ? 0.5 : (time * 0.6 + Double(index) * 0.37).truncatingRemainder(dividingBy: 1)
-            let progress = direction > 0 ? CGFloat(travel) : CGFloat(1 - travel)
-            let x = size.width * (progress * 1.2 - 0.1)
+        for index in 0..<StormLook.windStreakCount {
+            let spot = StormLook.windStreak(index, time: time, direction: wind, still: reducesMotion)
+            let row = size.height * CGFloat(spot.y)
+            let x = size.width * CGFloat(spot.x)
             var streak = Path()
             streak.move(to: CGPoint(x: x, y: row))
             streak.addLine(to: CGPoint(x: x + direction * 46, y: row))

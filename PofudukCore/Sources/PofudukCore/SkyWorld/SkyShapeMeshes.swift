@@ -111,6 +111,26 @@ public enum SkyShapeMeshes {
         return b.mesh
     }
 
+    /// A faceted stone (an icosahedron, flat shaded): a hailstone that reads as ice.
+    public static func gem(radius: Float) -> CloudMesh {
+        var b = Builder()
+        let t = (1 + Float(5).squareRoot()) / 2
+        let corners: [SkyVec3] = [
+            SkyVec3(-1, t, 0), SkyVec3(1, t, 0), SkyVec3(-1, -t, 0), SkyVec3(1, -t, 0),
+            SkyVec3(0, -1, t), SkyVec3(0, 1, t), SkyVec3(0, -1, -t), SkyVec3(0, 1, -t),
+            SkyVec3(t, 0, -1), SkyVec3(t, 0, 1), SkyVec3(-t, 0, -1), SkyVec3(-t, 0, 1)
+        ]
+        let points = corners.map { $0.normalized * radius }
+        let faces: [[Int]] = [
+            [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+            [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+            [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+            [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
+        ]
+        for face in faces { b.triangle(points[face[0]], points[face[1]], points[face[2]]) }
+        return b.mesh
+    }
+
     /// A thin layer over the part of `mesh` below the height `top`, lifted off along its normals: a coat that follows
     /// the body. Triangles that cross the line are cut on it, so the hem is straight.
     public static func layer(over mesh: CloudMesh, below top: Float, lift: Float) -> CloudMesh {
@@ -202,6 +222,11 @@ public extension PofudukCloudShape {
     }
 
     /// The sulky little storm cloud of Fırtına Vadisi: darker, flatter, with the same soft blending.
+    /// Where the storm cloud's surface is in front of (x, y): its face sits on it.
+    static func stormFrontZ(x: Float, y: Float) -> Float? {
+        CloudMeshBuilder.frontSurfaceZ(blobs: stormCloudBlobs, smoothness: 0.2, x: x, y: y)
+    }
+
     static let stormCloudBlobs: [CloudBlob] = [
         CloudBlob(center: SkyVec3(0, 0, 0), radii: SkyVec3(0.5, 0.30, 0.34)),
         CloudBlob(center: SkyVec3(-0.30, 0.17, 0), radii: SkyVec3(0.24, 0.22, 0.26)),

@@ -471,7 +471,13 @@ final class HomeViewModel {
                     skyWorld?.play()
                     switch skyWorld?.session {
                     case .star(let game)?: game.begin()
-                    case .storm(let game)?: game.begin()
+                    case .storm(let game)?:
+                        // `-pofuduk.stormShowcase YES` shows one of everything, standing still.
+                        if defaults.bool(forKey: "pofuduk.stormShowcase") {
+                            game.freezeShowcase()
+                            break
+                        }
+                        game.begin()
                     case .water(let game)?:
                         game.begin()
                         for _ in 0..<defaults.integer(forKey: "pofuduk.skySteps") {

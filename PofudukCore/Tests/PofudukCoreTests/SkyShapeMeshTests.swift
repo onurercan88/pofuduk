@@ -19,6 +19,7 @@ final class SkyShapeMeshTests: XCTestCase {
         assertSound(SkyShapeMeshes.crescent(width: 0.1, thickness: 0.012, curve: 0.6), "smile")
         assertSound(SkyShapeMeshes.crescent(width: 0.1, thickness: 0.012, curve: -0.6), "frown")
         assertSound(PofudukCloudShape.bodyMesh(rings: 12, segments: 24), "cloud body")
+        assertSound(SkyShapeMeshes.gem(radius: 1), "gem")
     }
 
     func testACoatLiesJustOutsideTheLowerBodyWithAStraightHem() {

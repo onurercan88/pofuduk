@@ -8,6 +8,8 @@ struct StormEscapeView: View {
     let viewModel: StormEscapeViewModel
     let audio: GameAudioManager
     let reducesMotion: Bool
+    /// The valley in 3D; nil draws it flat.
+    var scene3D: StormEscapeScene?
     @Environment(\.skyOutfit) private var skyOutfit
     let onExit: () -> Void
 
@@ -34,7 +36,11 @@ struct StormEscapeView: View {
         }
         .background(Color(red: 0.27, green: 0.24, blue: 0.50).ignoresSafeArea())
         .onAppear {
-            driver.onFrame = { [viewModel] dt in viewModel.step(by: dt) }
+            scene3D?.stage.dress(skyOutfit.filter { $0 != .stormShield })
+            driver.onFrame = { [viewModel, scene3D, reducesMotion] dt in
+                viewModel.step(by: dt)
+                scene3D?.draw(viewModel.engine, mood: viewModel.mood, time: viewModel.clockNow, reducesMotion: reducesMotion)
+            }
             driver.start()
         }
         .onDisappear { driver.stop() }   // whoever removes the screen has already stopped the voice
@@ -61,14 +67,22 @@ struct StormEscapeView: View {
         let spot = projection.point(x: engine.playerX, depth: 0)
         let blinking = engine.isInvulnerable && !engine.isProtected
         return ZStack {
-            StormEscapeCanvas(engine: engine, time: viewModel.clockNow, reducesMotion: reducesMotion)
+            if let scene3D {
+                StormEscapeBackdrop()
+                StormEscapeSceneContainer(scene: scene3D)
+                    .allowsHitTesting(false)
+            } else {
+                StormEscapeCanvas(engine: engine, time: viewModel.clockNow, reducesMotion: reducesMotion)
+            }
             if viewModel.isLightningFlashing, !reducesMotion {
                 Color.white.opacity(0.14).allowsHitTesting(false)
             }
             if viewModel.isHitFlashing, !reducesMotion {
                 Color(red: 1, green: 0.6, blue: 0.7).opacity(0.16).allowsHitTesting(false)
             }
-            pofuduk(at: spot, blinking: blinking, engine: engine, size: size)
+            if scene3D == nil {
+                pofuduk(at: spot, blinking: blinking, engine: engine, size: size)
+            }
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { value in
