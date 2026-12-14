@@ -119,7 +119,8 @@ struct SkyBulletStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             configuration.icon.foregroundStyle(PofudukColor.accent)
-            configuration.title.fixedSize(horizontal: false, vertical: true)
+            // The cards centre their text; a rule that wraps reads better from the left.
+            configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
