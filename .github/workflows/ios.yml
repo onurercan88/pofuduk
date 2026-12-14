@@ -30,7 +30,7 @@ jobs:
           TEST_RUNNER_POFUDUK_ICON_OUTPUT="$PWD/screenshots/AppIcon-1024.png" \
           TEST_RUNNER_POFUDUK_SAMPLE_DIR="$PWD/screenshots" xcodebuild test -project Pofuduk.xcodeproj -scheme Pofuduk -derivedDataPath build \
             -destination "id=$SIM_ID" CODE_SIGNING_ALLOWED=NO 2>&1 \
-            | grep -E "error:|warning: .*Pofuduk|Test Case .*(passed|failed|skipped)|Test skipped|\*\* (BUILD|TEST)|AUDIT:" | head -n 250
+            | grep -E "error:|warning: .*Pofuduk|Test Case .*(passed|failed|skipped)|Test skipped|\*\* (BUILD|TEST)|AUDIT:" | head -n 1000
       - name: Screenshots (every demo scenario, light + dark)
         # Also after a failed test, to see what the failing screen looked like.
         if: success() || failure()
@@ -154,7 +154,7 @@ jobs:
           name: screenshots
           path: screenshots/
           retention-days: 14
-      # A small copy of the long-range pictures: the full artifact carries the screen recording.
+      # A small copy of the pictures that get looked at: the full artifact carries the screen recording.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -164,6 +164,7 @@ jobs:
             screenshots/longrange-*.png
             screenshots/check-*.png
             screenshots/sky-*.png
+            screenshots/quiz-*.png
           retention-days: 14
   watch:
     # The Apple Watch app (companion, shows the summary the iPhone sends): build + a screenshot of every state.

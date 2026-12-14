@@ -186,14 +186,21 @@ final class DependencyContainer {
         voice.setPitch(preferences.voiceTone.pitchMultiplier)
         var seed: UInt64?
         var marksCorrectOption = false
+        var quizClock: () -> Date = { Date() }
         #if DEBUG
-        // UI tests: a repeatable game, and options that say which one is right.
+        // UI tests: a repeatable game, options that say which one is right, and a slower countdown: the test's own
+        // work between two taps can take longer than a question's 30 seconds on a CI runner.
         seed = defaults.string(forKey: "pofuduk.quizSeed").flatMap { UInt64($0) }
         marksCorrectOption = defaults.bool(forKey: "pofuduk.quizMarkCorrect")
+        let slowdown = defaults.double(forKey: "pofuduk.quizClockSlowdown")
+        if slowdown > 1 {
+            let opened = Date()
+            quizClock = { opened.addingTimeInterval(Date().timeIntervalSince(opened) / slowdown) }
+        }
         #endif
         let quiz = QuizViewModel(bank: try? QuizResources.loadBank(), historyStore: quizHistoryStore, speech: voice,
                                  rate: SpeechService.defaultRate * Float(preferences.clampedSpeechRate),
-                                 defaults: defaults, seed: seed)
+                                 defaults: defaults, seed: seed, now: quizClock)
         quiz.marksCorrectOption = marksCorrectOption
         return quiz
     }

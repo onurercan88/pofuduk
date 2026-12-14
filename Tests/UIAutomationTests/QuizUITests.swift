@@ -5,11 +5,13 @@ final class QuizUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The quiz open on its start screen, with a repeatable game whose options say which one is right.
+    /// The quiz open on its start screen, with a repeatable game whose options say which one is right. Its countdown
+    /// runs ten times slower: it would otherwise run out during the queries and pictures between two taps.
     private func launchQuiz(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-pofuduk.demoScenario", "sunny", "-pofuduk.soundOn", "NO", "-pofuduk.openQuiz", "YES",
-                               "-pofuduk.quizSeed", "7", "-pofuduk.quizMarkCorrect", "YES"] + extra
+                               "-pofuduk.quizSeed", "7", "-pofuduk.quizMarkCorrect", "YES",
+                               "-pofuduk.quizClockSlowdown", "10"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["Oyuna Başla"].waitForExistence(timeout: 15))
         return app
@@ -53,6 +55,8 @@ final class QuizUITests: XCTestCase {
 
         tap(app.buttons["quiz-wrong"], in: app)
         XCTAssertTrue(text("Tur puanın sıfırlandı. Puan: 0", in: app).waitForExistence(timeout: 8))
+        // A round that ran out of time ends with the same score line.
+        XCTAssertTrue(text("bu kez olmadı", in: app).exists, "a wrong answer, not a timeout")
         shoot(app, "wrong")
 
         tap(app.buttons["Yeniden Oyna"], in: app)
@@ -93,26 +97,52 @@ final class QuizUITests: XCTestCase {
         continueAfterFailure = true
         let app = launchQuiz()
         shoot(app, "start")
-        try audit(app, "start")
+        try audit(app, "start", stillShown: app.buttons["Oyuna Başla"])
         tap(app.buttons["Oyuna Başla"], in: app)
-        XCTAssertTrue(app.staticTexts["Soru 1 / 15"].waitForExistence(timeout: 8))
-        try audit(app, "question")
+        let question = app.staticTexts["Soru 1 / 15"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8))
+        try audit(app, "question", stillShown: question)
     }
 
-    private func audit(_ app: XCUIApplication, _ screen: String) throws {
+    /// A text size or clipping finding fails only when a second pass over the same screen finds one too: on one CI
+    /// run Apple's audit named all 16 texts and buttons of the start screen, and passed the same code before. The
+    /// two passes are not matched by name (the countdown's texts change), so the second must find none at all.
+    private func audit(_ app: XCUIApplication, _ screen: String, stillShown: XCUIElement) throws {
+        // No contrast check: it flags dark text on the white cards (run 47903591510, screenshots looked at), as
+        // on the long-range screen. ContrastTests computes the quiz's colours exactly.
+        let first = try auditPass(app, screen, XCUIAccessibilityAuditType.all.subtracting(.contrast))
+        guard !first.textFindings.isEmpty else { return }
+        // The audit changes the text size while it looks: let the app come back to its own before looking again.
+        Thread.sleep(forTimeInterval: 2)
+        let second = try auditPass(app, "\(screen) again", [.dynamicType, .textClipped])
+        XCTAssertTrue(second.finished && stillShown.exists && second.textFindings.isEmpty,
+                      "\(screen): text findings \(first.textFindings), then \(second.textFindings), "
+                          + "second pass finished: \(second.finished)")
+    }
+
+    /// One pass. Text size and clipping findings are returned for `audit` to judge; any other finding fails at once.
+    /// `finished` is false when Apple's audit ran out of time.
+    private func auditPass(_ app: XCUIApplication, _ screen: String,
+                           _ types: XCUIAccessibilityAuditType) throws -> (textFindings: [String], finished: Bool) {
+        var textFindings: [String] = []
         do {
-            // No contrast check: it flags dark text on the white cards (run 47903591510, screenshots looked at), as
-            // on the long-range screen. ContrastTests computes the quiz's colours exactly.
-            try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
+            try app.performAccessibilityAudit(for: types) { issue in
                 let label = issue.element?.label ?? "-"
                 print("AUDIT: quiz \(screen) | \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.elementType.rawValue ?? 0)")
+                guard issue.auditType == .dynamicType || issue.auditType == .textClipped else { return false }
                 // The system's navigation bar button: iOS limits how far it grows.
-                return issue.auditType == .dynamicType && issue.element?.elementType == .button && label == "Kapat"
+                if issue.auditType == .dynamicType && issue.element?.elementType == .button && label == "Kapat" {
+                    return true
+                }
+                textFindings.append(label)
+                return true
             }
         } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
             && error.code == -56 {
             print("AUDIT: quiz \(screen) timed out, not audited")
+            return (textFindings, false)
         }
+        return (textFindings, true)
     }
 
     /// Pictures at the largest text size, for the CI artifact.
