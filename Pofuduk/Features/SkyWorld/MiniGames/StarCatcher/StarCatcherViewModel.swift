@@ -137,7 +137,8 @@ final class StarCatcherViewModel {
     /// cover him). Distances are in the sky's own units, up positive.
     func drag(dx: Double, dy: Double) {
         guard isPlaying else { return }
-        let origin = dragOrigin ?? (x: engine.playerX, y: engine.playerY)
+        // Not simply where he is: the wind holds him aside, and a touch must not move where he is heading.
+        let origin = dragOrigin ?? (x: engine.dragStartX, y: engine.playerY)
         dragOrigin = origin
         engine.steer(toX: origin.x + dx, y: origin.y + dy)
     }

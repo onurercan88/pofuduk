@@ -203,7 +203,14 @@ final class Pofuduk3DCharacter {
             hook.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(0, 0, 1))
             group.addChild(hook)
         case .stormShield:
-            group.addChild(f.sphere(SkyWorldPalette.gold, radius: 1, at: SIMD3<Float>(0, 0.08, -0.46), stretch: SIMD3<Float>(0.42, 0.42, 0.03), glows: true))
+            // A ring around him: anything flat behind the body would not be seen from the front.
+            let half = f.meshResource(SkyShapeMeshes.arch(radius: 1, width: 0.07, depth: 0.05, segments: 32))
+            for turn: Float in [0, .pi] {
+                let side = f.part(half, f.unlit(SkyWorldPalette.gold), position: SIMD3<Float>(0, 0.15, 0),
+                                  scale: SIMD3<Float>(0.8, 0.63, 1))
+                side.orientation = simd_quatf(angle: turn, axis: SIMD3<Float>(0, 0, 1))
+                group.addChild(side)
+            }
         case .rainbowHat:
             // Seven colours in rings, like the flat one: each smaller cone covers the top of the one below it.
             let hat = Entity()
@@ -227,7 +234,9 @@ final class Pofuduk3DCharacter {
             }
         case .cloudTrail:
             for step in 1...3 {
-                group.addChild(f.sphere(SkyWorldPalette.cloudWhite, radius: 0.16 - Float(step) * 0.03, at: SIMD3<Float>(0, -0.2, -0.45 - Float(step) * 0.25)))
+                // Low and to one side, like the flat one: straight behind him it would be hidden.
+                group.addChild(f.sphere(SkyWorldPalette.cloudWhite, radius: 0.16 - Float(step) * 0.03,
+                                        at: SIMD3<Float>(-0.66 - Float(step) * 0.14, -0.22 - Float(step) * 0.04, -0.1)))
             }
         }
         return group

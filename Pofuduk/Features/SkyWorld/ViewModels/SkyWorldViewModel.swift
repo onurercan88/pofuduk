@@ -186,6 +186,7 @@ final class SkyWorldViewModel {
     /// The game's "Meydana dön": the island card is still there.
     func leaveGame() {
         let won = session?.wasCompleted
+        let played = session?.wasStarted ?? false
         session = nil
         audio.stopSpeaking()
         audio.clearCaption()
@@ -195,7 +196,7 @@ final class SkyWorldViewModel {
             scene?.moveCamera(to: .island(island))
             // How the round went still shows on him when the world comes back.
             if let won { scene?.play(won ? .victory : .sad, for: won ? 2.6 : 1.8, then: won ? .dancing : .happy, for: 1.8) }
-            audio.say(SkyWorldTexts.backToSquare)
+            if played { audio.say(SkyWorldTexts.afterGame) }
         } else {
             screen = .square
         }
@@ -222,6 +223,8 @@ final class SkyWorldViewModel {
     func update(_ change: @escaping (inout SkyWorldProgress) -> Void) {
         coordinator.progress.update(change)
         applyMotion()
+        // Sound switched off while he is talking: he stops now, not only from the next line on.
+        if !progress.isSoundOn { audio.stopSpeaking() }
     }
 
     private func applyMotion() {

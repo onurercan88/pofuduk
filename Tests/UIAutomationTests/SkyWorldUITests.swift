@@ -312,7 +312,7 @@ final class SkyWorldUITests: XCTestCase {
         let answer = button("water-option-evaporate", label: "Buharlaşır", in: app)
         XCTAssertTrue(answer.waitForExistence(timeout: 5), "no question. On screen: \(onScreen(app))")
         shoot(app, "water-question")
-        tap(answer, in: app)
+        tapSettled(answer, in: app)
         for ray in 0..<3 {
             waitFor("water-item-\(ray)", in: app)
             tap(element("water-item-\(ray)", in: app), in: app)

@@ -36,6 +36,8 @@ public struct StarCatcherEngine: Sendable {
     public static let tick: TimeInterval = 1.0 / 120
     /// How far Pofuduk can go to either side.
     public static let xLimit = 0.76
+    /// How far a gust carries him past the place he is heading for.
+    static let windLean = 0.09
     /// The part of the sky Pofuduk flies in.
     public static let yRange: ClosedRange<Double> = 0.2...1.6
     /// The height every `arrival` in a plan is measured at (and where Pofuduk starts).
@@ -133,6 +135,23 @@ public struct StarCatcherEngine: Sendable {
 
     // MARK: Time
 
+    /// How far the gust holds him from the place he is heading for. Only in clear sky: with an obstacle level with
+    /// him the wind may slow or speed him, which the plan allows for, but never push him aside into it.
+    var windOffset: Double {
+        let wind = activeWind
+        guard wind != 0 else { return 0 }
+        // The margin the planner keeps between a row and a gust: time enough to be back before the row arrives.
+        let near = (StarCatcherPlanner.passage(tuning) / 2 + 0.15) * tuning.fallSpeed
+        guard !plan.hazards.contains(where: { abs(height(ofArrival: $0.arrival) - playerY) < near }) else { return 0 }
+        return wind > 0 ? Self.windLean : -Self.windLean
+    }
+
+    /// Where a drag counts from. Close to the place he is heading for it is that place, so a touch in a gust (or just
+    /// after one, or against the edge) does not move it; on a longer way it is where he is now.
+    public var dragStartX: Double {
+        abs(playerX - targetX) <= Self.windLean + 0.01 ? targetX : playerX - windOffset
+    }
+
     public mutating func advance(by dt: TimeInterval) {
         guard dt > 0, outcome == nil else { return }
         var left = dt
@@ -157,7 +176,9 @@ public struct StarCatcherEngine: Sendable {
     private mutating func move(_ dt: TimeInterval) {
         let reach = tuning.playerSpeed * (isDazed ? 0.4 : 1) * dt
         func slide(_ from: Double, to: Double) -> Double { from + max(-reach, min(reach, to - from)) }
-        playerX = min(Self.xLimit, max(-Self.xLimit, slide(playerX, to: targetX) + activeWind * dt))
+        // The target stays where it was put, so the advice and the arrow steps do not move with the wind.
+        let rest = min(Self.xLimit, max(-Self.xLimit, targetX + windOffset))
+        playerX = min(Self.xLimit, max(-Self.xLimit, slide(playerX, to: rest) + activeWind * dt))
         playerY = slide(playerY, to: targetY)
     }
 

@@ -264,6 +264,7 @@ final class SkyWorldViewModelTests: XCTestCase {
         model.leaveGame()
         XCTAssertEqual(model.screen, .island(.storm))
         XCTAssertNil(model.session)
+        XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.afterGame, "he is still on the island's card")
     }
 
     func testComingBackWelcomesAgainAndKeepsWhatWasDone() {
@@ -441,6 +442,71 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertNil(model.progress.equippedAccessories[.back], "wings were never earned")
         model.toggleAccessory(.scarf)
         XCTAssertNil(model.progress.equippedAccessories[.neck])
+    }
+
+    func testLeavingFromTheRulesCardAsksNothingAboutPlayingAgain() {
+        let model = makeModel()
+        model.begin()
+        model.select(.storm)
+        model.play()
+        model.leaveGame()
+        XCTAssertEqual(model.screen, .island(.storm))
+        XCTAssertEqual(model.audio.captionLines, [])
+    }
+
+    func testSwitchingSoundOffStopsHimMidSentence() {
+        let model = makeModel()
+        model.begin()
+        XCTAssertFalse(voice.spokenSentences.isEmpty, "he is greeting")
+        model.update { $0.isSoundOn = false }
+        XCTAssertTrue(voice.spokenSentences.isEmpty)
+        XCTAssertEqual(model.audio.captionLines, SkyWorldTexts.welcome, "the words stay on screen")
+    }
+
+    /// With Reduce Motion there is no long flight down from above the clouds.
+    func testReduceMotionGoesStraightToTheSquare() async throws {
+        let model = makeModel()
+        model.systemReducesMotion = true
+        XCTAssertTrue(model.reducesMotion)
+        model.begin()
+        let asked = Date()
+        while model.selection.cameraTarget != .overview, Date().timeIntervalSince(asked) < 2 {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(model.selection.cameraTarget, .overview, "without Reduce Motion this takes 2.6 s")
+    }
+
+    /// A long evening of play: every game opened and left many times, and nothing stays once the world is closed.
+    func testALongEveningOfPlayLeavesNothingBehind() {
+        weak var world: SkyWorldViewModel?
+        weak var coordinator: SkyWorldCoordinator?
+        do {
+            let model = makeModel()
+            model.begin()
+            for _ in 0..<20 {
+                for island in SkyIsland.allCases {
+                    model.select(island)
+                    model.play()
+                    model.leaveGame()
+                    model.backToSquare()
+                }
+            }
+            model.close()
+            world = model
+            coordinator = model.coordinator
+        }
+        XCTAssertNil(world)
+        XCTAssertNil(coordinator)
+    }
+
+    func testDeletingAllDataErasesTheSkyWorldProgress() async {
+        var progress = SkyWorldProgress()
+        progress.totalStars = 12
+        store.save(progress)
+        let container = DependencyContainer(speech: PreviewSpeechService(), skyWorldProgressStore: store,
+                                            initialDemoScenario: .sunny)
+        await container.deleteAllData()
+        XCTAssertNil(store.stored)
     }
 
     func testClosingTellsTheHomeScreenAndDeletingDataErasesTheProgress() {

@@ -185,7 +185,8 @@ final class SkyWorldFoundationTests: XCTestCase {
         func met(_ task: SkyDailyTask, _ r: SkyGameResult) -> Bool { task.isMet(by: r) }
         XCTAssertTrue(met(.collectStars, result(.starCatcher, completed: false, tier: .none, metrics: SkyGameMetrics(starsCollected: 5))))
         XCTAssertFalse(met(.collectStars, result(.starCatcher, metrics: SkyGameMetrics(starsCollected: 4))))
-        XCTAssertFalse(met(.collectStars, result(.stormEscape, metrics: SkyGameMetrics(starsCollected: 9))))
+        XCTAssertTrue(met(.collectStars, result(.stormEscape, metrics: SkyGameMetrics(starsCollected: 9))),
+                      "stars collected in the storm count too")
         XCTAssertTrue(met(.waterCycle, result(.waterCycle)))
         XCTAssertFalse(met(.waterCycle, result(.waterCycle, completed: false, tier: .none)))
         XCTAssertTrue(met(.snowflake, result(.snowflakeWorkshop, completed: false, tier: .none, metrics: SkyGameMetrics(puzzlesSolved: 1))))

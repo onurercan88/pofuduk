@@ -256,9 +256,40 @@ final class StormEscapeTests: XCTestCase {
         XCTAssertEqual(calm.playerX, -0.75, accuracy: 0.02)
         XCTAssertEqual(windy.playerX, -0.45, accuracy: 0.02, "(speed 3.0 - gust 1.2) x 0.25 s")
         XCTAssertLessThan(windy.playerX, 0, "the player is stronger than the gust")
-        windy.steer(to: windy.playerX)
+        let place = windy.playerX
+        windy.steer(to: place)
         windy.advance(by: 1)
-        XCTAssertEqual(windy.playerX, -0.45, accuracy: 0.03, "holding a place against the gust is possible")
+        XCTAssertEqual(windy.playerX, place + StormEscapeEngine.windLean, accuracy: 0.03, "left alone, he is carried")
+        windy.steer(to: place - StormEscapeEngine.windLean)
+        windy.advance(by: 1)
+        XCTAssertEqual(windy.playerX, place, accuracy: 0.03, "holding a place against the gust is possible")
+    }
+
+    func testAGustCarriesAPofudukWhoIsNotSteering() {
+        var game = engine(winds: [StormWind(id: 1, start: 1, end: 2, push: -0.9)])
+        game.advance(by: 1.9)
+        XCTAssertEqual(game.playerX, -StormEscapeEngine.windLean, accuracy: 0.02)
+        XCTAssertEqual(game.targetX, 0, "the place he is heading for does not move")
+        game.advance(by: 1)
+        XCTAssertEqual(game.playerX, 0, accuracy: 0.01)
+    }
+
+    /// The arrows and VoiceOver: steer only when the guide says to move ("Burada kal" means leaving him alone).
+    func testSteeringOnceIntoEachGapIsStillEnoughWhileTheWindBlows() {
+        for difficulty in SkyDifficulty.allCases {
+            for seed in 1...50 {
+                var game = StormEscapeEngine(tuning: .make(difficulty), seed: UInt64(seed))
+                var row = -1
+                while game.outcome == nil {
+                    if let advice = game.advice, advice.row != row {
+                        row = advice.row
+                        if advice.steer != .stay { game.steer(to: advice.gapX) }
+                    }
+                    game.advance(by: 1.0 / 60)
+                }
+                XCTAssertEqual(game.hits, 0, "\(difficulty) seed \(seed)")
+            }
+        }
     }
 
     func testSteeringIsLimitedByTheSpeedAndStaysInTheField() {

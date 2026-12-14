@@ -300,8 +300,12 @@ final class WaterCycleTests: XCTestCase {
         XCTAssertFalse(e.place(.precipitation))
         XCTAssertEqual(e.lives, 2)
         XCTAssertEqual(e.hint, SkyWorldTexts.waterOrderHint)
+        XCTAssertEqual(e.wrongCards, [.precipitation])
+        XCTAssertFalse(e.place(.precipitation))
+        XCTAssertEqual(e.lives, 2, "the same wrong card again costs nothing")
         XCTAssertTrue(e.place(.evaporation))
         XCTAssertNil(e.hint)
+        XCTAssertTrue(e.wrongCards.isEmpty, "every card is open again for the next place")
         XCTAssertFalse(e.place(.evaporation), "already in place")
         XCTAssertEqual(e.lives, 2)
     }

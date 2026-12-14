@@ -298,7 +298,8 @@ public enum SkyDailyTask: String, CaseIterable, Codable, Sendable, Identifiable 
     }
 
     public func isMet(by result: SkyGameResult) -> Bool {
-        guard result.game == game else { return false }
+        // Both flying games report collected stars, and the star task's title names neither.
+        guard self == .collectStars || result.game == game else { return false }
         switch self {
         case .collectStars: return result.metrics.starsCollected >= 5
         case .waterCycle: return result.completed

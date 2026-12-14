@@ -75,6 +75,8 @@ public struct WaterCycleEngine: Sendable {
     /// The four names as laid out, shuffled.
     public private(set) var orderCards: [WaterStep] = []
     public private(set) var placedSteps: [WaterStep] = []
+    /// Cards already tried for the place being filled: they stay struck out, and cost nothing more.
+    public private(set) var wrongCards: Set<WaterStep> = []
     public private(set) var lives: Int?
     public private(set) var mistakes = 0
     /// Questions answered right at once.
@@ -182,12 +184,14 @@ public struct WaterCycleEngine: Sendable {
     /// One of the four names, as the next step of the cycle.
     @discardableResult
     public mutating func place(_ step: WaterStep) -> Bool {
-        guard phase == .ordering, !placedSteps.contains(step) else { return false }
+        guard phase == .ordering, !placedSteps.contains(step), !wrongCards.contains(step) else { return false }
         guard step == WaterStep.allCases[placedSteps.count] else {
+            wrongCards.insert(step)
             miss(hint: SkyWorldTexts.waterOrderHint)
             return false
         }
         placedSteps.append(step)
+        wrongCards = []
         score += Self.orderPoints
         hint = nil
         if placedSteps.count == WaterStep.allCases.count {
@@ -242,6 +246,7 @@ public struct WaterCycleEngine: Sendable {
         if cards == WaterStep.allCases { cards.append(cards.removeFirst()) }
         orderCards = cards
         placedSteps = []
+        wrongCards = []
         hint = nil
         timeLeft = tuning.timeLimit
         phase = .ordering

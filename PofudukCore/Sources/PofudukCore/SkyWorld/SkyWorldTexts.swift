@@ -36,6 +36,8 @@ public enum SkyWorldTexts {
                                  "Etrafımızda beş yüzen ada var. Birine dokun, oraya birlikte gidelim."]
     public static let welcomeBack = ["Tekrar hoş geldin!", "Bugün hangi adaya gidelim?"]
     public static let backToSquare = ["Meydana döndük. Başka bir ada seçebilirsin."]
+    /// Back on the island's card after a round there.
+    public static let afterGame = ["Bir daha oynayalım mı?", "İstersen meydana dönüp başka bir ada seçebiliriz."]
     public static let exitButton = "Ana ekrana dön"
     public static let playButton = "Oyna"
     public static let listTitle = "Adalar"
@@ -426,7 +428,7 @@ public enum SkyWorldTexts {
     /// Every sentence above that Pofuduk can say (used by the tests that check the tone of the text).
     public static var allSpoken: [String] {
         var lines: [String] = []
-        lines += invitation + declined + accepted + welcome + welcomeBack + backToSquare
+        lines += invitation + declined + accepted + welcome + welcomeBack + backToSquare + afterGame
         lines += SkyIsland.allCases.flatMap { islandIntro($0) }
         lines += praise + encouragement
         lines += SkyGame.allCases.flatMap { comingSoon($0) }

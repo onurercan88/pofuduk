@@ -31,6 +31,18 @@ enum MiniGameSession {
         }
     }
 
+    /// Past the rules card: a round was at least begun.
+    @MainActor
+    var wasStarted: Bool {
+        switch self {
+        case .star(let game): return game.stage != .intro
+        case .storm(let game): return game.stage != .intro
+        case .water(let game): return game.stage != .intro
+        case .snow(let game): return game.stage != .intro
+        case .rainbow(let game): return game.stage != .intro
+        }
+    }
+
     /// The app went away or something covers the screen.
     @MainActor
     func pause() {

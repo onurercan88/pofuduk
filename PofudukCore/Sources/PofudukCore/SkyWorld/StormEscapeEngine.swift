@@ -39,6 +39,9 @@ public struct StormEscapeEngine: Sendable {
     public static let tick: TimeInterval = 1.0 / 120
     /// How far Pofuduk can go to either side (the field is -1 ... 1): a little short of the edge, so he stays on screen.
     public static let xLimit = 0.88
+    /// How far a gust carries him past the place he is heading for. Gusts are planned between the rows, never over
+    /// a hazard's contact, so he is back before the next one arrives.
+    static let windLean = 0.18
 
     public let plan: StormEscapePlan
     public private(set) var elapsed: TimeInterval = 0
@@ -166,9 +169,12 @@ public struct StormEscapeEngine: Sendable {
 
     private mutating func move(_ dt: TimeInterval) {
         let speed = tuning.playerSpeed * (isDazed ? 0.4 : 1)
-        let gap = targetX - playerX
+        // The target stays where it was put, so the advice and the arrow steps do not move with the wind.
+        let wind = activeWind
+        let lean = wind > 0 ? Self.windLean : (wind < 0 ? -Self.windLean : 0)
+        let gap = min(Self.xLimit, max(-Self.xLimit, targetX + lean)) - playerX
         let slide = min(abs(gap), speed * dt) * (gap < 0 ? -1 : 1)
-        playerX = min(Self.xLimit, max(-Self.xLimit, playerX + slide + activeWind * dt))
+        playerX = min(Self.xLimit, max(-Self.xLimit, playerX + slide + wind * dt))
     }
 
     private mutating func warnAndStrike() {

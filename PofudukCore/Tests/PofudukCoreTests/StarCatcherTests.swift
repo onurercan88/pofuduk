@@ -229,7 +229,65 @@ final class StarCatcherTests: XCTestCase {
         XCTAssertGreaterThan(game.playerX, 0)
         XCTAssertLessThan(game.playerX, game.tuning.playerSpeed * 0.2)
         game.advance(by: 2)
-        XCTAssertEqual(game.playerX, 0.6, accuracy: 0.02)
+        XCTAssertEqual(game.playerX, 0.6 - StarCatcherEngine.windLean, accuracy: 0.02, "carried a little while it blows")
+        game.advance(by: 4)
+        XCTAssertEqual(game.playerX, 0.6, accuracy: 0.02, "and there once it has passed")
+    }
+
+    func testAGustCarriesAPofudukWhoIsNotSteering() {
+        var game = engine(winds: [StarGust(id: 1, start: 1, end: 2, push: 0.6)])
+        game.advance(by: 1.9)
+        XCTAssertEqual(game.playerX, StarCatcherEngine.windLean, accuracy: 0.02)
+        XCTAssertEqual(game.targetX, 0, "the place he is heading for does not move")
+        XCTAssertEqual(game.dragStartX, game.targetX, "a touch in the gust does not move it")
+        game.advance(by: 1)
+        XCTAssertEqual(game.playerX, 0, accuracy: 0.01)
+    }
+
+    func testATouchAgainstTheEdgeInAGustDoesNotMoveWhereHeIsHeading() {
+        var game = engine(winds: [StarGust(id: 1, start: 1, end: 4, push: 0.6)])
+        game.steer(toX: StarCatcherEngine.xLimit, y: 0.6)
+        game.advance(by: 2)
+        XCTAssertEqual(game.playerX, StarCatcherEngine.xLimit, accuracy: 0.01)
+        XCTAssertEqual(game.dragStartX, StarCatcherEngine.xLimit)
+    }
+
+    func testOnALongerWayADragCountsFromWhereHeIs() {
+        var game = engine()
+        game.steer(toX: 0.7, y: 0.6)
+        game.advance(by: 0.1)
+        XCTAssertEqual(game.dragStartX, game.playerX)
+        XCTAssertLessThan(game.playerX, 0.6)
+    }
+
+    func testAGustDoesNotPushHimAsideWhileAnObstacleIsLevelWithHim() {
+        var game = engine(hazards: [balloon(1, at: 3, x: 0.6)],
+                          winds: [StarGust(id: 2, start: 2.6, end: 5, push: 0.6)])
+        game.advance(by: 3)
+        XCTAssertEqual(game.windOffset, 0)
+        XCTAssertEqual(game.playerX, 0, accuracy: 0.01)
+        game.advance(by: 1.2)
+        XCTAssertEqual(game.playerX, StarCatcherEngine.windLean, accuracy: 0.02, "in the clear again it carries him")
+    }
+
+    /// The arrows and VoiceOver: steer only when the guide says to move ("Burada kal" means leaving him alone).
+    func testSteeringOnceIntoEachGapIsStillEnoughWhileTheWindBlows() {
+        for difficulty in SkyDifficulty.allCases {
+            for height in [0.2, 0.6, 1.1, 1.6] {
+                for seed in 1...25 {
+                    var game = StarCatcherEngine(tuning: .make(difficulty), seed: UInt64(seed))
+                    var row = -1
+                    while game.outcome == nil {
+                        if let advice = game.advice, advice.row != row {
+                            row = advice.row
+                            game.steer(toX: advice.steer == .stay ? game.targetX : advice.gapX, y: height)
+                        }
+                        game.advance(by: 1.0 / 60)
+                    }
+                    XCTAssertEqual(game.hits, 0, "\(difficulty) height \(height) seed \(seed)")
+                }
+            }
+        }
     }
 
     func testTimeMovesOnlyThroughAdvanceAndStopsAtTheEnd() {

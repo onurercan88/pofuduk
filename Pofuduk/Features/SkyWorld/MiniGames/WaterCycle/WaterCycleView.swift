@@ -192,7 +192,8 @@ struct WaterCycleHUD: View {
     var body: some View {
         let engine = viewModel.engine
         let count = WaterCycleEngine.stepCount
-        let number = min(engine.stepsDone + 1, count)
+        // On an explanation the step just done still shows: stepsDone already counts it.
+        let number = engine.phase == .explanation ? engine.stepsDone : min(engine.stepsDone + 1, count)
         let title = engine.phase == .ordering ? "Döngüyü sırala" : engine.stage.title
         VStack(spacing: 6) {
             HStack(spacing: 6) {
@@ -239,6 +240,13 @@ struct WaterCyclePanel: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// When this step appeared: the second tap of a double tap on "Devam" must not answer the next question.
+    @State private var shownAt = Date()
+
+    private func settled(_ action: () -> Void) {
+        if Date().timeIntervalSince(shownAt) > 0.4 { action() }
+    }
+
     var body: some View {
         let engine = viewModel.engine
         VStack(spacing: 8) {
@@ -276,7 +284,8 @@ struct WaterCyclePanel: View {
                 ForEach(Array(stride(from: 0, to: engine.orderCards.count, by: perRow)), id: \.self) { row in
                     HStack(spacing: 8) {
                         ForEach(Array(engine.orderCards.dropFirst(row).prefix(perRow))) { step in
-                            orderButton(step, place: engine.placedSteps.firstIndex(of: step))
+                            orderButton(step, place: engine.placedSteps.firstIndex(of: step),
+                                        wrong: engine.wrongCards.contains(step))
                         }
                     }
                 }
@@ -290,6 +299,7 @@ struct WaterCyclePanel: View {
         .padding(14)
         .frame(maxWidth: .infinity)
         .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .onChange(of: viewModel.engine.phase) { _, _ in shownAt = Date() }
     }
 
     /// The words on the panel, with the spoken one marked while Pofuduk reads them.
@@ -312,7 +322,7 @@ struct WaterCyclePanel: View {
 
     /// A tried wrong option stays, struck through with a cross: not told by colour alone.
     private func optionButton(_ option: WaterOption, ruledOut: Bool) -> some View {
-        Button { viewModel.choose(option) } label: {
+        Button { settled { viewModel.choose(option) } } label: {
             HStack(spacing: 8) {
                 Image(systemName: ruledOut ? "xmark.circle.fill" : "drop")
                 Text(option.text).strikethrough(ruledOut)
@@ -327,17 +337,20 @@ struct WaterCyclePanel: View {
         .accessibilityIdentifier("water-option-\(option.id)")
     }
 
-    private func orderButton(_ step: WaterStep, place: Int?) -> some View {
+    private func orderButton(_ step: WaterStep, place: Int?, wrong: Bool) -> some View {
         Button {
-            viewModel.place(step)
-            // A right card says nothing aloud, so VoiceOver is told where it went.
-            if viewModel.engine.phase == .ordering, let at = viewModel.engine.placedSteps.firstIndex(of: step) {
-                AccessibilityNotification.Announcement("\(step.title), \(at + 1). sırada").post()
+            settled {
+                viewModel.place(step)
+                // A right card says nothing aloud, so VoiceOver is told where it went.
+                if viewModel.engine.phase == .ordering, let at = viewModel.engine.placedSteps.firstIndex(of: step) {
+                    AccessibilityNotification.Announcement("\(step.title), \(at + 1). sırada").post()
+                }
             }
         } label: {
             HStack(spacing: 6) {
                 if let place { Image(systemName: "\(place + 1).circle.fill") }
-                Text(step.title)
+                if wrong { Image(systemName: "xmark.circle.fill") }
+                Text(step.title).strikethrough(wrong)
             }
             .font(PofudukFont.body)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -346,8 +359,8 @@ struct WaterCyclePanel: View {
         }
         .buttonStyle(.bordered)
         .tint(PofudukColor.accent)
-        .disabled(place != nil)
-        .accessibilityLabel(place.map { "\(step.title), \($0 + 1). sırada" } ?? step.title)
+        .disabled(place != nil || wrong)
+        .accessibilityLabel(place.map { "\(step.title), \($0 + 1). sırada" } ?? (wrong ? "\(step.title), yanlış" : step.title))
         .accessibilityIdentifier("water-order-\(step.rawValue)")
     }
 }
