@@ -30,6 +30,8 @@ struct IslandListView: View {
                 .fixedSize(horizontal: false, vertical: true)   // every card as tall as the tallest
                 .padding(.vertical, 2)
             }
+            // Dragged cards run to the screen's edges, not to a line inside the square's margin.
+            .scrollClipDisabled()
         }
     }
 

@@ -87,6 +87,8 @@ public enum SkyIslandWeather {
 
     /// How high above the island's centre falling things start.
     static let ceiling: Float = 1.35
+    /// Enough to keep a whole drop or flake behind a sign.
+    static let behindSign: Float = 0.06
 
     public static func particle(_ kind: Kind, index: Int, time: Double, radius: Float) -> Particle {
         let a = fraction(Double(index) * 0.618_034 + 0.13)
@@ -103,7 +105,10 @@ public enum SkyIslandWeather {
             let y = top + ceiling * (1 - fallen)
             // Fades in at the top and out just above the ground.
             let size = min(1, min(fallen, 1 - fallen) * 8)
-            return Particle(offset: SkyVec3(x + sway, y, z), size: size)
+            // Rain and snow fall past the island's name sign (at z = 0), so they keep behind it, but close behind:
+            // further back the trees would hide most of them. The storm's sign hangs above its drops.
+            let depth = kind == .stormRain ? z : -behindSign - abs(z) * 0.25
+            return Particle(offset: SkyVec3(x + sway, y, depth), size: size)
         case .sparkles, .twinkles:
             let y = top + 0.35 + Float(fraction(Double(index) * 0.381_966)) * 1.1
             let pulse = Float(sin(time * 2.2 + a * 12))

@@ -61,6 +61,18 @@ final class SkyWorldMotionTests: XCTestCase {
         }
     }
 
+    func testRainAndSnowFallBehindTheNameSigns() {
+        // The signs stand at z = 0 and the drops cross their height.
+        for (kind, reach) in [(SkyIslandWeather.Kind.rain, Float(0.011)), (.snow, 0.042)] {
+            for index in 0..<SkyIslandWeather.count(for: kind) {
+                for step in 0..<40 {
+                    let p = SkyIslandWeather.particle(kind, index: index, time: Double(step) * 0.17, radius: 1.2)
+                    XCTAssertLessThan(p.offset.z + reach, 0, "\(kind) \(index)")
+                }
+            }
+        }
+    }
+
     func testRainFalls() {
         // A drop goes down until it starts again at the top.
         var falls = 0

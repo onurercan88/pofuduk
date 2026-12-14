@@ -54,7 +54,9 @@ struct SkyWorldView: View {
                 // Scrolls only when it has to (small phone, large text); the top bar stays where it is.
                 ViewThatFits(in: .vertical) {
                     lowerPanel
-                    ScrollView { lowerPanel }
+                    // As wide as the screen, the margin inside: it would cut the dragged island cards otherwise.
+                    ScrollView { lowerPanel.padding(.horizontal, 12) }
+                        .padding(.horizontal, -12)
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }

@@ -128,6 +128,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     HomeHeader(viewModel: viewModel)
+                        .id(Self.topID)
 
                     if let warning = viewModel.activeWarnings.first {
                         OfficialWarningBanner(warning: warning, extraCount: viewModel.activeWarnings.count - 1) {
@@ -137,7 +138,8 @@ struct HomeView: View {
 
                     hero
 
-                    if viewModel.adventure.stage == .invitation {
+                    // It stays through his laugh after "Hadi keşfedelim!", so the weather card does not flash back.
+                    if viewModel.adventure.stage == .invitation || viewModel.isOpeningSkyWorld {
                         WeatherAdventureInvitationBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
                                                          onAccept: { viewModel.acceptSkyWorld() },
                                                          onDecline: { viewModel.declineGame() },
@@ -222,20 +224,34 @@ struct HomeView: View {
                     AskBar(conversation: viewModel.conversation)
                 }
             }
-            // The answers must not stay hidden below the screen or behind the ask bar.
-            .onChange(of: viewModel.adventure.stage) { _, stage in
-                guard stage == .invitation else { return }
+            // The answers must not stay hidden below the screen or behind the ask bar. Once answered, the page goes
+            // back to the top: it used to stay scrolled up, the city and date under the status bar.
+            .onChange(of: viewModel.adventure.stage) { old, stage in
+                guard stage == .invitation || old == .invitation else { return }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(150))
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
-                        scroller.scrollTo(Self.invitationID)
+                        if stage == .invitation {
+                            scroller.scrollTo(Self.invitationID)
+                        } else {
+                            scroller.scrollTo(Self.topID, anchor: .top)
+                        }
                     }
                 }
+            }
+            // Whatever is scrolled up passes behind the status bar, not through the clock.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0)
+                    .background(PofudukGradient.colors(for: viewModel.appearance.theme, scheme: colorScheme)[0],
+                                ignoresSafeAreaEdges: .top)
+                    // The same fade as the sky behind it when the weather changes.
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: viewModel.appearance.theme)
             }
         }
     }
 
     private static let invitationID = "adventure-invitation"
+    private static let topID = "home-top"
 
     private var hero: some View {
         VStack(spacing: 0) {

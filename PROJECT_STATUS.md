@@ -318,7 +318,8 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-14: CI green on `a1a4a2f` (run 49286746440; core 907, 4 skipped), pictures checked (3D cheeks a touch paler than the flat ones). 1.0.21 (69) uploaded to TestFlight (run 49301117913, WeatherKit entitlement in app and watch).
 - [x] 2026-12-14: owner on the phone: laugh then straight into the game, slight stutter dragging the island cards. Not proven without the device; done anyway: spoken words redraw only the caption, the home character holds still behind the world/quiz, the loading picture stays at least 0.9 s.
 - [x] 2026-12-14: CI green on `3758cfc` (run 49309445545; watch job needed a third attempt, no free GitHub runner); 1.0.21 (70) uploaded to TestFlight (run 49332710674, WeatherKit entitlement in app and watch).
-- [ ] Next: same phone on build 70 (was 69 installed; was the loading picture seen; does the stutter come only while Pofuduk talks or at entry). If it stays: Instruments, then the 3D render scale.
+- [x] 2026-12-14: owner's screen recording of build 70 ("seems good") checked frame by frame: loading picture seen, no frozen frame in the square or the game; uneven scroll steps at the start of fast flings (a screen recording cannot tell whether the recorder or the app). Fixed after it: home left scrolled up after the invitation, invitation card flashing back during the laugh, dragged cards cut inside the screen edges, rain and snow over the island signs, rainbow sign against the chips.
+- [ ] Next: these fixes are not on TestFlight yet (needs the owner's yes). Owner's choice, unchanged: sad face after a lost round, "yıldız" used twice on the result card, pause button looks active on intro and result. If the stutter is still felt: record the same fling in an Apple app and compare.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

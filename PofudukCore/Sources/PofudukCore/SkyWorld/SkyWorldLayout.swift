@@ -38,7 +38,7 @@ public enum SkyWorldLayout {
         SkyIslandPlacement(island: .rainforest, position: SkyVec3(2.4, -1.0, -2.0), radius: 1.2, bobPhase: 1.3),
         SkyIslandPlacement(island: .snow, position: SkyVec3(-1.9, 3.3, -4.8), radius: 1.2, bobPhase: 2.4),
         SkyIslandPlacement(island: .storm, position: SkyVec3(1.9, 3.9, -6.0), radius: 1.2, bobPhase: 3.5),
-        SkyIslandPlacement(island: .rainbow, position: SkyVec3(0.0, 6.6, -8.6), radius: 1.4, bobPhase: 4.6)
+        SkyIslandPlacement(island: .rainbow, position: SkyVec3(0.0, 6.35, -8.6), radius: 1.4, bobPhase: 4.6)
     ]
 
     public static func placement(of island: SkyIsland) -> SkyIslandPlacement {
