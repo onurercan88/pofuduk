@@ -174,11 +174,14 @@ struct RainbowBackdrop: View {
     }
 
     private func cloud(at point: CGPoint, width: CGFloat, in context: inout GraphicsContext) {
+        // One shape, filled once: see-through circles filled one by one show their seams.
+        var puffs = Path()
         for (x, y, size) in [(-0.28, 0.04, 0.4), (0.0, -0.1, 0.52), (0.28, 0.04, 0.4)] {
             let side = width * size
-            context.fill(Path(ellipseIn: CGRect(x: point.x + width * x - side / 2, y: point.y + width * y - side / 2,
-                                                width: side, height: side)), with: .color(.white.opacity(0.8)))
+            puffs.addEllipse(in: CGRect(x: point.x + width * x - side / 2, y: point.y + width * y - side / 2,
+                                        width: side, height: side))
         }
+        context.fill(puffs, with: .color(.white.opacity(0.8)))
     }
 
     private func platform(at point: CGPoint, width: CGFloat, crystal: RainbowColor, in context: inout GraphicsContext) {

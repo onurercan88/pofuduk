@@ -84,8 +84,11 @@ public enum SkyWorldTexts {
         ["Yeni bir rozet kazandın: \(badge.name)!"]
     }
 
+    /// Said with a new accessory and written on the result card.
+    public static let wearHint = "İstersen karakter ekranından takabilirsin."
+
     public static func newAccessory(_ item: SkyAccessory) -> [String] {
-        ["Yeni bir aksesuar açtın: \(item.name)!", "İstersen karakter ekranından takabilirsin."]
+        ["Yeni bir aksesuar açtın: \(item.name)!", wearHint]
     }
 
     public static func levelUp(_ level: Int) -> [String] { ["Seviye atladın! Şimdi \(level). seviyedesin."] }

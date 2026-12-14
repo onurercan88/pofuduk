@@ -10,7 +10,7 @@ enum SnowPalette {
     static let iceBack = Color(red: 0.34, green: 0.52, blue: 0.74)
 }
 
-/// Snowy mountains, pines, an ice arch and soft falling snow behind the workshop.
+/// Snowy mountains, pines and soft falling snow behind the workshop.
 struct SnowBackdrop: View {
     let time: TimeInterval
     let reducesMotion: Bool
@@ -31,7 +31,6 @@ struct SnowBackdrop: View {
             for (x, height) in [(0.06, 0.1), (0.16, 0.07), (0.9, 0.11), (0.8, 0.08)] {
                 pine(in: &context, at: CGPoint(x: size.width * x, y: size.height * 0.72), height: size.height * height)
             }
-            arch(in: &context, size: size)
             snow(in: &context, size: size)
         }
         .accessibilityHidden(true)
@@ -83,25 +82,6 @@ struct SnowBackdrop: View {
             shape.addLine(to: CGPoint(x: base.x - half, y: bottom))
             shape.closeSubpath()
             context.fill(shape, with: .color(Color(red: 0.16, green: 0.4, blue: 0.38)))
-        }
-    }
-
-    /// The mouth of an ice cave with a few icicles.
-    private func arch(in context: inout GraphicsContext, size: CGSize) {
-        let centre = CGPoint(x: size.width * 0.5, y: size.height * 0.72)
-        let radius = size.width * 0.13
-        var mouth = Path()
-        mouth.addArc(center: centre, radius: radius, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-        context.stroke(mouth, with: .color(Color(red: 0.7, green: 0.86, blue: 0.98)), lineWidth: 14)
-        for step in [-0.6, -0.2, 0.25, 0.65] {
-            let x = centre.x + radius * step
-            let y = centre.y - radius * (1 - step * step).squareRoot() + 6
-            var icicle = Path()
-            icicle.move(to: CGPoint(x: x - 4, y: y))
-            icicle.addLine(to: CGPoint(x: x + 4, y: y))
-            icicle.addLine(to: CGPoint(x: x, y: y + 16))
-            icicle.closeSubpath()
-            context.fill(icicle, with: .color(.white))
         }
     }
 

@@ -82,17 +82,22 @@ struct SkyRewardLines: View {
     var result: SkyGameResult?
 
     var body: some View {
-        Text("Kazandığın yıldız: \(reward.starsEarned)").accessibilityIdentifier("\(idPrefix)-stars-earned")
-        if reward.isNewBest { Text("Yeni en yüksek puan!").font(PofudukFont.headline) }
-        else { Text("\(SkyWorldTexts.bestScoreLabel): \(best)") }
-        if let result, let goal = SkyScoreGoal.goal(for: result.game, difficulty: result.difficulty) {
-            if result.score >= goal { Label(SkyWorldTexts.goalReachedLine, systemImage: "target") }
-            else { Text(SkyWorldTexts.goalRule(goal)) }
+        // Every line in full, however long: the card scrolls when the screen is too short for them.
+        Group {
+            Text("Kazandığın yıldız: \(reward.starsEarned)").accessibilityIdentifier("\(idPrefix)-stars-earned")
+            if reward.isNewBest { Text("Yeni en yüksek puan!").font(PofudukFont.headline) }
+            else { Text("\(SkyWorldTexts.bestScoreLabel): \(best)") }
+            if let result, let goal = SkyScoreGoal.goal(for: result.game, difficulty: result.difficulty) {
+                if result.score >= goal { Label(SkyWorldTexts.goalReachedLine, systemImage: "target") }
+                else { Text(SkyWorldTexts.goalRule(goal)) }
+            }
+            ForEach(reward.newBadges) { badge in Label("Yeni rozet: \(badge.name)", systemImage: badge.symbolName) }
+            ForEach(reward.newAccessories) { item in Label("Yeni aksesuar: \(item.name)", systemImage: "sparkles") }
+            if !reward.newAccessories.isEmpty { Text(SkyWorldTexts.wearHint).font(PofudukFont.caption) }
+            if reward.leveledUp { Label("Seviye \(reward.levelAfter)!", systemImage: "arrow.up.circle.fill") }
+            ForEach(reward.completedTasks) { task in Label("Görev tamam: \(task.title)", systemImage: "checkmark.seal.fill") }
         }
-        ForEach(reward.newBadges) { badge in Label("Yeni rozet: \(badge.name)", systemImage: badge.symbolName) }
-        ForEach(reward.newAccessories) { item in Label("Yeni aksesuar: \(item.name)", systemImage: "sparkles") }
-        if reward.leveledUp { Label("Seviye \(reward.levelAfter)!", systemImage: "arrow.up.circle.fill") }
-        ForEach(reward.completedTasks) { task in Label("Görev tamam: \(task.title)", systemImage: "checkmark.seal.fill") }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

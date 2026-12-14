@@ -83,13 +83,24 @@ final class WaterCycleViewModel {
         begin()
     }
 
+    /// The caption already said a second time after a pause.
+    @ObservationIgnored private var replayed: Int?
+
     func pause() {
         guard clock.stage == .playing else { return }
         clock.pause()
         audio.stopSpeaking()
     }
 
-    func resume() { clock.resume() }
+    func resume() {
+        guard clock.stage == .paused else { return }
+        clock.resume()
+        // What the pause cut off is said again and the question's clock waits for him, but only once per line:
+        // pausing over and over must not hold the time for good.
+        guard audio.track.status != .finished, !audio.captionLines.isEmpty, audio.captionCount != replayed else { return }
+        audio.say(audio.captionLines)
+        replayed = audio.captionCount
+    }
 
     /// Called once per frame with real seconds.
     func step(by dt: TimeInterval) {

@@ -171,6 +171,25 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertEqual(game.engine.phase, .action)
     }
 
+    func testAQuestionCutOffByAPauseIsAskedAgain() {
+        let model = makeModel()
+        model.begin()
+        model.select(.rainforest)
+        model.play()
+        guard case .water(let game)? = model.session else { return XCTFail("a water journey was made") }
+        game.begin()
+        let asked = [game.engine.question.prompt]
+        XCTAssertEqual(voice.spokenHistory.last, asked)
+        let before = voice.spokenHistory.count
+        game.pause()
+        game.resume()
+        XCTAssertEqual(voice.spokenHistory.count, before + 1)
+        XCTAssertEqual(voice.spokenHistory.last, asked)
+        game.pause()
+        game.resume()
+        XCTAssertEqual(voice.spokenHistory.count, before + 1, "once: pausing again must not hold the clock for good")
+    }
+
     func testAWholeSnowWorkshopIsSpokenPlayedAndRewarded() throws {
         let model = makeModel()
         model.begin()

@@ -32,6 +32,8 @@ struct SnowflakeView: View {
                     GeometryReader { geometry in
                         picture(size: geometry.size)
                     }
+                    // Under the rules card only its edges would show: half a face and a corner of the plate.
+                    .opacity(viewModel.stage == .intro ? 0 : 1)
                     if viewModel.stage == .playing {
                         panel(maxHeight: screen.size.height * 0.55)
                     }

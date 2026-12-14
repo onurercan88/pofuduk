@@ -29,7 +29,8 @@ struct WeatherEffectsView: View {
     }
 
     private func drawSun(_ ctx: inout GraphicsContext, _ size: CGSize) {
-        let center = CGPoint(x: size.width * 0.78, y: size.height * 0.16)
+        // Far enough from the top for the rays (up to 68 pt) not to be cut off.
+        let center = CGPoint(x: size.width * 0.78, y: size.height * 0.23)
         let angle = time * 0.25
         var rays = ctx
         rays.translateBy(x: center.x, y: center.y)

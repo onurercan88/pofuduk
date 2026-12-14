@@ -101,6 +101,8 @@ struct SkyWorldView: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
                 .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                // Opaque underneath: in the flat view the island names would show through the words.
+                .background(.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityIdentifier("sky-caption")
         }
     }

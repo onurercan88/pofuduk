@@ -226,6 +226,9 @@ final class SpeechService: NSObject, SpeechServicing {
         let session = AVAudioSession.sharedInstance()
         guard Self.sessionOwner === self, session.category == .playback else { return }
         try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+        // Back to the quiet category: a short game sound played next must not lower the player's music and keep it
+        // low, and follows the silent switch. Every `speak()` sets the spoken one again.
+        try? session.setCategory(.ambient)
     }
 
     /// The callback's `utterance` is alive here (captured), and so is every `pending` one, so equal

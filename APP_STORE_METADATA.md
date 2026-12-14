@@ -121,6 +121,9 @@ App Privacy: no change (Coarse Location). Apple's app privacy page: "You are not
 • Saat, iPhone yanında olmasa da tahmini kendisi alır. Konum izni yalnızca saat uygulamasını kullanırken sorulur; arka planda konum istenmez.
 • Bilgi eskiyse saat bunu açıkça yazar, eski veriyi güncelmiş gibi göstermez.
 
+## App Privacy — 1.0.21 (Sky World), not submitted
+No change to the label: the world's progress (stars, badges, accessories, scores, difficulty, sound choice) stays on the device; no account, microphone, location or network use in it. `PRIVACY.md` and the public `docs/gizlilik.html` already have its row.
+
 ## App Privacy (nutrition label) — to confirm at submission (1.0.12)
 Watch app (1.0.12): when the watch fetches a forecast itself it sends the same 2-decimal (~1 km) coordinates to the same two services (Apple Weather, Open-Meteo); no new data type, no account, nothing to a server of ours, location only while the app is in use. Decided 2026-12-03 (owner): the label stays **Coarse Location**, nothing to change in App Store Connect. Reviewed by the owner (`PRIVACY.md` has the watch rows, `docs/gizlilik.html` is already public with them).
 

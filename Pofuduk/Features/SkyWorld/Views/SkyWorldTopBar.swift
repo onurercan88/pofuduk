@@ -24,7 +24,8 @@ struct SkyWorldTopBar: View {
                     .minimumScaleFactor(0.8)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(PofudukColor.surfaceStrong, in: Capsule())
+                    // Not a capsule: at large text the title takes two lines and its corners would meet the curve.
+                    .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button { viewModel.sheet = .settings } label: {
