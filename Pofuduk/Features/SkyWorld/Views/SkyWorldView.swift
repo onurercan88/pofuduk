@@ -8,7 +8,6 @@ struct SkyWorldView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var cloudFade = 1.0
 
     var body: some View {
         ZStack {
@@ -21,13 +20,17 @@ struct SkyWorldView: View {
                 square
                     .transition(.skyClouds(still: viewModel.reducesMotion))
             }
+            // Until the world has drawn, the same picture the home screen showed.
+            if !viewModel.isReady {
+                SkyWorldLoadingView().transition(.opacity).zIndex(1)
+            }
         }
+        .animation(.easeOut(duration: 0.5), value: viewModel.isReady)
         // Into a game and back out: through the clouds.
         .animation(.easeOut(duration: viewModel.reducesMotion ? 0.3 : 0.8), value: viewModel.session == nil)
         .onAppear {
             viewModel.systemReducesMotion = reduceMotion
             viewModel.begin()
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 1.1)) { cloudFade = 0 }
         }
         .onChange(of: reduceMotion) { _, value in viewModel.systemReducesMotion = value }
         .onChange(of: viewModel.audio.track.status) { _, status in viewModel.voiceChanged(speaking: status == .speaking) }
@@ -57,12 +60,6 @@ struct SkyWorldView: View {
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
-            // The cloud the world comes out of when it opens.
-            LinearGradient(colors: [PofudukColor.cloudTop, PofudukColor.cloudBottom], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .opacity(cloudFade)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
         // `initial`: coming back from a game, the words are already there when the square appears.
         .onChange(of: viewModel.audio.captionCount, initial: true) { _, _ in

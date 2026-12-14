@@ -3,9 +3,10 @@ import UIKit
 import simd
 import PofudukCore
 
-/// Pofuduk in 3D, built from independent entities: the soft cloud body (one smooth mesh from the core), eyes with
-/// highlights, cheeks, a mouth, and accessory slots. Every part is its own entity, so a hand-made USDZ model can
-/// replace the procedural one later without changing anything that drives it (`apply(_:...)` takes the same pose).
+/// Pofuduk in 3D, built from independent entities: the soft cloud body (one smooth mesh from the core), the home
+/// screen's face laid onto it (`PofudukFaceShapes`), and accessory slots. Every part is its own entity, so a
+/// hand-made USDZ model can replace the procedural one later without changing anything that drives it
+/// (`apply(_:...)` takes the same pose).
 @MainActor
 final class Pofuduk3DCharacter {
     /// Put this one into the scene.
@@ -15,53 +16,87 @@ final class Pofuduk3DCharacter {
     private var faded = false
     private let face = Entity()
     private let eyes: [ModelEntity]
-    private let highlights: [ModelEntity]
-    private let cheeks: [ModelEntity]
-    private let mouthLine: ModelEntity
-    private let mouthOpen: ModelEntity
+    private let happyArcs: [ModelEntity]
+    private let glints: [ModelEntity]
+    private let brows: ModelEntity
+    private let mouth: ModelEntity
+    private let tongue: ModelEntity
+    private var mouthShown: PofudukFaceShapes.Mouth? = .smile
+    private var eyeShown = 3
+    /// Sunglasses on: no eyes or brows, like the flat one.
+    private var shaded = false
     private let accessoryRoot = Entity()
     private var wings: [Entity] = []
     private let shadow: ModelEntity
 
     private static let bodyColor = UIColor(red: 0.97, green: 0.97, blue: 1.0, alpha: 1)
     private static let fadedColor = UIColor(red: 0.70, green: 0.70, blue: 0.90, alpha: 1)
-    private static let eyeX: Float = 0.17
-    private static let eyeY: Float = 0.09
-    private static let smileLevels: [Float] = [-0.8, -0.4, 0, 0.4, 0.8]
-    private static let mouthMeshes: [MeshResource?] = smileLevels.map {
-        SkyWorldEntityFactory.meshResource(SkyShapeMeshes.crescent(width: 0.11, thickness: 0.012, curve: $0))
-    }
-    private var mouthLevel = -1
     private(set) var outfit: [SkyAccessory] = []
+
+    private typealias Face = PofudukFaceShapes
+
+    /// Eye openness steps; after them, index 4 is the wide eye.
+    private static let eyeLevels: [Float] = [0.12, 0.45, 0.75, 1]
+    private static let eyeMeshes: [[MeshResource?]] = PofudukFaceShapes.eyeCentres.map { makeEyeMeshes($0) }
+    private static var mouthCache: [PofudukFaceShapes.Mouth: (lips: MeshResource?, tongue: MeshResource?)] = [:]
+
+    private static func makeEyeMeshes(_ centre: PofudukFaceShapes.Point) -> [MeshResource?] {
+        var meshes: [MeshResource?] = eyeLevels.map { SkyWorldEntityFactory.meshResource(PofudukFaceShapes.eye(centre, open: $0)) }
+        meshes.append(SkyWorldEntityFactory.meshResource(PofudukFaceShapes.eye(centre, size: 1.18)))
+        return meshes
+    }
+
+    /// Built the first time an expression appears, then shared.
+    private static func mouthMeshes(_ shape: PofudukFaceShapes.Mouth) -> (lips: MeshResource?, tongue: MeshResource?) {
+        if let cached = mouthCache[shape] { return cached }
+        let lips = SkyWorldEntityFactory.meshResource(PofudukFaceShapes.lips(shape))
+        let tongue = PofudukFaceShapes.tongue(shape).flatMap { SkyWorldEntityFactory.meshResource($0) }
+        mouthCache[shape] = (lips, tongue)
+        return (lips, tongue)
+    }
+
+    private static func piece(_ mesh: CloudMesh, _ material: UnlitMaterial, at anchor: PofudukFaceShapes.Point) -> ModelEntity {
+        SkyWorldEntityFactory.part(SkyWorldEntityFactory.meshResource(mesh), material,
+                                   position: PofudukFaceShapes.surface(anchor).simd)
+    }
+
+    private static func piece(_ mesh: CloudMesh, _ color: UIColor, at anchor: PofudukFaceShapes.Point) -> ModelEntity {
+        piece(mesh, SkyWorldEntityFactory.unlit(color), at: anchor)
+    }
+
+    private static func blush(_ opacity: Float) -> UnlitMaterial {
+        var material = SkyWorldEntityFactory.unlit(SkyWorldPalette.cheek)
+        material.blending = .transparent(opacity: .init(scale: opacity))
+        return material
+    }
 
     init() {
         let factory = SkyWorldEntityFactory.self
         bodyModel = factory.part(factory.pofudukBody, factory.material(Self.bodyColor, roughness: 0.95), name: "pofuduk.body")
         bodyPivot.addChild(bodyModel)
 
-        let frontEye = PofudukCloudShape.frontZ(x: Self.eyeX, y: Self.eyeY) ?? 0.36
-        let frontCheek = PofudukCloudShape.frontZ(x: 0.30, y: -0.05) ?? 0.32
-        let frontMouth = PofudukCloudShape.frontZ(x: 0, y: -0.08) ?? 0.37
-
-        var eyeParts: [ModelEntity] = [], highlightParts: [ModelEntity] = [], cheekParts: [ModelEntity] = []
-        for side: Float in [-1, 1] {
-            let eye = factory.sphere(SkyWorldPalette.eye, radius: 1, at: SIMD3<Float>(side * Self.eyeX, Self.eyeY, frontEye - 0.004),
-                                     stretch: SIMD3<Float>(0.052, 0.072, 0.03))
-            let shine = factory.sphere(.white, radius: 0.018, at: SIMD3<Float>(side * Self.eyeX + 0.016, Self.eyeY + 0.026, frontEye + 0.022), glows: true)
-            let cheek = factory.sphere(SkyWorldPalette.cheek, radius: 1, at: SIMD3<Float>(side * 0.30, -0.05, frontCheek - 0.004),
-                                       stretch: SIMD3<Float>(0.06, 0.036, 0.016))
-            face.addChild(eye); face.addChild(shine); face.addChild(cheek)
-            eyeParts.append(eye); highlightParts.append(shine); cheekParts.append(cheek)
+        var eyeParts: [ModelEntity] = [], arcParts: [ModelEntity] = [], glintParts: [ModelEntity] = []
+        for (index, centre) in Face.eyeCentres.enumerated() {
+            let eye = factory.part(Self.eyeMeshes[index][3], factory.unlit(SkyWorldPalette.eye), position: Face.surface(centre).simd)
+            let arc = Self.piece(Face.happyEye(centre), SkyWorldPalette.eye, at: centre)
+            arc.isEnabled = false
+            let glint = Self.piece(Face.glints(centre), UIColor.white, at: centre)
+            face.addChild(eye); face.addChild(arc); face.addChild(glint)
+            eyeParts.append(eye); arcParts.append(arc); glintParts.append(glint)
         }
-        eyes = eyeParts; highlights = highlightParts; cheeks = cheekParts
+        eyes = eyeParts; happyArcs = arcParts; glints = glintParts
 
-        mouthLine = factory.part(Self.mouthMeshes[3], factory.unlit(SkyWorldPalette.mouth),
-                                 position: SIMD3<Float>(0, -0.075, frontMouth + 0.004))
-        mouthOpen = factory.sphere(SkyWorldPalette.mouth, radius: 1, at: SIMD3<Float>(0, -0.085, frontMouth - 0.002),
-                                   stretch: SIMD3<Float>(0.05, 0.03, 0.02))
-        mouthOpen.isEnabled = false
-        face.addChild(mouthLine)
-        face.addChild(mouthOpen)
+        // Soft cheeks: two see-through layers stand in for the flat blur.
+        face.addChild(Self.piece(Face.cheeks(rx: 14.5, ry: 9, lift: 0.008), Self.blush(0.22), at: Face.mouthCentre))
+        face.addChild(Self.piece(Face.cheeks(rx: 10.5, ry: 5.5, lift: 0.009), Self.blush(0.42), at: Face.mouthCentre))
+
+        brows = Self.piece(Face.brows(), SkyWorldPalette.eye, at: Face.browCentre)
+        brows.isEnabled = false
+        let mouthAt = Face.surface(Face.mouthCentre).simd
+        mouth = factory.part(Self.mouthMeshes(.smile).lips, factory.unlit(SkyWorldPalette.mouth), position: mouthAt)
+        tongue = factory.part(nil, factory.unlit(SkyWorldPalette.cheek), position: mouthAt)
+        tongue.isEnabled = false
+        face.addChild(brows); face.addChild(mouth); face.addChild(tongue)
         bodyPivot.addChild(face)
         bodyPivot.addChild(accessoryRoot)
 
@@ -105,31 +140,30 @@ final class Pofuduk3DCharacter {
         bodyPivot.scale = pose.scale.simd
         shadow.scale = SIMD3<Float>(0.5, 0.01, 0.4) * max(0.4, 1 - pose.offset.y * 0.8)
 
-        let open = max(0.06, min(1, pose.eyeOpen * blink))
+        let open = max(0.12, min(1, pose.eyeOpen * blink))
+        var level = Self.eyeLevels.indices.min { abs(Self.eyeLevels[$0] - open) < abs(Self.eyeLevels[$1] - open) } ?? 3
+        let squash = Self.eyeLevels[level]
+        if level == 3, Face.hasWideEyes(pose) { level = 4 }
+        let happy = Face.hasHappyEyes(pose)
+        let shift = Face.glintShift(lookX: pose.lookX, lookY: pose.lookY, open: squash).simd
         for (index, eye) in eyes.enumerated() {
-            eye.scale = SIMD3<Float>(0.052, 0.072 * open, 0.03)
-            let side: Float = index == 0 ? -1 : 1
-            // The glint sinks with the closing eye and goes before it would stick out above it.
-            highlights[index].position = SIMD3<Float>(side * Self.eyeX + 0.016 + pose.lookX * 0.012, Self.eyeY + (0.026 + pose.lookY * 0.012) * open,
-                                                      highlights[index].position.z)
-            let shine: Float = open > 0.55 ? 0.012 + 0.012 * pose.sparkle : 0
-            highlights[index].scale = SIMD3<Float>(repeating: shine)
-            let glow: Float = 0.6 + 0.6 * pose.cheekGlow
-            cheeks[index].scale = SIMD3<Float>(0.06 * glow, 0.036 * glow, 0.016 * glow)
+            if level != eyeShown, let mesh = Self.eyeMeshes[index][level] { eye.model?.mesh = mesh }
+            eye.isEnabled = !happy && !shaded
+            happyArcs[index].isEnabled = happy && !shaded
+            glints[index].isEnabled = !happy && !shaded && squash > 0.6
+            glints[index].position = eye.position + shift
+            glints[index].scale = SIMD3<Float>(1, squash, 1)
         }
+        eyeShown = level
+        brows.isEnabled = !shaded && Face.hasWorriedBrows(pose)
 
-        if pose.mouthOpen > 0.28 {
-            mouthLine.isEnabled = false
-            mouthOpen.isEnabled = true
-            mouthOpen.scale = SIMD3<Float>(0.045 + 0.012 * max(0, pose.smile), 0.014 + 0.05 * pose.mouthOpen, 0.02)
-        } else {
-            mouthOpen.isEnabled = false
-            mouthLine.isEnabled = true
-            let level = Self.smileLevels.indices.min { abs(Self.smileLevels[$0] - pose.smile) < abs(Self.smileLevels[$1] - pose.smile) } ?? 3
-            if level != mouthLevel, let mesh = Self.mouthMeshes[level] {
-                mouthLine.model?.mesh = mesh
-                mouthLevel = level
-            }
+        let shape = Face.mouth(for: pose)
+        if shape != mouthShown {
+            mouthShown = shape
+            let meshes = Self.mouthMeshes(shape)
+            if let lips = meshes.lips { mouth.model?.mesh = lips }
+            if let mesh = meshes.tongue { tongue.model?.mesh = mesh }
+            tongue.isEnabled = meshes.tongue != nil
         }
 
         if !wings.isEmpty {
@@ -145,6 +179,7 @@ final class Pofuduk3DCharacter {
     func setOutfit(_ items: [SkyAccessory]) {
         guard items != outfit else { return }
         outfit = items
+        shaded = items.contains(.sunglasses)
         for child in Array(accessoryRoot.children) { child.removeFromParent() }
         wings = []
         for item in items { accessoryRoot.addChild(accessory(item)) }
@@ -154,14 +189,16 @@ final class Pofuduk3DCharacter {
         let f = SkyWorldEntityFactory.self
         let group = Entity()
         group.name = "accessory.\(item.rawValue)"
-        let frontEye = PofudukCloudShape.frontZ(x: Self.eyeX, y: Self.eyeY) ?? 0.36
         switch item {
         case .sunglasses:
-            let lens = UIColor(red: 0.10, green: 0.10, blue: 0.20, alpha: 1)
-            for side: Float in [-1, 1] {
-                group.addChild(f.sphere(lens, radius: 1, at: SIMD3<Float>(side * Self.eyeX, Self.eyeY, frontEye + 0.02), stretch: SIMD3<Float>(0.085, 0.065, 0.02)))
-            }
-            group.addChild(f.box(lens, size: SIMD3<Float>(0.19, 0.014, 0.014), at: SIMD3<Float>(0, Self.eyeY + 0.01, frontEye + 0.02)))
+            // The flat SunglassesView: its gradient's middle colour, the bridge and a glint on each lens.
+            let parts = Face.sunglasses()
+            let lens = UIColor(red: 0.27, green: 0.19, blue: 0.40, alpha: 1)
+            let frame = UIColor(red: 0.12, green: 0.12, blue: 0.20, alpha: 1)
+            let shine = UIColor(red: 0.60, green: 0.55, blue: 0.67, alpha: 1)
+            group.addChild(Self.piece(parts.lenses, lens, at: Face.glassesCentre))
+            group.addChild(Self.piece(parts.bridge, frame, at: Face.glassesCentre))
+            group.addChild(Self.piece(parts.glints, shine, at: Face.glassesCentre))
         case .rainCoat:
             let yellow = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1)
             if let coat = f.coatMesh { group.addChild(f.part(coat, f.material(yellow))) }

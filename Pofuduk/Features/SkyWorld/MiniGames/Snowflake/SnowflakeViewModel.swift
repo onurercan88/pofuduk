@@ -20,6 +20,8 @@ final class SnowflakeViewModel {
     /// Rounds of this game finished before this screen opened: each visit starts at the next card.
     @ObservationIgnored var factsSeen = 0
     private(set) var clockNow: TimeInterval = 0
+    /// Time not yet in `clockNow`.
+    @ObservationIgnored private var undrawn: TimeInterval = 0
     /// How the finished crystal is being held.
     private(set) var pose = SnowPose()
 
@@ -115,8 +117,14 @@ final class SnowflakeViewModel {
 
     /// Called once per frame with real seconds.
     func step(by dt: TimeInterval) {
-        let gameTime = clock.tick(by: dt)
-        clockNow += dt
+        var next = clock
+        let gameTime = next.tick(by: dt)
+        if next != clock { clock = next }   // written back unchanged, it would redraw everything
+        undrawn += dt
+        if undrawn > 0.025 {   // 30 pictures a second are enough for this slow motion
+            clockNow += undrawn
+            undrawn = 0
+        }
         // Neither the look at the crystal nor the puzzle's time runs while Pofuduk is still talking.
         if gameTime > 0, audio.track.status != .speaking, engine.timeLeft != nil || engine.lookLeft != nil {
             engine.tick(by: gameTime)

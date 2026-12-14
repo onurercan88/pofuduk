@@ -38,12 +38,18 @@ final class GameAudioManager {
     func say(_ lines: [String]) {
         show(lines)
         guard isSoundOn(), !isVoiceOverRunning() else { return }
-        let service = speech ?? makeSpeech()
-        speech = service
+        let service: SpeechServicing
+        if let speech {
+            service = speech
+        } else {
+            // Once: choosing a voice lists every installed one, too slow to do for each line.
+            service = makeSpeech()
+            service.setVoice(voice.identifier)
+            service.setPitch(voice.pitch)
+            service.onEvent = { [weak self] event in self?.handle(event) }
+            speech = service
+        }
         guard service.hasTurkishVoice else { return }
-        service.setVoice(voice.identifier)
-        service.setPitch(voice.pitch)
-        service.onEvent = { [weak self] event in self?.handle(event) }
         service.speak(lines, rate: voice.rate)
     }
 

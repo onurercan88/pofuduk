@@ -27,6 +27,8 @@ public enum SkyWorldTexts {
     public static let declineButton = "Şimdi değil"
     public static let declined = ["Tamam! Ne zaman istersen buradayım.", "Gökyüzü Dünyası seni bekleyecek."]
     public static let accepted = ["Yaşasın! Hadi gidelim!"]
+    /// On the loading picture while the world is made (shown, not spoken).
+    public static let loading = "Gökyüzü Dünyası hazırlanıyor…"
     /// The older, smaller game stays one tap away in the same bubble.
     public static let quickGameButton = "Hızlı oyun: Hava Macerası"
 

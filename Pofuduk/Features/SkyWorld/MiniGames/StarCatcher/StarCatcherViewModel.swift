@@ -112,7 +112,9 @@ final class StarCatcherViewModel {
     /// Called once per frame with real seconds.
     func step(by dt: TimeInterval) {
         let previousLabel = clock.countdownLabel
-        let gameTime = clock.tick(by: dt)
+        var next = clock
+        let gameTime = next.tick(by: dt)
+        if next != clock { clock = next }   // written back unchanged, it would redraw everything
         clockNow += dt
         if clock.stage == .countdown, clock.countdownLabel != previousLabel, clock.countdownLabel != nil {
             audio.play(clock.countdownLabel == "BAŞLA!" ? .start : .tick)

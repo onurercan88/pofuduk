@@ -99,6 +99,7 @@ jobs:
               echo "SKY3D $name: app running"; else echo "SKY3D $name: APP NOT RUNNING"; sky_failed=$((sky_failed+1)); fi
           }
           sky square 20
+          sky loading 8 -pofuduk.skyHoldLoading YES
           sky sun 20 -pofuduk.skyIsland sun
           sky storm 20 -pofuduk.skyIsland storm
           sky rain 20 -pofuduk.skyIsland rainforest

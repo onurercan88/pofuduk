@@ -20,6 +20,8 @@ final class RainbowViewModel {
     /// Rounds of this game finished before this screen opened: each visit starts at the next card.
     @ObservationIgnored var factsSeen = 0
     private(set) var clockNow: TimeInterval = 0
+    /// Time not yet in `clockNow`.
+    @ObservationIgnored private var undrawn: TimeInterval = 0
 
     let difficulty: SkyDifficulty
     @ObservationIgnored private let tuning: RainbowTuning
@@ -131,8 +133,14 @@ final class RainbowViewModel {
 
     /// Called once per frame with real seconds.
     func step(by dt: TimeInterval) {
-        let gameTime = clock.tick(by: dt)
-        clockNow += dt
+        var next = clock
+        let gameTime = next.tick(by: dt)
+        if next != clock { clock = next }   // written back unchanged, it would redraw everything
+        undrawn += dt
+        if undrawn > 0.025 {   // 30 pictures a second are enough for this slow motion
+            clockNow += undrawn
+            undrawn = 0
+        }
         // Neither the look at the row nor the puzzle's time runs while Pofuduk is still putting the question.
         let isAsking = audio.track.status == .speaking && !isRepeating
         if gameTime > 0, !isAsking, engine.timeLeft != nil || engine.lookLeft != nil {

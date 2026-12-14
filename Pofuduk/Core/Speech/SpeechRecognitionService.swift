@@ -49,9 +49,12 @@ final class SpeechRecognitionService: SpeechRecognizing {
     }
 
     private func begin(with recognizer: SFSpeechRecognizer, onResult: @escaping (String, Bool) -> Void) throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        // In line behind a voice that is still closing the session, which would otherwise close the recording's.
+        try SpeechService.sessionQueue.sync {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+        }
 
         let engine = AVAudioEngine()
         let input = engine.inputNode

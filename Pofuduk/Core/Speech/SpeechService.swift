@@ -67,6 +67,9 @@ final class SpeechService: NSObject, SpeechServicing {
     private var interruptionObserver: NSObjectProtocol?
     /// Whose voice opened the shared audio session last (the home screen and the mini game each have their own).
     private static weak var sessionOwner: SpeechService?
+    /// Every opening and closing of the session runs here, one after another: closing it holds its thread for about
+    /// half a second, which must not be the main one, and an opening (the microphone too) must never pass a close.
+    nonisolated static let sessionQueue = DispatchQueue(label: "com.pofuduk.app.audiosession", qos: .userInitiated)
 
     /// Device testing: the system default sounded slow in Turkish; ~7% faster is close to everyday speech.
     /// The settings slider still scales this (0.8×–1.25×).
@@ -150,7 +153,18 @@ final class SpeechService: NSObject, SpeechServicing {
             guard let self else { return }
             if mustWait { await self.waitForStopToComplete() }
             guard !Task.isCancelled else { return }
-            self.activateAudioSession()
+            Self.sessionOwner = self
+            await withCheckedContinuation { (opened: CheckedContinuation<Void, Never>) in
+                Self.sessionQueue.async {
+                    Self.openSpokenSession()
+                    opened.resume()
+                }
+            }
+            // Stopped while the session was opening: nothing will play, so it is handed back.
+            guard !Task.isCancelled else {
+                if self.pending.isEmpty { self.deactivateAudioSession() }
+                return
+            }
             utterances.forEach { self.synthesizer.speak($0) }
         }
     }
@@ -178,7 +192,8 @@ final class SpeechService: NSObject, SpeechServicing {
         utterance.voice = voice
         utterance.rate = Self.effectRate
         utterance.pitchMultiplier = Self.effectPitch
-        activateAudioSession()
+        Self.sessionOwner = self
+        Self.sessionQueue.sync { Self.openSpokenSession() }   // waits only if a close is under way
         effectsSynthesizer.speak(utterance)
         // Release the session (un-duck other audio) once the giggle is over and no briefing started.
         Task { [weak self] in
@@ -212,23 +227,26 @@ final class SpeechService: NSObject, SpeechServicing {
         if wasActive { onEvent?(.cancelled) }
     }
 
-    private func activateAudioSession() {
-        Self.sessionOwner = self
+    nonisolated private static func openSpokenSession() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
     }
 
-    /// Closes the session after speaking, unless someone else has it by now: another voice, the microphone or the
-    /// mini game's own sounds. Closing it then would cut them off, and it holds the main thread for about half a
-    /// second (seen on a phone: a blank screen as the game opened, and no first countdown beep).
+    /// Closes the session after speaking, unless someone else has it by now: another voice, the microphone, a giggle
+    /// or the mini game's own sounds. Closing it then would cut them off (seen on a phone: a blank screen as the game
+    /// opened, and no first countdown beep).
     private func deactivateAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        guard Self.sessionOwner === self, session.category == .playback else { return }
-        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
-        // Back to the quiet category: a short game sound played next must not lower the player's music and keep it
-        // low, and follows the silent switch. Every `speak()` sets the spoken one again.
-        try? session.setCategory(.ambient)
+        guard Self.sessionOwner === self, !effectsSynthesizer.isSpeaking else { return }
+        Self.sessionQueue.async {
+            let session = AVAudioSession.sharedInstance()
+            // Read right before closing: the game's sounds may have taken it meanwhile.
+            guard session.category == .playback else { return }
+            try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+            // Back to the quiet category: a short game sound played next must not lower the player's music and keep
+            // it low, and follows the silent switch. Every `speak()` sets the spoken one again.
+            try? session.setCategory(.ambient)
+        }
     }
 
     /// The callback's `utterance` is alive here (captured), and so is every `pending` one, so equal

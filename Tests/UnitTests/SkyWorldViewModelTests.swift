@@ -32,6 +32,7 @@ final class SkyWorldViewModelTests: XCTestCase {
     func testOpeningGreetsAndStartsOnTheSquareWithoutA3DScene() {
         let model = makeModel()
         XCTAssertTrue(model.isFlat, "no GPU needed for the screens")
+        XCTAssertTrue(model.isReady, "the flat world needs no loading picture")
         model.begin()
         XCTAssertEqual(model.screen, .square)
         XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.welcome)

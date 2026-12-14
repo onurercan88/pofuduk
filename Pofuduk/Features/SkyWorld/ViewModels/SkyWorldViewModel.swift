@@ -24,6 +24,8 @@ final class SkyWorldViewModel {
     private(set) var screen: SkyWorldScreen = .square
     private(set) var session: MiniGameSession?
     var sheet: SkyWorldSheet?
+    /// False until the 3D world has drawn: the loading picture stays over it. The flat one is there at once.
+    private(set) var isReady = false
     /// Set by the screen from the system's Reduce Motion (together with the player's own switch).
     var systemReducesMotion = false {
         didSet { applyMotion() }
@@ -38,6 +40,8 @@ final class SkyWorldViewModel {
         self.coordinator = coordinator
         self.onClose = onClose
         coordinator.scene?.onTap = { [weak self] island in self?.handleSceneTap(island) }
+        isReady = coordinator.scene == nil
+        coordinator.scene?.onFirstFrames = { [weak self] in self?.markReady() }
         refreshOutfit()
     }
 
@@ -70,6 +74,12 @@ final class SkyWorldViewModel {
     func begin() {
         guard !started else { return }
         started = true
+        if !isReady {
+            Task { [weak self] in   // should no frame ever be reported, the picture still goes
+                try? await Task.sleep(for: .seconds(3))
+                self?.markReady()
+            }
+        }
         applyMotion()
         coordinator.audio.prepareEffects()
         let first = !progress.hasSeenWelcome
@@ -85,6 +95,14 @@ final class SkyWorldViewModel {
             self.moveCamera(to: .overview)
             self.voiceChanged(speaking: self.audio.track.status == .speaking)
         }
+    }
+
+    private func markReady() {
+        #if DEBUG
+        // CI takes a picture of the loading view.
+        if UserDefaults.standard.bool(forKey: "pofuduk.skyHoldLoading") { return }
+        #endif
+        isReady = true
     }
 
     /// The voice started or finished: the 3D Pofuduk moves his mouth meanwhile.

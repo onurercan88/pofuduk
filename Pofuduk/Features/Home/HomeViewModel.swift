@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import PofudukCore
 
 @MainActor
@@ -77,6 +78,11 @@ final class HomeViewModel {
     /// The Sky World ("Gökyüzü Dünyası") covers the screen the same way.
     var showSkyWorld = false
     private(set) var skyWorld: SkyWorldViewModel?
+    /// From "Hadi keşfedelim!" until the world is up: nothing else can be tapped meanwhile.
+    private(set) var isOpeningSkyWorld = false
+    /// His laugh is over and the world is being made: the loading picture is up.
+    private(set) var showsSkyLoading = false
+    @ObservationIgnored private var skyOpening: Task<Void, Never>?
     /// The mini game: the character area turns into it, on this screen. It holds the game's state.
     let adventure: WeatherAdventureViewModel
     /// Something is on top of the home screen (the game pauses then).
@@ -266,13 +272,31 @@ final class HomeViewModel {
         adventure.decline()
         tapReaction = nil
         reactToTap()
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(0.8))
-            self?.openSkyWorld()
+        isOpeningSkyWorld = true
+        skyOpening = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.8))   // his laugh
+            guard !Task.isCancelled, let self else { return }
+            guard !self.isCovered else { return self.skyWorldAppeared() }   // something else came up meanwhile
+            self.showsSkyLoading = true
+            // The loading picture has to be on screen before making the world holds the main thread.
+            try? await Task.sleep(for: .seconds(0.35))
+            guard !Task.isCancelled else { return }
+            // No slide: the world comes up showing the same picture, then fades in.
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { self.openSkyWorld() }
         }
     }
 
+    /// The world is on screen (or was given up): the home screen's loading picture has done its job.
+    func skyWorldAppeared() {
+        isOpeningSkyWorld = false
+        showsSkyLoading = false
+    }
+
     func openSkyWorld() {
+        skyOpening?.cancel()
+        skyOpening = nil
         guard !showSkyWorld else { return }
         conversation.cancelListening()
         stop()
@@ -283,6 +307,7 @@ final class HomeViewModel {
     }
 
     func closeSkyWorld() {
+        skyWorldAppeared()
         showSkyWorld = false
         skyWorld = nil
     }

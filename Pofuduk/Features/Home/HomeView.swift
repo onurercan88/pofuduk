@@ -25,6 +25,16 @@ struct HomeView: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.85), value: viewModel.adventure.isPanelOpen)
+        .overlay {
+            if viewModel.isOpeningSkyWorld {
+                // Takes the taps from "Hadi keşfedelim!" on, so nothing else is started meanwhile.
+                ZStack {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture {}
+                    if viewModel.showsSkyLoading { SkyWorldLoadingView().transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.25), value: viewModel.showsSkyLoading)
+            }
+        }
         // The night sky is always dark, so text must use the dark-mode palette there (found by the a11y audit).
         .environment(\.colorScheme, viewModel.appearance.theme == .night ? .dark : colorScheme)
         .task { await viewModel.onAppear() }
@@ -54,7 +64,9 @@ struct HomeView: View {
             // Separate anchors so the location sheets never compete with the transcript sheet.
             Color.clear
                 .fullScreenCover(isPresented: $viewModel.showSkyWorld) {
-                    if let world = viewModel.skyWorld { SkyWorldView(viewModel: world) }
+                    if let world = viewModel.skyWorld {
+                        SkyWorldView(viewModel: world).onAppear { viewModel.skyWorldAppeared() }
+                    }
                 }
             Color.clear
                 .sheet(item: $viewModel.locationPrompt) { prompt in

@@ -45,14 +45,17 @@ final class WeatherAdventureFeedback: WeatherAdventureFeedbackPlaying {
 
     func play(_ sound: WeatherAdventureSound) {
         guard let player = players[sound] else { return }
-        player.currentTime = 0
-        player.play()
+        // In line behind a voice that is closing the audio session, which would otherwise cut the sound off.
+        SpeechService.sessionQueue.async {
+            player.currentTime = 0
+            player.play()
+        }
     }
 
     /// Hands the audio back, so other apps' sound returns to full volume even if the voice's session was left open
     /// when the effects took over. Off the main thread: closing a session can take a while.
     func close() {
-        // First, so a voice that was just stopped does not close the session itself, on the main thread.
+        // First, so a voice that was just stopped leaves the session to the line below.
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         DispatchQueue.global(qos: .utility).async {
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])

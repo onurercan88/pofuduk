@@ -188,6 +188,25 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         XCTAssertEqual(voice.spokenSentences, weather)
     }
 
+    func testTheLoadingPictureStandsBetweenTheLaughAndTheWorld() async throws {
+        let home = makeHome(speech: PreviewSpeechService())
+        await home.onAppear()
+        home.stop()
+        home.tapCharacter()
+        home.acceptSkyWorld()
+        XCTAssertTrue(home.isOpeningSkyWorld, "nothing else can be tapped from here on")
+        XCTAssertFalse(home.showsSkyLoading, "he laughs first")
+        XCTAssertFalse(home.showSkyWorld)
+        for _ in 0..<150 where !home.showSkyWorld { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(home.showSkyWorld)
+        XCTAssertTrue(home.showsSkyLoading, "the picture stays until the world is on screen")
+        home.skyWorldAppeared()
+        XCTAssertFalse(home.showsSkyLoading)
+        XCTAssertFalse(home.isOpeningSkyWorld)
+        home.closeSkyWorld()
+        XCTAssertNil(home.skyWorld)
+    }
+
     func testAcceptingTheSkyWorldKeepsTheHomeScreenAndOpensTheWorld() async {
         let voice = PreviewSpeechService()
         let home = makeHome(speech: voice)

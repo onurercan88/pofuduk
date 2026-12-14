@@ -16,6 +16,9 @@ final class SkyWorldScene {
 
     /// Called with the island that was tapped, or with nil for Pofuduk himself.
     var onTap: ((SkyIsland?) -> Void)?
+    /// Called once, when the view is on screen and has run a few frames.
+    var onFirstFrames: (() -> Void)?
+    private var framesOnScreen = 0
     /// 0 ... 1 (low power / low quality draws fewer moving things).
     var effectDensity: Float = 1 { didSet { applyDensity() } }
     var reducesMotion = false {
@@ -218,6 +221,10 @@ final class SkyWorldScene {
     // MARK: Frame
 
     private func update(deltaTime: TimeInterval) {
+        if framesOnScreen < 3, arView.window != nil {
+            framesOnScreen += 1
+            if framesOnScreen == 3 { onFirstFrames?() }
+        }
         let dt = min(deltaTime, 0.1)
         time += dt
         applyShot(camera.advance(by: dt))
