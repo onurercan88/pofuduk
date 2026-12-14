@@ -317,7 +317,8 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-14: first iPhone check of 1.0.21 (68): wait after the laugh with no sign of it, weaker 3D face, slight stutter. Fixed: loading picture until the world has drawn; 3D face redrawn from the flat one's numbers (`PofudukFaceShapes`, change it with `FaceView`); audio session closed off the main thread, voice chosen once per world, fewer game redraws.
 - [x] 2026-12-14: CI green on `a1a4a2f` (run 49286746440; core 907, 4 skipped), pictures checked (3D cheeks a touch paler than the flat ones). 1.0.21 (69) uploaded to TestFlight (run 49301117913, WeatherKit entitlement in app and watch).
 - [x] 2026-12-14: owner on the phone: laugh then straight into the game, slight stutter dragging the island cards. Not proven without the device; done anyway: spoken words redraw only the caption, the home character holds still behind the world/quiz, the loading picture stays at least 0.9 s.
-- [ ] Next: same phone on the build after 69 (was 69 installed; was the loading picture seen; does the stutter come only while Pofuduk talks or at entry). If it stays: Instruments, then the 3D render scale.
+- [x] 2026-12-14: CI green on `3758cfc` (run 49309445545; watch job needed a third attempt, no free GitHub runner); TestFlight upload of 1.0.21 (70) started (run 49332710674) — result not checked yet.
+- [ ] Next: same phone on build 70 (was 69 installed; was the loading picture seen; does the stutter come only while Pofuduk talks or at entry). If it stays: Instruments, then the 3D render scale.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
