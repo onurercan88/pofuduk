@@ -10,11 +10,13 @@ struct CharacterView: View {
     var effectsBleed = true
     /// false: character only. Clipped background clouds look like a grey box behind a small figure.
     var showsEffects = true
+    /// true: holds still, for a character that something covers.
+    var isPaused = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // 30 fps is visually smooth for this soft character and halves CPU/battery cost vs 60 fps.
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || isPaused)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             // Drawn parts (incl. decorative "z" letters) are hidden; the container carries the description.
             // Reduce Motion: freeze at a moment with open eyes (t = 0 falls inside a blink).

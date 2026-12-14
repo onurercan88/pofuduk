@@ -33,7 +33,7 @@ struct SkyWorldView: View {
             viewModel.begin()
         }
         .onChange(of: reduceMotion) { _, value in viewModel.systemReducesMotion = value }
-        .onChange(of: viewModel.audio.track.status) { _, status in viewModel.voiceChanged(speaking: status == .speaking) }
+        .background { SkyVoiceWatcher(viewModel: viewModel) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.pauseForBackground() }
         }
@@ -69,7 +69,7 @@ struct SkyWorldView: View {
 
     private var lowerPanel: some View {
         VStack(spacing: 8) {
-            caption
+            SkyCaptionView(audio: viewModel.audio)
             bottomPanel
         }
     }
@@ -84,23 +84,6 @@ struct SkyWorldView: View {
             .accessibilityHidden(true)
         } else {
             SkyWorldFlatView(viewModel: viewModel)
-        }
-    }
-
-    @ViewBuilder private var caption: some View {
-        let audio = viewModel.audio
-        if !audio.captionLines.isEmpty {
-            WeatherAdventureSpokenText(sentences: audio.captionLines, track: audio.track)
-                .font(PofudukFont.body)
-                .foregroundStyle(PofudukColor.ink)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity)
-                .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                // Opaque underneath: in the flat view the island names would show through the words.
-                .background(.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .accessibilityIdentifier("sky-caption")
         }
     }
 
@@ -137,6 +120,40 @@ struct SkyWorldView: View {
                             scene3D: viewModel.stormScene) {
                 viewModel.leaveGame()
             }
+        }
+    }
+}
+
+// The voice's track changes with every spoken word. Only the two small views below read it, so a word does not redraw
+// the whole square (and the island cards under a dragging finger).
+
+/// Pofuduk's mouth and gestures follow his voice.
+private struct SkyVoiceWatcher: View {
+    let viewModel: SkyWorldViewModel
+
+    var body: some View {
+        Color.clear
+            .onChange(of: viewModel.audio.track.status) { _, status in viewModel.voiceChanged(speaking: status == .speaking) }
+    }
+}
+
+/// What Pofuduk is saying, with the word lit up.
+private struct SkyCaptionView: View {
+    let audio: GameAudioManager
+
+    var body: some View {
+        if !audio.captionLines.isEmpty {
+            WeatherAdventureSpokenText(sentences: audio.captionLines, track: audio.track)
+                .font(PofudukFont.body)
+                .foregroundStyle(PofudukColor.ink)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                // Opaque underneath: in the flat view the island names would show through the words.
+                .background(.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityIdentifier("sky-caption")
         }
     }
 }

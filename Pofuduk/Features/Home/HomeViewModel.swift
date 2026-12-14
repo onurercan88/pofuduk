@@ -278,8 +278,9 @@ final class HomeViewModel {
             guard !Task.isCancelled, let self else { return }
             guard !self.isCovered else { return self.skyWorldAppeared() }   // something else came up meanwhile
             self.showsSkyLoading = true
-            // The loading picture has to be on screen before making the world holds the main thread.
-            try? await Task.sleep(for: .seconds(0.35))
+            // The loading picture has to be on screen before making the world holds the main thread, and long enough
+            // to be seen on a fast phone too.
+            try? await Task.sleep(for: .seconds(0.9))
             guard !Task.isCancelled else { return }
             // No slide: the world comes up showing the same picture, then fades in.
             var still = Transaction()

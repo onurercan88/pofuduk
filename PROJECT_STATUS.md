@@ -316,7 +316,8 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-14: CI green on `aabebf8` (run 49253629770; core 899 passed, app 143 passed, watch built; pictures checked) and 1.0.21 (68) uploaded to TestFlight (run 49271810226). Not submitted to the App Store. Android has no Sky World yet.
 - [x] 2026-12-14: first iPhone check of 1.0.21 (68): wait after the laugh with no sign of it, weaker 3D face, slight stutter. Fixed: loading picture until the world has drawn; 3D face redrawn from the flat one's numbers (`PofudukFaceShapes`, change it with `FaceView`); audio session closed off the main thread, voice chosen once per world, fewer game redraws.
 - [x] 2026-12-14: CI green on `a1a4a2f` (run 49286746440; core 907, 4 skipped), pictures checked (3D cheeks a touch paler than the flat ones). 1.0.21 (69) uploaded to TestFlight (run 49301117913, WeatherKit entitlement in app and watch).
-- [ ] Next: the owner checks build 69 on the same phone (does the stutter remain and on which screen; loading picture; face; music returns after speech; microphone after speech; sounds right after a spoken line), then 3D look, heat, iOS 17, the three-button invitation.
+- [x] 2026-12-14: owner on the phone: laugh then straight into the game, slight stutter dragging the island cards. Not proven without the device; done anyway: spoken words redraw only the caption, the home character holds still behind the world/quiz, the loading picture stays at least 0.9 s.
+- [ ] Next: same phone on the build after 69 (was 69 installed; was the loading picture seen; does the stutter come only while Pofuduk talks or at entry). If it stays: Instruments, then the 3D render scale.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

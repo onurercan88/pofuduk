@@ -30,7 +30,10 @@ struct HomeView: View {
                 // Takes the taps from "Hadi keşfedelim!" on, so nothing else is started meanwhile.
                 ZStack {
                     Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture {}
-                    if viewModel.showsSkyLoading { SkyWorldLoadingView().transition(.opacity) }
+                    if viewModel.showsSkyLoading {
+                        // The system's scheme, as in the world it hands over to (the night theme forces dark here).
+                        SkyWorldLoadingView().environment(\.colorScheme, colorScheme).transition(.opacity)
+                    }
                 }
                 .animation(.easeOut(duration: 0.25), value: viewModel.showsSkyLoading)
             }
@@ -261,7 +264,8 @@ struct HomeView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            CharacterView(appearance: viewModel.appearance, size: 230)
+            CharacterView(appearance: viewModel.appearance, size: 230,
+                          isPaused: viewModel.showSkyWorld || viewModel.showQuiz)   // not redrawn behind a full screen
                 .padding(.top, 8)
                 .onTapGesture { viewModel.tapCharacter() }
                 .accessibilityAddTraits(.isButton)
