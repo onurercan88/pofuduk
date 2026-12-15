@@ -320,7 +320,7 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-14: CI green on `3758cfc` (run 49309445545; watch job needed a third attempt, no free GitHub runner); 1.0.21 (70) uploaded to TestFlight (run 49332710674, WeatherKit entitlement in app and watch).
 - [x] 2026-12-14: owner's screen recording of build 70 ("seems good") checked frame by frame: loading picture seen, no frozen frame in the square or the game; uneven scroll steps at the start of fast flings (a screen recording cannot tell whether the recorder or the app). Fixed after it: home left scrolled up after the invitation, invitation card flashing back during the laugh, dragged cards cut inside the screen edges, rain and snow over the island signs, rainbow sign against the chips.
 - [x] 2026-12-14: CI green on `e88055d` (run 49365852086; core and watch needed reruns, no free GitHub runner) and 1.0.21 (71) uploaded to TestFlight (run 49386506549, WeatherKit entitlement in app and watch). Not submitted to the App Store.
-- [x] 2026-12-15: owner on the phone with build 71: everything fine. App Store submission of 1.0.21 still needs the owner's yes.
+- [x] 2026-12-15: owner on the phone with build 71: everything fine. On the owner's yes (texts approved in chat) 1.0.21 (71) was submitted to App Review ~18:15 local, "Waiting for Review", releases automatically after approval (texts in APP_STORE_METADATA.md).
 - [ ] Next: owner's choice, unchanged: sad face after a lost round, "yıldız" used twice on the result card, pause button looks active on intro and result. If the stutter is still felt: record the same fling in an Apple app and compare.
 
 ## Known limitations

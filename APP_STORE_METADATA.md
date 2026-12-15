@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.20 (build 67) is "Ready for Distribution" and live (released automatically 2026-12-12 08:33 local; App Store Connect and the public listing agree) |
+| Version | 1.0.21 (build 71) submitted 2026-12-15, "Waiting for Review" (releases automatically after approval). 1.0.20 (build 67) is live (released 2026-12-12 08:33 local) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -36,6 +36,20 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
+
+## 1.0.21 (submitted 2026-12-15 about 18:15 local; "Waiting for Review")
+Build 71 (`e88055d`, TestFlight run 49386506549); the owner tried it on a phone ("her şey iyi") and approved these texts and the submission in chat. Release settings as before (automatic, all users, rating kept); App Privacy unchanged.
+
+What's New (Turkish, owner-approved 2026-12-15):
+• Yeni: Gökyüzü Dünyası! Pofuduk seni bulutların üstündeki 3 boyutlu bir dünyaya götürüyor: beş ada, beş oyun.
+• Güneş Adası'nda yıldız topla, Yağmur Ormanı'nda bir su damlasının yolculuğuna yardım et, Karlı Dağlar'da kar tanesi tamamla, Fırtına Vadisi'nde yıldırımlardan kaç, Gökkuşağı Adası'nda gökkuşağını kurtar.
+• Oyunlarda farklı zorluk seçenekleri var; her oyun, hava olayı hakkında kısa bir bilgiyle bitiyor.
+• Yıldız ve rozet kazan, Pofuduk'a gözlük, atkı ve şapka tak.
+• Ana ekranda Pofuduk'a dokununca seni Gökyüzü Dünyası'na davet ediyor; hızlı oyun da duruyor.
+
+Description (new bullet after the "Hava Macerası" one): `• "Gökyüzü Dünyası" ile Pofuduk'un 3 boyutlu gökyüzü adalarında beş oyun oyna ve hava olaylarını eğlenerek öğren`
+
+App Review note (added line): `"Gökyüzü Dünyası" (new in 1.0.21) opens from the home screen: tap Pofuduk, then "Hadi keşfedelim!". Five mini games on five 3D islands. No account, network, microphone or location use inside it; stars, badges, accessories and scores stay on the device.`
 
 ## 1.0.20 (submitted 2026-12-11 about 23:30 local; approved and live 2026-12-12 08:33 local)
 Build 67 (`161f6d6`, TestFlight run 48826409320; the owner tried it in TestFlight, tests fine). 1.0.19 (build 66) was still waiting, so on the owner's approval it was removed from review (never released) and the same version page became 1.0.20. What's New is the 1.0.19 text with one line added after the "Yarın" one: `• "26 Aralık akşamı hava nasıl?" gibi tarihli sorular artık o güne göre yanıtlanıyor; tahmin kapsamı dışındaki günler için Pofuduk bunu söylüyor.` Description, keywords, review note, App Privacy and release settings unchanged (automatic, all users, rating kept).
@@ -121,7 +135,7 @@ App Privacy: no change (Coarse Location). Apple's app privacy page: "You are not
 • Saat, iPhone yanında olmasa da tahmini kendisi alır. Konum izni yalnızca saat uygulamasını kullanırken sorulur; arka planda konum istenmez.
 • Bilgi eskiyse saat bunu açıkça yazar, eski veriyi güncelmiş gibi göstermez.
 
-## App Privacy — 1.0.21 (Sky World), not submitted
+## App Privacy — 1.0.21 (Sky World), submitted with the version
 No change to the label: the world's progress (stars, badges, accessories, scores, difficulty, sound choice) stays on the device; no account, microphone, location or network use in it. `PRIVACY.md` and the public `docs/gizlilik.html` already have its row.
 
 ## App Privacy (nutrition label) — to confirm at submission (1.0.12)
