@@ -158,7 +158,7 @@ var manager = ConversationManager()
 func answer(_ text: String) async {
     let query = manager.interpret(text, now: Date())
     if query.topic == .travel {
-        guard let destination = query.province?.place else {
+        guard let destination = query.namedPlace ?? query.province?.place else {
             say(["Nereye gideceğini anlayamadım.", "Örneğin \"Yarın Bursa'ya gideceğim\" diyebilirsin."], enabled: options.speak)
             return
         }
@@ -171,7 +171,7 @@ func answer(_ text: String) async {
         say(summary.briefing.sentences, enabled: options.speak)
         return
     }
-    let place = query.province?.place ?? origin
+    let place = query.namedPlace ?? query.province?.place ?? origin
     guard let snap = place == origin ? snapshot : await fetch(place) else { return }
     say(WeatherAnswerEngine().answer(query, snapshot: snap, now: Date()).sentences, enabled: options.speak)
 }

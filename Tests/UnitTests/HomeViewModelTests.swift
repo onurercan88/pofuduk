@@ -54,13 +54,16 @@ final class HomeViewModelTests: XCTestCase {
         func stop() { stopCount += 1 }
     }
 
-    private func makeDemoViewModel(speech: PreviewSpeechService, recognizer: StubRecognizer? = nil) -> HomeViewModel {
+    /// `places`: what a lookup of a name in a question finds (never the real geocoder in tests).
+    private func makeDemoViewModel(speech: PreviewSpeechService, recognizer: StubRecognizer? = nil,
+                                   places: [Place] = []) -> HomeViewModel {
         let recognizer = recognizer ?? StubRecognizer()
         let defaults = UserDefaults(suiteName: "HomeViewModelTests")!
         defaults.removePersistentDomain(forName: "HomeViewModelTests")
         let container = DependencyContainer(speech: speech, speechRecognizer: recognizer,
                                             location: StubLocationService(.resolved(MockWeatherData.istanbul)),
-                                            liveRepository: FailingRepository(), initialDemoScenario: .rainyAfternoon)
+                                            liveRepository: FailingRepository(), initialDemoScenario: .rainyAfternoon,
+                                            searchPlaces: { _ in places })
         return HomeViewModel(container: container, defaults: defaults)
     }
 
@@ -392,11 +395,35 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(vm.spoken?.fullText.hasPrefix("Yarın Bursa'da hava") == true, vm.spoken?.fullText ?? "")
     }
 
-    func testTravelQuestionWithUnknownDestination() async {
+    func testTravelQuestionWithoutDestination() async {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        await vm.onAppear()
+        await vm.conversation.ask("Yarın tatile gideceğim")
+        XCTAssertEqual(vm.spoken?.sentences.first, "Nereye gideceğini anlayamadım.")
+    }
+
+    func testAPlaceThatCannotBeFoundIsSaidSo() async {
         let vm = makeDemoViewModel(speech: PreviewSpeechService())
         await vm.onAppear()
         await vm.conversation.ask("Yarın Atlantis'e gideceğim")
-        XCTAssertEqual(vm.spoken?.sentences.first, "Nereye gideceğini anlayamadım.")
+        XCTAssertEqual(vm.spoken?.sentences.first, "Atlantis için bir yer bulamadım.")
+    }
+
+    func testAPlaceOutsideTheListsIsLookedUpAndNamed() async {
+        let kadikoy = Place(name: "İstanbul", district: "Kadıköy", province: "İstanbul",
+                            coordinate: Coordinate(latitude: 40.99, longitude: 29.03),
+                            timeZoneIdentifier: "Europe/Istanbul", source: .manual)
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), places: [kadikoy])
+        await vm.onAppear()
+        await vm.conversation.ask("Kadıköy'de hava nasıl?")
+        XCTAssertEqual(vm.spoken?.sentences.first, "Kadıköy için bakıyorum.", vm.spoken?.fullText ?? "")
+    }
+
+    func testAWordThatOnlyLooksLikeAPlaceIsAnsweredNormally() async {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        await vm.onAppear()
+        await vm.conversation.ask("Dışarı çıkacağım da hava nasıl?")
+        XCTAssertFalse(vm.spoken?.fullText.contains("bulamadım") == true, vm.spoken?.fullText ?? "")
     }
 
     func testTravelScreenMultiDayTripAndSpeak() async throws {
@@ -728,6 +755,27 @@ final class HomeViewModelTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(vm.track.status, .finished)
         XCTAssertNotNil(vm.track.currentSentence, "Text is shown instead of the endless 'hazırlanıyor'")
+    }
+
+    /// "Kar ne zaman yağacak?": the answer has a button that opens "Önümüzdeki Günlerde Hava Nasıl?", for the place asked.
+    func testAnAnswerWithAButtonOpensTheLongRangeScreen() async throws {
+        let speech = PreviewSpeechService()
+        let vm = makeViewModel(speech: speech)
+        await vm.onAppear()
+        XCTAssertNil(vm.answerAction, "the briefing has no button")
+
+        let kars = try XCTUnwrap(TurkishProvinces.search("Kars").first).place
+        vm.present(Briefing(sentences: ["Önümüzdeki günlerde kar görünmüyor."], restingMood: .thinking, theme: .cloudy,
+                            action: .openLongRange(kars)))
+        XCTAssertEqual(vm.answerAction, .openLongRange(kars))
+        vm.performAnswerAction()
+        XCTAssertTrue(vm.showLongRange)
+        XCTAssertEqual(vm.longRangePlaceOverride, kars)
+
+        vm.showLongRange = false
+        XCTAssertNil(vm.longRangePlaceOverride, "the next time the screen opens it is the home place again")
+        vm.present(Briefing(sentences: ["Merhaba."], restingMood: .thinking, theme: .cloudy))
+        XCTAssertNil(vm.answerAction, "an answer without a button takes the button away")
     }
 
     func testPauseResumeStop() async {

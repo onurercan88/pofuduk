@@ -15,12 +15,21 @@ public struct WeatherQueryParser: Sendable {
 
         let date = parseDate(tokens: tokens, has: has)
         let dayPart = parseDayPart(tokens: tokens, has: has)
-        let province = parseProvince(tokens: tokens)
-        let (topic, hasTopic) = resolveTopic(tokens: tokens, date: date, has: has)
+        let (province, city, cityPositions) = parseLocation(tokens: tokens)
+        // A city's name is not a word of the question ("Montreal" is not about a "mont").
+        let words = tokens.enumerated().filter { !cityPositions.contains($0.offset) }.map(\.element)
+        let wording = " " + words.joined(separator: " ") + " "
+        func asks(_ phrases: String...) -> Bool { phrases.contains { wording.contains(" \($0)") } }
+        let (topic, hasTopic) = resolveTopic(tokens: words, date: date, namesCity: city != nil, has: asks)
+        // A name no offline list knows, but that is written like a place ("Kadıköy'de hava nasıl?").
+        let mention = province == nil && city == nil ? placeMention(in: text, topic: topic) : nil
         let followUpMarker = tokens.first.map { ["peki", "ya", "o", "bir", "ayrica"].contains($0) } ?? false
-        let isFollowUp = followUpMarker || (date == nil && province == nil)
-        return WeatherIntent(topic: topic, date: date, dayPart: dayPart, province: province, isFollowUp: isFollowUp,
-                             hasTopic: hasTopic)
+        // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
+        let namesPlace = province != nil || city != nil || (mention != nil && mention?.isGuess == false)
+        let isFollowUp = followUpMarker || (date == nil && !namesPlace)
+        return WeatherIntent(topic: topic, date: date, dayPart: dayPart, province: province, namedPlace: city?.place,
+                             placeMention: mention?.name, placeMentionIsGuess: mention?.isGuess ?? false,
+                             asksWhen: has("ne zaman", "ne vakit"), isFollowUp: isFollowUp, hasTopic: hasTopic)
     }
 
     // MARK: - Recognition
@@ -32,24 +41,26 @@ public struct WeatherQueryParser: Sendable {
         "oglen", "ogleden", "sonra", "obur", "gun", "gunu", "gunler", "ertesi", "hafta", "sonu", "sonunda", "haftasonu",
         "haftasonunda", "ayin", "aksami", "sabahi", "gecesi"]
     /// "hava" in any case form: a question about "hava" is a weather question. Exact words, so "havale" is not one.
-    private static let weatherWords: Set<String> = ["hava", "havalar", "havasi", "havanin", "havada", "havayi", "havaya",
+    static let weatherWords: Set<String> = ["hava", "havalar", "havasi", "havanin", "havada", "havayi", "havaya",
                                                     "havalarin", "havadan"]
     private static let weekdayNames = ["pazar", "pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi"]
 
     /// The topic, and whether the question named one. Nothing matched and nothing else is left over: it is a bare
     /// "Peki akşam?" (an overview unless the conversation says otherwise). Something is left over: not understood.
-    private func resolveTopic(tokens: [String], date: DateReference?, has: (String...) -> Bool) -> (WeatherTopic, Bool) {
+    func resolveTopic(tokens: [String], date: DateReference?, namesCity: Bool = false,
+                      has: (String...) -> Bool) -> (WeatherTopic, Bool) {
         if let topic = parseTopic(date: date, has: has) { return (topic, true) }
         if tokens.contains(where: { Self.weatherWords.contains($0) }) { return (.overview, true) }
         if has("merhaba", "meraba", "selam", "gunaydin", "iyi aksamlar", "iyi gunler", "iyi geceler", "hos geldin") {
             return (.greeting, true)
         }
         if has("tesekkur", "sag ol", "sagol", "eyvallah", "saol") { return (.thanks, true) }
-        let bare = !tokens.isEmpty && tokens.allSatisfy(isStructural)
+        // "Peki Londra?" or "Londra?": the city's words are already taken out.
+        let bare = (!tokens.isEmpty || namesCity) && tokens.allSatisfy(isStructural)
         return bare ? (.overview, false) : (.unknown, true)
     }
 
-    private func isStructural(_ token: String) -> Bool {
+    func isStructural(_ token: String) -> Bool {
         if Self.structureWords.contains(token) || token.first?.isNumber == true || month(of: token) != nil { return true }
         if Self.weekdayNames.contains(where: { token.hasPrefix($0) }) { return true }
         return TurkishProvinces.all.contains { province in
@@ -60,7 +71,7 @@ public struct WeatherQueryParser: Sendable {
 
     // MARK: - Date
 
-    private func parseDate(tokens: [String], has: (String...) -> Bool) -> DateReference? {
+    func parseDate(tokens: [String], has: (String...) -> Bool) -> DateReference? {
         // A date wins over any other word: "26 Aralık Salı akşamı" is the 26th, whatever day of the week that is.
         if let date = parseCalendarDay(tokens: tokens) { return date }
         if has("yarindan sonra", "obur gun", "obur gun", "ertesi gun") { return .inDays(2) }
@@ -136,7 +147,7 @@ public struct WeatherQueryParser: Sendable {
 
     // MARK: - Time of day
 
-    private func parseDayPart(tokens: [String], has: (String...) -> Bool) -> DayPart? {
+    func parseDayPart(tokens: [String], has: (String...) -> Bool) -> DayPart? {
         if let hour = parseHour(tokens: tokens, morning: has("sabah"), night: has("gece")) { return .hour(hour) }
         if has("ogleden sonra") { return .afternoon }
         if has("ogle", "oglen") { return .noon }
@@ -171,21 +182,15 @@ public struct WeatherQueryParser: Sendable {
         parse(text).province
     }
 
-    private func parseProvince(tokens: [String]) -> TurkishProvinces.Province? {
-        var matches: [(TurkishProvinces.Province, suffix: String)] = []
-        for token in tokens {
-            for province in TurkishProvinces.all {
-                let name = TurkishProvinces.normalize(province.name)
-                guard token.hasPrefix(name) else { continue }
-                let suffix = String(token.dropFirst(name.count))
-                if Self.caseSuffixes.contains(suffix) { matches.append((province, suffix)) }
-            }
-        }
-        // "İstanbul'dan Ankara'ya" → the destination (dative) wins; otherwise the last mentioned.
-        return matches.last { Self.dativeSuffixes.contains($0.suffix) }?.0 ?? matches.last?.0
-    }
-
     // MARK: - Topic
+
+    /// Ways of asking about sun, clear sky and dry weather (normalized). Each is the start of a word or phrase.
+    private static let sunnyPhrases = ["gunesli", "gunes acacak", "gunes acar", "gunes cikacak", "gunes cikar",
+                                       "gunes gorunecek", "gunes gorunur", "gunes ne zaman ac", "gunes ne zaman cik",
+                                       "gunes ne zaman gorun", "hava acil", "hava ne zaman acil", "havalar ne zaman acil",
+                                       "hava acik", "bulutsuz", "yagmursuz", "hava guzel", "hava ne zaman guzel",
+                                       "havalar ne zaman guzel", "hava duzel", "hava ne zaman duzel",
+                                       "havalar ne zaman duzel", "guzel gunler ne zaman", "ne zaman guzel gun"]
 
     private func parseTopic(date: DateReference?, has: (String...) -> Bool) -> WeatherTopic? {
         // Explicit phrases only: "Önümüzdeki günlerde yağmur var mı?" is still a rain question.
@@ -195,17 +200,29 @@ public struct WeatherQueryParser: Sendable {
         let rainWords = has("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag", "dolu ",
                             "simsek", "yildirim", "gok gurult")
         let rainEnds = has("duracak", "dinecek", "biter", "bitecek", "kesilecek", "durur", "dinmesi", "sona erecek", "sona erer")
-        if rainWords && (rainEnds || has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")) { return .rainTiming }
+        let clothingWords = has("giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter",
+                                "usur", "usuyec", "bunalt", "terle")
+        let goingOut = has("disari", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak", "bisiklet",
+                           "spor ", "gezmek", "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil", "bahce")
+        // Sun and clear sky ("Ne zaman güneşli günler olacak?"), first of all: "yağmursuz" would be taken for rain.
+        // Not when it asks about rain, going out, what to wear, an umbrella, or sunrise and sunset.
+        if !rainEnds, !clothingWords, !goingOut, !rainWords || has("yagmursuz"),
+           !has("semsiye", "krem", "kacta", "saat kac", "dogacak", "batacak", "dogar", "batar", "dogum", "batim"),
+           Self.sunnyPhrases.contains(where: { has($0) }) { return .sunny }
+        // "kar" as a whole word: not kara, karar, karışık. Another kind of rain named too: a rain question.
+        let snowFocus = has("kar ", "karli ", "karlar ")
+            && !has("yagmur", "saganak", "dolu ", "simsek", "yildirim", "gok gurult", "islan")
+        if rainWords && !(snowFocus && !rainEnds)
+            && (rainEnds || has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")) { return .rainTiming }
         if has("semsiye") { return .umbrella }
         // Laundry and the car wash are rain questions.
         if has("camasir", "araba yika", "arabami yika", "oto yika") { return .rain }
-        if has("giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter",
-               "usur", "usuyec", "bunalt", "terle") { return .clothing }
+        if clothingWords { return .clothing }
         if has("gun dogumu", "gun batimi", "gundogumu", "gunbatimi", "gunes dogacak", "gunes batacak", "gunes dogar",
                "gunes batar", "gunes ne zaman", "gunes kacta", "kararir", "kararacak") { return .sun }
         if has("gunes kremi", "krem", "uv") { return .uv }
-        if has("disari", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak", "bisiklet", "spor ",
-               "gezmek", "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil", "bahce") { return .goingOut }
+        if goingOut { return .goingOut }
+        if snowFocus { return .snow }
         if rainWords { return .rain }
         if has("ruzgar", "firtina", "esinti") { return .wind }
         if has("sis var", "sisli", "sis olacak", "sis ola", "sis mi") { return .fog }

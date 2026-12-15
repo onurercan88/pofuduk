@@ -81,7 +81,7 @@ struct LocationPermissionSheet: View {
     }
 }
 
-/// Province list (offline) + district/city search (Apple geocoding).
+/// Province and world city lists (offline) + district/city search in Turkey (Apple geocoding).
 struct LocationPickerView: View {
     let isIPAvailable: Bool
     let onSelect: (Place) -> Void
@@ -106,7 +106,8 @@ struct LocationPickerView: View {
                         }
                     }
                 }
-                if query.count >= 2 {
+                // Nothing to add when the text is a city abroad and Turkey has no such place.
+                if query.count >= 2, isSearching || !searchResults.isEmpty || !matchesWorldCity {
                     Section("İlçe ve şehir sonuçları") {
                         if isSearching { ProgressView() }
                         ForEach(searchResults, id: \.self) { place in
@@ -135,13 +136,33 @@ struct LocationPickerView: View {
                         }
                     }
                 }
+                ForEach(WorldCities.Region.allCases, id: \.self) { region in
+                    let cities = WorldCities.search(query, in: region)
+                    if !cities.isEmpty {
+                        Section(region.rawValue) {
+                            ForEach(cities, id: \.name) { city in
+                                Button { onSelect(city.place) } label: {
+                                    HStack {
+                                        Text(city.name).foregroundStyle(PofudukColor.ink)
+                                        Spacer()
+                                        Text(city.country).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            .searchable(text: $query, prompt: "İl veya ilçe ara")
+            .searchable(text: $query, prompt: "İl, ilçe veya dünya şehri ara")
             .task(id: query) { await search() }
             .navigationTitle("Konum seç")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Kapat") { dismiss() } } }
         }
+    }
+
+    private var matchesWorldCity: Bool {
+        WorldCities.Region.allCases.contains { !WorldCities.search(query, in: $0).isEmpty }
     }
 
     private func search() async {

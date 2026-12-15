@@ -63,10 +63,31 @@ final class ConversationViewModel {
         cancelListening()   // a suggestion tapped or a question typed while listening: that one is asked, not both
         history.append(Message(fromUser: true, text: text))
         isThinking = true
-        let query = manager.interpret(text, now: now())
+        var query = manager.interpret(text, now: now())
         lastQuestionNotUnderstood = query.topic == .unknown
         lastTopic = query.topic.isSmallTalk ? lastTopic : query.topic
-        let answer = await service.answer(query, currentPlace: currentPlace(), demoScenario: demoScenario())
+        // "Kadıköy'de hava nasıl?": no offline list knows the name, so it is looked up. When nothing matches a sure
+        // name, the answer says so instead of speaking for another place; a word that was only a guess ("piknik için")
+        // is dropped and the question answered as it is.
+        var missing: String?
+        if let mention = query.placeMention {
+            let guess = query.placeMentionIsGuess
+            let place = await service.findPlace(named: mention, exactly: guess)
+            manager.resolveMention(with: place)
+            query.placeMention = nil
+            if let place {
+                query.namedPlace = place
+                query.province = nil
+            } else if !guess {
+                missing = mention
+            }
+        }
+        let answer: Briefing
+        if let missing {
+            answer = service.placeNotFound(missing)
+        } else {
+            answer = await service.answer(query, currentPlace: currentPlace(), demoScenario: demoScenario())
+        }
         isThinking = false
         history.append(Message(fromUser: false, text: answer.fullText))
         onAnswer(answer)

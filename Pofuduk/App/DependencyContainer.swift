@@ -20,6 +20,8 @@ final class DependencyContainer {
     private let usesInjectedSpeech: Bool
     /// Non-nil = start in clearly labelled demo mode (previews, tests, CI screenshots).
     let initialDemoScenario: MockWeatherData.Scenario?
+    /// Apple's geocoding for a place name in a question that no offline list knows; replaced in tests.
+    let searchPlaces: @MainActor (String) async -> [Place]
     private let liveRepository: WeatherRepository
     /// DEBUG screenshots only: the header shows `now()` instead of the wall clock.
     private(set) var isClockFixed = false
@@ -60,6 +62,7 @@ final class DependencyContainer {
          personality: CharacterPersonalityEngine = CharacterPersonalityEngine(),
          liveRepository: WeatherRepository? = nil,
          initialDemoScenario: MockWeatherData.Scenario? = nil,
+         searchPlaces: (@MainActor (String) async -> [Place])? = nil,
          now: @escaping () -> Date = { Date() }) {
         // Created here (main actor) rather than as default arguments, which are evaluated nonisolated.
         let keychain = KeychainSecretStore()
@@ -77,6 +80,7 @@ final class DependencyContainer {
         self.summaryEngine = summaryEngine
         self.personality = personality
         self.initialDemoScenario = initialDemoScenario
+        self.searchPlaces = searchPlaces ?? { await PlaceSearch.search($0, turkeyOnly: false) }
         self.now = now
         let cache: WeatherCacheStore = liveRepository == nil
             ? FileWeatherCacheStore(directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Weather"))

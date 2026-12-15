@@ -151,11 +151,24 @@ struct HomeView: View {
                             .padding(.top, 4)
                             .id(Self.invitationID)
                     } else {
-                        SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
-                                       canReplay: viewModel.briefing != nil, voiceMissing: viewModel.voiceMissing,
-                                       onStop: { viewModel.stop() }, onTogglePause: { viewModel.togglePause() },
-                                       onShowTranscript: { viewModel.showTranscript = true })
-                            .padding(.top, 4)
+                        VStack(spacing: 12) {
+                            SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
+                                           canReplay: viewModel.briefing != nil, voiceMissing: viewModel.voiceMissing,
+                                           onStop: { viewModel.stop() }, onTogglePause: { viewModel.togglePause() },
+                                           onShowTranscript: { viewModel.showTranscript = true })
+                            // "Kar ne zaman yağacak?" and the like: the answer's summary, and the screen with the detail.
+                            if let action = viewModel.answerAction {
+                                Button { viewModel.performAnswerAction() } label: {
+                                    Label(action.title, systemImage: "binoculars.fill")
+                                        .font(PofudukFont.headline)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
+                                .accessibilityIdentifier("answerActionButton")
+                            }
+                        }
+                        .padding(.top, 4)
                     }
 
                     if !viewModel.upcomingHours.isEmpty, let snapshot = viewModel.snapshot {

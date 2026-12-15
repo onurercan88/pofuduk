@@ -57,6 +57,18 @@ public enum BriefingLength: String, Codable, Sendable, CaseIterable {
     case short, detailed
 }
 
+/// What the button under an answer does.
+public enum BriefingAction: Equatable, Sendable {
+    /// Opens "Önümüzdeki Günlerde Hava Nasıl?" for this place (nil = the place on the home screen).
+    case openLongRange(Place?)
+
+    public var title: String {
+        switch self {
+        case .openLongRange: return "Önümüzdeki Günlerde Hava Nasıl?"
+        }
+    }
+}
+
 /// A spoken message. `sentences` are exactly what is spoken and exactly what subtitles show.
 public struct Briefing: Equatable, Sendable {
     public var sentences: [String]
@@ -67,14 +79,17 @@ public struct Briefing: Equatable, Sendable {
     public var advice: [String]
     /// Parts told after this one, in order: a long report is read in sections, not in one go.
     public var followUps: [Briefing]
+    /// A button shown with the answer ("Önümüzdeki Günlerde Hava Nasıl?"); nil for most answers.
+    public var action: BriefingAction?
 
     public init(sentences: [String], restingMood: CharacterMood, theme: WeatherTheme, advice: [String] = [],
-                followUps: [Briefing] = []) {
+                followUps: [Briefing] = [], action: BriefingAction? = nil) {
         self.sentences = sentences
         self.restingMood = restingMood
         self.theme = theme
         self.advice = advice
         self.followUps = followUps
+        self.action = action
     }
 
     /// Everything that will be said, follow-ups included, so the whole text can be read again.

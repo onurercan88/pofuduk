@@ -5,6 +5,7 @@ import Foundation
 public struct WeatherAnswerEngine: Sendable {
     public var thresholds: WeatherThresholds
     private let summary: WeatherSummaryEngine
+    private let outlooks: WeatherOutlookEngine
     private let dates = ForecastDateResolver()
 
     /// Days the long-range report covers, today included (16 days of GEFS).
@@ -13,9 +14,49 @@ public struct WeatherAnswerEngine: Sendable {
     public init(thresholds: WeatherThresholds = .default) {
         self.thresholds = thresholds
         self.summary = WeatherSummaryEngine(thresholds: thresholds)
+        self.outlooks = WeatherOutlookEngine(thresholds: thresholds)
     }
 
-    public func answer(_ query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date) -> Briefing {
+    /// Whether the answer to this question looks at the long-range report: the app fetches it only then.
+    /// "Kar ne zaman yağacak?" and "Ne zaman güneşli günler olacak?" always do; "Yağmur ne zaman yağacak?" only when
+    /// nothing is falling now or expected for the rest of today.
+    public func needsLongRange(for query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date) -> Bool {
+        guard query.looksAhead else { return false }
+        switch query.topic {
+        case .snow, .sunny: return true
+        case .rainTiming:
+            guard let day = dates.days(for: query.date, now: now, timeZone: snapshot.place.timeZone).first else { return false }
+            return rainLooksAhead(DayContext(day: day, snapshot: snapshot, now: now, dayPart: nil, multiDay: false))
+        default: return false
+        }
+    }
+
+    /// Nothing is falling and nothing more is expected today: the rain answer goes on with the next rain.
+    private func rainLooksAhead(_ c: DayContext) -> Bool {
+        c.isToday && !c.precipitatingNow && summary.precipitationOutlook(in: c.hours) == nil
+    }
+
+    /// - Parameter longRange: the long-range days of the place, for the questions about the coming days; nil when the
+    ///   place has none (outside its coverage, or they could not be had).
+    public func answer(_ query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date,
+                       longRange: [OutlookDay]? = nil) -> Briefing {
+        var briefing = compose(query, snapshot: snapshot, now: now, longRange: longRange)
+        // A place outside the provinces is said first: most answers never name the place they are about.
+        if let place = query.namedPlace, !query.topic.isSmallTalk {
+            briefing.sentences.insert("\(place.name) için bakıyorum.", at: 0)
+        }
+        return briefing
+    }
+
+    /// The name of a place was in the question but nothing was found under it.
+    public func placeNotFound(_ mention: String) -> Briefing {
+        Briefing(sentences: ["\(mention) için bir yer bulamadım.",
+                             "Bir şehir adı söylersen bakarım; yazılışını ve internet bağlantını da kontrol edebilirsin."],
+                 restingMood: .thinking, theme: .cloudy)
+    }
+
+    private func compose(_ query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date,
+                         longRange: [OutlookDay]?) -> Briefing {
         if let reply = smallTalk(for: query) { return reply }
         let tz = snapshot.place.timeZone
         let requested = dates.days(for: query.date, now: now, timeZone: tz)
@@ -23,6 +64,13 @@ public struct WeatherAnswerEngine: Sendable {
         let theme = WeatherSummaryEngine().analyze(snapshot, now: now).theme
         var asksADate = false
         if case .calendarDay = query.date { asksADate = true }
+
+        // "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?": no day named, so the coming days are looked at.
+        if query.looksAhead, query.topic == .snow || query.topic == .sunny {
+            let kind: OutlookKind = query.topic == .snow ? .snow : .sunny
+            let outlook = outlooks.outlook(kind, snapshot: snapshot, longRange: longRange, now: now)
+            return outlookBriefing(outlook, query: query, snapshot: snapshot, now: now, theme: theme)
+        }
 
         if asksADate, let day = requested.first {
             var calendar = Calendar(identifier: .gregorian)
@@ -41,7 +89,7 @@ public struct WeatherAnswerEngine: Sendable {
             }
             var reply = [missing, "Şu an en fazla \(maxDays) günlük tahmin verebiliyorum."]
             // The long-range screen looks further, in likelihoods; it is about the place on the home screen.
-            if asksADate, query.province == nil, let day = requested.first,
+            if asksADate, query.province == nil, query.namedPlace == nil, let day = requested.first,
                day.timeIntervalSince(now) < Double(Self.longRangeDays - 1) * 86_400 {
                 reply.append("Uzak günlerin olasılıklarına \"Önümüzdeki Günlerde Hava Nasıl?\" ekranından bakabilirsin.")
             }
@@ -49,18 +97,43 @@ public struct WeatherAnswerEngine: Sendable {
         }
 
         var sentences: [String] = []
+        var rainOutlook: WeatherOutlook?
         for day in covered {
             let ctx = DayContext(day: day, snapshot: snapshot, now: now, dayPart: query.dayPart, multiDay: covered.count > 1,
                                  dated: asksADate)
             sentences.append(contentsOf: answer(query.topic, ctx))
+            // "Yağmur ne zaman yağacak?" and none is coming today: the next rain is told too.
+            if query.topic == .rainTiming, query.looksAhead, covered.count == 1, rainLooksAhead(ctx) {
+                let next = outlooks.outlook(.rain, snapshot: snapshot, longRange: longRange, now: now, includeToday: false)
+                sentences.append(contentsOf: next.sentences)
+                rainOutlook = next
+            }
         }
         if covered.count < requested.count {
             sentences.append("Sonraki günler için tahmin henüz yayımlanmadı.")
+        }
+        if let rainOutlook {
+            return outlookBriefing(WeatherOutlook(sentences: sentences, offersLongRange: rainOutlook.offersLongRange),
+                                   query: query, snapshot: snapshot, now: now, theme: theme)
         }
         if snapshot.isStale(at: now) {
             sentences.append("Bu bilgiler güncel olmayabilir.")
         }
         return Briefing(sentences: sentences, restingMood: mood(for: query.topic, theme: theme), theme: theme)
+    }
+
+    /// The outlook's sentences, the note about old data, and, when the long-range screen has the detail, the
+    /// sentence and the button that lead to it.
+    private func outlookBriefing(_ outlook: WeatherOutlook, query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date,
+                                 theme: WeatherTheme) -> Briefing {
+        var sentences = outlook.sentences
+        if snapshot.isStale(at: now) { sentences.append("Bu bilgiler güncel olmayabilir.") }
+        var action: BriefingAction?
+        if outlook.offersLongRange {
+            sentences.append(WeatherOutlookEngine.detailSentence)
+            action = .openLongRange(query.namedPlace ?? query.province?.place)
+        }
+        return Briefing(sentences: sentences, restingMood: mood(for: query.topic, theme: theme), theme: theme, action: action)
     }
 
     /// Questions that need no forecast: a greeting, thanks, or something that is not about the weather.
@@ -170,6 +243,9 @@ public struct WeatherAnswerEngine: Sendable {
         case .fog: return [fog(c)]
         case .temperature: return [temperature(c) ?? noData(c)]
         case .rain, .rainTiming: return rain(c, timing: topic == .rainTiming)
+        case .snow: return snow(c)
+        // Sun and clear sky of a named day: the day's own summary says it ("hava güneşli", "parçalı bulutlu").
+        case .sunny: return overview(c)
         case .umbrella: return umbrella(c)
         case .wind: return [wind(c) ?? noData(c)]
         case .uv: return [uv(c) ?? noData(c)]
@@ -329,6 +405,55 @@ public struct WeatherAnswerEngine: Sendable {
             return ["\(c.label) yağış ihtimali yüzde \(prob). Saatlik ayrıntı henüz yok."]
         }
         return [noData(c)]
+    }
+
+    /// A snow question about a named day: the snow when it is coming, otherwise that none is and what falls instead.
+    private func snow(_ c: DayContext) -> [String] {
+        let hours = c.hours
+        let current = c.snapshot.current
+        if !hours.isEmpty {
+            let wet = summary.precipitationOutlook(in: hours)
+            // Falling now although the wet period of the hours is something else (the forecast missed it).
+            if c.precipitatingNow, current.condition == .snow, wet?.kind != .snow { return ["Şu an kar yağıyor."] }
+            // Looked for hour by hour: the first wet period may start as rain and turn to snow, or be followed by it.
+            if let first = outlooks.firstSnowHour(in: hours) {
+                if let wet, wet.kind == .snow, wet.start == first.time { return rain(c, timing: true) }
+                var out: [String] = []
+                if c.precipitatingNow, current.condition != .snow,
+                   let noun = CharacterPersonalityEngine.precipitationNoun(current.condition) {
+                    out.append("Şu an \(noun) var.")
+                }
+                var isHour = false
+                if case .hour? = c.dayPart { isHour = true }
+                out.append(outlooks.snowSentence(first, day: c.label, timeZone: c.snapshot.place.timeZone, timed: !isHour))
+                return out
+            }
+            // The day's own forecast says snow, the hours do not: do not say "none" over a doubtful forecast. Not for
+            // today, whose figures also cover the hours that have passed.
+            if !c.isToday, c.dayPart == nil, let day = c.daily, day.condition == .snow,
+               (day.precipitationProbability ?? 100) >= thresholds.possiblePrecipitationProbability {
+                let chance = day.precipitationProbability.map { " Yağış ihtimali yüzde \($0)." } ?? ""
+                return ["\(c.label) kar ihtimali var.\(chance)"]
+            }
+            var out = ["\(c.label) kar beklenmiyor."]
+            if c.precipitatingNow, let noun = CharacterPersonalityEngine.precipitationNoun(current.condition) {
+                out.append("Şu an \(noun) var, kar değil.")
+            } else if wet != nil {
+                out.append(contentsOf: rain(c, timing: false, repeatLabel: false))
+            }
+            return out
+        }
+        guard let day = c.daily else { return [noData(c)] }
+        let probability = day.precipitationProbability.map { " Yağış ihtimali yüzde \($0)." } ?? ""
+        switch day.condition {
+        case .snow: return ["\(c.label) kar bekleniyor.\(probability)"]
+        case .sleet: return ["\(c.label) karla karışık yağmur bekleniyor.\(probability)"]
+        default:
+            if let noun = CharacterPersonalityEngine.precipitationNoun(day.condition) {
+                return ["\(c.label) kar beklenmiyor; \(noun) ihtimali var.\(probability)"]
+            }
+            return ["\(c.label) kar beklenmiyor."]
+        }
     }
 
     private func umbrella(_ c: DayContext) -> [String] {

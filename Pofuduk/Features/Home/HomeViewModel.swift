@@ -54,8 +54,15 @@ final class HomeViewModel {
     var showLocationPicker = false
     var showClothing = false
     var showTravel = false
-    var showLongRange = false
+    var showLongRange = false {
+        didSet { if !showLongRange { longRangePlaceOverride = nil } }
+    }
     let longRange: LongRangeViewModel
+    /// Set while the long-range screen was opened by an answer about another place ("Kars'ta kar ne zaman yağacak?");
+    /// nil = the place on the home screen.
+    private(set) var longRangePlaceOverride: Place?
+    /// The button under the answer on screen ("Önümüzdeki Günlerde Hava Nasıl?"); nil when the answer has none.
+    var answerAction: BriefingAction? { spoken?.action }
     var showRainMap = false
     let rainMap: RainMapViewModel
     /// The "Yağış Haritası" card: only where the map reaches.
@@ -152,8 +159,9 @@ final class HomeViewModel {
             guard let self else { return nil }
             return self.container.rainMapProvider(demo: self.demoScenario != nil)
         }
-        longRange.place = { [weak self] in self?.snapshot?.place }
-        longRange.snapshot = { [weak self] in self?.snapshot }
+        longRange.place = { [weak self] in self?.longRangePlaceOverride ?? self?.snapshot?.place }
+        // The days after tomorrow come from the home place's forecast: not shown for another place.
+        longRange.snapshot = { [weak self] in self?.longRangePlaceOverride == nil ? self?.snapshot : nil }
         longRange.now = container.now
         longRange.service = { [weak self] in
             guard let self else { return nil }
@@ -390,6 +398,16 @@ final class HomeViewModel {
         }
         spoken = first
         playOrReplay()
+    }
+
+    /// The button under an answer was tapped.
+    func performAnswerAction() {
+        guard let action = answerAction else { return }
+        switch action {
+        case .openLongRange(let place):
+            longRangePlaceOverride = place
+            showLongRange = true
+        }
     }
 
     private func cancelNarration() {

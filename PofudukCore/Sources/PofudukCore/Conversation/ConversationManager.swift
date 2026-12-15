@@ -7,12 +7,22 @@ public struct WeatherIntentResolver: Sendable {
 
     public func resolve(_ intent: WeatherIntent, context: ResolvedQuery?) -> ResolvedQuery {
         let inherit = intent.isFollowUp && context != nil
-        let date = intent.date ?? (inherit ? context!.date : .today)
-        let dayPart = intent.dayPart ?? (inherit && intent.date == nil ? context!.dayPart : nil)
-        let province = intent.province ?? (inherit ? context!.province : nil)
         // "Yağmur var mı?" → "Peki akşam?": the evening is asked about the rain, not about the weather in general.
         let topic = inherit && !intent.hasTopic ? context!.topic : intent.topic
-        return ResolvedQuery(topic: topic, date: date, dayPart: dayPart, province: province)
+        // "Yarın hava nasıl?" → "Kar ne zaman yağacak?": asking when is not asking about tomorrow.
+        let keepsDay = inherit && !(intent.asksWhen && (topic == .snow || topic == .sunny))
+        let date = intent.date ?? (keepsDay ? context!.date : .today)
+        let dayPart = intent.dayPart ?? (keepsDay && intent.date == nil ? context!.dayPart : nil)
+        // A place named in the question replaces the one of the conversation. A name that is only a guess does not:
+        // until the app finds it, the conversation's place stays.
+        let namesPlace = intent.province != nil || intent.namedPlace != nil
+            || (intent.placeMention != nil && !intent.placeMentionIsGuess)
+        let province = namesPlace ? intent.province : (inherit ? context!.province : nil)
+        let namedPlace = namesPlace ? intent.namedPlace : (inherit ? context!.namedPlace : nil)
+        let datePhrased = intent.date != nil || (keepsDay && context!.datePhrased)
+        return ResolvedQuery(topic: topic, date: date, dayPart: dayPart, province: province, namedPlace: namedPlace,
+                             placeMention: intent.placeMention, placeMentionIsGuess: intent.placeMentionIsGuess,
+                             datePhrased: datePhrased)
     }
 }
 
@@ -35,6 +45,19 @@ public struct ConversationManager: Sendable {
             contextTime = now
         }
         return query
+    }
+
+    /// The app looked up the name a question mentioned: the conversation goes on with that place ("Peki yarın?").
+    /// When none was found, what was in effect stays (nothing for a sure name, the earlier place for a guess).
+    public mutating func resolveMention(with place: Place?) {
+        guard var current = context, current.placeMention != nil else { return }
+        current.placeMention = nil
+        current.placeMentionIsGuess = false
+        if let place {
+            current.namedPlace = place
+            current.province = nil
+        }
+        context = current
     }
 
     public mutating func reset() {

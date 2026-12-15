@@ -20,14 +20,20 @@ final class WeatherQueryService {
         if query.topic == .longRange {
             return await longRangeAnswer(query, currentPlace: currentPlace, demoScenario: demoScenario)
         }
-        guard let place = query.province?.place ?? currentPlace else {
+        guard let place = query.namedPlace ?? query.province?.place ?? currentPlace else {
             return Briefing(sentences: ["Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."],
                             restingMood: .idle, theme: .cloudy)
         }
         let repository = container.weatherRepository(demoScenario: demoScenario)
         do {
             let snapshot = try await repository.snapshot(for: place, forceRefresh: false)
-            var briefing = engine.answer(query, snapshot: snapshot, now: container.now())
+            // "Kar ne zaman yağacak?": the coming days are looked up in the long-range report too. Its failure (or a
+            // place it does not cover) never fails the answer; it then speaks from the regular forecast alone.
+            var longRange: [OutlookDay]?
+            if engine.needsLongRange(for: query, snapshot: snapshot, now: container.now()) {
+                longRange = await longRangeDays(for: place, demoScenario: demoScenario)
+            }
+            var briefing = engine.answer(query, snapshot: snapshot, now: container.now(), longRange: longRange)
             if snapshot.source == .demo {
                 briefing.sentences.append("Bu cevap örnek verilere dayanıyor.")
             }
@@ -38,10 +44,29 @@ final class WeatherQueryService {
         }
     }
 
+    /// A name from the question that no offline list knows ("Kadıköy'de hava nasıl?"): the place Apple's geocoding
+    /// finds under it, only when it really is that place (`PlaceMention`); nil when there is none. `exactly`: for a
+    /// word that may be no name at all, only a place called just that counts.
+    func findPlace(named mention: String, exactly: Bool) async -> Place? {
+        let results = await container.searchPlaces(mention)
+        return PlaceMention.firstMatch(for: mention, in: results, exactly: exactly)
+    }
+
+    /// What is said when no place was found under the name.
+    func placeNotFound(_ mention: String) -> Briefing { engine.placeNotFound(mention) }
+
+    /// The long-range days of a place, or nil when it has none (outside its coverage, or any failure).
+    private func longRangeDays(for place: Place, demoScenario: MockWeatherData.Scenario?) async -> [OutlookDay]? {
+        let service = container.longRangeService(demo: demoScenario != nil, snowy: demoScenario == .snowy)
+        guard let analysis = try? await service.analysis(for: place) else { return nil }
+        let days = analysis.outlookDays
+        return days.isEmpty ? nil : days
+    }
+
     /// "Detaylı hava analizini anlat." → the long-range report of the named or current place, told in parts.
     private func longRangeAnswer(_ query: ResolvedQuery, currentPlace: Place?,
                                  demoScenario: MockWeatherData.Scenario?) async -> Briefing {
-        guard let place = query.province?.place ?? currentPlace else {
+        guard let place = query.namedPlace ?? query.province?.place ?? currentPlace else {
             return Briefing(sentences: ["Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."],
                             restingMood: .idle, theme: .cloudy)
         }
@@ -58,7 +83,7 @@ final class WeatherQueryService {
 
     /// "Yarın Bursa'ya gideceğim. Hava nasıl?" → destination forecast compared with the current place.
     private func travelAnswer(_ query: ResolvedQuery, currentPlace: Place?, demoScenario: MockWeatherData.Scenario?) async -> Briefing {
-        guard let destination = query.province?.place else {
+        guard let destination = query.namedPlace ?? query.province?.place else {
             return Briefing(sentences: ["Nereye gideceğini anlayamadım.",
                                         "Örneğin \"Yarın Bursa'ya gideceğim\" diyebilir ya da Seyahat Hava Durumu ekranından ilçe arayabilirsin."],
                             restingMood: .thinking, theme: .cloudy)
