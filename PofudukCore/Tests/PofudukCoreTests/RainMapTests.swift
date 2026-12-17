@@ -74,6 +74,23 @@ final class RainMapTests: XCTestCase {
                                          timeZone: istanbul), "Bugün 21.00")
     }
 
+    func testLoadedImagesAreReusedForHalfAnHourUnlessTheirFirstHourHasEnded() {
+        let frames = manifest(hours: 3).frames
+        let loadedAt = eight.addingTimeInterval(50 * 60)  // 23.50 in İstanbul; the first image is the 23.00 hour
+        XCTAssertTrue(RainMap.canReuse(frames, loadedAt: loadedAt, now: eight.addingTimeInterval(55 * 60)))
+        // 15 minutes later it is within half an hour but the 23.00 hour is over: load again
+        XCTAssertFalse(RainMap.canReuse(frames, loadedAt: loadedAt, now: eight.addingTimeInterval(65 * 60)))
+        // the same hour, but half an hour has passed
+        XCTAssertFalse(RainMap.canReuse(frames, loadedAt: eight.addingTimeInterval(5 * 60),
+                                        now: eight.addingTimeInterval(36 * 60)))
+        XCTAssertTrue(RainMap.canReuse(frames, loadedAt: eight.addingTimeInterval(5 * 60),
+                                       now: eight.addingTimeInterval(34 * 60)))
+        // the edges: exactly half an hour old, and exactly when the first hour ends, both load again
+        XCTAssertFalse(RainMap.canReuse(frames, loadedAt: eight.addingTimeInterval(5 * 60), now: eight.addingTimeInterval(35 * 60)))
+        XCTAssertFalse(RainMap.canReuse(frames, loadedAt: loadedAt, now: eight.addingTimeInterval(3600)))
+        XCTAssertFalse(RainMap.canReuse([], loadedAt: loadedAt, now: loadedAt))
+    }
+
     func testCoverageIsTurkey() {
         XCTAssertTrue(RainMap.coverage.contains(Coordinate(latitude: 41.0, longitude: 29.0)))
         XCTAssertTrue(RainMap.coverage.contains(Coordinate(latitude: 38.5, longitude: 43.4)))

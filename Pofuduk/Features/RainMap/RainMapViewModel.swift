@@ -23,8 +23,12 @@ final class RainMapViewModel {
     private(set) var index = 0
     private(set) var isPlaying = false
     var place: () -> Place? = { nil }
+    /// The home place's forecast: "Toplam yağış" adds up its hours.
+    var snapshot: () -> WeatherSnapshot? = { nil }
     var provider: () -> RainMapProviding? = { nil }
     var now: () -> Date = { Date() }
+    /// "Toplam yağış" adds up the hours to the one on the slider (false) or all the hours of the map (true).
+    var totalsWholeMap = false
 
     @ObservationIgnored private var loadedAt: Date?
     @ObservationIgnored private var playTask: Task<Void, Never>?
@@ -56,9 +60,40 @@ final class RainMapViewModel {
         return "\(from)–\(to) arasında beklenen yağış"
     }
 
+    /// "Toplam yağış": what the place's own hourly forecast adds up to. Not read from the images, which carry colours only.
+    struct Totals {
+        let amount: RainMapTotals.Amount
+        let from: Date
+        let until: Date
+        let hours: Int
+        let placeName: String
+        let source: String
+        /// The forecast the amounts come from has expired (a cached one is served for hours when a provider fails).
+        let isStale: Bool
+    }
+
+    /// The totals of the window the slider or the switch chooses; nil without a place, its hours or images.
+    var totals: Totals? {
+        guard let loaded, let snapshot = snapshot(), !snapshot.hourly.isEmpty,
+              let window = RainMapTotals.window(frameStarts: loaded.frames.map(\.start), shownIndex: index,
+                                                wholeMap: totalsWholeMap) else { return nil }
+        return Totals(amount: RainMapTotals.total(snapshot.hourly, from: window.from, until: window.until),
+                      from: window.from, until: window.until, hours: loaded.frames.count,
+                      placeName: snapshot.place.name, source: snapshot.source.attribution,
+                      isStale: snapshot.isStale(at: now()))
+    }
+
+    /// "Şimdi – Yarın 02.00 arası"
+    func windowText(_ totals: Totals) -> String {
+        let current = now()
+        let from = RainMap.hourLabel(totals.from, now: current, timeZone: Self.timeZone)
+        let until = RainMap.hourLabel(totals.until, now: current, timeZone: Self.timeZone)
+        return "\(from) – \(until) arası"
+    }
+
     func load() async {
-        // Opened again within half an hour: the images on hand are still the right ones.
-        if loaded != nil, let loadedAt, now().timeIntervalSince(loadedAt) < 1800 { return }
+        // Opened again within half an hour, in the same hour: the images on hand are still the right ones.
+        if let loaded, let loadedAt, RainMap.canReuse(loaded.frames, loadedAt: loadedAt, now: now()) { return }
         guard let provider = provider() else { return }
         state = .loading
         do {

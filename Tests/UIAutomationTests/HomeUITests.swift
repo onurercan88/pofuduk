@@ -94,6 +94,9 @@ final class HomeUITests: XCTestCase {
         let app = launchDemo()
         openSheet("Yağış Haritası", barTitle: "Yağış Haritası", in: app)
         XCTAssertTrue(app.sliders["Saat"].waitForExistence(timeout: 8))
+        // "Toplam yağış" of the sample place, with its switch between "up to the shown hour" and all the hours.
+        XCTAssertTrue(app.staticTexts["Toplam yağış"].exists)
+        XCTAssertTrue(app.buttons["Seçili saate kadar"].exists)
         // The sample hours play by themselves (unless the simulator reduces motion).
         XCTAssertTrue(app.buttons["Durdur"].exists || app.buttons["Oynat"].exists)
         XCTAssertTrue(app.buttons["Kapat"].exists)

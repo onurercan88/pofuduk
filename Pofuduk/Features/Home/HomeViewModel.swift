@@ -154,6 +154,7 @@ final class HomeViewModel {
         traffic.place = { [weak self] in self?.snapshot?.place }
         travel.origin = { [weak self] in self?.snapshot?.place }
         rainMap.place = { [weak self] in self?.snapshot?.place }
+        rainMap.snapshot = { [weak self] in self?.snapshot }
         rainMap.now = container.now
         rainMap.provider = { [weak self] in
             guard let self else { return nil }

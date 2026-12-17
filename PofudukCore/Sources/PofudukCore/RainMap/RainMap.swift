@@ -123,6 +123,13 @@ public enum RainMap {
         now.timeIntervalSince(manifest.publishedAt) > staleAfter
     }
 
+    /// Images loaded within the last half hour are still the right ones, unless the hour they begin with has ended:
+    /// then the first image is a past hour and "Toplam yağış" would add up a finished hour.
+    public static func canReuse(_ frames: [RainMapFrame], loadedAt: Date, now: Date) -> Bool {
+        guard let first = frames.first else { return false }
+        return now.timeIntervalSince(loadedAt) < 1800 && first.start.addingTimeInterval(3600) > now
+    }
+
     /// "Şimdi", "Bugün 23.00", "Yarın 02.00", then the weekday.
     public static func hourLabel(_ start: Date, now: Date, timeZone: TimeZone) -> String {
         if start <= now, now < start.addingTimeInterval(3600) { return "Şimdi" }

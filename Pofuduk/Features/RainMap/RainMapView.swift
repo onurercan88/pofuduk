@@ -44,14 +44,19 @@ struct RainMapView: View {
                 ScrollView {
                     panel.padding(16)
                 }
-                .frame(maxHeight: typeSize.isAccessibilitySize ? 360 : 250)
+                // Holds "Toplam yağış" too: taller than the 250 pt of the map-only panel (Android follows the screen).
+                .frame(maxHeight: typeSize.isAccessibilitySize ? 440 : 340)
                 .scrollBounceBehavior(.basedOnSize)
             }
             .navigationTitle("Yağış Haritası")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } } }
             .task { await loadAndPlay() }
-            .onDisappear { viewModel.stop() }
+            // Closed: "Toplam yağış" starts again at "Seçili saate kadar" (as on Android, where the dialog is gone).
+            .onDisappear {
+                viewModel.stop()
+                viewModel.totalsWholeMap = false
+            }
         }
     }
 
@@ -92,10 +97,54 @@ struct RainMapView: View {
                         .accessibilityLabel("Saat")
                         .accessibilityValue(viewModel.hourTitle)
                 }
+                let totals = viewModel.totals
+                if let totals {
+                    totalsSection(totals)
+                }
                 legend("Yağmur", from: "hafif", to: "kuvvetli", colors: Self.rainColors)
                 legend("Kar", from: "hafif", to: "yoğun", colors: Self.snowColors)
-                notes(loaded.manifest)
+                notes(loaded.manifest, totals: totals?.amount, forecastIsStale: totals?.isStale ?? false)
             }
+        }
+    }
+
+    /// "Toplam yağış": the rain (mm) and snow (cm) the place's own forecast adds up to, up to the hour on the slider or
+    /// over all the hours of the map. The numbers come from the hourly forecast, not from the colours on the map.
+    private func totalsSection(_ totals: RainMapViewModel.Totals) -> some View {
+        let window = viewModel.windowText(totals)
+        let choice = viewModel.totalsWholeMap ? "\(totals.hours) saat" : "Seçili saate kadar"
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Toplam yağış").font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Picker("Toplam yağış için saat aralığı", selection: $viewModel.totalsWholeMap) {
+                Text("Seçili saate kadar").tag(false)
+                Text("\(totals.hours) saat").tag(true)
+            }
+            .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 2) {
+                if totals.amount.isDry {
+                    Text(RainMapTotals.lines(totals.amount)[0]).font(Self.amountFont).foregroundStyle(PofudukColor.ink)
+                }
+                if totals.amount.hasRain {
+                    amountRow(RainMapTotals.rainText(totals.amount.rainMm), systemImage: "drop.fill")
+                }
+                if totals.amount.hasSnow {
+                    amountRow(RainMapTotals.snowText(totals.amount.snowCm), systemImage: "snowflake")
+                }
+                Text("\(totals.placeName) · \(window) · \(totals.source)")
+                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Toplam yağış, \(totals.placeName), \(choice), \(window): \(RainMapTotals.spoken(totals.amount))")
+        }
+    }
+
+    private static let amountFont = Font.system(.title3, design: .rounded).weight(.bold)
+
+    private func amountRow(_ text: String, systemImage: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage).foregroundStyle(PofudukColor.accent).accessibilityHidden(true)
+            Text(text).font(Self.amountFont).foregroundStyle(PofudukColor.ink)
         }
     }
 
@@ -121,12 +170,19 @@ struct RainMapView: View {
         .accessibilityLabel("\(name) renkleri: \(from) ile \(to) arası")
     }
 
-    private func notes(_ manifest: RainMapManifest) -> some View {
+    private func notes(_ manifest: RainMapManifest, totals: RainMapTotals.Amount?, forecastIsStale: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if RainMap.isStale(manifest, now: viewModel.now()) {
+            // The map, or the forecast the totals come from, may be old (a cached forecast is served for hours when a provider fails).
+            if forecastIsStale || RainMap.isStale(manifest, now: viewModel.now()) {
                 Label("Veriler güncel olmayabilir", systemImage: "clock.badge.exclamationmark")
             }
             Text("Radar görüntüsü değil, bilgisayar modeli tahminidir: yer ve saat kayabilir, mahalle ayrıntısı göstermez.")
+            if let totals {
+                Text("Toplam yağış, yerin saatlik tahmininden hesaplanır; haritadaki renkler başka bir modelden gelir, biraz farklı çıkabilir.")
+                if totals.hasSnow {
+                    Text("Kar kalınlığı yaklaşıktır: 10 mm su yaklaşık 7 cm kar sayılır.")
+                }
+            }
             Text("Güncelleme \(TurkishFormatting.clockTime(manifest.publishedAt, timeZone: RainMapViewModel.timeZone))")
             Link(destination: URL(string: "https://www.dwd.de/")!) {
                 Text(manifest.attribution).underline()
