@@ -50,7 +50,7 @@ public enum CurrentConditionsReconciler {
         case .drizzle: return 1
         case .rain, .snow, .sleet: return 2
         case .heavyRain: return 3
-        case .thunderstorm: return 4
+        case .thunderstorm, .hail: return 4
         default: return 0
         }
     }
@@ -71,7 +71,8 @@ public enum AppleWeatherConditionMapper {
         case "isolatedThunderstorms", "scatteredThunderstorms", "thunderstorms", "strongStorms",
              "tropicalStorm", "hurricane": return .thunderstorm
         case "snow", "heavySnow", "flurries", "sunFlurries", "blizzard", "blowingSnow": return .snow
-        case "sleet", "wintryMix", "hail": return .sleet
+        case "sleet", "wintryMix": return .sleet
+        case "hail": return .hail
         default: return nil
         }
     }

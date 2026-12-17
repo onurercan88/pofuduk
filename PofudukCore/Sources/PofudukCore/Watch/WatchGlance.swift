@@ -239,6 +239,7 @@ public enum WatchGlanceBuilder {
             case .snow: noun = "kar"
             case .sleet: noun = "karla karışık yağmur"
             case .thunderstorm: noun = "gök gürültülü sağanak"
+            case .hail: noun = "dolu"
             }
             let probability = p.maxProbability.map { " yüzde \($0) civarında" } ?? ""
             let when = p.start <= a.analyzedAt

@@ -123,6 +123,11 @@ final class UmbrellaAdvisorTests: XCTestCase {
         })
     }
 
+    func testHailIsWarnedAboutBecauseAnUmbrellaIsNotEnough() {
+        XCTAssertTrue(words([15: 90], now: 8, condition: .hail).contains { $0.hasPrefix("Dolu olabilir") })
+        XCTAssertFalse(words([15: 90], now: 8, condition: .rain).contains { $0.hasPrefix("Dolu olabilir") })
+    }
+
     /// The owner's morning (2026-12-11): a passing shower now, a 30 % day, dry afterwards. The old closing line
     /// said "take an umbrella" without a word about when.
     func testPassingMorningShower() {

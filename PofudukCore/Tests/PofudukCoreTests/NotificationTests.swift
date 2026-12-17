@@ -97,6 +97,13 @@ final class RainNotificationEngineTests: XCTestCase {
         XCTAssertEqual(engine.plan(snapshot: rainAt(15, condition: .thunderstorm), preferences: prefs, log: InMemoryNotificationLog(), now: now).first?.category, .severeWeather)
     }
 
+    func testHailIsASevereWeatherNoticeOfItsOwn() {
+        let planned = engine.plan(snapshot: rainAt(15, condition: .hail), preferences: prefs, log: InMemoryNotificationLog(), now: now)
+        XCTAssertEqual(planned.first?.category, .severeWeather)
+        XCTAssertEqual(planned.first?.title, "Dolu")
+        XCTAssertTrue(planned.first?.body.contains("dolu bekleniyor") == true, planned.first?.body ?? "")
+    }
+
     func testSevereOfficialWarningHasPriorityAndBreaksQuietHours() throws {
         let night = TestClock.date(hour: 23)
         let snap = TestClock.snapshot(hourly: TestClock.hours { i, t in

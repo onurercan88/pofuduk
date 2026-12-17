@@ -1,7 +1,7 @@
 import Foundation
 
 public enum PrecipitationKind: String, Sendable, Equatable {
-    case rain, snow, sleet, thunderstorm
+    case rain, snow, sleet, thunderstorm, hail
 }
 
 public enum PrecipitationIntensity: String, Sendable, Equatable {
@@ -144,7 +144,7 @@ public struct WeatherSummaryEngine: Sendable {
         // A period that is already running is named after what is falling now: never "hava karlı" and then
         // "yağmur ihtimali" because most of the following hours say rain.
         if snapshot.current.condition == .snow, let running = precipitation, running.start <= now,
-           running.kind != .thunderstorm {
+           running.kind != .thunderstorm, running.kind != .hail {
             precipitation?.kind = .snow
         }
         let wind = windOutlook(current: snapshot.current, hours: remaining)
@@ -282,6 +282,8 @@ public struct WeatherSummaryEngine: Sendable {
         let kind: PrecipitationKind
         if run.contains(where: { $0.condition == .thunderstorm }) {
             kind = .thunderstorm
+        } else if run.contains(where: { $0.condition == .hail }) {
+            kind = .hail
         } else if run.filter({ $0.condition == .snow }).count * 2 > run.count {
             kind = .snow
         } else if run.contains(where: { $0.condition == .sleet }) {
@@ -324,14 +326,14 @@ public struct WeatherSummaryEngine: Sendable {
         switch condition {
         case .drizzle: return 1
         case .heavyRain: return 3
-        case .thunderstorm: return 4
+        case .thunderstorm, .hail: return 4
         default: return condition.isPrecipitation ? 2 : 0
         }
     }
 
     /// Unknown intensity counts as ordinary (2) so it never claims "heavier".
     static func strength(of outlook: PrecipitationOutlook) -> Int {
-        if outlook.kind == .thunderstorm { return 4 }
+        if outlook.kind == .thunderstorm || outlook.kind == .hail { return 4 }
         switch outlook.intensity {
         case .heavy: return 3
         case .light: return 1
@@ -373,7 +375,8 @@ public struct WeatherSummaryEngine: Sendable {
         let imminent = precipitation.flatMap { p in
             p.isLikely && p.start.timeIntervalSince(now) <= leadTime ? p : nil
         }
-        if current.condition == .thunderstorm || imminent?.kind == .thunderstorm {
+        if current.condition == .thunderstorm || imminent?.kind == .thunderstorm
+            || current.condition == .hail || imminent?.kind == .hail {
             return .stormy
         }
         if current.condition == .snow || current.condition == .sleet || imminent?.kind == .snow {

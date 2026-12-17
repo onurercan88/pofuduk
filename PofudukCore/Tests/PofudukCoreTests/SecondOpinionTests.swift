@@ -100,6 +100,17 @@ final class SecondOpinionTests: XCTestCase {
         XCTAssertEqual(merged.daily[0].condition, .cloudy)
     }
 
+    /// Hail stays hail like a thunderstorm does: the second source's snow does not rename it (now, hours, or the day).
+    func testSecondSourceSnowDoesNotRenameHail() {
+        let apple = cold(.appleWeather, current: .hail, day: .hail, hours: [9: (.hail, 70), 10: (.hail, 60)])
+        let openMeteo = cold(.openMeteo, current: .snow, day: .snow, hours: [9: (.snow, 60), 10: (.snow, 60)])
+        let merged = PrecipitationMerger.merge(apple, with: openMeteo, now: now)
+        XCTAssertEqual(merged.current.condition, .hail)
+        XCTAssertEqual(merged.hourly[9].condition, .hail)
+        XCTAssertEqual(merged.hourly[10].condition, .hail)
+        XCTAssertEqual(merged.daily[0].condition, .hail)
+    }
+
     /// The "Yarın" card shows tomorrow evening on its own, more than 24 hours ahead in the morning.
     func testTomorrowEveningIsCheckedAndTheDayAfterIsNot() {
         func snapshot(_ source: WeatherDataSource, wet: Set<Int>) -> WeatherSnapshot {

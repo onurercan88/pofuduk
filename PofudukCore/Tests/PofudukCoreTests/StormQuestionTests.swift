@@ -133,11 +133,10 @@ final class StormQuestionTests: XCTestCase {
 
     func testHailWithNoThunderstormSaysWhatItLooksAtAndThatNoneIsSeen() {
         let answer = text("Dolu ne zaman yağacak?", snapshot(days: dryDays))
-        XCTAssertTrue(answer.hasPrefix(WeatherOutlookEngine.hailPreface), answer)
-        XCTAssertTrue(answer.contains("Önümüzdeki 9 günde gök gürültülü sağanak görünmüyor."), answer)
-        // The forecast has no hail of its own (Apple's hail is folded into sleet): "no hail either" is not said.
-        XCTAssertFalse(answer.contains("dolu da beklemiyorum"), answer)
+        XCTAssertTrue(answer.hasPrefix("Önümüzdeki 9 günde dolu ve gök gürültülü sağanak görünmüyor."), answer)
+        XCTAssertFalse(answer.contains("dolu da beklemiyorum"), "what the forecast shows is said, not a promise: \(answer)")
         XCTAssertTrue(answer.contains("Daha uzak günler için şu an tahminim yok."), answer)
+        XCTAssertFalse(answer.contains(WeatherOutlookEngine.hailPreface), "nothing was found to stand in for hail")
         XCTAssertFalse(answer.contains(WeatherOutlookEngine.hailCaveat), "no storm, nothing to be careful about")
         XCTAssertNil(briefing("Dolu ne zaman yağacak?", snapshot(days: dryDays)).action, "no long-range data for storms")
     }
@@ -147,7 +146,7 @@ final class StormQuestionTests: XCTestCase {
         var days = dryDays
         days[3] = (.thunderstorm, 70)
         let answer = text("Dolu ne zaman yağacak?", snapshot(current: .rain, days: days))
-        XCTAssertTrue(answer.contains("Şu an yağmur var, gök gürültülü sağanak değil."), answer)
+        XCTAssertTrue(answer.hasPrefix(WeatherOutlookEngine.hailPreface), "no hail in the forecast, the storm stands in: \(answer)")
         XCTAssertTrue(answer.contains("İlk gök gürültülü sağanak ihtimali Salı günü görünüyor; yağış ihtimali yüzde 70."), answer)
         XCTAssertTrue(answer.hasSuffix(WeatherOutlookEngine.hailCaveat), answer)
         XCTAssertFalse(answer.contains("sürüp sürmeyeceği kesin değil"), answer)
@@ -199,7 +198,7 @@ final class StormQuestionTests: XCTestCase {
         XCTAssertTrue(answer.hasSuffix(WeatherOutlookEngine.hailCaveat), answer)
 
         let calm = text("Yarın dolu yağacak mı?", snapshot(days: dryDays))
-        XCTAssertTrue(calm.contains("Yarın gök gürültülü sağanak görünmüyor."), calm)
+        XCTAssertTrue(calm.contains("Yarın dolu ve gök gürültülü sağanak görünmüyor."), calm)
         XCTAssertFalse(calm.contains("dolu da beklemiyorum"), calm)
         XCTAssertFalse(calm.contains(WeatherOutlookEngine.hailCaveat), calm)
     }
@@ -211,7 +210,7 @@ final class StormQuestionTests: XCTestCase {
                                   precipitationProbability: wet ? 80 : 5, precipitationMm: wet ? 2 : 0)
         })
         let answer = text("Yarın dolu yağacak mı?", rainy)
-        XCTAssertTrue(answer.contains("Yarın gök gürültülü sağanak görünmüyor."), answer)
+        XCTAssertTrue(answer.contains("Yarın dolu ve gök gürültülü sağanak görünmüyor."), answer)
         XCTAssertTrue(answer.contains("yağmur bekleniyor"), answer)
     }
 
@@ -260,7 +259,7 @@ final class StormQuestionTests: XCTestCase {
 
         let afternoonStorm = snapshot(days: dryDays, hourly: stormyHours(15...17))
         let notEvening = text("Bu akşam dolu yağacak mı?", afternoonStorm)
-        XCTAssertTrue(notEvening.contains("Bu akşam gök gürültülü sağanak görünmüyor."), notEvening)
+        XCTAssertTrue(notEvening.contains("Bu akşam dolu ve gök gürültülü sağanak görünmüyor."), notEvening)
         XCTAssertFalse(notEvening.contains(WeatherOutlookEngine.hailCaveat), notEvening)
 
         let eveningStorm = text("Bu akşam dolu yağacak mı?", snapshot(days: dryDays, hourly: stormyHours(19...19)))
@@ -282,7 +281,7 @@ final class StormQuestionTests: XCTestCase {
     func testAStrayThunderstormHourIsNotAChance() {
         let stray = text("Dolu ne zaman yağacak?", snapshot(days: dryDays, hourly: stormyHours(15...17, probability: 20)))
         XCTAssertFalse(stray.contains("Bugün saat"), stray)
-        XCTAssertTrue(stray.contains("Önümüzdeki 9 günde gök gürültülü sağanak görünmüyor."), stray)
+        XCTAssertTrue(stray.contains("Önümüzdeki 9 günde dolu ve gök gürültülü sağanak görünmüyor."), stray)
     }
 
     func testSeveralDaysSayTheHailPrefaceAndCaveatOnce() {
@@ -295,12 +294,14 @@ final class StormQuestionTests: XCTestCase {
         XCTAssertEqual(answer.last, WeatherOutlookEngine.hailCaveat)
         XCTAssertEqual(answer.filter { $0 == WeatherOutlookEngine.hailPreface }.count, 1, "preface once")
         XCTAssertEqual(answer.filter { $0 == WeatherOutlookEngine.hailCaveat }.count, 1, "caveat once")
-        XCTAssertTrue(answer.contains { $0.hasPrefix("Bugün gök gürültülü sağanak görünmüyor") }, answer.joined(separator: " "))
+        XCTAssertTrue(answer.contains { $0.hasPrefix("Bugün dolu ve gök gürültülü sağanak görünmüyor") }, answer.joined(separator: " "))
         XCTAssertTrue(answer.contains { $0.contains("gök gürültülü sağanak bekleniyor") }, answer.joined(separator: " "))
 
+        // Nothing found: no preface (nothing stands in for hail) and no caveat.
         let calm = briefing("Hafta sonu dolu yağacak mı?", snapshot(days: dryDays)).sentences
-        XCTAssertEqual(calm.filter { $0 == WeatherOutlookEngine.hailPreface }.count, 1)
+        XCTAssertFalse(calm.contains(WeatherOutlookEngine.hailPreface))
         XCTAssertFalse(calm.contains(WeatherOutlookEngine.hailCaveat))
+        XCTAssertEqual(calm.count, 2, "one line for each day: \(calm)")
     }
 
     // MARK: - Thunder
@@ -352,6 +353,6 @@ final class StormQuestionTests: XCTestCase {
         let hail = text("Dolu ne zaman yağacak?", wet)
         XCTAssertNotEqual(rain, hail)
         XCTAssertFalse(hail.contains("sürüp sürmeyeceği kesin değil"), hail)
-        XCTAssertTrue(hail.hasPrefix(WeatherOutlookEngine.hailPreface), hail)
+        XCTAssertTrue(hail.contains("dolu ve gök gürültülü sağanak görünmüyor"), hail)
     }
 }

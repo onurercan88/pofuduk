@@ -34,9 +34,9 @@ public enum WeatherTopic: String, Equatable, Sendable {
     case snow
     /// "Ne zaman güneşli günler olacak?", "Yarın hava güneşli mi?": sun and clear sky (not sunrise: that is `sun`).
     case sunny
-    /// "Dolu ne zaman yağacak?", "Dolu var mı?": the forecast has no hail of its own, so it is answered from the
-    /// thunderstorms it shows (hail falls from them) and says so. Never answered with the rain talk. Without a day named
-    /// it looks at the coming days.
+    /// "Dolu ne zaman yağacak?", "Dolu var mı?": looks for hail in the forecast first (`WeatherCondition.hail`, Apple
+    /// Weather only); where it shows none, it is answered from the thunderstorms hail comes with and says so. Never
+    /// answered with the rain talk. Without a day named it looks at the coming days.
     case hail
     /// "Gök gürültüsü olacak mı?", "Yıldırım düşer mi?": the thunderstorms of the forecast, with the same look ahead.
     case thunder

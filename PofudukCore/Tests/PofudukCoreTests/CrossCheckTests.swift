@@ -70,6 +70,7 @@ final class CrossCheckTests: XCTestCase {
         XCTAssertEqual(AppleWeatherConditionMapper.condition(rawValue: "heavyRain"), .heavyRain)
         XCTAssertEqual(AppleWeatherConditionMapper.condition(rawValue: "scatteredThunderstorms"), .thunderstorm)
         XCTAssertEqual(AppleWeatherConditionMapper.condition(rawValue: "wintryMix"), .sleet)
+        XCTAssertEqual(AppleWeatherConditionMapper.condition(rawValue: "hail"), .hail)
         XCTAssertEqual(AppleWeatherConditionMapper.condition(rawValue: "flurries"), .snow)
         XCTAssertEqual(AppleWeatherConditionMapper.condition(rawValue: "haze"), .fog)
         XCTAssertNil(AppleWeatherConditionMapper.condition(rawValue: "somethingNew"))

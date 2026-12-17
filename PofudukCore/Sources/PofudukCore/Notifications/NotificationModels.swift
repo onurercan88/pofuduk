@@ -8,7 +8,7 @@ public enum NotificationCategory: String, Codable, Sendable, CaseIterable {
         case .rainSoon: return "Yağmur başlamadan haber ver"
         case .heavyRain: return "Kuvvetli yağış"
         case .strongWind: return "Kuvvetli rüzgâr"
-        case .severeWeather: return "Gök gürültülü sağanak"
+        case .severeWeather: return "Gök gürültülü sağanak ve dolu"
         case .mgmWarning: return "Resmi MGM uyarıları"
         case .morningBriefing: return "Pofuduk Günaydın"
         case .temperatureChange: return "Belirgin sıcaklık değişimi"

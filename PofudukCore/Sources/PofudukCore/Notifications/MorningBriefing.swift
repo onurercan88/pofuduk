@@ -122,7 +122,7 @@ public struct MorningBriefingEngine: Sendable {
             s.append("Şu sıralar \(nowNoun) var; ardından gün boyu başka yağış beklenmiyor.")
         } else if let p {
             let part = Self.dayPartPhrase(calendar.component(.hour, from: p.start))
-            let noun = p.kind == .snow ? "kar" : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : "yağmur")
+            let noun = p.kind == .snow ? "kar" : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : (p.kind == .hail ? "dolu" : "yağmur"))
             if p.isLikely {
                 s.append("Ancak \(part) \(noun) bekleniyor.")
                 if p.intensity == .heavy { s.append("Yağışın yer yer kuvvetli olması bekleniyor.") }

@@ -108,7 +108,7 @@ public struct TravelWeatherSummaryEngine: Sendable {
         if let p = WeatherSummaryEngine(thresholds: thresholds).precipitationOutlook(in: firstHours) {
             let part = MorningBriefingEngine.dayPartPhrase(calendar.component(.hour, from: p.start))
             let partCap = part.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + part.dropFirst()
-            let noun = p.kind == .snow ? "kar" : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : "yağış")
+            let noun = p.kind == .snow ? "kar" : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : (p.kind == .hail ? "dolu" : "yağış"))
             s.append(p.isLikely ? "\(partCap) \(noun) bekleniyor." : "\(partCap) \(noun) ihtimali var.")
         } else if !firstHours.isEmpty {
             s.append("Yağış beklenmiyor.")

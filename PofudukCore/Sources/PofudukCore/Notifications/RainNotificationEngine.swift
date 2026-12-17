@@ -71,6 +71,10 @@ public struct RainNotificationEngine: Sendable {
                     planned.append(PlannedNotification(id: key(.severeWeather, p.start), category: .severeWeather, fireDate: fire,
                         title: "Gök gürültülü sağanak", body: "\(w) \(place) gök gürültülü sağanak bekleniyor\(prob). Açık alanlarda dikkatli ol. \(source)",
                         isTimeSensitive: false))
+                case (.hail, _):
+                    planned.append(PlannedNotification(id: key(.severeWeather, p.start), category: .severeWeather, fireDate: fire,
+                        title: "Dolu", body: "\(w) \(place) dolu bekleniyor\(prob). Açık alanlarda dikkatli ol. \(source)",
+                        isTimeSensitive: false))
                 case (_, .heavy):
                     planned.append(PlannedNotification(id: key(.heavyRain, p.start), category: .heavyRain, fireDate: fire,
                         title: "Kuvvetli yağış bekleniyor", body: "\(w) \(place) kuvvetli yağış bekleniyor\(prob). Dışarı çıkarken dikkatli ol. \(source)",

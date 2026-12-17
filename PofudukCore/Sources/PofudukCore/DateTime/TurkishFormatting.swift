@@ -62,6 +62,7 @@ public enum TurkishFormatting {
         case .thunderstorm: return "gök gürültülü sağanaklı"
         case .snow: return "karlı"
         case .sleet: return "karla karışık yağmurlu"
+        case .hail: return "dolu yağışlı"
         case .windy: return "rüzgârlı"
         }
     }

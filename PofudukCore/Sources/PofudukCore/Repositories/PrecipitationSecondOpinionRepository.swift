@@ -22,7 +22,7 @@ public enum PrecipitationMerger {
 
         let observation = CurrentConditionsObservation(condition: second.current.condition, observedAt: second.current.time)
         var current = CurrentConditionsReconciler.reconcile(primary.current, with: observation, now: now)
-        if second.current.condition == .snow, current.condition != .thunderstorm,
+        if second.current.condition == .snow, current.condition != .thunderstorm, current.condition != .hail,
            abs(now.timeIntervalSince(second.current.time)) <= CurrentConditionsReconciler.maxObservationAge {
             current.condition = .snow
         }
@@ -40,7 +40,7 @@ public enum PrecipitationMerger {
             // Snow: the second source says so, or it is snowing now and this is the current hour.
             let snow = other.condition == .snow || (current.condition == .snow && hour.time == hourStart)
             func nameSnow() {
-                guard snow, hour.condition != .snow, hour.condition != .thunderstorm,
+                guard snow, hour.condition != .snow, hour.condition != .thunderstorm, hour.condition != .hail,
                       hour.condition.isPrecipitation || engine.isWetCandidate(hour) else { return }
                 hour.condition = .snow
                 result.hourly[index] = hour
@@ -82,6 +82,7 @@ public enum PrecipitationMerger {
         for index in result.daily.indices {
             let day = result.daily[index]
             guard day.condition.isPrecipitation, day.condition != .snow, day.condition != .thunderstorm,
+                  day.condition != .hail,
                   checkedDays.contains(where: { calendar.isDate($0, inSameDayAs: day.date) }),
                   second.daily.contains(where: { calendar.isDate($0.date, inSameDayAs: day.date) && $0.condition == .snow })
             else { continue }

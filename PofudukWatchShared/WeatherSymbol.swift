@@ -14,6 +14,7 @@ extension WeatherCondition {
         case .thunderstorm: return "cloud.bolt.rain.fill"
         case .snow: return "cloud.snow.fill"
         case .sleet: return "cloud.sleet.fill"
+        case .hail: return "cloud.hail.fill"
         case .windy: return "wind"
         }
     }

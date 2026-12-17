@@ -105,6 +105,7 @@ extension WeatherCondition {
         case .thunderstorm: return "cloud.bolt.rain.fill"
         case .snow: return "cloud.snow.fill"
         case .sleet: return "cloud.sleet.fill"
+        case .hail: return "cloud.hail.fill"
         case .windy: return "wind"
         }
     }
@@ -118,7 +119,7 @@ extension WeatherCondition {
         case .partlyCloudy: return (cloud, isDay ? PofudukColor.iconSun : PofudukColor.accent, cloud)
         case .cloudy, .fog, .windy: return (cloud, cloud, cloud)
         case .drizzle, .rain, .heavyRain, .thunderstorm: return (cloud, PofudukColor.iconRain, PofudukColor.iconRain)
-        case .snow, .sleet: return (cloud, PofudukColor.iconSnow, PofudukColor.iconSnow)
+        case .snow, .sleet, .hail: return (cloud, PofudukColor.iconSnow, PofudukColor.iconSnow)
         }
     }
 }

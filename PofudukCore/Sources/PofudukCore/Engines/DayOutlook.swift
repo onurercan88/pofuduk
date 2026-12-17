@@ -68,6 +68,7 @@ public struct DayQuarter: Equatable, Sendable, Identifiable {
         case .thunderstorm: return "Gök gürültülü"
         case .snow: return "Karlı"
         case .sleet: return "Karla karışık"
+        case .hail: return "Dolu"
         case .windy: return "Rüzgârlı"
         }
     }
@@ -247,7 +248,7 @@ public struct DayOutlookEngine: Sendable {
     /// Anything falling beats the sky, and the most notable kind beats the others. Without it, the condition of
     /// most hours; a tie goes to the cloudier one.
     static func condition(of conditions: [WeatherCondition]) -> WeatherCondition {
-        let notable: [WeatherCondition] = [.drizzle, .rain, .heavyRain, .sleet, .snow, .thunderstorm]
+        let notable: [WeatherCondition] = [.drizzle, .rain, .heavyRain, .sleet, .snow, .hail, .thunderstorm]
         if let falling = notable.last(where: conditions.contains) { return falling }
         let cloudier: [WeatherCondition] = [.clear, .windy, .partlyCloudy, .cloudy, .fog]
         var best = WeatherCondition.cloudy

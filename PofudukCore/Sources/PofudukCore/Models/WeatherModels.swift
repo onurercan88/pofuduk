@@ -47,11 +47,13 @@ public enum WeatherCondition: String, Codable, Sendable, CaseIterable {
     case clear, partlyCloudy, cloudy, fog
     case drizzle, rain, heavyRain, thunderstorm
     case snow, sleet
+    /// Hail ("dolu"): only Apple Weather reports it on its own; the other sources count it as a thunderstorm or not at all.
+    case hail
     case windy
 
     public var isPrecipitation: Bool {
         switch self {
-        case .drizzle, .rain, .heavyRain, .thunderstorm, .snow, .sleet: return true
+        case .drizzle, .rain, .heavyRain, .thunderstorm, .snow, .sleet, .hail: return true
         default: return false
         }
     }

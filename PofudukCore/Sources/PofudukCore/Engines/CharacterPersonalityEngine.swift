@@ -166,6 +166,7 @@ public struct CharacterPersonalityEngine: Sendable {
         case .thunderstorm: noun = "gök gürültülü sağanak"
         case .snow: noun = "kar"
         case .sleet: noun = "karla karışık yağmur"
+        case .hail: noun = "dolu"
         default: noun = "yağış"
         }
         let percent = t.precipitationProbability.map { ", ihtimali yüzde \($0)" } ?? ""
@@ -219,6 +220,7 @@ public struct CharacterPersonalityEngine: Sendable {
         case .snow: noun = "kar"
         case .sleet: noun = "karla karışık yağmur"
         case .thunderstorm: noun = "gök gürültülü sağanak"
+        case .hail: noun = "dolu"
         }
 
         // Precipitating now while the forecast's period starts later (the forecast missed this shower).
@@ -249,8 +251,9 @@ public struct CharacterPersonalityEngine: Sendable {
                 : (hoursLeft >= 2 ? " ve yaklaşık \(hoursLeft) saat daha sürebilir" : "")
             result.append("Şu sıralar \(nowNoun) var\(lasting).")
         case (.intensifies?, let nowNoun?):
-            let change = p.kind == .thunderstorm && a.current.condition != .thunderstorm
-                ? "gök gürültülü sağanağa dönmesi" : "kuvvetlenmesi"
+            let now = a.current.condition
+            let change = p.kind == .thunderstorm && now != .thunderstorm ? "gök gürültülü sağanağa dönmesi"
+                : (p.kind == .hail && now != .hail ? "doluya dönmesi" : "kuvvetlenmesi")
             result.append("Şu sıralar \(nowNoun) var; saat \(start) civarında \(change) bekleniyor\(durationText).")
         case (.resumes?, let nowNoun?):
             result.append("Şu anki \(nowNoun) ara verebilir; saat \(start) civarında yeniden başlaması bekleniyor\(durationText).")
@@ -264,6 +267,7 @@ public struct CharacterPersonalityEngine: Sendable {
 
         switch (p.kind, p.intensity) {
         case (.thunderstorm, _): result.append("Gök gürültüsü sırasında açık alanlarda bulunmamaya özen göster.")
+        case (.hail, _): result.append("Dolu sırasında açık alanlarda bulunmamaya özen göster.")
         case (_, .heavy): result.append("Yağışın yer yer kuvvetli olması bekleniyor.")
         case (_, .moderate): result.append("Orta şiddette bir yağış bekleniyor.")
         case (_, .light): result.append("Hafif bir yağış bekleniyor.")
@@ -284,6 +288,7 @@ public struct CharacterPersonalityEngine: Sendable {
         case .thunderstorm: return "gök gürültülü sağanak"
         case .snow: return "kar"
         case .sleet: return "karla karışık yağmur"
+        case .hail: return "dolu"
         default: return nil
         }
     }

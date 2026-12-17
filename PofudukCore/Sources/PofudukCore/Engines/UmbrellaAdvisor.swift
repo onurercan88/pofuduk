@@ -35,6 +35,8 @@ public struct UmbrellaAdvice: Equatable, Sendable {
     /// Hourly data reaches the end of the period, so "dry the rest of the time" can be said.
     public var isComplete: Bool
     public var hasThunder: Bool
+    /// Some wet hour has hail in the forecast: an umbrella is not enough against it.
+    public var hasHail: Bool = false
     /// Some hour is heavy by its amount, or by the provider's condition when there is none.
     public var hasHeavyRain: Bool
     var hourCount: Int
@@ -132,6 +134,7 @@ public struct UmbrellaAdvice: Equatable, Sendable {
     private func strength(_ phrasing: Phrasing) -> [String] {
         guard phrasing == .standalone else { return [] }
         if hasThunder { return ["Gök gürültülü sağanak olabilir; o sırada açık alanda kalma."] }
+        if hasHail { return ["Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."] }
         return hasHeavyRain ? ["Yer yer kuvvetli yağış olabilir."] : []
     }
 
@@ -188,6 +191,7 @@ public struct UmbrellaAdvisor: Sendable {
             periodEnd: periodEnd,
             isComplete: isComplete,
             hasThunder: hours.contains { isWet($0) && $0.condition == .thunderstorm },
+            hasHail: hours.contains { isWet($0) && $0.condition == .hail },
             hasHeavyRain: hours.contains { hour in
                 guard isWet(hour) else { return false }
                 return hour.precipitationMm.map { $0 >= thresholds.heavyRainMmPerHour } ?? (hour.condition == .heavyRain)
