@@ -117,8 +117,11 @@ extension WeatherQueryParser {
     /// name is only a guess (`isGuess`): the single word of the question that is no everyday word ("kadıköyde hava
     /// nasıl", "bodrum da yağmur var mı"), taken when a place is called exactly that and otherwise ignored. With two
     /// or more such words the question is a sentence about something else, and nothing is guessed.
-    func placeMention(in text: String, topic: WeatherTopic) -> (name: String, isGuess: Bool)? {
+    func placeMention(in text: String, topic: WeatherTopic, stormNames: Set<String> = [])
+        -> (name: String, isGuess: Bool)? {
         guard topic != .unknown, !topic.isSmallTalk else { return nil }
+        // "Yıldırım hava durumu": the lightning words that stand for a place are names here, not everyday words.
+        func isEverydayWord(_ token: String) -> Bool { !stormNames.contains(token) && self.isEverydayWord(token) }
         let words = text.split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "'" || $0 == "’") })
             .map(String.init)
         let turkish = Locale(identifier: "tr_TR")

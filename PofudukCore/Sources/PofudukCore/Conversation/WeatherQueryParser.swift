@@ -16,13 +16,17 @@ public struct WeatherQueryParser: Sendable {
         let date = parseDate(tokens: tokens, has: has)
         let dayPart = parseDayPart(tokens: tokens, has: has)
         let (province, city, cityPositions) = parseLocation(tokens: tokens)
+        // "Yıldırım" and "Şimşek" named as a place, not as lightning ("Bursa Yıldırım hava durumu").
+        let stormNames = stormWordNames(tokens: tokens)
         // A city's name is not a word of the question ("Montreal" is not about a "mont").
-        let words = tokens.enumerated().filter { !cityPositions.contains($0.offset) }.map(\.element)
+        let words = tokens.enumerated().filter { !cityPositions.contains($0.offset) && !stormNames.contains($0.offset) }
+            .map(\.element)
         let wording = " " + words.joined(separator: " ") + " "
         func asks(_ phrases: String...) -> Bool { phrases.contains { wording.contains(" \($0)") } }
         let (topic, hasTopic) = resolveTopic(tokens: words, date: date, namesCity: city != nil, has: asks)
         // A name no offline list knows, but that is written like a place ("Kadıköy'de hava nasıl?").
-        let mention = province == nil && city == nil ? placeMention(in: text, topic: topic) : nil
+        let mention = province == nil && city == nil
+            ? placeMention(in: text, topic: topic, stormNames: Set(stormNames.map { tokens[$0] })) : nil
         let followUpMarker = tokens.first.map { ["peki", "ya", "o", "bir", "ayrica"].contains($0) } ?? false
         // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
         let namesPlace = province != nil || city != nil || (mention != nil && mention?.isGuess == false)
@@ -63,10 +67,73 @@ public struct WeatherQueryParser: Sendable {
     func isStructural(_ token: String) -> Bool {
         if Self.structureWords.contains(token) || token.first?.isNumber == true || month(of: token) != nil { return true }
         if Self.weekdayNames.contains(where: { token.hasPrefix($0) }) { return true }
-        return TurkishProvinces.all.contains { province in
+        return isProvinceToken(token)
+    }
+
+    /// A province's name with a case ending or none ("bursa", "bursada").
+    func isProvinceToken(_ token: String) -> Bool {
+        TurkishProvinces.all.contains { province in
             let name = TurkishProvinces.normalize(province.name)
             return token.hasPrefix(name) && Self.caseSuffixes.contains(String(token.dropFirst(name.count)))
         }
+    }
+
+    /// What follows lightning asked about ("yıldırım var mı", "yıldırım düşer", "yıldırım çakacak", "yıldırım riski"):
+    /// the start of the word, or the whole word.
+    private static let lightningFollowerPrefixes = ["var", "yok", "ol", "dus", "cak", "gorun", "risk", "uyari", "tehlike",
+                                                    "gelir", "geliyor", "vur"]
+    private static let lightningFollowerWords: Set<String> = ["mi", "mu", "ne", "nerede", "neden", "nicin"]
+    /// What a place called Yıldırım is followed by ("Yıldırım Mahallesi", "Yıldırım ilçesi", "Yıldırım Beyazıt").
+    private static let placeFollowerPrefixes = ["ilce", "mahalle", "semt", "beyazit", "bayezid"]
+    /// Little words between the name and what follows it ("Yıldırım için hava", "Yıldırım bu akşam hava nasıl").
+    private static let fillerBeforeFollower: Set<String> = ["icin", "bu", "su", "an"]
+    private static let bareProvinceNames = Set(TurkishProvinces.all.map { TurkishProvinces.normalize($0.name) })
+
+    private func isDayWord(_ token: String) -> Bool {
+        let joined = " \(token) "
+        func has(_ phrases: String...) -> Bool { phrases.contains { joined.contains(" \($0)") } }
+        return parseDate(tokens: [token], has: has) != nil || parseDayPart(tokens: [token], has: has) != nil
+    }
+
+    /// "Yıldırım" and "Şimşek" are lightning, but also a district of Bursa and a surname. The word after the name
+    /// (past a day, "için" or a province) decides: lightning asked about ("var mı", "düşer mi", "riski") keeps it a
+    /// storm question; "hava", "ilçesi" or "Mahallesi" make it a place, as does "hava durumu" before it. Right beside a
+    /// bare province name ("Bursa Yıldırım yarın kaç derece") it is a place when the rest of the question asks about
+    /// the weather or any other topic. "Bursa'da yıldırım var mı?" (the province's own ending says where it falls) and
+    /// "Yıldırım düşer mi?" stay lightning questions. Returns the positions of the words read as names.
+    func stormWordNames(tokens: [String]) -> Set<Int> {
+        let asksWeather = tokens.contains { Self.weatherWords.contains($0) }
+        var positions: Set<Int> = []
+        for (index, token) in tokens.enumerated() where token == "yildirim" || token == "simsek" {
+            var follow = index + 1
+            while follow < tokens.count,
+                  isProvinceToken(tokens[follow]) || Self.fillerBeforeFollower.contains(tokens[follow])
+                    || isDayWord(tokens[follow]) {
+                follow += 1
+            }
+            let next = follow < tokens.count ? tokens[follow] : nil
+            if let next, Self.lightningFollowerWords.contains(next)
+                || Self.lightningFollowerPrefixes.contains(where: { next.hasPrefix($0) }) { continue }
+            if let next, Self.weatherWords.contains(next) || Self.placeFollowerPrefixes.contains(where: { next.hasPrefix($0) }) {
+                positions.insert(index)
+                continue
+            }
+            let before = index > 0 ? tokens[index - 1] : nil
+            if let before, Self.weatherWords.contains(before) || before == "durumu" {
+                positions.insert(index)
+                continue
+            }
+            // Any other topic named ("Yıldırım kaç derece", "Bursa Yıldırım rüzgâr var mı") says it is a look-up.
+            let rest = tokens.enumerated().filter { $0.offset != index }.map(\.element)
+            let wording = " " + rest.joined(separator: " ") + " "
+            func has(_ phrases: String...) -> Bool { phrases.contains { wording.contains(" \($0)") } }
+            let besideProvince = (before.map(Self.bareProvinceNames.contains) ?? false)
+                || (index + 1 < tokens.count && Self.bareProvinceNames.contains(tokens[index + 1]))
+            if parseTopic(date: nil, has: has) != nil || (besideProvince && (asksWeather || next == "nasil")) {
+                positions.insert(index)
+            }
+        }
+        return positions
     }
 
     // MARK: - Date

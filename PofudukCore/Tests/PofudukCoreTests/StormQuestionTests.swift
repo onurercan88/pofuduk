@@ -99,6 +99,65 @@ final class StormQuestionTests: XCTestCase {
         XCTAssertEqual(parser.parse("Şimşek'te yarın hava nasıl").topic, .overview)
     }
 
+    /// Phone report: "Bursa Yıldırım hava durumu" (no apostrophe) read as lightning. Yıldırım is a district of Bursa.
+    func testAPlaceCalledYildirimOrSimsekWithoutApostropheIsNoStorm() {
+        for question in ["Bursa Yıldırım hava durumu", "bursa yıldırım hava durumu", "Yıldırım Bursa hava durumu",
+                         "Bursa Yıldırım hava nasıl", "Bursa Yıldırım yarın hava nasıl", "Bursa Yıldırım nasıl",
+                         "Bursa Yıldırım ilçesi hava durumu", "Bursa'nın Yıldırım ilçesinde hava nasıl",
+                         "Ankara Şimşek hava durumu"] {
+            let intent = parser.parse(question)
+            XCTAssertEqual(intent.topic, .overview, question)
+            XCTAssertNotNil(intent.province, question)
+        }
+        XCTAssertEqual(parser.parse("Bursa Yıldırım hava durumu").province?.name, "Bursa")
+        XCTAssertEqual(parser.parse("Bursa Yıldırım yarın hava nasıl").date, .tomorrow)
+        // The rain question about the district stays a rain question.
+        XCTAssertEqual(parser.parse("Bursa Yıldırım ilçesinde yarın yağmur var mı").topic, .rain)
+    }
+
+    /// The name with another topic of the question: it is that topic's question, about a place.
+    func testAPlaceCalledYildirimKeepsTheTopicOfTheQuestion() {
+        let cases: [(String, WeatherTopic)] = [
+            ("Bursa Yıldırım yarın kaç derece", .temperature), ("Bursa Yıldırım rüzgar var mı", .wind),
+            ("Bursa Yıldırım güneşli mi", .sunny), ("Bursa Yıldırım kar yağacak mı", .snow),
+            ("Bursa Yıldırım ne giyeyim", .clothing), ("Bursa Yıldırım şemsiye lazım mı", .umbrella),
+            ("Bursa Yıldırım yarın nasıl", .overview), ("Yıldırım Bursa yarın nasıl", .overview),
+            ("Bursa Yıldırım Mimar Sinan hava durumu", .overview), ("Hava durumu Bursa Yıldırım", .overview),
+            ("Bursa hava durumu Yıldırım", .overview), ("Bursa Yıldırım dolu var mı", .hail),
+            ("Yıldırım kaç derece", .temperature), ("Yıldırım Mahallesi hava durumu", .overview),
+        ]
+        for (question, topic) in cases { XCTAssertEqual(parser.parse(question).topic, topic, question) }
+    }
+
+    /// Not in the offline lists: the name is looked up like any other place.
+    func testYildirimAloneBeforeHavaIsAPlaceToLookUp() {
+        for question in ["Yıldırım hava durumu", "yıldırım havası", "Yıldırım hava nasıl", "Yıldırım için hava",
+                         "Yıldırım yarın hava nasıl", "Yıldırım bu akşam hava nasıl", "Hava durumu Yıldırım"] {
+            let intent = parser.parse(question)
+            XCTAssertEqual(intent.topic, .overview, question)
+            XCTAssertEqual(intent.placeMention, "Yıldırım", question)
+            XCTAssertTrue(intent.placeMentionIsGuess, question)
+        }
+        XCTAssertEqual(parser.parse("Şimşek hava durumu").placeMention, "Şimşek")
+    }
+
+    /// The same words asked about as lightning stay storm questions, with a province or without.
+    func testLightningAskedAboutNextToAProvinceIsStillAStormQuestion() {
+        for question in ["Bursa'da yıldırım var mı", "Bursa yıldırım düşer mi", "Bursa yıldırım var mı hava",
+                         "İstanbul'da hava nasıl, yıldırım var mı", "Hava nasıl olacak, yıldırım düşer mi",
+                         "Hava nasıl, İstanbul'da yıldırım var mı", "Yarın Bursa Yıldırım var mı hava",
+                         "Bursa şimşek çakacak mı hava", "Hava durumu İstanbul yıldırım uyarısı var mı",
+                         "Bursa yıldırım yarın var mı hava durumu", "Yıldırım İstanbul düşer mi hava durumu",
+                         "Bursa yıldırım olabilir mi", "Bursa yıldırım yarın olacak mı", "Yıldırım ne zaman düşecek Bursa hava",
+                         "Bursa yıldırım riski var mı hava nasıl", "Bursa yıldırım varmı hava durumu",
+                         "Bursa'nın Yıldırım ilçesinde yıldırım düştü mü", "Yıldırım düşer mi", "Yıldırım çarpar mı"] {
+            XCTAssertEqual(parser.parse(question).topic, .thunder, question)
+        }
+        // Going out and the umbrella are still those questions, as before.
+        XCTAssertEqual(parser.parse("Yıldırım olduğunda dışarı çıkabilir miyim").topic, .goingOut)
+        XCTAssertEqual(parser.parse("Yıldırım düşerse ne giymeliyim").topic, .clothing)
+    }
+
     func testAskingWhereItFallsOrUsingOtherWordsIsStillAStormQuestion() {
         XCTAssertEqual(parser.parse("Şu an dışarıda dolu yağıyor mu").topic, .hail)
         XCTAssertEqual(parser.parse("Dışarıda gök gürültüsü var mı").topic, .thunder)

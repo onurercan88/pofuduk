@@ -334,7 +334,8 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-17 pushed (iOS `5635922`, Android `ddc9046`; Android CI green). `project.yml` is 1.0.22 now (1.0.21 (71) is live, released 2026-12-16); Android keeps its own version (1.0.17).
 - [x] 2026-12-17 1.0.22 (73) uploaded to TestFlight on the owner's yes (run 50012835194, commit `64e44ef`, ~11 min).
 - [ ] Open: try 1.0.22 (73) on a phone; App Store submission needs the owner's final approval.
-- [ ] Open: button, lookup flow, picker, "Dolu ne zaman yağacak?" and real Apple place lookup to be tried on a phone (build 72 has no hail condition); long-range ensemble and MGM/traffic cards still cover Turkey only. "Bursa Yıldırım hava durumu" (no apostrophe) still reads as lightning.
+- [x] 2026-12-17 "Bursa Yıldırım hava durumu" (no apostrophe) read as lightning: `yildirim`/`simsek` are place names when "hava", "ilçe"/"mahalle" or "hava durumu" stands by them, or when a bare province stands beside them and the rest asks about any topic; "var mı", "düşer", "riski" etc. after them keep it a lightning question. `stormWordNames` in `WeatherQueryParser`, ported to Android; 1016 (iOS) / 896 (Android) core tests green; a read-only probe of 87 phrasings found 3 left (`yıldırımlı`, "Yıldırım'da peki", "peki Bursa Yıldırım"), all left as they were. Not committed yet.
+- [ ] Open: button, lookup flow, picker, "Dolu ne zaman yağacak?" and real Apple place lookup to be tried on a phone (1.0.22 (73) has the hail condition, not the Yıldırım fix); long-range ensemble and MGM/traffic cards still cover Turkey only.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
