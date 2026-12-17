@@ -34,6 +34,12 @@ public enum WeatherTopic: String, Equatable, Sendable {
     case snow
     /// "Ne zaman güneşli günler olacak?", "Yarın hava güneşli mi?": sun and clear sky (not sunrise: that is `sun`).
     case sunny
+    /// "Dolu ne zaman yağacak?", "Dolu var mı?": the forecast has no hail of its own, so it is answered from the
+    /// thunderstorms it shows (hail falls from them) and says so. Never answered with the rain talk. Without a day named
+    /// it looks at the coming days.
+    case hail
+    /// "Gök gürültüsü olacak mı?", "Yıldırım düşer mi?": the thunderstorms of the forecast, with the same look ahead.
+    case thunder
     /// "Detaylı hava analizini anlat.": the long-range report, told in sections.
     case longRange
     /// Answered from data the forecast already has: "Hava kaç gibi hissettirecek?", "Nem kaç?", "Gün batımı kaçta?", "Sis var mı?".
@@ -44,6 +50,10 @@ public enum WeatherTopic: String, Equatable, Sendable {
     case unknown
 
     public var isSmallTalk: Bool { self == .greeting || self == .thanks || self == .unknown }
+
+    /// Questions about when something will happen: with no day named they look at the coming days, and "ne zaman" does
+    /// not keep the day of the conversation ("Yarın hava nasıl?" → "Kar ne zaman yağacak?").
+    var looksAheadWhenUndated: Bool { self == .snow || self == .sunny || self == .hail || self == .thunder }
 }
 
 /// Parsed from one utterance. `nil` fields mean "not mentioned" (may be inherited from context).

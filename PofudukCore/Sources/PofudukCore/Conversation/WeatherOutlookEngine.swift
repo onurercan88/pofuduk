@@ -3,6 +3,8 @@ import Foundation
 /// What a "when will it ..." question asks about.
 public enum OutlookKind: Equatable, Sendable {
     case snow, sunny, rain
+    /// Thunderstorms, and hail, which the forecast has no figures of its own for.
+    case thunder, hail
 }
 
 /// One coming day of the long-range report, reduced to what such a question needs.
@@ -43,6 +45,11 @@ public struct WeatherOutlook: Equatable, Sendable {
 public struct WeatherOutlookEngine: Sendable {
     /// Said when the long-range screen can show the detail: the answer's button opens it.
     public static let detailSentence = "Ayrıntıyı \"Önümüzdeki Günlerde Hava Nasıl?\" ekranında görebilirsin."
+    /// Said first in every hail answer: the forecast has hail in no field of its own, so what follows is the thunderstorms.
+    public static let hailPreface = "Dolu genelde gök gürültülü sağanakla gelir ve ayrı bir dolu tahmini yok; "
+        + "o yüzden gök gürültülü sağanağa bakıyorum."
+    /// Said last when a thunderstorm was found: that it comes does not say where or when the hail falls.
+    public static let hailCaveat = "Dolunun ne zaman ve nerede düşeceğini önceden söyleyemem."
     /// From this share (%) of the long-range scenarios a day counts as snowy.
     static let snowyChance = 30
     /// Up to this share (%) of scenarios with rain a long-range day counts as dry.
@@ -80,10 +87,17 @@ public struct WeatherOutlookEngine: Sendable {
         let nearby = (longRange ?? []).filter { !$0.isPartial && offset($0.date) > 0 && offset($0.date) <= lastDailyOffset }
 
         var sentences: [String] = []
+        // A hail answer starts by saying what it looks at and, when a thunderstorm was found, ends with what that does
+        // not tell.
+        let isHail = kind == .hail
+        if isHail { sentences.append(Self.hailPreface) }
         if includeToday {
             let (lead, answered) = todaySentences(kind, snapshot: snapshot, calendar: calendar, now: now)
             sentences += lead
-            if answered { return WeatherOutlook(sentences: sentences, offersLongRange: hasLongRange) }
+            if answered {
+                if isHail { sentences.append(Self.hailCaveat) }
+                return WeatherOutlook(sentences: sentences, offersLongRange: hasLongRange)
+            }
         }
 
         func when(_ date: Date) -> String {
@@ -149,6 +163,24 @@ public struct WeatherOutlookEngine: Sendable {
                 sentences.append(nothingAhead)
             }
 
+        case .thunder, .hail:
+            // Only the regular forecast says thunderstorms: the long-range report has rain and snow likelihoods only.
+            // A day counts by its own forecast or by one of its hours: a rainy day may have a thunderstorm in it.
+            func stormHour(on day: DailyForecast) -> HourlyForecast? {
+                firstStormHour(in: snapshot.hourly.filter { calendar.isDate($0.time, inSameDayAs: day.date) })
+            }
+            if let day = ahead.first(where: { isStorm($0) || stormHour(on: $0) != nil }) {
+                let percent = stormHour(on: day)?.precipitationProbability ?? day.precipitationProbability
+                sentences.append("İlk gök gürültülü sağanak ihtimali \(when(day.date)) görünüyor\(chance(percent)).")
+                if isHail { sentences.append(Self.hailCaveat) }
+            } else if lastDailyOffset > 0 {
+                // Not "no hail either": the forecast has no hail of its own, and Apple's hail is folded into sleet.
+                sentences.append("Önümüzdeki \(lastDailyOffset) günde gök gürültülü sağanak görünmüyor.")
+                sentences.append(beyond)
+            } else {
+                sentences.append(nothingAhead)
+            }
+
         case .rain:
             if let day = ahead.first(where: { isWet($0) }) {
                 let noun = CharacterPersonalityEngine.precipitationNoun(day.condition) ?? "yağış"
@@ -186,6 +218,21 @@ public struct WeatherOutlookEngine: Sendable {
         return "\(day)\(time) \(noun) \(likely ? "bekleniyor" : "ihtimali var")."
     }
 
+    /// The first of these hours with a thunderstorm in the forecast that is more than a stray chance.
+    func firstStormHour(in hours: [HourlyForecast]) -> HourlyForecast? {
+        hours.first {
+            $0.condition == .thunderstorm && ($0.precipitationProbability ?? 100) >= thresholds.possiblePrecipitationProbability
+        }
+    }
+
+    /// "Bugün saat 17.00 civarında gök gürültülü sağanak bekleniyor."; "ihtimali var" below the likely threshold.
+    /// `timed`: false when `day` already says the hour.
+    func stormSentence(_ hour: HourlyForecast, day: String, timeZone: TimeZone, timed: Bool = true) -> String {
+        let likely = (hour.precipitationProbability ?? 100) >= thresholds.likelyPrecipitationProbability
+        let time = timed ? " saat \(TurkishFormatting.clockTime(hour.time, timeZone: timeZone)) civarında" : ""
+        return "\(day)\(time) gök gürültülü sağanak \(likely ? "bekleniyor" : "ihtimali var")."
+    }
+
     /// How it is now and today for the asked kind. `answered`: that settles the question (snow is falling or coming
     /// today), the coming days need not be searched.
     private func todaySentences(_ kind: OutlookKind, snapshot: WeatherSnapshot, calendar: Calendar, now: Date)
@@ -195,6 +242,15 @@ public struct WeatherOutlookEngine: Sendable {
         let hoursLeft = snapshot.hourly.filter { calendar.isDate($0.time, inSameDayAs: now) && $0.time >= hourStart }
         switch kind {
         case .rain:
+            return ([], false)
+        case .thunder, .hail:
+            if current.condition == .thunderstorm { return (["Şu an gök gürültülü sağanak var."], true) }
+            if let hour = firstStormHour(in: hoursLeft) {
+                return ([stormSentence(hour, day: "Bugün", timeZone: snapshot.place.timeZone)], true)
+            }
+            if let noun = CharacterPersonalityEngine.precipitationNoun(current.condition) {
+                return (["Şu an \(noun) var, gök gürültülü sağanak değil."], false)
+            }
             return ([], false)
         case .snow:
             if current.condition == .snow { return (["Şu an kar yağıyor."], true) }
@@ -248,6 +304,7 @@ public struct WeatherOutlookEngine: Sendable {
     }
     private func isSnow(_ day: DailyForecast) -> Bool { day.condition == .snow && isConfirmed(day) }
     private func isSleet(_ day: DailyForecast) -> Bool { day.condition == .sleet && isConfirmed(day) }
+    private func isStorm(_ day: DailyForecast) -> Bool { day.condition == .thunderstorm && isConfirmed(day) }
     private func isWet(_ day: DailyForecast) -> Bool { day.condition.isPrecipitation && isConfirmed(day) }
     private func isSunny(_ day: DailyForecast) -> Bool { isSunnySky(day.condition) && isDry(day) }
     private func isDry(_ day: DailyForecast) -> Bool {

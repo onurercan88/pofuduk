@@ -66,8 +66,7 @@ public struct WeatherAnswerEngine: Sendable {
         if case .calendarDay = query.date { asksADate = true }
 
         // "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?": no day named, so the coming days are looked at.
-        if query.looksAhead, query.topic == .snow || query.topic == .sunny {
-            let kind: OutlookKind = query.topic == .snow ? .snow : .sunny
+        if query.looksAhead, let kind = Self.outlookKind(of: query.topic) {
             let outlook = outlooks.outlook(kind, snapshot: snapshot, longRange: longRange, now: now)
             return outlookBriefing(outlook, query: query, snapshot: snapshot, now: now, theme: theme)
         }
@@ -98,16 +97,29 @@ public struct WeatherAnswerEngine: Sendable {
 
         var sentences: [String] = []
         var rainOutlook: WeatherOutlook?
+        var stormFound = false
         for day in covered {
             let ctx = DayContext(day: day, snapshot: snapshot, now: now, dayPart: query.dayPart, multiDay: covered.count > 1,
                                  dated: asksADate)
-            sentences.append(contentsOf: answer(query.topic, ctx))
+            if query.topic == .hail || query.topic == .thunder {
+                let result = storm(ctx)
+                sentences.append(contentsOf: result.sentences)
+                stormFound = stormFound || result.found
+            } else {
+                sentences.append(contentsOf: answer(query.topic, ctx))
+            }
             // "Yağmur ne zaman yağacak?" and none is coming today: the next rain is told too.
             if query.topic == .rainTiming, query.looksAhead, covered.count == 1, rainLooksAhead(ctx) {
                 let next = outlooks.outlook(.rain, snapshot: snapshot, longRange: longRange, now: now, includeToday: false)
                 sentences.append(contentsOf: next.sentences)
                 rainOutlook = next
             }
+        }
+        // Said once, however many days were asked: what the answer looks at, and, when a thunderstorm was found, what it
+        // does not tell.
+        if query.topic == .hail {
+            sentences.insert(WeatherOutlookEngine.hailPreface, at: 0)
+            if stormFound { sentences.append(WeatherOutlookEngine.hailCaveat) }
         }
         if covered.count < requested.count {
             sentences.append("Sonraki günler için tahmin henüz yayımlanmadı.")
@@ -120,6 +132,17 @@ public struct WeatherAnswerEngine: Sendable {
             sentences.append("Bu bilgiler güncel olmayabilir.")
         }
         return Briefing(sentences: sentences, restingMood: mood(for: query.topic, theme: theme), theme: theme)
+    }
+
+    /// The topics that look at the coming days when no day is named.
+    private static func outlookKind(of topic: WeatherTopic) -> OutlookKind? {
+        switch topic {
+        case .snow: return .snow
+        case .sunny: return .sunny
+        case .hail: return .hail
+        case .thunder: return .thunder
+        default: return nil
+        }
     }
 
     /// The outlook's sentences, the note about old data, and, when the long-range screen has the detail, the
@@ -244,6 +267,7 @@ public struct WeatherAnswerEngine: Sendable {
         case .temperature: return [temperature(c) ?? noData(c)]
         case .rain, .rainTiming: return rain(c, timing: topic == .rainTiming)
         case .snow: return snow(c)
+        case .hail, .thunder: return storm(c).sentences
         // Sun and clear sky of a named day: the day's own summary says it ("hava güneşli", "parçalı bulutlu").
         case .sunny: return overview(c)
         case .umbrella: return umbrella(c)
@@ -454,6 +478,51 @@ public struct WeatherAnswerEngine: Sendable {
             }
             return ["\(c.label) kar beklenmiyor."]
         }
+    }
+
+    /// A hail or thunder question about a named day: the thunderstorm when one is coming, otherwise that none is.
+    /// `found`: a thunderstorm is expected that day. The hail preface and caveat are not here: `compose` says them once
+    /// for all the days asked.
+    private func storm(_ c: DayContext) -> (sentences: [String], found: Bool) {
+        // Not "no hail either": the forecast has no hail of its own, and Apple's hail is folded into sleet.
+        let none = "\(c.label) gök gürültülü sağanak görünmüyor."
+        let hours = c.hours
+        let current = c.snapshot.current
+        if !hours.isEmpty {
+            if c.precipitatingNow, current.condition == .thunderstorm {
+                return (["Şu an gök gürültülü sağanak var."], true)
+            }
+            if let first = outlooks.firstStormHour(in: hours) {
+                var isHour = false
+                if case .hour? = c.dayPart { isHour = true }
+                let sentence = outlooks.stormSentence(first, day: c.label, timeZone: c.snapshot.place.timeZone, timed: !isHour)
+                return ([sentence], true)
+            }
+            // The day's own forecast says thunderstorm, the hours do not: do not say "none" over a doubtful forecast. Not
+            // for today, whose figures also cover the hours that have passed.
+            if !c.isToday, c.dayPart == nil, let day = c.daily, day.condition == .thunderstorm,
+               (day.precipitationProbability ?? 100) >= thresholds.possiblePrecipitationProbability {
+                let chance = day.precipitationProbability.map { " Yağış ihtimali yüzde \($0)." } ?? ""
+                return (["\(c.label) gök gürültülü sağanak ihtimali var.\(chance)"], true)
+            }
+            var out = [none]
+            if c.precipitatingNow, let noun = CharacterPersonalityEngine.precipitationNoun(current.condition) {
+                out.append("Şu an \(noun) var, gök gürültülü sağanak değil.")
+            } else if summary.precipitationOutlook(in: hours) != nil {
+                out.append(contentsOf: rain(c, timing: false, repeatLabel: false))
+            }
+            return (out, false)
+        }
+        guard let day = c.daily else { return ([noData(c)], false) }
+        let probability = day.precipitationProbability.map { " Yağış ihtimali yüzde \($0)." } ?? ""
+        if day.condition == .thunderstorm, (day.precipitationProbability ?? 100) >= thresholds.possiblePrecipitationProbability {
+            return (["\(c.label) gök gürültülü sağanak ihtimali var.\(probability)"], true)
+        }
+        // A doubtful thunderstorm day is "none"; it must not be named again as a chance.
+        if day.condition != .thunderstorm, let noun = CharacterPersonalityEngine.precipitationNoun(day.condition) {
+            return ([none, "\(c.label) \(noun) ihtimali var.\(probability)"], false)
+        }
+        return ([none], false)
     }
 
     private func umbrella(_ c: DayContext) -> [String] {

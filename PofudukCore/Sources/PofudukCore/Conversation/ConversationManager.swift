@@ -10,7 +10,7 @@ public struct WeatherIntentResolver: Sendable {
         // "Yağmur var mı?" → "Peki akşam?": the evening is asked about the rain, not about the weather in general.
         let topic = inherit && !intent.hasTopic ? context!.topic : intent.topic
         // "Yarın hava nasıl?" → "Kar ne zaman yağacak?": asking when is not asking about tomorrow.
-        let keepsDay = inherit && !(intent.asksWhen && (topic == .snow || topic == .sunny))
+        let keepsDay = inherit && !(intent.asksWhen && topic.looksAheadWhenUndated)
         let date = intent.date ?? (keepsDay ? context!.date : .today)
         let dayPart = intent.dayPart ?? (keepsDay && intent.date == nil ? context!.dayPart : nil)
         // A place named in the question replaces the one of the conversation. A name that is only a guess does not:

@@ -197,8 +197,10 @@ public struct WeatherQueryParser: Sendable {
         if has("detayli hava analiz", "detayli analiz", "uzun vadeli", "uzun vade", "onumuzdeki gunlerde hava") {
             return .longRange
         }
-        let rainWords = has("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag", "dolu ",
-                            "simsek", "yildirim", "gok gurult")
+        // Hail and thunder: told apart below. For the questions that pass them by, they are rain.
+        // "yildirim"/"simsek" as whole words only: "Yıldırım'da" is a district of Bursa, "Şimşek'te" a surname.
+        let stormWords = has("dolu ", "simsek ", "simsekler", "yildirim ", "yildirimlar", "gok gurult", "gok gurl")
+        let rainWords = has("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag") || stormWords
         let rainEnds = has("duracak", "dinecek", "biter", "bitecek", "kesilecek", "durur", "dinmesi", "sona erecek", "sona erer")
         let clothingWords = has("giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter",
                                 "usur", "usuyec", "bunalt", "terle")
@@ -210,10 +212,20 @@ public struct WeatherQueryParser: Sendable {
            !has("semsiye", "krem", "kacta", "saat kac", "dogacak", "batacak", "dogar", "batar", "dogum", "batim"),
            Self.sunnyPhrases.contains(where: { has($0) }) { return .sunny }
         // "kar" as a whole word: not kara, karar, karışık. Another kind of rain named too: a rain question.
-        let snowFocus = has("kar ", "karli ", "karlar ")
-            && !has("yagmur", "saganak", "dolu ", "simsek", "yildirim", "gok gurult", "islan")
+        let snowFocus = has("kar ", "karli ", "karlar ") && !has("yagmur", "saganak", "islan") && !stormWords
+        // How long a storm lasts ("Gök gürültüsü ne zaman geçecek?") is the rain's ending too.
+        let stormEnds = stormWords && has("gececek", "gecer", "gecmesi", "surecek", "surer", "surmesi", "bitmesi", "devam")
+        // Going out is asked in so many words; "dışarıda" or "bahçede" only say where it falls.
+        let stormGoingOut = has("disari cik", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak",
+                                "bisiklet", "spor ", "gezmek", "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil")
+        // Hail or thunder named alone ("Dolu ne zaman yağacak?"): a question of its own, not the rain's. Named with rain
+        // or snow ("Dolu ya da kar yağacak mı?") it asks about precipitation in general. Going out, clothes and the
+        // umbrella are still those questions; how long it lasts is the rain's ending.
+        let stormFocus = stormWords && !rainEnds && !stormEnds && !clothingWords && !stormGoingOut && !has("semsiye")
+            && !has("yagmur", "yagis ", "saganak", "islan", "kar ", "kar yag", "karli ", "karlar ")
+        if stormFocus { return has("dolu ") ? .hail : .thunder }
         if rainWords && !(snowFocus && !rainEnds)
-            && (rainEnds || has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")) { return .rainTiming }
+            && (rainEnds || stormEnds || has("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")) { return .rainTiming }
         if has("semsiye") { return .umbrella }
         // Laundry and the car wash are rain questions.
         if has("camasir", "araba yika", "arabami yika", "oto yika") { return .rain }

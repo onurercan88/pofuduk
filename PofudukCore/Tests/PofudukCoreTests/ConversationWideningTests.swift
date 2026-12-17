@@ -55,8 +55,8 @@ final class QueryRecognitionTests: XCTestCase {
     func testMorePhrasingsForTheExistingTopics() {
         XCTAssertEqual(parser.parse("Yağmur ne zaman duracak?").topic, .rainTiming)
         XCTAssertEqual(parser.parse("Yağmur ne zaman dinecek?").topic, .rainTiming)
-        XCTAssertEqual(parser.parse("Gök gürültüsü olacak mı?").topic, .rain)
-        XCTAssertEqual(parser.parse("Dolu yağacak mı?").topic, .rain)
+        XCTAssertEqual(parser.parse("Gök gürültüsü olacak mı?").topic, .thunder)
+        XCTAssertEqual(parser.parse("Dolu yağacak mı?").topic, .hail)
         XCTAssertEqual(parser.parse("Çamaşır asılır mı?").topic, .rain)
         XCTAssertEqual(parser.parse("Arabamı yıkatsam mı?").topic, .rain)
         XCTAssertEqual(parser.parse("Koşuya çıkabilir miyim?").topic, .goingOut)
