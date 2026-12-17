@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.21 (build 71) submitted 2026-12-15, "Waiting for Review" (releases automatically after approval). 1.0.20 (build 67) is live (released 2026-12-12 08:33 local) |
+| Version | 1.0.22 (build 75) submitted 2026-12-17, "Waiting for Review" (releases automatically after approval). 1.0.21 (build 71) is live ("Ready for Distribution", released 2026-12-16) |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,16 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.21 (submitted 2026-12-15 about 18:15 local; "Waiting for Review")
+## 1.0.22 (submitted 2026-12-17 about 17:55 local; "Waiting for Review")
+Build 75 (`3eb96b2`, TestFlight run 50038141679; build 73 of the same version stays unused). On the owner's "yayına alabilirsin" in chat, with the What's New text below shown to them first; the owner signed in to App Store Connect themselves. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, review note and App Privacy unchanged. Created in App Store Connect as "Add iOS App" → 1.0.22 (the page is easier to drive at a 1280 px wide viewport).
+
+What's New (Turkish, replaced the 1.0.21 text):
+• Yeni: Pofuduk'a "Kar ne zaman yağacak?", "Güneşli günler ne zaman olacak?", "Dolu ne zaman yağacak?" ve "Gök gürültüsü olacak mı?" diye sorabilirsin; önümüzdeki günlere bakıp cevap verir ve "Önümüzdeki Günlerde Hava Nasıl?" ekranına yönlendirir.
+• Türkiye dışındaki şehirleri de buluyor: "Düsseldorf'ta hava nasıl?"
+• Dolu artık ayrı bir hava durumu: bildirimi ve şemsiye uyarısı da var.
+• "Bursa Yıldırım hava durumu" gibi yer adları artık yıldırım sanılmıyor.
+
+## 1.0.21 (submitted 2026-12-15 about 18:15 local; approved, live since 2026-12-16)
 Build 71 (`e88055d`, TestFlight run 49386506549); the owner tried it on a phone ("her şey iyi") and approved these texts and the submission in chat. Release settings as before (automatic, all users, rating kept); App Privacy unchanged.
 
 What's New (Turkish, owner-approved 2026-12-15):
