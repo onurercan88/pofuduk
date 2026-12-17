@@ -7,6 +7,11 @@ on:
     # Hourly, because GitHub may delay or drop scheduled runs; nothing is built when the run is already published.
     - cron: '20 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Draw the newest run again even if it is already published (after a change to the look)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,13 +30,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install the GRIB reader
+      - name: Install the GRIB reader and the mesh interpolation
         run: pip install -r tools/rain-map/requirements.txt
+      - name: Check the picture code
+        run: python tools/rain-map/test_build_frames.py
       - name: Build the newest run
+        env:
+          FORCE: ${{ inputs.force && '--force' || '' }}
         run: |
           python tools/rain-map/build_frames.py \
             --out "$RUNNER_TEMP/rain-map" \
-            --published "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/rain-map/"
+            --published "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/rain-map/" \
+            $FORCE
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

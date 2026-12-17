@@ -4,7 +4,7 @@
 Downloads the newest complete ICON-EU run from DWD open data (CC BY 4.0) and writes one transparent Web Mercator
 PNG per hour over Turkey, plus a manifest (`RainMapManifest` in PofudukCore). Model output, not radar.
 
-    python build_frames.py --out OUT [--published URL]
+    python build_frames.py --out OUT [--published URL] [--force]
     python build_frames.py --out OUT --data DIR --run 2026-12-10T15:00 --last 24      # files already downloaded
 """
 import argparse
@@ -22,19 +22,25 @@ import zlib
 
 import eccodes
 import numpy as np
+from scipy.spatial import Delaunay
 
 SOURCE = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p"
 SCHEMA = 1
 BOUNDS = {"west": 25.0, "south": 35.0, "east": 45.5, "north": 43.0}  # RainMap.coverage
-WIDTH = 768
+WIDTH = 768  # ~2.3 km per pixel for a 6.5 km model grid: more pixels add memory in the apps, not detail
 LAST_STEP = 36  # hours after the run: a day ahead, also when the run is half a day old
 VARIABLES = ("TOT_PREC", "SNOW_GSP", "SNOW_CON")
 ATTRIBUTION = "Veri: Deutscher Wetterdienst (ICON-EU), CC BY 4.0"
-# millimetres per hour -> colour and opacity; the legend in RainMapView uses the same colours
-RAIN = [(0.1, (130, 185, 255), 0.45), (0.5, (80, 145, 245), 0.70), (2.0, (60, 90, 225), 0.82),
-        (5.0, (130, 75, 215), 0.86), (10.0, (200, 70, 190), 0.90), (20.0, (245, 195, 45), 0.94)]
-SNOW = [(0.1, (150, 230, 215), 0.55), (0.5, (60, 200, 180), 0.75), (2.0, (20, 150, 140), 0.85),
-        (5.0, (10, 100, 105), 0.92)]
+# millimetres per hour -> colour and opacity; the legend in RainMapView and the Android legend use the same colours
+# (a new hue needs an app release), the opacity is free to change
+RAIN = [(0.1, (130, 185, 255), 0.55), (0.5, (80, 145, 245), 0.75), (2.0, (60, 90, 225), 0.86),
+        (5.0, (130, 75, 215), 0.90), (10.0, (200, 70, 190), 0.92), (20.0, (245, 195, 45), 0.95)]
+SNOW = [(0.1, (150, 230, 215), 0.60), (0.5, (60, 200, 180), 0.80), (2.0, (20, 150, 140), 0.88),
+        (5.0, (10, 100, 105), 0.94)]
+FLOOR, FADE = 0.15, 0.08  # below FLOOR mm/h nothing is drawn, fully drawn from FLOOR + FADE: drizzle is not a haze
+# The installed apps refuse images over 600 000 bytes (RainMap.largestImage): stay well below, drop colour levels if needed.
+LARGEST_FRAME = 450_000
+QUANTISE = (2, 4, 6, 8, 12)
 
 
 def fetch(url, attempts=3):
@@ -99,50 +105,41 @@ def mercator(degrees):
 
 
 class Grid:
-    """Gaussian weights from the model's triangular cells around every pixel of the image."""
+    """Linear interpolation over the model's triangular cells: every pixel blends the three cell centres around it."""
 
-    def __init__(self, lat, lon, width=WIDTH, size=0.1, sigma=0.032):
+    def __init__(self, lat, lon, width=WIDTH):
         west, south, east, north = (BOUNDS[k] for k in ("west", "south", "east", "north"))
         top, bottom = float(mercator(north)), float(mercator(south))
         self.width = width
         self.height = round(width * (top - bottom) / math.radians(east - west))
         columns = west + (np.arange(width) + 0.5) / width * (east - west)
         rows = np.degrees(2 * np.arctan(np.exp(top - (np.arange(self.height) + 0.5) / self.height * (top - bottom))) - np.pi / 2)
-        plon, plat = (a.ravel() for a in np.meshgrid(columns, rows))
+        self.lon, self.lat = (a.ravel() for a in np.meshgrid(columns, rows))
 
-        west, east, south, north = west - 0.3, east + 0.3, south - 0.3, north + 0.3
-        cells = np.nonzero((lon > west) & (lon < east) & (lat > south) & (lat < north))[0]
+        margin = 0.3  # cells just outside the map still shape its edge
+        cells = np.nonzero((lon > west - margin) & (lon < east + margin) & (lat > south - margin) & (lat < north + margin))[0]
         if cells.size < 10_000:
             raise SystemExit(f"only {cells.size} model cells over the map")
-        nx, ny = int((east - west) / size) + 1, int((north - south) / size) + 1
-        ids = ((lat[cells] - south) / size).astype(int) * nx + ((lon[cells] - west) / size).astype(int)
-        order = np.argsort(ids, kind="stable")
-        count = np.bincount(ids, minlength=nx * ny)
-        start = np.concatenate(([0], np.cumsum(count)[:-1]))
-        px, py = ((plon - west) / size).astype(int), ((plat - south) / size).astype(int)
-        pixels, sources, weights = [], [], []
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1):
-                bins = (py + dy) * nx + (px + dx)
-                for k in range(int(count.max())):
-                    chosen = np.nonzero(count[bins] > k)[0]
-                    if not chosen.size:
-                        break
-                    cell = cells[order[start[bins[chosen]] + k]]
-                    d2 = ((lon[cell] - plon[chosen]) * np.cos(np.radians(plat[chosen]))) ** 2 + (lat[cell] - plat[chosen]) ** 2
-                    pixels.append(chosen.astype(np.int32))
-                    sources.append(cell.astype(np.int32))
-                    weights.append(np.exp(-d2 / (2 * sigma ** 2)).astype(np.float32))
-        self.pixels, self.sources, self.weights = map(np.concatenate, (pixels, sources, weights))
-        self.norm = np.bincount(self.pixels, self.weights, minlength=plon.size)
+        shrink = math.cos(math.radians((south + north) / 2))  # a degree of longitude is shorter than one of latitude
+        triangles = Delaunay(np.column_stack([lon[cells] * shrink, lat[cells]]))
+        points = np.column_stack([self.lon * shrink, self.lat])
+        found = triangles.find_simplex(points)
+        if (found < 0).any():  # a hole in the map would be published as "dry"
+            raise SystemExit(f"{int((found < 0).sum())} pixels lie outside the model cells")
+        transform = triangles.transform[found]
+        weights = np.einsum("nij,nj->ni", transform[:, :2], points - transform[:, 2])
+        weights = np.column_stack([weights, 1 - weights.sum(axis=1)])
+        if not np.all(np.isfinite(weights)):
+            raise SystemExit("the model cells do not form a usable mesh")
+        self.sources = cells[triangles.simplices[found]]
+        self.weights = weights.astype(np.float32)
 
     def sample(self, field):
-        summed = np.bincount(self.pixels, self.weights * field[self.sources], minlength=self.norm.size)
-        return (summed / np.maximum(self.norm, 1e-12)).reshape(self.height, self.width)
+        return (field[self.sources] * self.weights).sum(axis=1).reshape(self.height, self.width)
 
 
 def paint(water, snowing):
-    """RGBA picture of one hour: rain colours, snow colours where most of it falls as snow."""
+    """Colour and opacity of one hour (floats, 0-255): rain colours, snow colours where most of it falls as snow."""
     colour = np.zeros(water.shape + (3,))
     alpha = np.zeros(water.shape)
     for mask, scale in ((~snowing, RAIN), (snowing, SNOW)):
@@ -150,11 +147,24 @@ def paint(water, snowing):
         value = np.log(np.clip(water, scale[0][0], scale[-1][0]))
         colour[mask] = np.stack([np.interp(value, stops, [s[1][c] for s in scale]) for c in range(3)], axis=-1)[mask]
         alpha[mask] = np.interp(value, stops, [s[2] for s in scale])[mask]
-    alpha *= np.clip((water - 0.05) / 0.1, 0, 1) * 0.85  # fades in; the map stays readable underneath
-    colour[alpha == 0] = 0
-    rgba = np.concatenate([colour, alpha[..., None] * 255], axis=-1)
-    # a few levels per channel less: a much smaller file with no visible change
-    return np.minimum((rgba.astype(np.int16) + 3) // 6 * 6, 255).astype(np.uint8)
+    alpha *= np.clip((water - FLOOR) / FADE, 0, 1)  # fades in; the map stays readable underneath
+    return np.concatenate([colour, alpha[..., None] * 255], axis=-1)
+
+
+def quantise(rgba, step):
+    """Fewer levels per channel: a smaller file with little visible change."""
+    levels = np.minimum((rgba.astype(np.int16) + step // 2) // step * step, 255).astype(np.uint8)
+    levels[levels[..., 3] == 0, :3] = 0  # invisible pixels: their colour would only cost bytes
+    return levels
+
+
+def encode(rgba):
+    """The PNG of one hour, with the fewest colour levels dropped that keep it under LARGEST_FRAME."""
+    for step in QUANTISE:
+        data = png(quantise(rgba, step))
+        if len(data) <= LARGEST_FRAME:
+            return data
+    raise SystemExit(f"a frame is {len(data)} bytes even with colour steps of {QUANTISE[-1]}")
 
 
 def png(rgba):
@@ -204,7 +214,7 @@ def build(data, run, now, last, out):
         before = after
         path = f"v1/frames/{run:%Y%m%d%H}_{step:02d}.png"
         with open(os.path.join(out, path), "wb") as handle:
-            handle.write(png(paint(water, frozen >= 0.5 * water)))
+            handle.write(encode(paint(water, frozen >= 0.5 * water)))
         frames.append({"start": stamp(run + dt.timedelta(hours=step - 1)), "path": path})
 
     manifest = {"schema": SCHEMA, "run": stamp(run), "publishedAt": stamp(now), "bounds": BOUNDS,
@@ -224,6 +234,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--published", help="address of the published folder: nothing is built if it has this run")
+    parser.add_argument("--force", action="store_true", help="build even if --published already has this run")
     parser.add_argument("--data", help="folder with downloaded GRIB files (skips the download)")
     parser.add_argument("--run", help="run time of --data, UTC, e.g. 2026-12-10T15:00")
     parser.add_argument("--last", type=int, default=LAST_STEP)
@@ -233,7 +244,7 @@ def main():
         run = dt.datetime.fromisoformat(args.run).replace(tzinfo=dt.timezone.utc)
         return build(args.data, run, now, args.last, args.out)
     run = newest_complete_run(args.last)
-    if args.published and published_run(args.published) == run:
+    if args.published and not args.force and published_run(args.published) == run:
         print(f"run {stamp(run)} is already published")
         return
     with tempfile.TemporaryDirectory() as data:
