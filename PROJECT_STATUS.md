@@ -341,6 +341,12 @@ _Last updated: 2026-12-08_
 - [x] 2026-12-17 "Bursa Yıldırım hava durumu" (no apostrophe) read as lightning: `yildirim`/`simsek` are place names when "hava", "ilçe"/"mahalle" or "hava durumu" stands by them, or when a bare province stands beside them and the rest asks about any topic; "var mı", "düşer", "riski" etc. after them keep it a lightning question. `stormWordNames` in `WeatherQueryParser`, ported to Android; 1016 (iOS) / 896 (Android) core tests green; a read-only probe of 87 phrasings found 3 left (`yıldırımlı`, "Yıldırım'da peki", "peki Bursa Yıldırım"), all left as they were. Committed as `3eb96b2` (Android `2e4bf88`).
 - [ ] Open: button, lookup flow, picker, "Dolu ne zaman yağacak?" and real Apple place lookup to be tried on a phone (1.0.22 (75) has the hail condition and the Yıldırım fix); long-range ensemble and MGM/traffic cards still cover Turkey only.
 
+## Maç Günü — weather at the stadium of the favourite club's next match (started 2026-12-18, owner's idea; design in MATCHDAY.md)
+- [x] Decisions: free route (TheSportsDB 9 USD/month rejected); fixtures via an owner-run Worker; stadium coordinates from a bundled Wikidata-based club table; last 5 days from Open-Meteo `past_days`; match venue = home club's ground unless the fixture names one.
+- [x] Core slice 1 on both platforms, mirrored tests: fixture model + `/next` JSON, ICS parser, kick-off confidence rule, club name matching, venue resolver, forecast-window plan, kick-off hour slice. iOS core 1169 tests, Android core 1114 tests, 0 failures; probed on 830 shared cases.
+- [ ] Waiting on the owner: written permission from fixtur.es (info@agendamakers.nl) before it is used; a free The Odds API key stored as a Worker secret (owner enters it). No fixture source is wired in until then.
+- [ ] Next: club catalog (Wikidata → reviewed JSON), Worker, past-weather provider + commentary + service, screens + settings, privacy docs (before release).
+
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
 - Licences: WeatherAPI terms were checked (commercial OK on the free plan). Open-Meteo's free API is non-commercial; Open-Meteo confirmed on 2026-12-02 that this free, ad-free app qualifies.
