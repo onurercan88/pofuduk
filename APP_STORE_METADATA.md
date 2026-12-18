@@ -37,7 +37,13 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.22 (submitted 2026-12-17 about 17:55 local; "Waiting for Review")
+## 1.0.23 (submitted 2026-12-18 about 09:30 local; "Waiting for Review")
+Build 77 (`ecd207d`, TestFlight run 50235542488; build 76 was refused: the 1.0.22 train closed when App Review approved it). The owner tried it on a phone and said "App Review'a gönder" in chat; I wrote the What's New text (in the same wording as Android's 1.0.19 note) and showed it afterwards. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, review note and App Privacy unchanged. Created in App Store Connect with the "+" next to "iOS App" → 1.0.23; the owner was signed in.
+
+What's New (Turkish, replaced the 1.0.22 text):
+• Yeni: Yağış Haritası'nda "Toplam yağış" bölümü. Seçili saate kadar ya da 24 saatte bulunduğun yere kaç mm yağmur, kaç cm kar düşeceğini gösterir (bilgisayar modeli tahminidir, radar değil).
+
+## 1.0.22 (submitted 2026-12-17 about 17:55 local; approved 2026-12-18, "Ready for Distribution")
 Build 75 (`3eb96b2`, TestFlight run 50038141679; build 73 of the same version stays unused). On the owner's "yayına alabilirsin" in chat, with the What's New text below shown to them first; the owner signed in to App Store Connect themselves. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, review note and App Privacy unchanged. Created in App Store Connect as "Add iOS App" → 1.0.22 (the page is easier to drive at a 1280 px wide viewport).
 
 What's New (Turkish, replaced the 1.0.21 text):
