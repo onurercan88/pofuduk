@@ -1,0 +1,35 @@
+[
+  {
+    "id": "51baab3ec98943f452377895491bfd6a",
+    "sport_key": "soccer_turkey_super_league",
+    "sport_title": "Turkey Super League",
+    "commence_time": "2026-12-18T17:00:00Z",
+    "home_team": "Kasimpasa SK",
+    "away_team": "Fenerbahce"
+  },
+  {
+    "id": "0b3f1a5c7d9e4f6a8b2c4d6e8f0a1b3c",
+    "sport_key": "soccer_turkey_super_league",
+    "sport_title": "Turkey Super League",
+    "commence_time": "2026-12-19T17:00:00Z",
+    "home_team": "Galatasaray",
+    "away_team": "Besiktas JK",
+    "bookmakers": []
+  },
+  {
+    "id": "7c1e3a5b9d2f4e6a8c0b2d4f6a8c0e2a",
+    "sport_key": "soccer_turkey_super_league",
+    "sport_title": "Turkey Super League",
+    "commence_time": "2026-12-21T00:00:00Z",
+    "home_team": "Alanyaspor",
+    "away_team": "Antalyaspor"
+  },
+  {
+    "id": "a9c8e7d6b5a4f3e2d1c0b9a8f7e6d5c4",
+    "sport_key": "soccer_uefa_champs_league",
+    "sport_title": "UEFA Champions League",
+    "commence_time": "2027-01-20T20:00:00Z",
+    "home_team": "Galatasaray",
+    "away_team": "VfB Stuttgart"
+  }
+]

@@ -1,0 +1,20 @@
+[
+  { "id": "ok-1", "commence_time": "2026-12-18T17:00:00Z", "home_team": "Home One", "away_team": "Away One" },
+  { "id": "no-home", "commence_time": "2026-12-18T17:00:00Z", "home_team": null, "away_team": "Away" },
+  { "id": "no-away", "commence_time": "2026-12-18T17:00:00Z", "home_team": "Home" },
+  { "id": "blank-home", "commence_time": "2026-12-18T17:00:00Z", "home_team": "   ", "away_team": "Away" },
+  { "id": "number-teams", "commence_time": "2026-12-18T17:00:00Z", "home_team": 7, "away_team": 9 },
+  { "id": "bad-time", "commence_time": "soon", "home_team": "Home", "away_team": "Away" },
+  { "id": "unix-time", "commence_time": 1797613200, "home_team": "Home", "away_team": "Away" },
+  { "id": "no-time", "home_team": "Home", "away_team": "Away" },
+  { "id": "bad-date", "commence_time": "2026-02-30T17:00:00Z", "home_team": "Home", "away_team": "Away" },
+  { "commence_time": "2026-12-18T17:00:00Z", "home_team": "Home", "away_team": "Away" },
+  { "id": "", "commence_time": "2026-12-18T17:00:00Z", "home_team": "Home", "away_team": "Away" },
+  { "id": 12345, "commence_time": "2026-12-18T17:00:00Z", "home_team": "Home", "away_team": "Away" },
+  null,
+  42,
+  "text",
+  [],
+  [{ "id": "nested" }],
+  { "id": "ok-2", "commence_time": "2026-12-19T17:00:00Z", "home_team": "  Home Two  ", "away_team": "\tAway Two\n" }
+]

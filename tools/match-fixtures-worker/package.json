@@ -1,0 +1,13 @@
+{
+  "name": "match-fixtures-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "keys": "node scripts/build-club-keys.mjs",
+    "keys:check": "node scripts/build-club-keys.mjs --check",
+    "golden:sync": "node scripts/sync-golden.mjs",
+    "golden:check": "node scripts/sync-golden.mjs --check",
+    "deploy": "npx wrangler@4 deploy"
+  }
+}

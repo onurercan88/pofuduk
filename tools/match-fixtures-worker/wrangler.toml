@@ -1,0 +1,47 @@
+# Match-day fixtures Worker (see README.md).
+#
+# SECRETS are never written in this file. They are stored in Cloudflare with `npx wrangler@4 secret put <NAME>`:
+#   ODDS_API_KEY   the Odds API key (free "Starter" plan). Without it the Odds API source is simply off.
+#   REFRESH_TOKEN  optional. Only when it is set, `POST /refresh` exists (a deployed cron cannot be started by hand);
+#                  without it that address answers 404. Any long random text will do.
+# Do not list them under [secrets] required = [...]: a Worker without secrets must still deploy (and then does nothing).
+#
+# Needs wrangler 4.69.0 or newer for the [cache] block below: always run it as `npx wrangler@4 ...`.
+# src/club-keys.json (bundled by src/index.js) is generated from the club catalog: after a catalog change run `npm run keys`.
+name = "match-fixtures-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-18"
+
+# The apps call this Worker directly, so it needs its workers.dev address. No extra per-version preview addresses.
+workers_dev = true
+preview_urls = false
+
+# Twice a day (UTC). The sources change slowly and the Odds API calls used here cost no credits.
+# A deployed cron cannot be triggered by hand, and a change to this line takes up to 15 minutes to take effect.
+[triggers]
+crons = ["10 6,18 * * *"]
+
+# The KV namespace that holds the one state value. Create it with `npx wrangler@4 kv namespace create FIXTURES`
+# and paste the id it prints over the placeholder: the deploy fails until you do.
+[[kv_namespaces]]
+binding = "FIXTURES"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+# How many days ahead fixtures are kept (1...120; anything else means 45).
+WINDOW_DAYS = "45"
+# fixtur.es is read ONLY when this is "on", and ONLY after its operator has given written permission (README.md).
+# Switching it on also needs Workers Paid: five season files do not fit the 10 ms CPU of Workers Free (README: Cost and limits).
+FIXTURES_ICS = "off"
+# Optional: ODDS_API_AUTH = "header" sends the Odds API key in an x-api-key header instead of the apiKey query parameter
+# (the vendor documents both; check it with the curl command in README.md before switching).
+
+# Workers Cache: lets Cloudflare answer repeated GET /next?club=<id> from its edge cache for the 5 minutes the
+# Cache-Control header of a good answer allows (the Worker then does not even run). Every deploy starts with a cold cache.
+[cache]
+enabled = true
+
+# Nothing is stored in Workers Logs: request logs would keep full URLs (so club ids), all headers and the caller's IP.
+# Failed cron runs still show under the Worker's Settings > Trigger Events, and GET /status carries the error text.
+[observability]
+enabled = false

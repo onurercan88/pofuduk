@@ -1,0 +1,48 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Synthetic fixtures//UEFA sample//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:uefa-1@example.test
+DTSTAMP:20261201T000000Z
+DTSTART:20270121T200000Z
+DTEND:20270121T220000Z
+SUMMARY:Fenerbahçe - Arsenal
+LOCATION:Ülker Stadyumu Şükrü Saracoğlu Spor Kompleksi\, İstanbul\, Türk
+ iye
+DESCRIPTION:Synthetic league phase match. This text is long on purpose so th
+ at it is folded over several lines, like a real feed does, and none of it i
+ s read by the parser.
+STATUS:CONFIRMED
+BEGIN:VALARM
+ACTION:DISPLAY
+SUMMARY:Reminder - Soon
+DTSTART:20250101T000000Z
+DESCRIPTION:Not a match
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:uefa-2@example.test
+DTSTAMP:20261201T000000Z
+DTSTART:20270122T000000Z
+SUMMARY:Galatasaray - Real Madrid
+LOCATION:RAMS Park
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:uefa-3@example.test
+DTSTAMP:20261201T000000Z
+DTSTART:20270121T200000Z
+SUMMARY:Aston Villa - Beşiktaş
+LOCATION:Villa Park
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:uefa-4@example.test
+DTSTAMP:20261201T000000Z
+DTSTART:20261210T200000Z
+SUMMARY:Arsenal - Galatasaray (3 - 1)
+LOCATION:Emirates Stadium
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR
