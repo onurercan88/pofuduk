@@ -1,0 +1,1406 @@
+{
+ "region": "big4",
+ "generatedOn": "2026-12-18",
+ "clubs": [
+  {
+   "id": "Q104770",
+   "name": "1. FC Köln",
+   "aliases": [
+    "Köln",
+    "FC Cologne",
+    "1. FC Cologne"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "RheinEnergieStadion",
+    "lat": 50.93361,
+    "lon": 6.875
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1543",
+   "name": "AC Milan",
+   "aliases": [
+    "Milan",
+    "A.C. Milan",
+    "Associazione Calcio Milan"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "San Siro",
+    "lat": 45.47806,
+    "lon": 9.12389
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares San Siro (Stadio Giuseppe Meazza) with Inter."
+  },
+  {
+   "id": "Q223620",
+   "name": "Alavés",
+   "aliases": [
+    "Deportivo Alavés",
+    "Club Deportivo Alavés"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio de Mendizorrotza",
+    "lat": 42.83711,
+    "lon": -2.68804
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q845137",
+   "name": "Angers",
+   "aliases": [
+    "Angers SCO",
+    "SCO Angers",
+    "Angers Sporting Club de l'Ouest"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Raymond Kopa",
+    "lat": 47.45905,
+    "lon": -0.53163
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1886",
+   "name": "Atalanta",
+   "aliases": [
+    "Atalanta BC",
+    "Atalanta Bergamasca Calcio",
+    "Atalanta Bergamo"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "New Balance Arena",
+    "lat": 45.70889,
+    "lon": 9.68083
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Stadio di Bergamo (Gewiss Stadium until 2025)."
+  },
+  {
+   "id": "Q8687",
+   "name": "Athletic Bilbao",
+   "aliases": [
+    "Athletic Club",
+    "Athletic Club Bilbao",
+    "Athletic Club de Bilbao",
+    "Athletic de Bilbao"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "San Mamés",
+    "lat": 43.2642,
+    "lon": -2.94937
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8701",
+   "name": "Atlético Madrid",
+   "aliases": [
+    "Atlético de Madrid",
+    "Club Atlético de Madrid"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Riyadh Air Metropolitano",
+    "lat": 40.43611,
+    "lon": -3.59944
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q182876",
+   "name": "Auxerre",
+   "aliases": [
+    "AJ Auxerre",
+    "A.J. Auxerre"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade de l'Abbé-Deschamps",
+    "lat": 47.78672,
+    "lon": 3.58871
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q7156",
+   "name": "Barcelona",
+   "aliases": [
+    "Fútbol Club Barcelona"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Spotify Camp Nou",
+    "lat": 41.38083,
+    "lon": 2.12278
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Back at Camp Nou since Nov 2025 (Wikidata end-dated the Montjuic spell)."
+  },
+  {
+   "id": "Q104761",
+   "name": "Bayer Leverkusen",
+   "aliases": [
+    "Bayer 04 Leverkusen",
+    "Leverkusen"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "BayArena",
+    "lat": 51.03826,
+    "lon": 7.00221
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q15789",
+   "name": "Bayern München",
+   "aliases": [
+    "Bayern Munich",
+    "Bayern Muenchen",
+    "Bayern"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Allianz Arena",
+    "lat": 48.21878,
+    "lon": 11.62475
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1893",
+   "name": "Bologna",
+   "aliases": [
+    "Bologna FC 1909",
+    "Bologna Football Club 1909"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Renato Dall'Ara",
+    "lat": 44.4922,
+    "lon": 11.3098
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q41420",
+   "name": "Borussia Dortmund",
+   "aliases": [
+    "Dortmund",
+    "BVB",
+    "Ballspielverein Borussia 09 Dortmund"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Signal Iduna Park",
+    "lat": 51.4925,
+    "lon": 7.45167
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q101959",
+   "name": "Borussia Mönchengladbach",
+   "aliases": [
+    "Mönchengladbach",
+    "Gladbach",
+    "Borussia M'gladbach",
+    "Borussia Moenchengladbach"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Borussia-Park",
+    "lat": 51.17458,
+    "lon": 6.38546
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q218372",
+   "name": "Brest",
+   "aliases": [
+    "Stade Brestois",
+    "Stade Brestois 29",
+    "Stade Brest"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Francis-Le Blé",
+    "lat": 48.40293,
+    "lon": -4.46148
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1900",
+   "name": "Cagliari",
+   "aliases": [
+    "Cagliari Calcio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Unipol Domus",
+    "lat": 39.19969,
+    "lon": 9.13742
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8749",
+   "name": "Celta Vigo",
+   "aliases": [
+    "Celta de Vigo",
+    "RC Celta de Vigo",
+    "Real Club Celta de Vigo",
+    "RC Celta",
+    "Celta"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Abanca Balaídos",
+    "lat": 42.21186,
+    "lon": -8.74033
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1120838",
+   "name": "Como",
+   "aliases": [
+    "Como 1907",
+    "Calcio Como",
+    "Como Calcio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Giuseppe Sinigaglia",
+    "lat": 45.81389,
+    "lon": 9.07222
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8760",
+   "name": "Deportivo La Coruña",
+   "aliases": [
+    "Deportivo de La Coruña",
+    "Deportivo de A Coruña",
+    "Deportivo A Coruña",
+    "RC Deportivo",
+    "Real Club Deportivo de La Coruña"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Abanca-Riazor",
+    "lat": 43.36867,
+    "lon": -8.41737
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q38245",
+   "name": "Eintracht Frankfurt",
+   "aliases": [
+    "SG Eintracht Frankfurt"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Deutsche Bank Park",
+    "lat": 50.06861,
+    "lon": 8.64528
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q10512",
+   "name": "Elche",
+   "aliases": [
+    "Elche CF",
+    "Elche Club de Fútbol"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio Manuel Martínez Valero",
+    "lat": 38.26694,
+    "lon": -0.66333
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8780",
+   "name": "Espanyol",
+   "aliases": [
+    "RCD Espanyol",
+    "RCD Espanyol de Barcelona",
+    "Espanyol Barcelona",
+    "Real Club Deportivo Espanyol",
+    "RCD Español"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "RCDE Stadium",
+    "lat": 41.34786,
+    "lon": 2.07567
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Ground is in Cornellà de Llobregat (Barcelona area)."
+  },
+  {
+   "id": "Q15755",
+   "name": "FC Augsburg",
+   "aliases": [
+    "FC Augsburg 1907"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "WWK Arena",
+    "lat": 48.32332,
+    "lon": 10.88593
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q2052",
+   "name": "Fiorentina",
+   "aliases": [
+    "ACF Fiorentina",
+    "AC Fiorentina",
+    "Associazione Calcio Fiorentina"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Artemio Franchi",
+    "lat": 43.78082,
+    "lon": 11.28226
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Stadium is under phased renovation but still used (2026-27 season page)."
+  },
+  {
+   "id": "Q845043",
+   "name": "Frosinone",
+   "aliases": [
+    "Frosinone Calcio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Benito Stirpe",
+    "lat": 41.63426,
+    "lon": 13.32187
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q2074",
+   "name": "Genoa",
+   "aliases": [
+    "Genoa CFC",
+    "Genoa Cricket and Football Club"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Luigi Ferraris",
+    "lat": 44.41643,
+    "lon": 8.95243
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8806",
+   "name": "Getafe",
+   "aliases": [
+    "Getafe CF",
+    "Getafe Club de Fútbol"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio Coliseum",
+    "lat": 40.32556,
+    "lon": -3.71472
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q51974",
+   "name": "Hamburger SV",
+   "aliases": [
+    "HSV",
+    "Hamburg SV",
+    "Hamburger Sport-Verein"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Volksparkstadion",
+    "lat": 53.58694,
+    "lon": 9.89861
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q22707",
+   "name": "Hoffenheim",
+   "aliases": [
+    "TSG Hoffenheim",
+    "TSG 1899 Hoffenheim",
+    "1899 Hoffenheim"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "PreZero Arena",
+    "lat": 49.239,
+    "lon": 8.88828
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Ground is in Sinsheim; sponsor name PreZero Arena (formerly SNP Arena / Rhein-Neckar-Arena)."
+  },
+  {
+   "id": "Q631",
+   "name": "Inter",
+   "aliases": [
+    "Internazionale",
+    "Internazionale Milano",
+    "Inter Milan",
+    "Inter Milano",
+    "Football Club Internazionale Milano"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "San Siro",
+    "lat": 45.47806,
+    "lon": 9.12389
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares San Siro (Stadio Giuseppe Meazza) with AC Milan."
+  },
+  {
+   "id": "Q1422",
+   "name": "Juventus",
+   "aliases": [
+    "Juventus Turin",
+    "Juventus Torino"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Allianz Stadium",
+    "lat": 45.10959,
+    "lon": 7.64125
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q2609",
+   "name": "Lazio",
+   "aliases": [
+    "SS Lazio",
+    "S.S. Lazio",
+    "Società Sportiva Lazio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Olimpico",
+    "lat": 41.93389,
+    "lon": 12.45472
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Stadio Olimpico with AS Roma."
+  },
+  {
+   "id": "Q328658",
+   "name": "Le Havre",
+   "aliases": [
+    "Le Havre AC",
+    "Le Havre Athletic Club",
+    "Havre AC"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Océane",
+    "lat": 49.4988,
+    "lon": 0.1697
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q210864",
+   "name": "Le Mans",
+   "aliases": [
+    "Le Mans Football Club"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Marie-Marvingt",
+    "lat": 47.95958,
+    "lon": 0.22129
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27 (stade Marie-Marvingt, formerly MMArena)."
+  },
+  {
+   "id": "Q13391",
+   "name": "Lecce",
+   "aliases": [
+    "US Lecce",
+    "U.S. Lecce",
+    "Unione Sportiva Lecce"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Via del Mare",
+    "lat": 40.36528,
+    "lon": 18.20889
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q191843",
+   "name": "Lens",
+   "aliases": [
+    "RC Lens",
+    "Racing Club de Lens",
+    "Racing Club Lens"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Bollaert-Delelis",
+    "lat": 50.4329,
+    "lon": 2.81491
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8823",
+   "name": "Levante",
+   "aliases": [
+    "Levante UD",
+    "Levante Unión Deportiva"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadi Ciutat de València",
+    "lat": 39.49472,
+    "lon": -0.36417
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q19516",
+   "name": "Lille",
+   "aliases": [
+    "Lille OSC",
+    "LOSC",
+    "LOSC Lille",
+    "Lille Olympique Sporting Club"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Decathlon Arena - Stade Pierre-Mauroy",
+    "lat": 50.61196,
+    "lon": 3.13063
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Ground is in Villeneuve-d'Ascq (Lille metropolis)."
+  },
+  {
+   "id": "Q48911",
+   "name": "Lorient",
+   "aliases": [
+    "Lorient Bretagne Sud",
+    "Football Club de Lorient"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade du Moustoir",
+    "lat": 47.74869,
+    "lon": -3.36929
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q704",
+   "name": "Lyon",
+   "aliases": [
+    "Olympique Lyonnais",
+    "Olympique Lyon",
+    "Olympique de Lyon"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Groupama Stadium",
+    "lat": 45.76522,
+    "lon": 4.98213
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Ground is in Décines-Charpieu (Lyon metropolis)."
+  },
+  {
+   "id": "Q105254",
+   "name": "Mainz 05",
+   "aliases": [
+    "1. FSV Mainz 05",
+    "FSV Mainz 05",
+    "Mainz"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Mewa Arena",
+    "lat": 49.98417,
+    "lon": 8.22417
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8857",
+   "name": "Málaga",
+   "aliases": [
+    "Málaga CF",
+    "Málaga Club de Fútbol"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio La Rosaleda",
+    "lat": 36.73409,
+    "lon": -4.42642
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q132885",
+   "name": "Marseille",
+   "aliases": [
+    "Olympique de Marseille",
+    "Olympique Marseille",
+    "OM Marseille"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Vélodrome",
+    "lat": 43.26924,
+    "lon": 5.39491
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q180305",
+   "name": "Monaco",
+   "aliases": [
+    "Association Sportive de Monaco"
+   ],
+   "country": "MC",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Louis-II",
+    "lat": 43.72778,
+    "lon": 7.41556
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Club and ground are in the Principality of Monaco (country MC) but the club plays in the French Ligue 1; timezone Europe/Monaco = Europe/Paris."
+  },
+  {
+   "id": "Q289482",
+   "name": "Monza",
+   "aliases": [
+    "AC Monza",
+    "A.C. Monza",
+    "AC Monza Brianza"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Brianteo",
+    "lat": 45.58278,
+    "lon": 9.30806
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27. Sponsor name U-Power Stadium."
+  },
+  {
+   "id": "Q2641",
+   "name": "Napoli",
+   "aliases": [
+    "SSC Napoli",
+    "S.S.C. Napoli",
+    "Società Sportiva Calcio Napoli"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Diego Armando Maradona",
+    "lat": 40.82797,
+    "lon": 14.19301
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q185163",
+   "name": "Nice",
+   "aliases": [
+    "OGC Nice",
+    "OGC Nice Côte d'Azur",
+    "Olympique Gymnaste Club de Nice"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Allianz Riviera",
+    "lat": 43.70513,
+    "lon": 7.19262
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q10286",
+   "name": "Osasuna",
+   "aliases": [
+    "CA Osasuna",
+    "Club Atlético Osasuna"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio El Sadar",
+    "lat": 42.79667,
+    "lon": -1.63694
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1051013",
+   "name": "Paris FC",
+   "aliases": [
+    "Paris Football Club"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade Jean-Bouin",
+    "lat": 48.8432,
+    "lon": 2.25293
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Plays at Stade Jean-Bouin (16th arr.) since 2025 per Wikipedia article and 2026-27 season page; the club's Wikidata P115 still says Stade Charléty (outdated). Coordinates are Wikidata P625 of Stade Jean-Bouin (Paris). Note: 'Paris FC' folds to 'paris' (fc is dropped), so a bare 'Paris' in a feed resolves to this club."
+  },
+  {
+   "id": "Q483020",
+   "name": "Paris Saint-Germain",
+   "aliases": [
+    "PSG",
+    "Paris SG",
+    "Paris St. Germain"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Parc des Princes",
+    "lat": 48.84145,
+    "lon": 2.25305
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Bare 'Paris' deliberately not an alias (collides with Paris FC after folding)."
+  },
+  {
+   "id": "Q2693",
+   "name": "Parma",
+   "aliases": [
+    "Parma Calcio 1913",
+    "Parma Calcio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Ennio Tardini",
+    "lat": 44.79492,
+    "lon": 10.33844
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q12236",
+   "name": "Racing Santander",
+   "aliases": [
+    "Racing de Santander",
+    "Real Racing Club de Santander",
+    "Racing Club de Santander"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "El Sardinero",
+    "lat": 43.47639,
+    "lon": -3.79333
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q10300",
+   "name": "Rayo Vallecano",
+   "aliases": [
+    "Rayo Vallecano de Madrid"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Campo de Fútbol de Vallecas",
+    "lat": 40.39194,
+    "lon": -3.65896
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Played at Estadio Butarque (Leganés) in Aug-Sep 2026 while Vallecas was closed; back at Vallecas since 19 Sep 2026 (2026-27 season article, home match 20 Dec 2026 at Vallecas)."
+  },
+  {
+   "id": "Q702455",
+   "name": "RB Leipzig",
+   "aliases": [
+    "RasenBallsport Leipzig"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Red Bull Arena",
+    "lat": 51.34583,
+    "lon": 12.34806
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q8723",
+   "name": "Real Betis",
+   "aliases": [
+    "Betis",
+    "Real Betis Balompié"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio de La Cartuja",
+    "lat": 37.41724,
+    "lon": -6.00456
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Temporary home until 2028 while Estadio Benito Villamarín is rebuilt (Wikipedia article + 2026-27 season page). The club's Wikidata P115 still points at Benito Villamarín (outdated); coordinates are Wikidata P625 of Estadio de La Cartuja (Seville)."
+  },
+  {
+   "id": "Q8682",
+   "name": "Real Madrid",
+   "aliases": [
+    "Real Madrid CF",
+    "Real Madrid Club de Fútbol"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Santiago Bernabéu",
+    "lat": 40.45306,
+    "lon": -3.68835
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q10315",
+   "name": "Real Sociedad",
+   "aliases": [
+    "Real Sociedad de Fútbol"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Reale Arena",
+    "lat": 43.30138,
+    "lon": -1.97362
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Stadium is Anoeta (Reale Arena), San Sebastián."
+  },
+  {
+   "id": "Q19509",
+   "name": "Rennes",
+   "aliases": [
+    "Stade Rennais",
+    "Stade Rennais Football Club"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Roazhon Park",
+    "lat": 48.10743,
+    "lon": -1.71282
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q2739",
+   "name": "Roma",
+   "aliases": [
+    "Associazione Sportiva Roma"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Olimpico",
+    "lat": 41.93389,
+    "lon": 12.45472
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Stadio Olimpico with Lazio. 'AS Roma' folds to 'roma'."
+  },
+  {
+   "id": "Q8603",
+   "name": "Sassuolo",
+   "aliases": [
+    "US Sassuolo",
+    "US Sassuolo Calcio",
+    "U.S. Sassuolo Calcio",
+    "Sassuolo Calcio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Mapei Stadium - Città del Tricolore",
+    "lat": 44.71472,
+    "lon": 10.64972
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Ground is in Reggio Emilia (about 20 km from Sassuolo), same region."
+  },
+  {
+   "id": "Q106394",
+   "name": "SC Freiburg",
+   "aliases": [
+    "Freiburg",
+    "Sport-Club Freiburg"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Europa-Park Stadion",
+    "lat": 48.02154,
+    "lon": 7.83001
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115 lists both the old Dreisamstadion and Europa-Park Stadion; the latter has been the home ground since 2021."
+  },
+  {
+   "id": "Q160532",
+   "name": "SC Paderborn 07",
+   "aliases": [
+    "Paderborn",
+    "SC Paderborn",
+    "Paderborn 07"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Home Deluxe Arena",
+    "lat": 51.73139,
+    "lon": 8.71083
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q32494",
+   "name": "Schalke 04",
+   "aliases": [
+    "Schalke",
+    "FC Gelsenkirchen-Schalke 04"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Veltins-Arena",
+    "lat": 51.5545,
+    "lon": 7.06759
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q10329",
+   "name": "Sevilla",
+   "aliases": [
+    "Sevilla Fútbol Club"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Ramón Sánchez-Pizjuán",
+    "lat": 37.38388,
+    "lon": -5.97047
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q126334",
+   "name": "Strasbourg",
+   "aliases": [
+    "RC Strasbourg",
+    "RC Strasbourg Alsace",
+    "Racing Strasbourg",
+    "Racing Club de Strasbourg",
+    "Racing Club de Strasbourg Alsace"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade de la Meinau",
+    "lat": 48.55942,
+    "lon": 7.75738
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q692691",
+   "name": "SV Elversberg",
+   "aliases": [
+    "Elversberg",
+    "SV 07 Elversberg"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Waldstadion an der Kaiserlinde",
+    "lat": 49.3186,
+    "lon": 7.12167
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27 (Bundesliga debut); ground is in Spiesen-Elversberg."
+  },
+  {
+   "id": "Q2768",
+   "name": "Torino",
+   "aliases": [
+    "Torino Football Club"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Olimpico Grande Torino",
+    "lat": 45.04167,
+    "lon": 7.65
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q19518",
+   "name": "Toulouse",
+   "aliases": [
+    "Toulouse Football Club"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stadium de Toulouse",
+    "lat": 43.5833,
+    "lon": 1.43406
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q501693",
+   "name": "Troyes",
+   "aliases": [
+    "ES Troyes AC",
+    "Troyes AC",
+    "ESTAC",
+    "ESTAC Troyes"
+   ],
+   "country": "FR",
+   "league": "Ligue 1 2026-27",
+   "stadium": {
+    "name": "Stade de l'Aube",
+    "lat": 48.30616,
+    "lon": 4.0982
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q2798",
+   "name": "Udinese",
+   "aliases": [
+    "Udinese Calcio"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Friuli (Bluenergy Stadium)",
+    "lat": 46.0816,
+    "lon": 13.20014
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q141971",
+   "name": "Union Berlin",
+   "aliases": [
+    "1. FC Union Berlin"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Stadion An der Alten Försterei",
+    "lat": 52.45722,
+    "lon": 13.56806
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q10333",
+   "name": "Valencia",
+   "aliases": [
+    "Valencia CF",
+    "Valencia Club de Fútbol"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Mestalla",
+    "lat": 39.47472,
+    "lon": -0.35833
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q501245",
+   "name": "Venezia",
+   "aliases": [
+    "Venice"
+   ],
+   "country": "IT",
+   "league": "Serie A 2026-27",
+   "stadium": {
+    "name": "Stadio Pier Luigi Penzo",
+    "lat": 45.42776,
+    "lon": 12.36373
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted for 2026-27."
+  },
+  {
+   "id": "Q4512",
+   "name": "VfB Stuttgart",
+   "aliases": [
+    "Stuttgart"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "MHPArena",
+    "lat": 48.79222,
+    "lon": 9.23194
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q12297",
+   "name": "Villarreal",
+   "aliases": [
+    "Villarreal CF",
+    "Villarreal Club de Fútbol",
+    "Vila-real"
+   ],
+   "country": "ES",
+   "league": "La Liga 2026-27",
+   "stadium": {
+    "name": "Estadio de la Cerámica",
+    "lat": 39.94417,
+    "lon": -0.10361
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q51976",
+   "name": "Werder Bremen",
+   "aliases": [
+    "SV Werder Bremen",
+    "Werder"
+   ],
+   "country": "DE",
+   "league": "Bundesliga 2026-27",
+   "stadium": {
+    "name": "Weserstadion",
+    "lat": 53.06639,
+    "lon": 8.8375
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  }
+ ],
+ "unresolved": []
+}

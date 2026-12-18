@@ -1,0 +1,933 @@
+{
+ "region": "tr",
+ "generatedOn": "2026-12-18",
+ "clubs": [
+  {
+   "id": "Q113349346",
+   "name": "52 Orduspor",
+   "aliases": [
+    "Güzelorduspor"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Yeni Ordu Stadium",
+    "lat": 40.9821,
+    "lon": 37.9238
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from the Wikipedia infobox (Yeni Ordu Stadium, Ordu); coordinates from the Wikidata stadium item."
+  },
+  {
+   "id": "Q352251",
+   "name": "Adana Demirspor",
+   "aliases": [
+    "Adanademirspor",
+    "Adana Demir Spor"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "New Adana Stadium",
+    "lat": 37.063,
+    "lon": 35.375
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated 2026. Wikidata P115 is stale (Adana 5 Ocak Stadium, left in 2021); the club article says Adana Stadium (New Adana Stadium) since March 2021, shared with Adanaspor."
+  },
+  {
+   "id": "Q352270",
+   "name": "Adanaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "New Adana Stadium",
+    "lat": 37.063,
+    "lon": 35.375
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated to TFF 3. Lig 2026. Wikidata P115 is stale (Adana 5 Ocak Stadium); club infobox: Adana Stadium (New Adana Stadium), shared with Adana Demirspor."
+  },
+  {
+   "id": "Q1636019",
+   "name": "Alanyaspor",
+   "aliases": [
+    "Corendon Alanyaspor"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Alanya Oba Stadium",
+    "lat": 36.5626,
+    "lon": 32.0791
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q434929",
+   "name": "Altay",
+   "aliases": [
+    "Altay Spor Kulübü",
+    "Altay İzmir"
+   ],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "Alsancak Mustafa Denizli Stadium",
+    "lat": 38.4373,
+    "lon": 27.1508
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "In TFF 3. Lig since 2025."
+  },
+  {
+   "id": "Q447191",
+   "name": "Altınordu",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Bornova Aziz Kocaoğlu Stadium",
+    "lat": 38.447,
+    "lon": 27.2622
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata P115 lists Alsancak Mustafa Denizli Stadium and Bornova Stadium; the club infobox says Bornova Aziz Kocaoğlu Stadium."
+  },
+  {
+   "id": "Q1231804",
+   "name": "Amed SFK",
+   "aliases": [
+    "Amed",
+    "Amedspor",
+    "Amed S.F.K.",
+    "Amed Sportif Faaliyetler"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Diyarbakır Stadium",
+    "lat": 37.942,
+    "lon": 40.12
+   },
+   "source": "wikidata",
+   "confidence": "low",
+   "note": "Promoted 2026. Wikidata has no home venue (P115) for the club; ground taken from the English Wikipedia club infobox and the 2026-27 Süper Lig stadium table (Diyarbakır Stadium, Kayapınar). Coordinates of that stadium item (Wikipedia and Wikidata agree)."
+  },
+  {
+   "id": "Q43710",
+   "name": "Antalyaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Antalya Stadium",
+    "lat": 36.888,
+    "lon": 30.668
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated 2026. Wikidata P115 is stale (Akdeniz University Stadium); the club infobox and the 2026-27 TFF 1. Lig table say Antalya Stadium."
+  },
+  {
+   "id": "Q806415",
+   "name": "Bandırmaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Bandırma 17 Eylül Stadium",
+    "lat": 40.3381,
+    "lon": 27.9848
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from the Wikipedia infobox and 2026-27 TFF 1. Lig table."
+  },
+  {
+   "id": "Q4869413",
+   "name": "Batman Petrolspor",
+   "aliases": [
+    "Batman Petrol SK"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Batman Stadium",
+    "lat": 37.85694,
+    "lon": 41.13278
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115). Wikipedia names the ground only as Batman Stadium (15,000); matched to the Batman Arena item (Batman Yeni Şehir Stadyumu) in Batman."
+  },
+  {
+   "id": "Q172567",
+   "name": "Beşiktaş",
+   "aliases": [
+    "Beşiktaş JK",
+    "Beşiktaş J.K.",
+    "Beşiktaş Jimnastik Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Beşiktaş Stadium",
+    "lat": 41.03917,
+    "lon": 28.99417
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Also written Tüpraş Stadium / Beşiktaş Park."
+  },
+  {
+   "id": "Q20472948",
+   "name": "Bodrum FK",
+   "aliases": [
+    "Bodrumspor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Bodrum District Stadium",
+    "lat": 37.04064,
+    "lon": 27.43158
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from the Wikipedia 2026-27 TFF 1. Lig table (Bodrum District Stadium; TFF: Grey Beton Bodrum Stadium)."
+  },
+  {
+   "id": "Q891679",
+   "name": "Boluspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Bolu Atatürk Stadium",
+    "lat": 40.736,
+    "lon": 31.6069
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q203573",
+   "name": "Bursaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Bursa Metropolitan Stadium (Timsah Arena)",
+    "lat": 40.21,
+    "lon": 29.009
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Promoted 2026. Wikidata P115 is stale (old Bursa Atatürk Stadium, demolished 2015); Wikipedia: Centennial Atatürk Stadium (Bursa Metropolitan Stadium, opened 2015)."
+  },
+  {
+   "id": "Q272712",
+   "name": "Çaykur Rizespor",
+   "aliases": [
+    "Rizespor"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Rize City Stadium",
+    "lat": 41.042,
+    "lon": 40.5732
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata label: Yeni Rize Şehir Stadı."
+  },
+  {
+   "id": "Q19613395",
+   "name": "Çorum FK",
+   "aliases": [
+    "Çorum Belediyespor"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Çorum City Stadium",
+    "lat": 40.53453,
+    "lon": 34.92282
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted 2026."
+  },
+  {
+   "id": "Q643107",
+   "name": "Denizlispor",
+   "aliases": [],
+   "country": "TR",
+   "league": "Denizli Süper Amatör Lig 2026-27",
+   "stadium": {
+    "name": "Denizli Atatürk Stadium",
+    "lat": 37.7659,
+    "lon": 29.0823
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated to the Denizli Super Amateur League for 2026-27 (club article)."
+  },
+  {
+   "id": "Q1127498",
+   "name": "Elazığspor",
+   "aliases": [
+    "Çimentaş Elazığspor"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Elazığ Atatürk Stadium",
+    "lat": 38.67111,
+    "lon": 39.19778
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": ""
+  },
+  {
+   "id": "Q2426819",
+   "name": "Erzurumspor FK",
+   "aliases": [
+    "Erzurumspor Futbol Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Kazım Karabekir Stadium",
+    "lat": 39.911,
+    "lon": 41.238
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Promoted 2026."
+  },
+  {
+   "id": "Q31192116",
+   "name": "Esenler Erokspor",
+   "aliases": [
+    "Erokspor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Esenler Stadium",
+    "lat": 41.05389,
+    "lon": 28.88001
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q748445",
+   "name": "Eskişehirspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "New Eskişehir Stadium",
+    "lat": 39.7625,
+    "lon": 30.4677
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Club infobox: TFF 3. Lig (promoted from the regional amateur league 2025)."
+  },
+  {
+   "id": "Q118919",
+   "name": "Eyüpspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Esenyurt Necmi Kadıoğlu Stadium",
+    "lat": 41.02417,
+    "lon": 28.69778
+   },
+   "source": "wikidata",
+   "confidence": "low",
+   "note": "SOURCES CONFLICT. Wikidata has no home venue (P115). 2026-27 Süper Lig stadium table (checked 12 Oct 2026), the club infobox and the stadium article (tenant: Eyüpspor) say Esenyurt Necmi Kadıoğlu Stadium (Esenyurt, Istanbul). The club article prose still mentions Recep Tayyip Erdoğan Stadium (2024-25), Pendik Stadium and the home ground Eyüp Stadium in Eyüpsultan (not top-flight compliant). The old Wikipedia map point (40.99657, 28.83212) is Bahçelievler Stadium. Verify before release."
+  },
+  {
+   "id": "Q1398111",
+   "name": "Fatih Karagümrük",
+   "aliases": [
+    "Karagümrük"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Atatürk Olympic Stadium",
+    "lat": 41.07447,
+    "lon": 28.7657
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated 2026. Wikipedia 2026-27 TFF 1. Lig table and infobox: Atatürk Olympic Stadium; the traditional ground Vefa Stadium (41.0278, 28.9390) is used when it meets federation requirements. Wikidata P115 lists both."
+  },
+  {
+   "id": "Q6601875",
+   "name": "Fenerbahçe",
+   "aliases": [
+    "Fenerbahçe Istanbul",
+    "Fenerbahçe Spor Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Şükrü Saracoğlu Stadium",
+    "lat": 40.9875,
+    "lon": 29.03667
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Sponsor name Chobani Stadium."
+  },
+  {
+   "id": "Q495299",
+   "name": "Galatasaray",
+   "aliases": [
+    "Galatasaray Istanbul",
+    "Galatasaray Spor Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Rams Park",
+    "lat": 41.10339,
+    "lon": 28.991
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Ali Sami Yen Spor Kompleksi Rams Park."
+  },
+  {
+   "id": "Q824850",
+   "name": "Gaziantep FK",
+   "aliases": [
+    "Gaziantep Futbol Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Gaziantep Stadium",
+    "lat": 37.12389,
+    "lon": 37.3825
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q641373",
+   "name": "Gençlerbirliği",
+   "aliases": [
+    "Ankara Gençlerbirliği",
+    "Gençlerbirliği Spor Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Eryaman Stadium",
+    "lat": 39.98,
+    "lon": 32.6139
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares the ground with MKE Ankaragücü."
+  },
+  {
+   "id": "Q1543501",
+   "name": "Giresunspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "Çotanak Sports Complex",
+    "lat": 40.8894,
+    "lon": 38.4395
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata P115 is stale (Giresun Atatürk Stadium); the club infobox says Çotanak Sports Complex. In TFF 3. Lig since 2025."
+  },
+  {
+   "id": "Q1423118",
+   "name": "Göztepe",
+   "aliases": [
+    "Göztepe İzmir",
+    "Göztepe Spor Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Gürsel Aksel Stadium",
+    "lat": 38.3969,
+    "lon": 27.0757
+   },
+   "source": "wikidata",
+   "confidence": "low",
+   "note": "SOURCES CONFLICT. Wikidata P115 says İzmir Atatürk Stadium (27.178, 38.435), which the club left in 2016. Wikipedia (club infobox, club article stadium history: Gürsel Aksel Stadium since 26 Jan 2020, 2026-27 Süper Lig table) says Gürsel Aksel Stadium in Göztepe, Konak. The Wikipedia location map point for Göztepe has a wrong longitude (26.97685); the stadium item gives 27.07595."
+  },
+  {
+   "id": "Q1110567",
+   "name": "Hatayspor",
+   "aliases": [
+    "Atakaş Hatayspor"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Fuat Tosyalı Stadium",
+    "lat": 36.67642,
+    "lon": 36.21796
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated 2026. Temporary ground in İskenderun (Sarıseki) since the 2023 earthquake; New Hatay Stadium in Antakya (36.258, 36.208) is the normal home. Wikidata has no home venue (P115)."
+  },
+  {
+   "id": "Q108368442",
+   "name": "Iğdır FK",
+   "aliases": [
+    "76 Iğdır Belediyespor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Iğdır City Stadium",
+    "lat": 39.91028,
+    "lon": 44.02944
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q857938",
+   "name": "İstanbul Başakşehir",
+   "aliases": [
+    "Başakşehir"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Başakşehir Fatih Terim Stadium",
+    "lat": 41.1228,
+    "lon": 28.8087
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115 also lists Atatürk Olympic Stadium without end date; the 2026-27 Süper Lig table and the club infobox say Başakşehir Fatih Terim Stadium."
+  },
+  {
+   "id": "Q344328",
+   "name": "İstanbulspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Esenyurt Necmi Kadıoğlu Stadium",
+    "lat": 41.02417,
+    "lon": 28.69778
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata P115 is stale (Bahçelievler Stadium); Wikipedia 2026-27 TFF 1. Lig table and stadium article (operator: İstanbulspor): Esenyurt Necmi Kadıoğlu Stadium."
+  },
+  {
+   "id": "Q176795",
+   "name": "Karşıyaka",
+   "aliases": [
+    "Karşıyaka Spor Kulübü"
+   ],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "Alsancak Mustafa Denizli Stadium",
+    "lat": 38.4373,
+    "lon": 27.1508
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata item is the multi-sports club (no separate football item found). Football team in TFF 3. Lig Group 4 for 2026-27."
+  },
+  {
+   "id": "Q138230",
+   "name": "Kasımpaşa",
+   "aliases": [
+    "Kasımpaşa Spor Kulübü"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Recep Tayyip Erdoğan Stadium",
+    "lat": 41.03278,
+    "lon": 28.97222
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q608122",
+   "name": "Kayserispor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Kadir Has Stadium",
+    "lat": 38.73694,
+    "lon": 35.42306
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Relegated 2026."
+  },
+  {
+   "id": "Q1536956",
+   "name": "Keçiörengücü",
+   "aliases": [
+    "Ankara Keçiörengücü"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Ankara Aktepe Stadium",
+    "lat": 39.99916,
+    "lon": 32.88074
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q513237",
+   "name": "Kocaelispor",
+   "aliases": [],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Kocaeli Stadium",
+    "lat": 40.77472,
+    "lon": 30.0175
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115: Kocaeli Stadium (preferred, since 2018)."
+  },
+  {
+   "id": "Q513840",
+   "name": "Konyaspor",
+   "aliases": [
+    "Tümosan Konyaspor"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Konya Metropolitan Municipality Stadium",
+    "lat": 37.9462,
+    "lon": 32.4881
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115: Konya Büyükşehir Stadium (preferred, since 2014)."
+  },
+  {
+   "id": "Q18411460",
+   "name": "Manisa FK",
+   "aliases": [
+    "Manisa Büyükşehir Belediyespor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Manisa 19 Mayıs Stadium",
+    "lat": 38.6233,
+    "lon": 27.4396
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q97205551",
+   "name": "Mardin 1969",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "21 Kasım Stadium",
+    "lat": 37.3155,
+    "lon": 40.727
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Promoted 2026. Wikidata has no home venue (P115); ground from Wikipedia (Mardin 21 Kasım Stadium)."
+  },
+  {
+   "id": "Q302263",
+   "name": "Menemen FK",
+   "aliases": [
+    "Menemenspor",
+    "Menemen Belediyespor"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Menemen Town Stadium",
+    "lat": 38.60191,
+    "lon": 27.07363
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from the Wikipedia infobox (Menemen İlçe Stadium)."
+  },
+  {
+   "id": "Q492826",
+   "name": "MKE Ankaragücü",
+   "aliases": [
+    "Ankaragücü",
+    "Makina ve Kimya Endüstrisi Ankaragücü"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Eryaman Stadium",
+    "lat": 39.98,
+    "lon": 32.6139
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata P115 is stale (Ankara 19 Mayıs Stadium, demolished 2018); the club article says Eryaman Stadium, shared with Gençlerbirliği. Club is in TFF 2. Lig 2026-27."
+  },
+  {
+   "id": "Q989553",
+   "name": "Muğlaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Muğla Atatürk Stadium",
+    "lat": 37.21206,
+    "lon": 28.36384
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Promoted 2026. Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q1347349",
+   "name": "Pendikspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Pendik Stadium",
+    "lat": 40.88796,
+    "lon": 29.22766
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q1369461",
+   "name": "Sakaryaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "New Sakarya Atatürk Stadium",
+    "lat": 40.7805,
+    "lon": 30.4324
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated 2026. Wikidata P115 lists both the old Sakarya Atatürk Stadium and the New Sakarya Stadium; the club infobox says New Sakarya Stadium."
+  },
+  {
+   "id": "Q430107",
+   "name": "Samsunspor",
+   "aliases": [
+    "Yılport Samsunspor"
+   ],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Samsun 19 Mayıs Stadium",
+    "lat": 41.22778,
+    "lon": 36.4575
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q388487",
+   "name": "Şanlıurfaspor",
+   "aliases": [
+    "Urfaspor"
+   ],
+   "country": "TR",
+   "league": "TFF 2. Lig 2026-27",
+   "stadium": {
+    "name": "Şanlıurfa 11 Nisan Stadium",
+    "lat": 37.1478,
+    "lon": 38.8068
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": ""
+  },
+  {
+   "id": "Q1933473",
+   "name": "Sarıyer",
+   "aliases": [
+    "Sarıyer GK",
+    "Sarıyerspor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Yusuf Ziya Öniş Stadium",
+    "lat": 41.1725,
+    "lon": 29.05028
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q372599",
+   "name": "Sivasspor",
+   "aliases": [
+    "Demir Grup Sivasspor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "New Sivas 4 Eylül Stadium",
+    "lat": 39.72854,
+    "lon": 36.98424
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115 points to Sivas 4 Eylül Stadium (39.72861, 36.98407), same place within 30 m."
+  },
+  {
+   "id": "Q192641",
+   "name": "Trabzonspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "Süper Lig 2026-27",
+   "stadium": {
+    "name": "Papara Park",
+    "lat": 40.9987,
+    "lon": 39.6463
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Şenol Güneş Sports Complex."
+  },
+  {
+   "id": "Q6062228",
+   "name": "Ümraniyespor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Ümraniye Municipality City Stadium",
+    "lat": 41.05895,
+    "lon": 29.10953
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Coordinates from the Wikidata stadium item only (the Wikipedia article has none)."
+  },
+  {
+   "id": "Q815349",
+   "name": "Vanspor",
+   "aliases": [
+    "Van Büyükşehir Belediyespor"
+   ],
+   "country": "TR",
+   "league": "TFF 1. Lig 2026-27",
+   "stadium": {
+    "name": "Van Atatürk Stadium",
+    "lat": 38.496,
+    "lon": 43.373
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Wikidata has no home venue (P115); ground from Wikipedia."
+  },
+  {
+   "id": "Q303121",
+   "name": "Yeni Malatyaspor",
+   "aliases": [],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "New Malatya Stadium",
+    "lat": 38.3373,
+    "lon": 38.446
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated to TFF 3. Lig 2026. Wikidata P115 says Malatya İnönü Stadium; the club infobox says New Malatya Stadium."
+  },
+  {
+   "id": "Q97210255",
+   "name": "Yeni Mersin İdmanyurdu",
+   "aliases": [
+    "Mersin İdmanyurdu",
+    "Mersin İdman Yurdu"
+   ],
+   "country": "TR",
+   "league": "TFF 3. Lig 2026-27",
+   "stadium": {
+    "name": "Mersin Stadium",
+    "lat": 36.8206,
+    "lon": 34.5389
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Relegated to TFF 3. Lig 2026."
+  }
+ ],
+ "unresolved": [
+  {
+   "name": "Kardemir Karabükspor",
+   "country": "TR",
+   "reason": "Club described as defunct on Wikipedia (finances collapsed after 2017-18); no 2026-27 home ground."
+  },
+  {
+   "name": "Gaziantepspor",
+   "country": "TR",
+   "reason": "Dissolved club (Wikidata: dissolved); replaced by Gaziantep FK, which is in the catalog."
+  },
+  {
+   "name": "Bucaspor 1928",
+   "country": "TR",
+   "reason": "Wikipedia article maps to Wikidata Q18145129, whose label is Tirespor 1922 (item mix-up), no home venue (P115); not used. In TFF 3. Lig after relegation from TFF 2 in 2026."
+  }
+ ]
+}

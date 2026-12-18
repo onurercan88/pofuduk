@@ -1,0 +1,1541 @@
+{
+ "region": "west",
+ "generatedOn": "2026-12-18",
+ "clubs": [
+  {
+   "id": "Q2410944",
+   "name": "Académico de Viseu",
+   "aliases": [
+    "Academico Viseu",
+    "Académico de Viseu Futebol Clube"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio do Fontelo",
+    "lat": 40.65944,
+    "lon": -7.90083
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q24904",
+   "name": "ADO Den Haag",
+   "aliases": [
+    "FC Den Haag",
+    "ADO The Hague",
+    "Alles Door Oefening Den Haag"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Werktalent Stadion",
+    "lat": 52.06278,
+    "lon": 4.38306
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q81888",
+   "name": "Ajax",
+   "aliases": [
+    "AFC Ajax",
+    "Ajax Amsterdam",
+    "Amsterdamsche Football Club Ajax"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Johan Cruyff Arena",
+    "lat": 52.31417,
+    "lon": 4.94194
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1386850",
+   "name": "Alverca",
+   "aliases": [
+    "Futebol Clube de Alverca"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Complexo Desportivo do FC Alverca",
+    "lat": 38.89881,
+    "lon": -9.03676
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Club item has no P115; ground from the club's enwiki infobox and the 2026-27 season page, coordinates from the stadium item Q136001729."
+  },
+  {
+   "id": "Q187528",
+   "name": "Anderlecht",
+   "aliases": [
+    "RSC Anderlecht",
+    "R.S.C. Anderlecht",
+    "Royal Sporting Club Anderlecht",
+    "Sporting Anderlecht"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Lotto Park",
+    "lat": 50.83417,
+    "lon": 4.29833
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Lotto Park (Constant Vanden Stock Stadium)."
+  },
+  {
+   "id": "Q1386869",
+   "name": "Arouca",
+   "aliases": [
+    "Futebol Clube de Arouca",
+    "Futebol Clube Arouca"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio Municipal de Arouca",
+    "lat": 40.92833,
+    "lon": -8.24861
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q3063068",
+   "name": "Atert Bissen",
+   "aliases": [
+    "Bissen"
+   ],
+   "country": "LU",
+   "league": "Luxembourg National Division 2026-27",
+   "stadium": {
+    "name": "Terrain ZAC Klengbousbierg",
+    "lat": 49.78333,
+    "lon": 6.06667
+   },
+   "source": "wikidata",
+   "confidence": "low",
+   "note": "2025-26 champions, in the 2026-27 Champions League qualifying. The ground (Terrain ZAC Klengbousbierg, Bissen; opened 2019) has no coordinates on Wikidata or Wikipedia: the coordinates are the centre of the village of Bissen (Wikidata Q866692), approximate."
+  },
+  {
+   "id": "Q696507",
+   "name": "Austria Lustenau",
+   "aliases": [
+    "SC Austria Lustenau",
+    "Lustenau"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Reichshofstadion",
+    "lat": 47.4211,
+    "lon": 9.65278
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Reichshofstadion (sponsor name Sun Minimeal Arena)."
+  },
+  {
+   "id": "Q131209",
+   "name": "Austria Wien",
+   "aliases": [
+    "Austria Vienna"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Generali Arena",
+    "lat": 48.16231,
+    "lon": 16.38669
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q191264",
+   "name": "AZ Alkmaar",
+   "aliases": [
+    "AZ",
+    "AZ '67",
+    "Alkmaar Zaanstreek"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "AFAS Stadion",
+    "lat": 52.6125,
+    "lon": 4.74167
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q131499",
+   "name": "Benfica",
+   "aliases": [
+    "SL Benfica",
+    "S.L. Benfica",
+    "Sport Lisboa e Benfica",
+    "Benfica Lisbon",
+    "Benfica Lisboa"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio da Luz",
+    "lat": 38.75278,
+    "lon": -9.18472
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q509170",
+   "name": "Beveren",
+   "aliases": [
+    "Sportkring Beveren",
+    "KSK Beveren"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Freethiel Stadion",
+    "lat": 51.21414,
+    "lon": 4.24393
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q75684",
+   "name": "Braga",
+   "aliases": [
+    "SC Braga",
+    "S.C. Braga",
+    "Sporting Braga",
+    "Sporting Clube de Braga",
+    "Sporting de Braga"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio Municipal de Braga",
+    "lat": 41.5624,
+    "lon": -8.4308
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q875120",
+   "name": "Cambuur",
+   "aliases": [
+    "SC Cambuur",
+    "SC Cambuur Leeuwarden",
+    "Cambuur Leeuwarden",
+    "Sportclub Cambuur"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Kooi Stadion",
+    "lat": 53.20056,
+    "lon": 5.76833
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115 still lists the old Cambuur Stadion; the club has played at the new Kooi Stadion since August 2024 (enwiki)."
+  },
+  {
+   "id": "Q1046440",
+   "name": "Casa Pia",
+   "aliases": [
+    "Casa Pia AC",
+    "Casa Pia A.C.",
+    "Casa Pia Atlético Clube"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio Municipal de Rio Maior",
+    "lat": 39.3446,
+    "lon": -8.9352
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "Plays its Primeira Liga home games at Rio Maior (about 90 km from Lisbon), not at Estádio Pina Manique (Lisbon), which does not meet league standards (enwiki club article and 2026-27 season page). Club item has no P115."
+  },
+  {
+   "id": "Q364698",
+   "name": "Cercle Brugge",
+   "aliases": [
+    "Cercle Brugge KSV",
+    "Cercle Brugge K.S.V.",
+    "Cercle Bruges"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Jan Breydel Stadium",
+    "lat": 51.19327,
+    "lon": 3.18131
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Jan Breydel Stadium with Club Brugge."
+  },
+  {
+   "id": "Q19585",
+   "name": "Charleroi",
+   "aliases": [
+    "Sporting Charleroi",
+    "Royal Charleroi SC",
+    "Royal Charleroi S.C.",
+    "Charleroi SC",
+    "Sporting de Charleroi"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Stade du Pays de Charleroi",
+    "lat": 50.41461,
+    "lon": 4.45379
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q190916",
+   "name": "Club Brugge",
+   "aliases": [
+    "Club Brugge KV",
+    "Club Brugge K.V.",
+    "Club Bruges"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Jan Breydel Stadium",
+    "lat": 51.19327,
+    "lon": 3.18131
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Jan Breydel Stadium with Cercle Brugge."
+  },
+  {
+   "id": "Q591339",
+   "name": "Differdange 03",
+   "aliases": [
+    "FC Differdange",
+    "Differdingen",
+    "Football Club Differdange 03"
+   ],
+   "country": "LU",
+   "league": "Luxembourg National Division 2026-27",
+   "stadium": {
+    "name": "Stade Municipal de la Ville de Differdange",
+    "lat": 49.51393,
+    "lon": 5.88978
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "2025-26 Luxembourg Cup winners (2026-27 Conference League). Also uses Stade du Thillenberg."
+  },
+  {
+   "id": "Q634829",
+   "name": "Estoril",
+   "aliases": [
+    "Estoril Praia",
+    "GD Estoril Praia",
+    "G.D. Estoril Praia",
+    "Grupo Desportivo Estoril Praia"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio António Coimbra da Mota",
+    "lat": 38.716,
+    "lon": -9.406
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q838134",
+   "name": "Estrela da Amadora",
+   "aliases": [
+    "Estrela Amadora",
+    "CF Estrela da Amadora",
+    "C.F. Estrela da Amadora",
+    "CF Estrela Amadora",
+    "Clube de Futebol Estrela da Amadora"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio José Gomes",
+    "lat": 38.75204,
+    "lon": -9.22797
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q370712",
+   "name": "Excelsior Rotterdam",
+   "aliases": [
+    "SBV Excelsior"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Van Donge & De Roo Stadion",
+    "lat": 51.91694,
+    "lon": 4.52056
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Stadion Woudestein (sponsor name Van Donge & De Roo Stadion)."
+  },
+  {
+   "id": "Q1387105",
+   "name": "Famalicão",
+   "aliases": [
+    "Futebol Clube de Famalicão",
+    "Futebol Clube Famalicão"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio Municipal 22 de Junho",
+    "lat": 41.40128,
+    "lon": -8.52242
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q189671",
+   "name": "FC Basel",
+   "aliases": [
+    "FC Basel 1893"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "St. Jakob-Park",
+    "lat": 47.54139,
+    "lon": 7.62
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q24711",
+   "name": "FC Groningen",
+   "aliases": [
+    "Football Club Groningen"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Euroborg",
+    "lat": 53.20611,
+    "lon": 6.59139
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q633521",
+   "name": "FC Lugano",
+   "aliases": [
+    "Football Club Lugano"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "AIL Arena",
+    "lat": 46.02309,
+    "lon": 8.96012
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "New AIL Arena (replaced Cornaredo from 2026; Wikidata P115 start 2026-01-01)."
+  },
+  {
+   "id": "Q223262",
+   "name": "FC Luzern",
+   "aliases": [
+    "Lucerne",
+    "Football Club Luzern"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Thermoplan Arena",
+    "lat": 47.03326,
+    "lon": 8.30519
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Thermoplan Arena (formerly Swissporarena)."
+  },
+  {
+   "id": "Q128446",
+   "name": "FC Porto",
+   "aliases": [
+    "Futebol Clube do Porto"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio do Dragão",
+    "lat": 41.16176,
+    "lon": -8.58393
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q321061",
+   "name": "FC Sion",
+   "aliases": [
+    "Football Club Sion"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Stade de Tourbillon",
+    "lat": 46.23333,
+    "lon": 7.37639
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q659212",
+   "name": "FC St. Gallen",
+   "aliases": [
+    "Sankt Gallen",
+    "FC St. Gallen 1879"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Berit Sitterstadion",
+    "lat": 47.40833,
+    "lon": 9.30639
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Sitterstadion (sponsor name Berit Sitterstadion; Wikidata label still kybunpark)."
+  },
+  {
+   "id": "Q464775",
+   "name": "FC Thun",
+   "aliases": [
+    "Football Club Thun"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Visana Stadion",
+    "lat": 46.74482,
+    "lon": 7.60608
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Visana Stadion (formerly Stockhorn Arena until 2026)."
+  },
+  {
+   "id": "Q19603",
+   "name": "FC Twente",
+   "aliases": [
+    "Twente Enschede",
+    "Football Club Twente"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "De Grolsch Veste",
+    "lat": 52.23667,
+    "lon": 6.8375
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q24680",
+   "name": "FC Utrecht",
+   "aliases": [
+    "Football Club Utrecht"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Stadion Galgenwaard",
+    "lat": 52.07833,
+    "lon": 5.14583
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q216773",
+   "name": "FC Vaduz",
+   "aliases": [
+    "Football Club Vaduz"
+   ],
+   "country": "LI",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Rheinpark Stadion",
+    "lat": 47.14028,
+    "lon": 9.51028
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Liechtenstein club (country LI) playing in the Swiss Super League."
+  },
+  {
+   "id": "Q206692",
+   "name": "FC Zürich",
+   "aliases": [
+    "Football Club Zürich"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Letzigrund",
+    "lat": 47.38279,
+    "lon": 8.5038
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Letzigrund with Grasshopper Club Zürich."
+  },
+  {
+   "id": "Q134241",
+   "name": "Feyenoord",
+   "aliases": [
+    "Feyenoord Rotterdam"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "De Kuip",
+    "lat": 51.89389,
+    "lon": 4.52325
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q854167",
+   "name": "Fortuna Sittard",
+   "aliases": [
+    "Fortuna Sittard Combinatie"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Fortuna Sittard Stadion",
+    "lat": 50.99194,
+    "lon": 5.84361
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q216032",
+   "name": "Genk",
+   "aliases": [
+    "KRC Genk",
+    "K.R.C. Genk",
+    "Racing Genk",
+    "Koninklijke Racing Club Genk"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Cegeka Arena",
+    "lat": 51.005,
+    "lon": 5.53333
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q18232",
+   "name": "Gent",
+   "aliases": [
+    "KAA Gent",
+    "K.A.A. Gent",
+    "AA Gent",
+    "La Gantoise",
+    "Ghent"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Planet Group Arena",
+    "lat": 51.03139,
+    "lon": 3.76611
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Planet Group Arena (Wikidata: Jules Ottenstadion)."
+  },
+  {
+   "id": "Q926438",
+   "name": "Gil Vicente",
+   "aliases": [
+    "Gil Vicente Futebol Clube"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio Cidade de Barcelos",
+    "lat": 41.55111,
+    "lon": -8.62278
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q749589",
+   "name": "Go Ahead Eagles",
+   "aliases": [
+    "GA Eagles",
+    "Go Ahead Eagles Deventer"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "De Adelaarshorst",
+    "lat": 52.26028,
+    "lon": 6.1725
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q201360",
+   "name": "Grasshopper Club Zürich",
+   "aliases": [
+    "Grasshopper Zürich",
+    "Grasshoppers",
+    "Grasshopper",
+    "GC Zürich",
+    "Grasshoppers Zürich"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Letzigrund",
+    "lat": 47.38279,
+    "lon": 8.5038
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Letzigrund with FC Zürich."
+  },
+  {
+   "id": "Q659780",
+   "name": "Grazer AK",
+   "aliases": [
+    "Grazer AK 1902",
+    "GAK 1902",
+    "Grazer Athletiksport Klub"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Merkur-Arena",
+    "lat": 47.04611,
+    "lon": 15.45444
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Merkur-Arena (Liebenauer Stadium) with Sturm Graz."
+  },
+  {
+   "id": "Q618620",
+   "name": "Kortrijk",
+   "aliases": [
+    "KV Kortrijk",
+    "K.V. Kortrijk",
+    "Courtrai"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Guldensporen Stadion",
+    "lat": 50.83028,
+    "lon": 3.24889
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q536651",
+   "name": "La Louvière",
+   "aliases": [
+    "RAAL La Louvière",
+    "RAAL"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Easi Arena",
+    "lat": 50.4775,
+    "lon": 4.20131
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Club item has no P115; ground from the club's enwiki infobox and the 2026-27 season page, coordinates from the stadium item Q135110334."
+  },
+  {
+   "id": "Q392310",
+   "name": "LASK",
+   "aliases": [
+    "LASK Linz",
+    "Linzer ASK",
+    "Linzer Athletik-Sport-Klub"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Raiffeisen Arena",
+    "lat": 48.29372,
+    "lon": 14.2766
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Raiffeisen Arena opened 2023 on the site of the old Linzer Stadion (the stadium Wikidata P115 still names)."
+  },
+  {
+   "id": "Q309456",
+   "name": "Lausanne-Sport",
+   "aliases": [
+    "Lausanne",
+    "Lausanne Sports"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Stade de la Tuilière",
+    "lat": 46.54387,
+    "lon": 6.62284
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115 still lists Stade Olympique de la Pontaise; the club plays at Stade de la Tuilière (opened 2020, enwiki and the 2026-27 season page)."
+  },
+  {
+   "id": "Q1668203",
+   "name": "Lommel",
+   "aliases": [
+    "Lommel United"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Soevereinstadion",
+    "lat": 51.23944,
+    "lon": 5.30722
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Club item has no P115; ground from the club's enwiki infobox and the 2026-27 season page, coordinates from the stadium item Q3153676."
+  },
+  {
+   "id": "Q216503",
+   "name": "Marítimo",
+   "aliases": [
+    "CS Marítimo",
+    "C.S. Marítimo",
+    "Club Sport Marítimo",
+    "Clube Sport Marítimo",
+    "Marítimo Funchal"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio do Marítimo",
+    "lat": 32.64556,
+    "lon": -16.92833
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q113000",
+   "name": "Mechelen",
+   "aliases": [
+    "KV Mechelen",
+    "K.V. Mechelen",
+    "Yellow-Red KV Mechelen",
+    "YR KV Mechelen",
+    "Malines",
+    "KV Malines"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "AFAS-stadion Achter de Kazerne",
+    "lat": 51.03722,
+    "lon": 4.48639
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1346314",
+   "name": "Moreirense",
+   "aliases": [
+    "Moreirense Futebol Clube"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio Comendador Joaquim de Almeida Freitas",
+    "lat": 41.37809,
+    "lon": -8.35476
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q216459",
+   "name": "Nacional",
+   "aliases": [
+    "CD Nacional",
+    "C.D. Nacional",
+    "Clube Desportivo Nacional",
+    "Nacional Madeira",
+    "Nacional Funchal",
+    "CD Nacional da Madeira"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio da Madeira",
+    "lat": 32.67063,
+    "lon": -16.88352
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q318348",
+   "name": "NEC Nijmegen",
+   "aliases": [
+    "NEC",
+    "N.E.C.",
+    "N.E.C. Nijmegen",
+    "Nijmegen Eendracht Combinatie"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Goffertstadion",
+    "lat": 51.8225,
+    "lon": 5.83667
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q916199",
+   "name": "OH Leuven",
+   "aliases": [
+    "Oud-Heverlee Leuven",
+    "Leuven"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Den Dreef",
+    "lat": 50.86833,
+    "lon": 4.69417
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q269151",
+   "name": "PEC Zwolle",
+   "aliases": [
+    "FC Zwolle"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "MAC³PARK stadion",
+    "lat": 52.51729,
+    "lon": 6.12191
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q11938",
+   "name": "PSV Eindhoven",
+   "aliases": [
+    "PSV",
+    "Philips Sport Vereniging"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Philips Stadion",
+    "lat": 51.4417,
+    "lon": 5.4674
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q131215",
+   "name": "Rapid Wien",
+   "aliases": [
+    "Rapid Vienna"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Allianz Stadion",
+    "lat": 48.1981,
+    "lon": 16.2653
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q994811",
+   "name": "Red Bull Salzburg",
+   "aliases": [
+    "RB Salzburg",
+    "Salzburg"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Red Bull Arena",
+    "lat": 47.81625,
+    "lon": 12.99822
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Red Bull Arena, Wals-Siezenheim next to Salzburg."
+  },
+  {
+   "id": "Q670438",
+   "name": "Rheindorf Altach",
+   "aliases": [
+    "SC Rheindorf Altach",
+    "Altach",
+    "SCR Altach"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Stadion Schnabelholz",
+    "lat": 47.3536,
+    "lon": 9.6372
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q622432",
+   "name": "Rio Ave",
+   "aliases": [
+    "Rio Ave Futebol Clube"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio do Rio Ave FC",
+    "lat": 41.36276,
+    "lon": -8.74019
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q732002",
+   "name": "Royal Antwerp",
+   "aliases": [
+    "Antwerp",
+    "Antwerpen",
+    "Royal Antwerp Football Club"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Bosuilstadion",
+    "lat": 51.23222,
+    "lon": 4.47167
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Wikidata P115 points to Stadion Broodstraat Q7596290 (about 60 m from the Bosuilstadion item Q285074 used here)."
+  },
+  {
+   "id": "Q740637",
+   "name": "Santa Clara",
+   "aliases": [
+    "CD Santa Clara",
+    "C.D. Santa Clara",
+    "Clube Desportivo Santa Clara",
+    "Santa Clara Azores"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio de São Miguel",
+    "lat": 37.76371,
+    "lon": -25.62259
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q200321",
+   "name": "SC Heerenveen",
+   "aliases": [
+    "Heerenveen",
+    "S.C. Heerenveen",
+    "Sportclub Heerenveen"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Abe Lenstra Stadion",
+    "lat": 52.95861,
+    "lon": 5.93611
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q219235",
+   "name": "Servette",
+   "aliases": [
+    "Servette Geneva",
+    "Servette Genève"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Stade de Genève",
+    "lat": 46.17778,
+    "lon": 6.1275
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q138248",
+   "name": "Sint-Truiden",
+   "aliases": [
+    "Sint-Truidense",
+    "Sint-Truidense VV",
+    "Sint-Truidense V.V.",
+    "STVV",
+    "St. Truiden",
+    "Saint-Trond"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Stayen",
+    "lat": 50.81361,
+    "lon": 5.16528
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q209895",
+   "name": "Sparta Rotterdam",
+   "aliases": [],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Sparta Stadion Het Kasteel",
+    "lat": 51.91944,
+    "lon": 4.43333
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q75729",
+   "name": "Sporting CP",
+   "aliases": [
+    "Sporting Lisbon",
+    "Sporting Lisboa",
+    "Sporting Clube de Portugal",
+    "Sporting Portugal"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio José Alvalade",
+    "lat": 38.76119,
+    "lon": -9.16078
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q190561",
+   "name": "Standard Liège",
+   "aliases": [
+    "Standard de Liège",
+    "Royal Standard de Liège",
+    "Standard Luik"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Stade Maurice Dufrasne",
+    "lat": 50.60991,
+    "lon": 5.54334
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q124007617",
+   "name": "Sturm Graz",
+   "aliases": [
+    "Sportklub Sturm Graz"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Merkur-Arena",
+    "lat": 47.04611,
+    "lon": 15.45444
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Shares Merkur-Arena (Liebenauer Stadium) with Grazer AK."
+  },
+  {
+   "id": "Q457460",
+   "name": "SV Ried",
+   "aliases": [
+    "Ried"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Keine Sorgen Arena",
+    "lat": 48.20778,
+    "lon": 13.47833
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Keine Sorgen Arena (Wikidata: BWT X Upper Austrian Arena, formerly Josko Arena)."
+  },
+  {
+   "id": "Q1071713",
+   "name": "Telstar",
+   "aliases": [
+    "SC Telstar",
+    "Sportclub Telstar",
+    "Telstar Velsen"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "BUKO Stadion",
+    "lat": 52.455,
+    "lon": 4.635
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Sportpark Schoonenberg, Velsen-Zuid (BUKO Stadion)."
+  },
+  {
+   "id": "Q1853273",
+   "name": "Torreense",
+   "aliases": [
+    "SCU Torreense",
+    "S.C.U. Torreense",
+    "Sport Clube União Torreense"
+   ],
+   "country": "PT",
+   "league": "Liga Portugal 2 2026-27",
+   "stadium": {
+    "name": "Estádio Manuel Marques",
+    "lat": 39.09488,
+    "lon": -9.25659
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Not in the Primeira Liga: 2025-26 Taça de Portugal winner, in the 2026-27 UEFA Europa League."
+  },
+  {
+   "id": "Q699746",
+   "name": "TSV Hartberg",
+   "aliases": [
+    "Hartberg"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Profertil Arena Hartberg",
+    "lat": 47.281,
+    "lon": 15.9772
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1387792",
+   "name": "UNA Strassen",
+   "aliases": [
+    "FC UNA Strassen 1922",
+    "Strassen"
+   ],
+   "country": "LU",
+   "league": "Luxembourg National Division 2026-27",
+   "stadium": {
+    "name": "Stade An de Millewisen",
+    "lat": 49.61786,
+    "lon": 6.07167
+   },
+   "source": "wikidata",
+   "confidence": "medium",
+   "note": "In the 2026-27 Conference League qualifying. New ground opened 27 Oct 2025; the stadium has no Wikidata item or enwiki page, so the coordinates are the coord tag on the club's enwiki article."
+  },
+  {
+   "id": "Q196160",
+   "name": "Union Saint-Gilloise",
+   "aliases": [
+    "Royale Union Saint-Gilloise",
+    "Union SG",
+    "Union St. Gilloise",
+    "Union Saint-Gilles"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Stade Joseph Marien",
+    "lat": 50.8178,
+    "lon": 4.32917
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q1119349",
+   "name": "US Mondorf",
+   "aliases": [
+    "US Mondorf-les-Bains",
+    "Mondorf",
+    "Union Sportive Mondorf-les-Bains"
+   ],
+   "country": "LU",
+   "league": "Luxembourg National Division 2026-27",
+   "stadium": {
+    "name": "Stade John Grün",
+    "lat": 49.5093,
+    "lon": 6.28961
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "In the 2026-27 Conference League qualifying. Club item has no P115; ground from the club's enwiki infobox, coordinates from the stadium item Q15919542."
+  },
+  {
+   "id": "Q223450",
+   "name": "Vitória de Guimarães",
+   "aliases": [
+    "Vitória SC",
+    "Vitória S.C.",
+    "Vitória Guimarães",
+    "Vitória Sport Clube",
+    "VSC Guimarães"
+   ],
+   "country": "PT",
+   "league": "Primeira Liga 2026-27",
+   "stadium": {
+    "name": "Estádio D. Afonso Henriques",
+    "lat": 41.44583,
+    "lon": -8.30097
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q849544",
+   "name": "Westerlo",
+   "aliases": [
+    "KVC Westerlo",
+    "K.V.C. Westerlo"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Het Kuipje",
+    "lat": 51.09472,
+    "lon": 4.92833
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q332664",
+   "name": "Willem II",
+   "aliases": [
+    "Willem II Tilburg"
+   ],
+   "country": "NL",
+   "league": "Eredivisie 2026-27",
+   "stadium": {
+    "name": "Koning Willem II Stadion",
+    "lat": 51.54278,
+    "lon": 5.06694
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q694484",
+   "name": "Wolfsberger AC",
+   "aliases": [
+    "Wolfsberg"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Lavanttal-Arena",
+    "lat": 46.8253,
+    "lon": 14.8514
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q686659",
+   "name": "WSG Tirol",
+   "aliases": [
+    "WSG Wattens",
+    "Wattens"
+   ],
+   "country": "AT",
+   "league": "Austrian Bundesliga 2026-27",
+   "stadium": {
+    "name": "Tivoli Stadion Tirol",
+    "lat": 47.25597,
+    "lon": 11.41079
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q190526",
+   "name": "Young Boys",
+   "aliases": [
+    "BSC Young Boys",
+    "Young Boys Bern"
+   ],
+   "country": "CH",
+   "league": "Swiss Super League 2026-27",
+   "stadium": {
+    "name": "Stadion Wankdorf",
+    "lat": 46.96278,
+    "lon": 7.465
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": ""
+  },
+  {
+   "id": "Q376635",
+   "name": "Zulte Waregem",
+   "aliases": [
+    "SV Zulte Waregem",
+    "S.V. Zulte Waregem"
+   ],
+   "country": "BE",
+   "league": "Belgian Pro League 2026-27",
+   "stadium": {
+    "name": "Elindus Arena",
+    "lat": 50.88306,
+    "lon": 3.42889
+   },
+   "source": "wikidata",
+   "confidence": "high",
+   "note": "Elindus Arena (Regenboogstadion)."
+  }
+ ],
+ "unresolved": []
+}

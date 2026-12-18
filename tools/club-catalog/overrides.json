@@ -1,0 +1,161 @@
+{
+  "_about": "Manual decisions that win over data/*.json. Sections: patches (by club id: set name/country/timezone/stadium, addAliases, removeAliases), manualClubs (id manual:<slug>), removeClubs, pinFirst. Every entry needs a reason; an entry for a club that is not there (any more) fails the build. See README.md.",
+  "patches": [
+    {
+      "id": "Q1231804",
+      "set": {
+        "stadium": {
+          "name": "Diyarbakır Stadium",
+          "lat": 37.942,
+          "lon": 40.12
+        }
+      },
+      "addAliases": ["Amed Sportif Faaliyetler Kulübü"],
+      "reason": "Amed SFK (low confidence in the shard): Wikidata has no home venue (P115). The ground is Diyarbakır Stadium in Kayapınar per the English Wikipedia infobox and the 2026-27 Süper Lig stadium table; coordinates of that stadium item agree on Wikipedia and Wikidata. Pinned so a refreshed shard cannot lose it."
+    },
+    {
+      "id": "Q118919",
+      "set": {
+        "stadium": {
+          "name": "Esenyurt Necmi Kadıoğlu Stadium",
+          "lat": 41.02417,
+          "lon": 28.69778
+        }
+      },
+      "addAliases": ["İkas Eyüpspor"],
+      "reason": "Eyüpspor (low confidence in the shard): Wikidata has no home venue (P115) and Wikipedia is not consistent (the club prose still names Recep Tayyip Erdoğan Stadium, Pendik Stadium and Eyüp Stadium). The 2026-27 Süper Lig stadium table, the infobox, the stadium article and trwiki name Esenyurt Necmi Kadıoğlu Stadium (checked again by the verifier on 2026-12-18). The sponsor-prefixed TFF name \"İKAS EYÜPSPOR\" is the alias."
+    },
+    {
+      "id": "Q1423118",
+      "set": {
+        "stadium": {
+          "name": "Gürsel Aksel Stadium",
+          "lat": 38.3969,
+          "lon": 27.0757
+        }
+      },
+      "reason": "Göztepe (low confidence in the shard): Wikidata P115 still says İzmir Atatürk Stadium, which the club left in 2016. Gürsel Aksel Stadium (Göztepe, Konak) since January 2020 per Wikipedia; the Wikipedia location-map longitude for Göztepe is wrong, the stadium item's coordinates are used. Pinned so a refreshed shard cannot bring the old ground back."
+    },
+    {
+      "id": "Q459622",
+      "set": {
+        "timezone": "Europe/London"
+      },
+      "reason": "Derry City is a League of Ireland club (country IE, which maps to Europe/Dublin) but its ground, Brandywell, is in Derry, Northern Ireland: the kick-off is read in Europe/London. The two zones have the same clock, but the ground's own zone is the right one."
+    },
+    {
+      "id": "Q994811",
+      "set": {
+        "stadium": {
+          "name": "Red Bull Arena, Salzburg"
+        }
+      },
+      "reason": "Two clubs play in a ground called \"Red Bull Arena\" (Salzburg-Wals-Siezenheim and Leipzig), 450 km apart. ClubCatalog.stadium(named:) takes the first club in catalog order, so a fixture venue \"Red Bull Arena\" would get the wrong ground; with city names added the plain name matches neither and the fixture falls back to the home club."
+    },
+    {
+      "id": "Q702455",
+      "set": {
+        "stadium": {
+          "name": "Red Bull Arena, Leipzig"
+        }
+      },
+      "addAliases": ["Leipzig"],
+      "reason": "Same as Red Bull Salzburg: the stadium name must be unique in the table. Alias: feeds write the bare city name."
+    },
+    {
+      "id": "Q329471",
+      "set": { "stadium": { "name": "Městský stadion Ostrava-Vítkovice", "lat": 49.80444, "lon": 18.25583 } },
+      "reason": "Baník Ostrava: the shard (Wikidata P115) still had Bazaly, which the club left after 2014-15. The 2026-27 Czech First League table and the club infobox list Městský stadion (Vítkovice); enwiki and cswiki agree on the coordinates. 5.5 km off before."
+    },
+    {
+      "id": "Q18232",
+      "set": { "stadium": { "lat": 51.01611, "lon": 3.73417 } },
+      "reason": "Gent: the shard coordinates were the old Jules Ottenstadion; Planet Group Arena is at 51.01611,3.73417 (enwiki, dewiki, frwiki and OSM agree). 2.8 km off before."
+    },
+    {
+      "id": "Q301431",
+      "set": { "stadium": { "name": "Ceres Park Vejlby", "lat": 56.19239, "lon": 10.2103 } },
+      "reason": "AGF: the enwiki infobox and the 2026-27 Superliga table list Ceres Park Vejlby (Vejlby Stadium) as the temporary home ground while Aarhus Stadium is rebuilt; dawiki and enwiki agree on the coordinates. 6.8 km off before. Revisit when AGF return to Ceres Park & Arena (56.13194,10.19639)."
+    },
+    {
+      "id": "Q11040351",
+      "set": { "stadium": { "lat": 40.51083, "lon": 50.16861 } },
+      "reason": "Araz-Naxçıvan: Dalga Arena is at 40.51083,50.16861 (enwiki, dewiki, plwiki and OSM agree); the shard point was 3.3 km away."
+    },
+    {
+      "id": "Q4155223",
+      "set": { "stadium": { "name": "Esplanādes stadions", "lat": 55.87779, "lon": 26.51539 } },
+      "reason": "Daugavpils: the club infobox and the 2026 Latvian Higher League table give Esplanādes stadions, not Celtnieks. No Wikipedia coordinates exist, so the point is from OSM (Sporta iela, Daugavpils); same city, 2.2 km from the old point. Low confidence on the exact point."
+    },
+    {
+      "id": "Q477830",
+      "set": { "stadium": { "name": "Narva Kalev-Fama Stadium", "lat": 59.38183, "lon": 28.18819 } },
+      "reason": "Narva Trans: the club infobox and the 2026 Meistriliiga table say Narva Kalev-Fama Stadium, not Kreenholm; enwiki coordinates. 2 km off before."
+    },
+    {
+      "id": "Q3038689",
+      "set": { "stadium": { "lat": 50.04111, "lon": 15.77111 } },
+      "reason": "Pardubice: CFIG Arena is the current name of Letní stadion Arnošta Košťála (enwiki 50.04111,15.77111, cswiki agrees); the shard point was the old Stadion Pod Vinicí, 1.5 km away."
+    },
+    {
+      "id": "Q496190",
+      "set": { "stadium": { "lat": 63.1247, "lon": 7.7181 } },
+      "reason": "Kristiansund BK: Nordmøre stadion (Kristiansund Stadion) is at 63.1247,7.7181 (enwiki, nowiki and OSM agree); the shard point was 1.6 km away."
+    },
+    {
+      "id": "Q535121",
+      "set": { "stadium": { "lat": 48.8075, "lon": 19.5233 } },
+      "reason": "Podbrezová: ZELPO Aréna is at 48.8075,19.5233 (dewiki, plwiki, ukwiki and OSM agree); the shard point was the village centre, 1.3 km away."
+    },
+    {
+      "id": "Q244317",
+      "set": { "stadium": { "name": "Junior Sport Stadium", "lat": 40.14363, "lon": 44.48495 } },
+      "reason": "Pyunik (sources conflict, low confidence): the 2026-27 Armenian Premier League table says Junior Sport Stadium (Shengavit, Yerevan, OSM point); the club article still says Vazgen Sargsyan Republican Stadium (40.17194,44.52583). The shard's Yerevan Football Academy Stadium matched neither. All three are in Yerevan, so the weather is the same; the season table wins."
+    },
+    {
+      "id": "Q917145",
+      "set": { "stadium": { "lat": 43.94512, "lon": 12.4072 } },
+      "reason": "Virtus Acquaviva: the shard point was the municipality centre; the Stadio di Acquaviva pin on the enwiki San Marino stadium map is 43.94512,12.4072 (0.9 km away)."
+    },
+    {
+      "id": "Q506224",
+      "set": { "stadium": { "lat": 43.90868, "lon": 12.44794 } },
+      "reason": "Tre Fiori: Stadio di Fiorentino is at 43.90868,12.44794 (enwiki map pin and OSM); the shard point was 0.65 km away."
+    },
+    { "id": "Q18711", "addAliases": ["Villa"], "reason": "Feeds write Aston Villa as \"Villa\"; without the alias the prefix rule gave Villarreal (1,500 km away)." },
+    { "id": "Q240783", "addAliases": ["Omonia", "Omonoia"], "reason": "UEFA and English Wikipedia write the club \"Omonia\"/\"Omonoia\"; the bare name was ambiguous against Omonia 29M and Omonia Aradippou (the exact key wins over the prefix rule)." },
+    { "id": "Q857938", "addAliases": ["İstanbul Başakşehir Futbol Kulübü", "Rams Başakşehir", "Medipol Başakşehir"], "reason": "Legal name and the earlier sponsor names still appear in TFF and odds data." },
+    { "id": "Q824850", "addAliases": ["Gazişehir Gaziantep"], "reason": "Former sponsor/city name, still used in older TFF and odds data." },
+    { "id": "Q641373", "addAliases": ["Gençlerbirliği Ankara"], "reason": "English-style \"name city\" form; the longer text is not a prefix of the name, so the prefix rule misses it." },
+    { "id": "Q104770", "addAliases": ["Koeln", "1. FC Koeln"], "reason": "German-ASCII transliteration used in German feeds." },
+    { "id": "Q38245", "addAliases": ["Frankfurt", "Ein Frankfurt"], "reason": "Bare city name and the football-data abbreviation." },
+    { "id": "Q101959", "addAliases": ["M'gladbach", "Moenchengladbach"], "reason": "football-data short name and German-ASCII form." },
+    { "id": "Q8687", "addAliases": ["Ath Bilbao"], "reason": "football-data.co.uk style short name; it is not a prefix of the club name, so the prefix rule cannot find it." },
+    { "id": "Q8701", "addAliases": ["Ath Madrid", "Atl. Madrid"], "reason": "football-data.co.uk style short names; they are not a prefix of the club name, so the prefix rule cannot find them." },
+    { "id": "Q10315", "addAliases": ["Sociedad"], "reason": "football-data.co.uk style short name; it is not a prefix of \"Real Sociedad\", so the prefix rule cannot find it." },
+    { "id": "Q10300", "addAliases": ["Vallecano"], "reason": "football-data.co.uk style short name; it is not a prefix of \"Rayo Vallecano\", so the prefix rule cannot find it." },
+    { "id": "Q8780", "addAliases": ["Español"], "reason": "Spanish spelling of Espanyol (feeds drop the y)." },
+    { "id": "Q12297", "addAliases": ["Villareal", "Villarreal C.F."], "reason": "Very common misspelling; dotted legal form (C.F. is not one of the legal words the fold drops)." },
+    { "id": "Q8682", "addAliases": ["Real Madrid C.F."], "reason": "Dotted legal form: the fold does not drop C.F." },
+    { "id": "Q8806", "addAliases": ["Getafe C.F."], "reason": "Dotted legal form: the fold does not drop C.F." },
+    { "id": "Q10333", "addAliases": ["Valencia C.F."], "reason": "Dotted legal form: the fold does not drop C.F." },
+    { "id": "Q10512", "addAliases": ["Elche C.F."], "reason": "Dotted legal form: the fold does not drop C.F." },
+    { "id": "Q8857", "addAliases": ["Málaga C.F."], "reason": "Dotted legal form: the fold does not drop C.F." },
+    { "id": "Q7156", "addAliases": ["Barça"], "reason": "Common short name; it folds to barca, which is not a prefix of barcelona." },
+    { "id": "Q986529", "addAliases": ["Hapoel Beersheva"], "reason": "Common transliteration of Be'er Sheva in odds feeds and news; not covered by the existing spellings." },
+    { "id": "Q206692", "addAliases": ["FC Zuerich"], "reason": "Swiss-German ASCII form (ü written as ue), used by Swiss and German feeds." },
+    { "id": "Q201360", "addAliases": ["Grasshopper Zuerich"], "reason": "Swiss-German ASCII form (ü written as ue), used by Swiss and German feeds." },
+    { "id": "Q19568", "addAliases": ["A.F.C. Bournemouth"], "reason": "Dotted A.F.C. folds to a stray \"a\" word, so a leading A.F.C. did not match." }
+  ],
+  "manualClubs": [],
+  "removeClubs": [],
+  "pinFirst": {
+    "ids": [
+      "Q6601875",
+      "Q495299",
+      "Q172567",
+      "Q192641"
+    ],
+    "reason": "The picker lists Turkish clubs first; the four traditional big clubs (Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor) lead it, the other Turkish clubs follow by name."
+  }
+}
