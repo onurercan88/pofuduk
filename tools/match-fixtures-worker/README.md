@@ -32,8 +32,8 @@ bundled catalog (`tools/club-catalog/out/clubs.json`; the Worker carries its fol
    ```powershell
    npx wrangler@4 kv namespace create FIXTURES
    ```
-   Paste the `id` it prints over `REPLACE_WITH_KV_NAMESPACE_ID` in `wrangler.toml` (this is the only edit the file needs;
-   the id is not a secret). Alternative: delete the `id` line and let `wrangler deploy` create and write it in.
+   Done on 2026-12-22 for the owner's account: its `id` is in `wrangler.toml`. In another account, paste the `id` it prints
+   there instead (this is the only edit the file needs; the id is not a secret). Alternative: delete the `id` line and let `wrangler deploy` create and write it in.
 3. **Check the bundle** before the first deploy (writes files to a temp folder, deploys nothing):
    ```powershell
    npx wrangler@4 deploy --dry-run --outdir "$env:TEMP\match-fixtures-dist"
