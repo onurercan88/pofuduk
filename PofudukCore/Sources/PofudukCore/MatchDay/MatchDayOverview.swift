@@ -69,6 +69,7 @@ extension MatchDayCommentary {
         }
 
         let timing = Timing(fixture, facts: facts, now: now, userZone: userZone)
+        if timing.dayOffset > Self.unlistedMatchAfterDays { notices.append("Bundan önce listede olmayan bir maç olabilir") }
         var clock = timing.userClock ?? "saati belli değil"
         if timing.hasStarted { clock += " (programa göre başladı)" } else if facts.confidence == .provisional { clock += " (kesinleşmedi)" }
         let venue = facts.venue.flatMap { $0.name.isEmpty ? nil : $0.name + ($0.approximate ? " (büyük ihtimalle)" : "") }

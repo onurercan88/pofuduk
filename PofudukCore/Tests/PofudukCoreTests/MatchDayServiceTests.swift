@@ -107,7 +107,7 @@ final class MatchDayServiceTests: XCTestCase {
         XCTAssertEqual(report.facts.hours.count, 4)
         XCTAssertEqual(report.facts.past?.days.count, 5)
         XCTAssertEqual(report.briefing.sentences, [
-            "Sıradaki maç Kasımpaşa ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.",
+            "Sıradaki Süper Lig maçı Kasımpaşa ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.",
             "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.", "Maç saatinde hava bulutlu, sıcaklık 18 derece.",
             "Maç sırasında yağış beklenmiyor.", "Futbol için güzel bir hava görünüyor.",
             "Stadın çevresinde son 5 gün yağışsız geçti, gündüz en yüksek sıcaklık 10 derece civarındaydı.",

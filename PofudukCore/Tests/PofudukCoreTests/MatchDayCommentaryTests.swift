@@ -66,7 +66,7 @@ final class MatchDayCommentaryTests: XCTestCase {
         f.past = pastDays([7.4, 0, 0, 4.6, 0], highs: [11.2, 10.1, 8.4, 6.6, 7.7])
         let briefing = say(f)
         XCTAssertEqual(briefing.sentences, [
-            "Sıradaki maç Kasımpaşa ile Fenerbahçe arasında.",
+            "Sıradaki Süper Lig maçı Kasımpaşa ile Fenerbahçe arasında.",
             "Maç yarın, başlama saati 20.00.",
             "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
             "Maç saatinde hava açık, sıcaklık 6 derece, hissedilen 2 derece.",
@@ -83,7 +83,7 @@ final class MatchDayCommentaryTests: XCTestCase {
     func testAHomeMatchTodayAndAMatchLaterInTheWeek() {
         let home = Data.fixture(home: "Fenerbahce", away: "Rapid Wien", kickoff: Data.utc("2026-12-22T17:45:00Z"))
         XCTAssertEqual(Array(say(facts(home)).sentences.prefix(3)), [
-            "Sıradaki maç Fenerbahçe ile Rapid Wien arasında.", "Maç bugün, başlama saati 20.45.",
+            "Sıradaki Süper Lig maçı Fenerbahçe ile Rapid Wien arasında.", "Maç bugün, başlama saati 20.45.",
             "Fenerbahçe kendi evinde, stat Ülker Stadyumu Şükrü Saracoğlu Spor Kompleksi.",
         ])
         let sunday = say(facts(Data.fixture(kickoff: Data.utc("2026-12-27T13:00:00Z")))).sentences
@@ -92,13 +92,30 @@ final class MatchDayCommentaryTests: XCTestCase {
         XCTAssertEqual(newYear[1], "Maç 1 Ocak Cuma günü, başlama saati 11.30.")
     }
 
+    /// The Odds API lists no Turkish Cup and the league only round by round: on 2026-12-22 its next match of Fenerbahçe was
+    /// in the Champions League four weeks later, with a cup match the same evening and a league round before it.
+    func testTheNextMatchIsTheNextOneOfItsCompetition() {
+        var match = Data.fixture(home: "Fenerbahce", away: "Villarreal", kickoff: Data.utc("2027-01-20T17:45:00Z"), uefa: true)
+        match.competition = "UEFA Şampiyonlar Ligi"
+        XCTAssertEqual(Array(say(facts(match)).sentences.prefix(3)), [
+            "Sıradaki UEFA Şampiyonlar Ligi maçı Fenerbahçe ile Villarreal arasında.", "Maç 20 Ocak Çarşamba günü, başlama saati 20.45.",
+            "Bundan önce listemde olmayan bir maç daha olabilir.",
+        ])
+        match.competition = nil
+        XCTAssertEqual(say(facts(match)).sentences[0], "Sıradaki maç Fenerbahçe ile Villarreal arasında.")
+        func cautions(_ kickoff: String) -> Bool { say(facts(Data.fixture(kickoff: Data.utc(kickoff)))).sentences.contains { $0.contains("listemde olmayan") } }
+        XCTAssertFalse(cautions("2026-12-29T17:00:00Z"))   // a week later: the usual rhythm
+        XCTAssertTrue(cautions("2026-12-30T17:00:00Z"))
+    }
+
     func testAFarKickoffIsCalledProvisionalAndHasNoForecastYet() {
         var f = facts(Data.fixture(kickoff: Data.utc("2027-01-10T16:00:00Z")))
         f.past = pastDays([0, 0, 0, 0, 0], highs: [9, 9, 9, 9, 9])
         let sentences = say(f).sentences
         XCTAssertEqual(sentences, [
-            "Sıradaki maç Kasımpaşa ile Fenerbahçe arasında.",
+            "Sıradaki Süper Lig maçı Kasımpaşa ile Fenerbahçe arasında.",
             "Maç 10 Ocak Pazar günü, başlama saati şimdilik 19.00.",
+            "Bundan önce listemde olmayan bir maç daha olabilir.",
             "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
             "Hava tahmini maça yaklaşık 10 gün kala geliyor, o zaman tekrar bakalım.",
             "Stadın çevresinde son 5 gün yağışsız geçti, gündüz en yüksek sıcaklık 9 derece civarındaydı.",
@@ -196,7 +213,7 @@ final class MatchDayCommentaryTests: XCTestCase {
         XCTAssertNil(f.ground)
         let briefing = say(f)
         XCTAssertEqual(briefing.sentences, [
-            "Sıradaki maç Bodø/Glimt ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.", "Fenerbahçe deplasmanda.",
+            "Sıradaki Süper Lig maçı Bodø/Glimt ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.", "Fenerbahçe deplasmanda.",
             "Bu maçın stadını bulamadım, o yüzden havasını söyleyemiyorum.",
         ])
         XCTAssertEqual(briefing.restingMood, .idle)
@@ -566,7 +583,7 @@ final class MatchDayCommentaryTests: XCTestCase {
             var f = facts(Data.fixture(kickoff: Data.utc("2027-01-10T16:00:00Z")))
             f.past = pastDays(amounts, highs: highs)
             let sentences = say(f).sentences
-            return sentences.count == 5 ? sentences[4] : nil
+            return sentences.count == 6 ? sentences[5] : nil
         }
         XCTAssertEqual(told([0, 0, 0.3, 0.2, 0], [-3, 2, 1, 0, 1]), "Stadın çevresinde son 5 gün neredeyse yağışsız geçti, gündüz en yüksek sıcaklık eksi 3 ile 2 derece arasındaydı.")
         XCTAssertEqual(told([0, nil, 9, 0, 0], [8, 9, 10, 11, 12]), "Stadın çevresinde son 5 günde gündüz en yüksek sıcaklık 8 ile 12 derece arasındaydı.")

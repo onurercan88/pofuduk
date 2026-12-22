@@ -20,7 +20,7 @@ struct DemoNextMatchProvider: NextMatchProvider {
         calendar.timeZone = MatchDayDates.timeZone(club.stadium.timezone)
         let kickoff = calendar.date(byAdding: .day, value: 1, to: now()).flatMap { calendar.date(bySettingHour: 20, minute: 0, second: 0, of: $0) }
         return NextMatchResponse(club: clubId, generatedAt: now(),
-                                 match: MatchFixture(id: "demo", competition: "Örnek maç", home: club.name, away: "Örnekspor", kickoffUtc: kickoff))
+                                 match: MatchFixture(id: "demo", competition: "Örnek Lig", home: club.name, away: "Örnekspor", kickoffUtc: kickoff))
     }
 }
 

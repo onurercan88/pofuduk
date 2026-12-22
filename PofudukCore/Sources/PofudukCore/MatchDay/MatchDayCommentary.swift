@@ -8,6 +8,8 @@ public struct MatchDayCommentary: Sendable {
     public static let uncertainFromDayOffset = 3
     /// The Worker refreshes twice a day; after this long without it a kick-off time may have moved unseen.
     public static let staleFixturesAfter: TimeInterval = 72 * 3600
+    /// Clubs play about once a week: with a longer gap there may well be a match before it that no source lists (cup, league).
+    static let unlistedMatchAfterDays = 7
     /// Felt temperature from which a match is hot for those who sit in the stand.
     static let hotFeelsLike: Double = 30
     /// How much cooler than the day's highest temperature a match is taken to be while its hour is open.
@@ -40,8 +42,11 @@ public struct MatchDayCommentary: Sendable {
         if timing.hasStarted, let clock = timing.userClock {
             s.append("Programa göre \(facts.homeName) ile \(facts.awayName) maçının başlama saati \(timing.day) \(clock).")
         } else {
-            s.append("Sıradaki maç \(facts.homeName) ile \(facts.awayName) arasında.")
+            // With its competition: the sources do not list every league and cup, so it is the next one of that competition.
+            let next = fixture.competition.map { "\($0) maçı" } ?? "maç"
+            s.append("Sıradaki \(next) \(facts.homeName) ile \(facts.awayName) arasında.")
             s.append(whenSentence(timing, confidence: facts.confidence))
+            if timing.dayOffset > Self.unlistedMatchAfterDays { s.append("Bundan önce listemde olmayan bir maç daha olabilir.") }
         }
         if isOld { s.append("Maç bilgisi birkaç gündür yenilenmedi, gün ve saat değişmiş olabilir.") }
         if let sentence = groundSentence(facts) { s.append(sentence) }

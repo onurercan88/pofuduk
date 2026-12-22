@@ -26,7 +26,7 @@ public enum MatchDayTexts {
     public static let commentTitle = "Pofuduk'un yorumu"
     public static let pastTitle = "Stadın çevresinde son günler"
     public static let pastNote = "Hava modelinin hesabıdır, stattaki bir istasyonun ölçümü değildir."
-    public static let disclaimer = "Maçların günü ve saati değişebilir. Pofuduk'un kulüplerle bir bağlantısı yoktur."
+    public static let disclaimer = "Maçların günü ve saati değişebilir, bazı lig ve kupa maçları listede olmayabilir. Pofuduk'un kulüplerle bir bağlantısı yoktur."
 
     /// "Maç bilgisi güncellemesi: 22 Aralık 09.00"
     public static func fixturesUpdated(_ date: Date, timeZone: TimeZone) -> String {

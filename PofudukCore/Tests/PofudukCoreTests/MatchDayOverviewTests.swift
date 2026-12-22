@@ -68,6 +68,12 @@ final class MatchDayOverviewTests: XCTestCase {
         XCTAssertEqual(o.notices, [])
     }
 
+    func testAMatchWeeksAwaySaysThatThereMayBeOneBeforeIt() {
+        let notice = "Bundan önce listede olmayan bir maç olabilir"
+        XCTAssertEqual(overview(facts(Data.fixture(kickoff: Data.utc("2027-01-20T17:45:00Z"), uefa: true))).notices, [notice])
+        XCTAssertFalse(overview(facts(Data.fixture(kickoff: Data.utc("2026-12-29T17:00:00Z")))).notices.contains(notice))
+    }
+
     func testAKickOffWithinTheHourIsReadWithItsOwnTime() {
         var f = facts(Data.fixture(kickoff: tomorrowEvening.addingTimeInterval(30 * 60)))
         f.snapshot = snapshot(f)
@@ -259,7 +265,7 @@ final class MatchDayOverviewTests: XCTestCase {
         let report = try await service.report(for: Data.arsenal, userZone: istanbul)
         let o = report.overview
         XCTAssertEqual(o.title, "Arsenal – Örnekspor")
-        XCTAssertEqual(o.competition, "Örnek maç")
+        XCTAssertEqual(o.competition, "Örnek Lig")
         XCTAssertEqual(o.when, "Yarın · 23.00")
         XCTAssertEqual(o.groundClock, "Stadın saatiyle 20.00")
         XCTAssertEqual(o.place, "Emirates Stadium · Evinde")
