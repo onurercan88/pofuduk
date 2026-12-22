@@ -46,6 +46,20 @@ final class SecondOpinionTests: XCTestCase {
         XCTAssertEqual(merged.crossCheckSource, .openMeteo)
     }
 
+    /// Open-Meteo's "now" is the quarter of an hour before the full hour: its rain fell in the hour that has just ended.
+    func testRainThatJustEndedIsKnownButCountsForNothingElse() {
+        let merged = PrecipitationMerger.merge(forecast(.appleWeather),
+                                               with: forecast(.openMeteo, wet: [8: 4, 11: 2], current: .rain), now: now)
+        XCTAssertEqual(merged.hourly[8].condition, .rain)
+        XCTAssertEqual(merged.hourly[8].precipitationMm, 4)
+        XCTAssertEqual(merged.daily[0].precipitationSumMm, 2, "Only what is still to come is added to the day")
+        XCTAssertEqual(WeatherSummaryEngine().analyze(merged, now: now).laterPrecipitation, .resumes)
+
+        let primary = forecast(.appleWeather)
+        XCTAssertEqual(PrecipitationMerger.merge(primary, with: forecast(.openMeteo, wet: [8: 4]), now: now), primary,
+                       "Nothing of it is shown: no credit")
+    }
+
     func testSecondSourceNeverRemovesRainAndIsNotCreditedWhenUnused() {
         let primary = forecast(.appleWeather, wet: [10: 2], current: .rain)
         let merged = PrecipitationMerger.merge(primary, with: forecast(.openMeteo), now: now)

@@ -475,9 +475,7 @@ final class MatchDayCommentaryTests: XCTestCase {
         ])
         // Hours up to midnight there: the day's amount counts.
         XCTAssertEqual(weather(day(forecast, hourCount: 21))[1], "Yağış beklenmiyor.")
-        // Beyond the autumn clock change the last day of an Open-Meteo answer stops at 22.00 and is complete all the same.
-        XCTAssertEqual(weather(day(forecast, hourCount: 20))[1], "Yağış beklenmiyor.")
-        XCTAssertEqual(weather(day(forecast, hourCount: 19))[1], "Yağış bekleniyor, ihtimal yüzde 70.")
+        XCTAssertEqual(weather(day(forecast, hourCount: 20))[1], "Yağış bekleniyor, ihtimal yüzde 70.")
     }
 
     func testTheGroundsDayIsNotCalledTheUsersDay() {

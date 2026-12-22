@@ -19,14 +19,15 @@ final class StubHTTPClient: HTTPClient, @unchecked Sendable {
 }
 
 enum Fixtures {
+    /// Amount, chance, gusts, UV and rain codes belong to the hour before their stamp: the rain is that of 14.00 to 15.00.
     static let openMeteo = """
     {"utc_offset_seconds":10800,
      "current":{"time":"2026-11-14T09:15","temperature_2m":18.4,"apparent_temperature":16.9,"relative_humidity_2m":71,
                 "is_day":1,"weather_code":2,"wind_speed_10m":14.2,"wind_gusts_10m":30.1,"wind_direction_10m":200},
-     "hourly":{"time":["2026-11-14T09:00","2026-11-14T10:00","2026-11-14T14:00"],
-               "temperature_2m":[18.1,19.0,21.5],"apparent_temperature":[17.0,18.0,20.0],
-               "precipitation_probability":[5,10,75],"precipitation":[0.0,0.0,3.1],"weather_code":[2,3,63],
-               "wind_speed_10m":[14,15,20],"wind_gusts_10m":[30,31,40],"uv_index":[2.5,3.0,null]},
+     "hourly":{"time":["2026-11-14T09:00","2026-11-14T10:00","2026-11-14T11:00","2026-11-14T14:00","2026-11-14T15:00"],
+               "temperature_2m":[18.1,19.0,19.6,21.5,21.2],"apparent_temperature":[17.0,18.0,18.5,20.0,19.8],
+               "precipitation_probability":[2,5,10,20,75],"precipitation":[0.0,0.0,0.0,0.0,3.1],"weather_code":[2,3,3,3,63],
+               "wind_speed_10m":[14,15,16,20,19],"wind_gusts_10m":[29,30,31,33,40],"uv_index":[2.0,2.5,3.0,0.8,null]},
      "daily":{"time":["2026-11-14","2026-11-15"],"weather_code":[63,0],"temperature_2m_max":[22.0,20.0],
               "temperature_2m_min":[13.0,11.0],"precipitation_sum":[6.2,0.0],"precipitation_probability_max":[80,5],
               "wind_speed_10m_max":[25,12],"uv_index_max":[3.5,4.0],
@@ -59,8 +60,8 @@ final class OpenMeteoProviderTests: XCTestCase {
         XCTAssertEqual(snap.current.temperature, 18.4)
         XCTAssertEqual(snap.current.condition, .partlyCloudy)
         XCTAssertEqual(snap.current.uvIndex, 2.5, "Current UV comes from the current hour")
-        XCTAssertEqual(snap.hourly.count, 3)
-        XCTAssertEqual(snap.hourly[2].time, TestClock.date(hour: 14))
+        XCTAssertEqual(snap.hourly.map(\.time), [9, 10, 14].map { TestClock.date(hour: $0) }, "11.00 and 15.00 have no next stamp")
+        XCTAssertEqual(snap.hourly[2].temperature, 21.5)
         XCTAssertEqual(snap.hourly[2].precipitationProbability, 75)
         XCTAssertEqual(snap.hourly[2].condition, .rain)
         XCTAssertNil(snap.hourly[2].uvIndex)
@@ -75,7 +76,7 @@ final class OpenMeteoProviderTests: XCTestCase {
         let json = """
         {"utc_offset_seconds":0,
          "current":{"time":"2027-03-25T09:00","temperature_2m":9.0,"weather_code":3},
-         "hourly":{"time":["2027-04-01T19:00"],"temperature_2m":[11.0],"weather_code":[61]},
+         "hourly":{"time":["2027-04-01T19:00","2027-04-01T20:00"],"temperature_2m":[11.0,10.0],"weather_code":[3,61]},
          "daily":{"time":["2027-04-01"],"weather_code":[61],"temperature_2m_max":[12.0],"temperature_2m_min":[5.0],
                   "sunrise":["2027-04-01T05:36"],"sunset":["2027-04-01T18:33"]}}
         """
@@ -85,6 +86,119 @@ final class OpenMeteoProviderTests: XCTestCase {
         XCTAssertEqual(snap.daily.map(\.date), [MatchDayTestData.utc("2027-03-31T23:00:00Z")])
         XCTAssertEqual(snap.daily.first?.sunrise, MatchDayTestData.utc("2027-04-01T05:36:00Z"))
         XCTAssertEqual(snap.daily.first?.sunset, MatchDayTestData.utc("2027-04-01T18:33:00Z"))
+    }
+
+    // MARK: - Values that belong to the hour before their stamp
+
+    func testRainChanceGustsAndUVBelongToTheHourBeforeTheirStamp() async throws {
+        let json = """
+        {"utc_offset_seconds":10800,"current":{"time":"2026-12-22T20:15","temperature_2m":18.0,"weather_code":3},
+         "hourly":{"time":["2026-12-22T20:00","2026-12-22T21:00","2026-12-22T22:00","2026-12-22T23:00"],
+                   "temperature_2m":[18.0,17.0,16.0,15.0],"apparent_temperature":[17.5,16.5,15.5,14.5],
+                   "precipitation":[1.5,0.0,6.0,0.0],"precipitation_probability":[80,5,95,10],"weather_code":[61,3,63,45],
+                   "wind_speed_10m":[10,20,30,40],"wind_gusts_10m":[15,25,60,45],"uv_index":[4.0,3.0,2.0,1.0]}}
+        """
+        let hours = try await OpenMeteoProvider(http: StubHTTPClient(json: json)).fetchSnapshot(for: place).hourly
+        func at(_ hour: Int) -> Date { MatchDayTestData.utc("2026-12-22T\(hour - 3):00:00Z") }
+        XCTAssertEqual(hours, [
+            // The rain stamped 20.00 fell before 20.00; the sky at 21.00 is all that is known of this hour.
+            HourlyForecast(time: at(20), temperature: 18, feelsLike: 17.5, condition: .cloudy, precipitationProbability: 5, precipitationMm: 0,
+                           windSpeedKmh: 10, windGustKmh: 25, uvIndex: 3),
+            HourlyForecast(time: at(21), temperature: 17, feelsLike: 16.5, condition: .rain, precipitationProbability: 95, precipitationMm: 6,
+                           windSpeedKmh: 20, windGustKmh: 60, uvIndex: 2),
+            HourlyForecast(time: at(22), temperature: 16, feelsLike: 15.5, condition: .fog, precipitationProbability: 10, precipitationMm: 0,
+                           windSpeedKmh: 30, windGustKmh: 45, uvIndex: 1),
+        ])
+        // A match from 20.00 to 22.00 has that rain.
+        let match = KickoffHours.during(hours, kickoff: at(20), now: at(18))
+        XCTAssertEqual(match.compactMap(\.precipitationMm), [0, 6])
+    }
+
+    func testRainThatEndedOnTheHourIsNotSaidToGoOnUntilTheNextRain() async throws {
+        // Rain from 13.00 to 14.00 and from 16.00 to 18.00; "now" (14.05) is the reading of 13.45 to 14.00.
+        let json = """
+        {"utc_offset_seconds":10800,"current":{"time":"2026-11-14T14:00","temperature_2m":12.0,"weather_code":61,"precipitation":0.4},
+         "hourly":{"time":["2026-11-14T13:00","2026-11-14T14:00","2026-11-14T15:00","2026-11-14T16:00","2026-11-14T17:00","2026-11-14T18:00","2026-11-14T19:00"],
+                   "temperature_2m":[12,12,12,12,12,12,12],"precipitation":[0,1.5,0,0,1.2,1.2,0],
+                   "precipitation_probability":[5,90,5,5,80,80,5],"weather_code":[3,61,3,3,61,61,3]}}
+        """
+        let snap = try await OpenMeteoProvider(http: StubHTTPClient(json: json)).fetchSnapshot(for: place)
+        let analysis = WeatherSummaryEngine().analyze(snap, now: TestClock.date(hour: 14, minute: 5))
+        let text = CharacterPersonalityEngine().briefing(for: analysis).fullText
+        XCTAssertTrue(text.contains("Şu anki yağmur ara verebilir; saat 16.00 civarında yeniden başlaması bekleniyor"), text)
+        XCTAssertFalse(text.contains("saat daha sürebilir"), text)
+    }
+
+    func testTheCodeOfAnHour() {
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: 2, end: 3), 2, "the sky at the start")
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: 45, end: 0), 45)
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: 2, end: 51), 51)
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: 95, end: 61), 61)
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: 63, end: 1), 1)
+        XCTAssertNil(OpenMeteoProvider.hourCode(start: 63, end: nil))
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: nil, end: 2), 2)
+        XCTAssertEqual(OpenMeteoProvider.hourCode(start: 2, end: nil), 2)
+    }
+
+    /// `days` whole days from 00:00 of `first`, cloudy and dry but for `wet` (stamp → amount, chance, code), with daily values
+    /// formed as Open-Meteo forms them: from the stamps 00:00 to 23:00 (checked with live answers on 2026-12-22).
+    private func answer(from first: String, days: Int = 11, offset: Int = 10_800, wet: [String: (mm: Double?, chance: Int, code: Int)] = [:]) -> String {
+        let formatter = ISO8601DateFormatter()
+        let start = MatchDayTestData.utc(first + "T00:00:00Z")
+        let stamps = (0..<days * 24).map { String(formatter.string(from: start.addingTimeInterval(Double($0) * 3600)).prefix(16)) }
+        let hours = stamps.map { wet[$0] ?? (mm: 0, chance: 10, code: 3) }
+        let byDay = (0..<days).map { hours[($0 * 24)..<($0 * 24 + 24)] }
+        func list<T>(_ values: [T]) -> String { "[" + values.map { "\($0)" }.joined(separator: ",") + "]" }
+        func text(_ values: [String]) -> String { "[" + values.map { "\"\($0)\"" }.joined(separator: ",") + "]" }
+        return """
+        {"utc_offset_seconds":\(offset),"current":{"time":"\(first)T09:15","temperature_2m":9.0,"weather_code":3},
+         "hourly":{"time":\(text(stamps)),"temperature_2m":\(list(stamps.map { _ in 9.0 })),
+                   "precipitation":\(list(hours.map { $0.mm.map { "\($0)" } ?? "null" })),
+                   "precipitation_probability":\(list(hours.map(\.chance))),"weather_code":\(list(hours.map(\.code)))},
+         "daily":{"time":\(text((0..<days).map { String(stamps[$0 * 24].prefix(10)) })),
+                  "temperature_2m_max":\(list(byDay.map { _ in 12.0 })),"temperature_2m_min":\(list(byDay.map { _ in 5.0 })),
+                  "precipitation_sum":\(list(byDay.map { $0.compactMap(\.mm).reduce(0, +) })),
+                  "precipitation_probability_max":\(list(byDay.map { $0.map(\.chance).max()! })),
+                  "weather_code":\(list(byDay.map { $0.map(\.code).max()! }))}}
+        """
+    }
+
+    func testTheTenthDayIsCompleteAndTheEleventhIsNotShown() async throws {
+        let http = StubHTTPClient(json: answer(from: "2026-12-22", wet: ["2027-01-01T00:00": (2.5, 85, 61)]))
+        let snap = try await OpenMeteoProvider(http: http).fetchSnapshot(for: place)
+        XCTAssertTrue(http.requestedURLs[0].absoluteString.contains("forecast_days=11"))
+        XCTAssertEqual(snap.daily.count, 10)
+        XCTAssertEqual(snap.hourly.count, 240)
+        // 31 December, 23.00: its rain is stamped with the midnight after it.
+        XCTAssertEqual(snap.hourly.last, HourlyForecast(time: MatchDayTestData.utc("2026-12-31T20:00:00Z"), temperature: 9, condition: .rain,
+                                                        precipitationProbability: 85, precipitationMm: 2.5))
+        XCTAssertEqual(snap.daily.last?.precipitationSumMm, 2.5)
+    }
+
+    func testADayHasTheRainOfItsOwnHours() async throws {
+        // Rain from 23.00 to midnight on the 22nd: the source's daily values give it to the 23rd.
+        let json = answer(from: "2026-12-22", wet: ["2026-12-22T00:00": (3, 90, 63), "2026-12-23T00:00": (4.2, 80, 65), "2026-12-24T05:00": (nil, 60, 61)])
+        let daily = try await OpenMeteoProvider(http: StubHTTPClient(json: json)).fetchSnapshot(for: place).daily
+        XCTAssertEqual(daily.prefix(2).map(\.precipitationSumMm), [4.2, 0])
+        XCTAssertEqual(daily.prefix(2).map(\.precipitationProbability), [80, 10])
+        XCTAssertEqual(daily.prefix(2).map(\.condition), [.heavyRain, .cloudy])
+        // An hour without an amount: the day keeps the source's sum, its chance and code are known.
+        XCTAssertEqual(daily[2].precipitationSumMm, 0)
+        XCTAssertEqual(daily[2].precipitationProbability, 60)
+        XCTAssertEqual(daily[2].condition, .rain)
+    }
+
+    func testDaysBeyondAClockChangeAreComplete() async throws {
+        // Berlin on 26 October 2027 (summer time, +2 h for the whole answer); the clocks go back on the 31st.
+        let berlin = Place(name: "Berlin", coordinate: Coordinate(latitude: 52.52, longitude: 13.4), timeZoneIdentifier: "Europe/Berlin", source: .manual)
+        // Stamped 01:00 on 5 November = 23:00Z on the 4th = midnight in Berlin: the last hour of the 4th.
+        let json = answer(from: "2027-10-26", offset: 7200, wet: ["2027-11-05T01:00": (1.2, 70, 61)])
+        let snap = try await OpenMeteoProvider(http: StubHTTPClient(json: json)).fetchSnapshot(for: berlin)
+        XCTAssertEqual(snap.hourly.count, 241, "the 31st has 25 hours")
+        XCTAssertEqual(snap.hourly.last?.time, MatchDayTestData.utc("2027-11-04T22:00:00Z"))
+        XCTAssertEqual(snap.daily.last?.date, MatchDayTestData.utc("2027-11-03T23:00:00Z"))
+        XCTAssertEqual(snap.daily.last?.precipitationSumMm, 1.2)
+        XCTAssertEqual(snap.daily.last?.condition, .rain)
     }
 
     func testRequestUsesPlaceTimeZoneAndNoKey() async throws {

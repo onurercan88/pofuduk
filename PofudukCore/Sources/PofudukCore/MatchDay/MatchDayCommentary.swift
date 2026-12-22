@@ -431,14 +431,12 @@ public struct MatchDayCommentary: Sendable {
     }
 
     /// False when the hourly data stops inside the day that starts at `day`; a day without any hours is not cut short.
-    /// Open-Meteo's last day ends an hour early beyond the autumn clock change (one offset for the whole answer): that
-    /// day is complete, so one missing hour is let through.
     private static func coversEnd(of day: Date, _ hourly: [HourlyForecast], zone: TimeZone) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         guard let end = calendar.date(byAdding: .day, value: 1, to: day).map(calendar.startOfDay(for:)),
               let last = hourly.last(where: { $0.time >= day && $0.time < end }) else { return true }
-        return last.time.addingTimeInterval(2 * 3600) >= end
+        return last.time.addingTimeInterval(3600) >= end
     }
 
     private static func capitalized(_ text: String) -> String {

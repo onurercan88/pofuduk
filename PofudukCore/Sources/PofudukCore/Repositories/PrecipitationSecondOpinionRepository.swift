@@ -7,7 +7,8 @@ import Foundation
 /// (a thunderstorm stays a thunderstorm).
 public enum PrecipitationMerger {
     /// Checked: the hours from the current one to the end of tomorrow, so that tomorrow's parts on the
-    /// "Yarın" card and the day as a whole say the same.
+    /// "Yarın" card and the day as a whole say the same. The hour that has just ended gets missed precipitation too, so
+    /// that a "now" from the second source has its hour (`laterPrecipitationRelation`); it counts for nothing else.
     public static func merge(_ primary: WeatherSnapshot, with second: WeatherSnapshot, now: Date,
                              thresholds: WeatherThresholds = .default) -> WeatherSnapshot {
         let engine = WeatherSummaryEngine(thresholds: thresholds)
@@ -34,7 +35,8 @@ public enum PrecipitationMerger {
         var added: [Date: (mm: Double, probability: Int, condition: WeatherCondition)] = [:]
         for index in result.hourly.indices {
             var hour = result.hourly[index]
-            guard hour.time >= hourStart, hour.time < checkedUntil,
+            let hasEnded = hour.time < hourStart
+            guard hour.time >= hourStart.addingTimeInterval(-3600), hour.time < checkedUntil,
                   let other = second.hourly.first(where: { abs($0.time.timeIntervalSince(hour.time)) < 1 })
             else { continue }
             // Snow: the second source says so, or it is snowing now and this is the current hour.
@@ -49,7 +51,7 @@ public enum PrecipitationMerger {
             guard !engine.isWetCandidate(hour), engine.isWetCandidate(other),
                   other.condition.isPrecipitation || (other.precipitationMm ?? 0) >= thresholds.minimumWetHourMm
             else {
-                nameSnow()
+                if !hasEnded { nameSnow() }
                 continue
             }
             let extra = max(0, (other.precipitationMm ?? 0) - (hour.precipitationMm ?? 0))
@@ -60,6 +62,7 @@ public enum PrecipitationMerger {
                     : ((other.precipitationMm ?? 0) < 0.5 ? .drizzle : .rain)
             }
             result.hourly[index] = hour
+            if hasEnded { continue }
             used = true
             nameSnow()
 
@@ -91,7 +94,8 @@ public enum PrecipitationMerger {
         }
 
         // Only credited (and attributed in the UI) when its data is actually shown.
-        if used { result.crossCheckSource = second.source }
+        guard used else { return primary }
+        result.crossCheckSource = second.source
         return result
     }
 }

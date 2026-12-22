@@ -3,7 +3,8 @@ import Foundation
 /// Open-Meteo adapter. Free API is NON-COMMERCIAL only (see API_INTEGRATIONS.md); attribution CC BY 4.0.
 public struct OpenMeteoProvider: WeatherProvider {
     public let source = WeatherDataSource.openMeteo
-    public let maxForecastDays = 10
+    public let maxForecastDays = OpenMeteoProvider.forecastDays
+    private static let forecastDays = 10
     public var cacheLifetime: TimeInterval = 30 * 60
 
     private let http: HTTPClient
@@ -27,7 +28,8 @@ public struct OpenMeteoProvider: WeatherProvider {
             .init(name: "hourly", value: "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset"),
             .init(name: "timezone", value: place.timeZoneIdentifier),
-            .init(name: "forecast_days", value: String(maxForecastDays)),
+            // One day more than is shown: the rain of the last hour is stamped with the midnight after it.
+            .init(name: "forecast_days", value: String(maxForecastDays + 1)),
             .init(name: "wind_speed_unit", value: "kmh")
         ]
         return c.url!
@@ -54,30 +56,25 @@ public struct OpenMeteoProvider: WeatherProvider {
         guard let cur = dto.current, let curTime = LocalTimeParser.dateTime(cur.time, timeZone: stamps),
               let temp = cur.temperature_2m else { throw WeatherError.noData }
 
-        var hourly: [HourlyForecast] = []
-        if let h = dto.hourly {
-            for (i, t) in h.time.enumerated() {
-                guard let time = LocalTimeParser.dateTime(t, timeZone: stamps), let temp = h.temperature_2m.at(i) else { continue }
-                hourly.append(HourlyForecast(
-                    time: time, temperature: temp, feelsLike: h.apparent_temperature?.at(i),
-                    condition: condition(wmo: h.weather_code?.at(i)),
-                    precipitationProbability: h.precipitation_probability?.at(i).map { Int($0.rounded()) },
-                    precipitationMm: h.precipitation?.at(i),
-                    windSpeedKmh: h.wind_speed_10m?.at(i), windGustKmh: h.wind_gusts_10m?.at(i),
-                    uvIndex: h.uv_index?.at(i)))
-            }
-        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = tz
+        var hours = dto.hourly.map { Self.hours($0, stamps: stamps) } ?? []
 
         var daily: [DailyForecast] = []
         if let d = dto.daily {
             for (i, t) in d.time.enumerated() {
-                guard let date = LocalTimeParser.day(t, timeZone: tz),
-                      let lo = d.temperature_2m_min?.at(i), let hi = d.temperature_2m_max?.at(i) else { continue }
+                guard let date = LocalTimeParser.day(t, timeZone: tz) else { continue }
+                if i >= forecastDays {
+                    hours.removeAll { $0.forecast.time >= date }
+                    break
+                }
+                guard let lo = d.temperature_2m_min?.at(i), let hi = d.temperature_2m_max?.at(i) else { continue }
+                let own = wholeDay(date, of: hours, calendar: calendar)
                 daily.append(DailyForecast(
                     date: date, minTemperature: lo, maxTemperature: hi,
-                    condition: condition(wmo: d.weather_code?.at(i)),
-                    precipitationProbability: d.precipitation_probability_max?.at(i).map { Int($0.rounded()) },
-                    precipitationSumMm: d.precipitation_sum?.at(i), maxWindKmh: d.wind_speed_10m_max?.at(i),
+                    condition: condition(wmo: own?.wmo ?? d.weather_code?.at(i)),
+                    precipitationProbability: own?.probability ?? d.precipitation_probability_max?.at(i).map { Int($0.rounded()) },
+                    precipitationSumMm: own?.mm ?? d.precipitation_sum?.at(i), maxWindKmh: d.wind_speed_10m_max?.at(i),
                     uvIndexMax: d.uv_index_max?.at(i),
                     sunrise: d.sunrise?.at(i).flatMap { LocalTimeParser.dateTime($0, timeZone: stamps) },
                     sunset: d.sunset?.at(i).flatMap { LocalTimeParser.dateTime($0, timeZone: stamps) }))
@@ -85,8 +82,7 @@ public struct OpenMeteoProvider: WeatherProvider {
         }
 
         // `current` has no UV index → use the current hour's hourly value.
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = tz
+        let hourly = hours.map(\.forecast)
         let hourStart = calendar.dateInterval(of: .hour, for: curTime)?.start ?? curTime
         let currentUV = hourly.first { abs($0.time.timeIntervalSince(hourStart)) < 1 }?.uvIndex
 
@@ -99,6 +95,46 @@ public struct OpenMeteoProvider: WeatherProvider {
 
         return WeatherSnapshot(place: place, current: current, hourly: hourly, daily: daily, source: .openMeteo,
                                retrievedAt: retrievedAt, expiresAt: retrievedAt.addingTimeInterval(lifetime))
+    }
+
+    private typealias Hour = (forecast: HourlyForecast, wmo: Int?)
+
+    /// The answer's hours, each stamped with its START like everywhere else in the app. Open-Meteo stamps temperature and
+    /// wind speed with their instant, but the amount, the chance, the gusts and the UV index with the END of the hour they
+    /// belong to: those come from the next stamp. An hour without a next stamp is left out, its rain is not known.
+    private static func hours(_ h: OpenMeteoResponse.Hourly, stamps: TimeZone) -> [Hour] {
+        let times = h.time.map { LocalTimeParser.dateTime($0, timeZone: stamps) }
+        return times.indices.dropLast().compactMap { i in
+            let next = i + 1
+            guard let time = times[i], times[next] == time.addingTimeInterval(3600), let temp = h.temperature_2m.at(i) else { return nil }
+            let wmo = hourCode(start: h.weather_code?.at(i), end: h.weather_code?.at(next))
+            return (HourlyForecast(
+                time: time, temperature: temp, feelsLike: h.apparent_temperature?.at(i), condition: condition(wmo: wmo),
+                precipitationProbability: h.precipitation_probability?.at(next).map { Int($0.rounded()) },
+                precipitationMm: h.precipitation?.at(next),
+                windSpeedKmh: h.wind_speed_10m?.at(i), windGustKmh: h.wind_gusts_10m?.at(next),
+                uvIndex: h.uv_index?.at(next)), wmo)
+        }
+    }
+
+    /// The weather code of the hour between two stamps. A code from 51 names what fell in the hour BEFORE its stamp; the
+    /// others are the sky or the fog at the stamp itself. So rain at the end is this hour's, and rain at the start was the
+    /// hour before's: then the sky at the end is all that is known.
+    static func hourCode(start: Int?, end: Int?) -> Int? {
+        let falls = 51
+        if (end ?? 0) >= falls || (start ?? 0) >= falls { return end }
+        return start ?? end
+    }
+
+    /// Amount, highest chance and worst code of the day's own hours. The source's daily values add up the stamps 00:00 to
+    /// 23:00, which is the rain from 23:00 the evening before to 23:00. nil unless every hour of the day is there.
+    private static func wholeDay(_ date: Date, of hours: [Hour], calendar: Calendar) -> (mm: Double?, probability: Int?, wmo: Int?)? {
+        guard let end = calendar.date(byAdding: .day, value: 1, to: date).map(calendar.startOfDay(for:)) else { return nil }
+        let day = hours.filter { $0.forecast.time >= date && $0.forecast.time < end }
+        guard Double(day.count) * 3600 == end.timeIntervalSince(date) else { return nil }
+        func all<T>(_ values: [T?]) -> [T]? { values.contains { $0 == nil } ? nil : values.compactMap { $0 } }
+        return (all(day.map(\.forecast.precipitationMm)).map { ($0.reduce(0, +) * 100).rounded() / 100 },
+                all(day.map(\.forecast.precipitationProbability))?.max(), all(day.map(\.wmo))?.max())
     }
 
     /// The current weather code can say "cloudy" while the model's current precipitation amount

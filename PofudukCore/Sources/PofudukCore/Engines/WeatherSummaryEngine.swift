@@ -186,7 +186,7 @@ public struct WeatherSummaryEngine: Sendable {
             temperatureSwingIsNotable: swingNotable,
             precipitation: precipitation,
             laterPrecipitation: laterPrecipitationRelation(current: current, outlook: precipitation,
-                                                           hours: remaining, hourStart: hourStart),
+                                                           hours: snapshot.hourly, hourStart: hourStart),
             umbrella: UmbrellaAdvisor(thresholds: thresholds).advice(hours: remaining, current: current.condition,
                                                                      periodEnd: dayEnd),
             restOfDayPrecipitationMm: wetTotalMm(remaining),
@@ -307,12 +307,22 @@ public struct WeatherSummaryEngine: Sendable {
 
     /// See `LaterPrecipitationRelation`. nil unless it is precipitating now and the outlook starts after
     /// the current hour. The forecast already missed the current precipitation, so a single dry hour is
-    /// not trusted as a break; two or more are.
+    /// not trusted as a break; two or more are. When the hour before was wet, the forecast did not miss it but says it
+    /// has ended (the reading of "now" is up to half an hour old): then the current hour is part of the break, if the
+    /// forecast has no rain at all in it (a small chance of rain is no end of it).
+    /// `hours`: with the hour before the current one, where there is one.
     public func laterPrecipitationRelation(current: CurrentWeather, outlook: PrecipitationOutlook?,
                                            hours: [HourlyForecast], hourStart: Date) -> LaterPrecipitationRelation? {
         guard current.condition.isPrecipitation, let outlook, outlook.start > hourStart else { return nil }
         if Self.strength(of: outlook) > Self.strength(of: current.condition) { return .intensifies }
-        let between = hours.filter { $0.time > hourStart && $0.time < outlook.start }
+        let hourBefore = hourStart.addingTimeInterval(-3600)
+        let hasEnded = hours.contains { $0.time >= hourBefore && $0.time < hourStart && isWetCandidate($0) }
+        func isDry(_ hour: HourlyForecast) -> Bool {
+            !hour.condition.isPrecipitation && (hour.precipitationMm ?? 0) < thresholds.minimumWetHourMm
+        }
+        let between = hours.filter {
+            ($0.time > hourStart || (hasEnded && $0.time == hourStart && isDry($0))) && $0.time < outlook.start
+        }
         var dryRun = 0, longestDryRun = 0
         for hour in between {
             dryRun = isWetCandidate(hour) ? 0 : dryRun + 1

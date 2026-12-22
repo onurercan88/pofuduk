@@ -374,7 +374,7 @@ public struct WeatherAnswerEngine: Sendable {
             // Precipitating now while the forecast's period starts later: don't announce a "start".
             if c.precipitatingNow, let first = hours.first,
                let relation = summary.laterPrecipitationRelation(current: c.snapshot.current, outlook: p,
-                                                                 hours: hours, hourStart: first.time),
+                                                                 hours: c.snapshot.hourly, hourStart: first.time),
                let nowNoun = CharacterPersonalityEngine.precipitationNoun(c.snapshot.current.condition) {
                 guard p.isLikely else {
                     let prob = p.maxProbability.map { " yüzde \($0) civarında" } ?? ""
