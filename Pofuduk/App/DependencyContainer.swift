@@ -29,6 +29,8 @@ final class DependencyContainer {
     private let watchSync = WatchSyncService.shared
     private let longRange: LongRangeForecastService
     private let rainMap: RainMapProviding
+    /// nil until the owner runs the fixtures Worker (`MatchDayServiceURL`).
+    private let matchDay: MatchDayService?
     /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
     /// missing or old. On since 2026-12-01, because the scheduled publishing never ran, so in practice this is the
     /// data source. Open-Meteo has not yet answered whether a free, ad-free app counts as non-commercial use
@@ -61,6 +63,7 @@ final class DependencyContainer {
          summaryEngine: WeatherSummaryEngine = WeatherSummaryEngine(),
          personality: CharacterPersonalityEngine = CharacterPersonalityEngine(),
          liveRepository: WeatherRepository? = nil,
+         matchDay: MatchDayService? = nil,
          initialDemoScenario: MockWeatherData.Scenario? = nil,
          searchPlaces: (@MainActor (String) async -> [Place])? = nil,
          now: @escaping () -> Date = { Date() }) {
@@ -92,7 +95,13 @@ final class DependencyContainer {
             : nil, openMeteoBackup: Self.usesOpenMeteoBackup, openMeteoECMWF: Self.usesOpenMeteoECMWF,
                                           comparisonModels: Self.comparisonModels)
         self.rainMap = PublishedRainMapProvider(http: http)
-        self.liveRepository = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
+        let forecasts = liveRepository ?? Self.makeLiveRepository(keychain: keychain, http: http, cache: cache)
+        self.liveRepository = forecasts
+        self.matchDay = matchDay ?? Self.matchDayServiceURL.map { url in
+            // The last days at the ground are an extra: the match does not wait long for them.
+            MatchDayService(matches: WorkerNextMatchProvider(http: http, baseURL: url), weather: forecasts,
+                            pastWeather: OpenMeteoPastWeather(http: URLSessionHTTPClient(timeout: 5, retry: false)))
+        }
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(
             scheduler: UserNotificationService(), store: NotificationPreferenceStore(),
@@ -170,6 +179,7 @@ final class DependencyContainer {
     func deleteAllData() async {
         await cacheStore.removeAll()
         await longRange.removeAll()
+        await matchDay?.clear()
         location.reset()
         watchSync.clear()
         await notifications.reset()
@@ -248,6 +258,13 @@ final class DependencyContainer {
                                          seed: seed)
     }
 
+    /// The fixtures Worker's address from Info.plist (`MatchDayServiceURL`); empty until the owner has deployed it.
+    private static var matchDayServiceURL: URL? {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "MatchDayServiceURL") as? String,
+              let url = URL(string: raw), url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
     /// Authorized MGM CAP feed URL from Info.plist (`MGMWarningFeedURL`). Empty until MGM grants written
     /// permission → the app shows "unavailable" + the official MGM page. See API_INTEGRATIONS.md.
     private static var mgmFeedURL: URL? {
@@ -282,6 +299,22 @@ final class DependencyContainer {
     /// The published rain map; in demo mode, drawn sample showers.
     func rainMapProvider(demo: Bool) -> RainMapProviding {
         demo ? DemoRainMapProvider() : rainMap
+    }
+
+    /// "Maç Günü" is hidden until there is a fixtures service. The sample match is for development and CI only: in a
+    /// released app it would promise something that is not there.
+    func offersMatchDay(demo: Bool) -> Bool {
+        #if DEBUG
+        if demo { return true }
+        #endif
+        return matchDay != nil
+    }
+
+    func matchDayService(demoScenario: MockWeatherData.Scenario?) -> MatchDayService? {
+        guard offersMatchDay(demo: demoScenario != nil) else { return nil }
+        guard let demoScenario else { return matchDay }
+        let fixed = now()
+        return MatchDayService.demo(weather: weatherRepository(demoScenario: demoScenario), now: { fixed })
     }
 
     func makeHomeViewModel() -> HomeViewModel {

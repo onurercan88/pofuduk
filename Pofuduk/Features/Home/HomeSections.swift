@@ -382,6 +382,7 @@ struct DemoScenarioPicker: View {
 }
 
 struct RetryCard: View {
+    var title = "Hava durumu alınamadı"
     let reason: String
     let action: () -> Void
 
@@ -389,7 +390,7 @@ struct RetryCard: View {
         SoftCard {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Hava durumu alınamadı", systemImage: "wifi.exclamationmark")
+                    Label(title, systemImage: "wifi.exclamationmark")
                         .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
                     Text(reason).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                 }
@@ -407,6 +408,8 @@ struct RetryCard: View {
 struct SourceFooter: View {
     let snapshot: WeatherSnapshot?
     let isStale: Bool
+    /// nil = the clock of the forecast's place.
+    var clockZone: TimeZone?
 
     private func sourceLink(_ source: WeatherDataSource) -> URL? {
         switch source {
@@ -438,7 +441,7 @@ struct SourceFooter: View {
                         Text("Yağış kontrolü: Open-Meteo.com (CC BY 4.0)").underline()
                     }
                 }
-                Text("Güncelleme \(TurkishFormatting.clockTime(snapshot.retrievedAt, timeZone: snapshot.place.timeZone))")
+                Text("Güncelleme \(TurkishFormatting.clockTime(snapshot.retrievedAt, timeZone: clockZone ?? snapshot.place.timeZone))")
                 if isStale {
                     Label("Veriler güncel olmayabilir", systemImage: "clock.badge.exclamationmark")
                 }

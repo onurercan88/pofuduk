@@ -3,6 +3,16 @@ import Foundation
 public struct MatchDayReport: Equatable, Sendable {
     public var facts: MatchDayFacts
     public var briefing: Briefing
+    /// The same for the card and the screen.
+    public var overview: MatchDayOverview
+
+    /// The forecast behind the weather on the home card, when the home screen does not name its sources anyway (`home`: the
+    /// forecast that screen credits). Both licences want the credit wherever the data is shown.
+    public func uncreditedSnapshot(besides home: WeatherSnapshot?) -> WeatherSnapshot? {
+        guard overview.condition != nil, let shown = facts.snapshot else { return nil }
+        let named = Set([home?.source, home?.crossCheckSource].compactMap { $0 })
+        return Set([shown.source, shown.crossCheckSource].compactMap { $0 }).isSubset(of: named) ? nil : shown
+    }
 }
 
 /// Puts "Maç günü" together: the next match, the forecast at its ground, the last five days there, and the words.
@@ -25,7 +35,9 @@ public actor MatchDayService {
     private let matches: NextMatchProvider
     private let weather: WeatherRepository
     private let pastWeather: PastWeatherProvider
-    private let catalog: ClubCatalog
+    private let readCatalog: @Sendable () -> ClubCatalog
+    /// Read with the first report, not when the app starts: the bundled table is large.
+    private lazy var catalog = readCatalog()
     private let commentary: MatchDayCommentary
     private let now: @Sendable () -> Date
     // Only the last club and the last ground: there is one favourite at a time.
@@ -35,12 +47,12 @@ public actor MatchDayService {
     private var wantedClub: String?
 
     public init(matches: NextMatchProvider, weather: WeatherRepository, pastWeather: PastWeatherProvider,
-                catalog: ClubCatalog = .bundled, commentary: MatchDayCommentary = MatchDayCommentary(),
+                catalog: @escaping @autoclosure @Sendable () -> ClubCatalog = .bundled, commentary: MatchDayCommentary = MatchDayCommentary(),
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.matches = matches
         self.weather = weather
         self.pastWeather = pastWeather
-        self.catalog = catalog
+        self.readCatalog = catalog
         self.commentary = commentary
         self.now = now
     }
@@ -71,7 +83,9 @@ public actor MatchDayService {
             facts.past = await past
         }
         try checkStillWanted(club)
-        return MatchDayReport(facts: facts, briefing: commentary.briefing(for: facts, now: now(), userZone: userZone))
+        let told = now()
+        return MatchDayReport(facts: facts, briefing: commentary.briefing(for: facts, now: told, userZone: userZone),
+                              overview: commentary.overview(for: facts, now: told, userZone: userZone))
     }
 
     /// Forgets the club and its match ("Verilerimi sil").

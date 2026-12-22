@@ -65,9 +65,11 @@ public struct MatchDayCommentary: Sendable {
     // MARK: - The match
 
     /// The kick-off as the user's clock and calendar have it.
-    private struct Timing {
+    struct Timing {
         /// "bugün", "yarın", "27 Aralık Pazar günü".
         var day: String
+        /// The same outside a sentence: "bugün", "yarın", "27 Aralık Pazar".
+        var date: String { day.hasSuffix(" günü") ? String(day.dropLast(5)) : day }
         /// Days from the user's today to the match's day.
         var dayOffset: Int
         /// nil when only the day is known.
@@ -219,11 +221,7 @@ public struct MatchDayCommentary: Sendable {
 
     /// Only the day is known, or the forecast has no hours for the match yet.
     private func matchDay(_ forecast: DailyForecast, timing: Timing, snapshot: WeatherSnapshot, zone: TimeZone) -> Weather {
-        var day = forecast
-        if !Self.coversEnd(of: day.date, snapshot.hourly, zone: zone) {
-            // Added up from the first hours only, the day's amount says nothing about the evening.
-            day.precipitationSumMm = nil
-        }
+        let day = Self.trusted(forecast, snapshot: snapshot, zone: zone)
         let lead: String
         switch (timing.isOtherDayAtGround, timing.dayOffset) {
         case (true, _): lead = "Maç günü statta" // the user's "bugün" is another day than the forecast's
@@ -231,11 +229,7 @@ public struct MatchDayCommentary: Sendable {
         case (_, 1): lead = "Yarın"
         default: lead = "O gün"
         }
-        let outlook = WeatherSummaryEngine(thresholds: thresholds).tomorrowOutlook(day)
-        let isLikely = outlook?.precipitationLikely ?? false
-        let falling = isLikely || outlook?.precipitationPossible == true
-            ? Falling(kind: Self.kind([day.condition]), start: day.date, chance: day.precipitationProbability, isLikely: isLikely,
-                      intensity: day.condition == .heavyRain ? .heavy : .unknown) : nil
+        let falling = falling(on: day)
         let sky = day.condition.isPrecipitation ? "" : "hava \(TurkishFormatting.conditionName(day.condition)), "
         var s = ["\(lead) \(sky)sıcaklık \(Self.range(day.minTemperature, day.maxTemperature))."]
         s.append(Self.capitalized(falling.map { chance(of: $0) } ?? Self.slightChance([day.condition]) ?? "yağış beklenmiyor."))
@@ -269,9 +263,11 @@ public struct MatchDayCommentary: Sendable {
 
     // MARK: - Rain, snow and storms
 
-    private struct Falling {
+    struct Falling {
         /// nil: the source gives a chance but not what falls.
         var kind: PrecipitationKind?
+        /// Of the first of its hours, for the symbol.
+        var condition: WeatherCondition
         var start: Date
         var chance: Int?
         var isLikely: Bool
@@ -297,7 +293,7 @@ public struct MatchDayCommentary: Sendable {
     /// What falls during the match, the most dangerous first. Every hour of it counts, not only the first wet spell: a
     /// thunderstorm or hail that is at least possible is always told, with its own chance, and beside it the rain or snow
     /// that is likely. Rain or snow that is only possible is told too, unless the storm's sentence already covers it.
-    private func falling(in hours: [HourlyForecast]) -> [Falling] {
+    func falling(in hours: [HourlyForecast]) -> [Falling] {
         let engine = WeatherSummaryEngine(thresholds: thresholds)
         let wet = hours.filter(engine.isWetCandidate)
         let dangerous = [wet.filter { $0.condition == .thunderstorm }, wet.filter { $0.condition == .hail }].filter { !$0.isEmpty }
@@ -307,11 +303,20 @@ public struct MatchDayCommentary: Sendable {
         let tellsPossible = likely.isEmpty && !storm.contains(where: engine.isLikelyWet) && Self.addsTo(storm, other)
         return (dangerous + [tellsPossible ? other : likely]).compactMap { hours in
             hours.first.map {
-                Falling(kind: Self.kind(hours.map(\.condition)), start: $0.time, chance: hours.compactMap(\.precipitationProbability).max(),
+                Falling(kind: Self.kind(hours.map(\.condition)), condition: $0.condition, start: $0.time, chance: hours.compactMap(\.precipitationProbability).max(),
                         isLikely: hours.contains(where: engine.isLikelyWet),
                         intensity: engine.intensity(for: hours, maxRate: hours.compactMap(\.precipitationMm).max()))
             }
         }
+    }
+
+    /// What falls on a day of which only the daily forecast is known.
+    func falling(on day: DailyForecast) -> Falling? {
+        let outlook = WeatherSummaryEngine(thresholds: thresholds).tomorrowOutlook(day)
+        let isLikely = outlook?.precipitationLikely ?? false
+        guard isLikely || outlook?.precipitationPossible == true else { return nil }
+        return Falling(kind: Self.kind([day.condition]), condition: day.condition, start: day.date, chance: day.precipitationProbability,
+                       isLikely: isLikely, intensity: day.condition == .heavyRain ? .heavy : .unknown)
     }
 
     /// Rain that comes before the storm or has a higher chance is news beside it. Always true without a storm.
@@ -322,7 +327,7 @@ public struct MatchDayCommentary: Sendable {
     }
 
     /// Snow in one hour and rain in another is told as both. nil: no condition names anything that falls.
-    private static func kind(_ conditions: [WeatherCondition]) -> PrecipitationKind? {
+    static func kind(_ conditions: [WeatherCondition]) -> PrecipitationKind? {
         if conditions.contains(.thunderstorm) { return .thunderstorm }
         if conditions.contains(.hail) { return .hail }
         if conditions.contains(.sleet) { return .sleet }
@@ -345,7 +350,7 @@ public struct MatchDayCommentary: Sendable {
 
     // MARK: - Wind
 
-    private struct Wind {
+    struct Wind {
         var speed: Double?
         var gust: Double?
         var isStrong: Bool
@@ -430,6 +435,14 @@ public struct MatchDayCommentary: Sendable {
         return zip(hours, hours.dropFirst()).allSatisfy { $1.time.timeIntervalSince($0.time) <= 3600 }
     }
 
+    /// Without its amount of rain when that was added up from the first hours only: it says nothing about the evening.
+    static func trusted(_ day: DailyForecast, snapshot: WeatherSnapshot, zone: TimeZone) -> DailyForecast {
+        guard !coversEnd(of: day.date, snapshot.hourly, zone: zone) else { return day }
+        var day = day
+        day.precipitationSumMm = nil
+        return day
+    }
+
     /// False when the hourly data stops inside the day that starts at `day`; a day without any hours is not cut short.
     private static func coversEnd(of day: Date, _ hourly: [HourlyForecast], zone: TimeZone) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
@@ -439,7 +452,7 @@ public struct MatchDayCommentary: Sendable {
         return last.time.addingTimeInterval(3600) >= end
     }
 
-    private static func capitalized(_ text: String) -> String {
+    static func capitalized(_ text: String) -> String {
         text.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + text.dropFirst()
     }
 }

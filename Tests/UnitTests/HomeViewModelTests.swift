@@ -26,7 +26,10 @@ final class HomeViewModelTests: XCTestCase {
         var resolution: LocationResolution
         private(set) var permissionRequests = 0
         init(_ resolution: LocationResolution) { self.resolution = resolution }
+        /// Runs while the place is being looked for.
+        var whileResolving: (@MainActor () -> Void)?
         func resolve() async -> LocationResolution {
+            whileResolving?()
             if preference.mode == .manual, let p = preference.manualPlace { return .resolved(p) }
             return resolution
         }
@@ -268,7 +271,8 @@ final class HomeViewModelTests: XCTestCase {
 
     // MARK: - Personalization
 
-    private func makePersonalizedViewModel(speech: PreviewSpeechService, location: StubLocationService) -> HomeViewModel {
+    private func makePersonalizedViewModel(speech: PreviewSpeechService, location: StubLocationService,
+                                           matchDay: MatchDayService? = nil) -> HomeViewModel {
         let suite = "HomeViewModelTests.personalization"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
@@ -278,8 +282,84 @@ final class HomeViewModelTests: XCTestCase {
         let container = DependencyContainer(speech: speech, speechRecognizer: StubRecognizer(), location: location,
                                             preferencesStore: UserPreferencesStore(defaults: defaults),
                                             liveRepository: FixedScenarioRepository(scenario: .rainyAfternoon, now: now),
-                                            now: { now })
+                                            matchDay: matchDay, now: { now })
         return HomeViewModel(container: container, defaults: defaults)
+    }
+
+    // MARK: Match day
+
+    func testMatchDayIsHiddenUntilThereIsAFixturesService() async {
+        let vm = makePersonalizedViewModel(speech: PreviewSpeechService(), location: StubLocationService(.resolved(MockWeatherData.istanbul)))
+        await vm.onAppear()
+        // The app's own setting (project.yml): empty until the owner has deployed the Worker.
+        let address = Bundle.main.object(forInfoDictionaryKey: "MatchDayServiceURL") as? String ?? ""
+        XCTAssertEqual(vm.offersMatchDay, !address.isEmpty)
+        XCTAssertTrue(makeDemoViewModel(speech: PreviewSpeechService()).offersMatchDay, "the sample match, in debug builds")
+    }
+
+    func testWhatIsToldWhileTheWeatherLoadsGoesOn() async {
+        let speech = PreviewSpeechService()
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        let vm = makePersonalizedViewModel(speech: speech, location: location)
+        let match = Briefing(sentences: ["Maç yarın, başlama saati 20.00."], restingMood: .happy, theme: .cloudy)
+        location.whileResolving = { vm.present(match, aboutHome: false) }
+        await vm.onAppear()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertNotNil(vm.briefing)
+        XCTAssertEqual(vm.spoken, match)
+        XCTAssertEqual(vm.track.sentences, match.sentences)
+        XCTAssertEqual(speech.spokenHistory, [match.sentences], "told once, not started again")
+        location.resolution = .needsUserChoice(.permissionDenied)
+        await vm.refresh()
+        XCTAssertEqual(vm.loadState, .needsLocation)
+        XCTAssertEqual(vm.track.sentences, match.sentences)
+        location.whileResolving = nil
+        await vm.refresh()
+        XCTAssertNil(vm.spoken)
+        XCTAssertNotEqual(vm.track.sentences, match.sentences)
+    }
+
+    func testAnAnswerFromBeforeThePlaceWasFoundGivesWayToTheWeather() async {
+        let speech = PreviewSpeechService()
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        let vm = makePersonalizedViewModel(speech: speech, location: location)
+        let answer = Briefing(sentences: ["Önce bir konum seçmen gerekiyor."], restingMood: .happy, theme: .cloudy)
+        location.whileResolving = { vm.present(answer) }
+        await vm.onAppear()
+        XCTAssertNil(vm.spoken)
+        XCTAssertEqual(vm.track.sentences, vm.briefing?.sentences)
+        // Asked again while the same place is refreshed: that answer is about the right place and goes on.
+        await vm.refresh()
+        XCTAssertEqual(vm.spoken, answer)
+        XCTAssertEqual(vm.track.sentences, answer.sentences)
+        // The sample of the voice is never kept.
+        location.whileResolving = { vm.previewVoice() }
+        await vm.refresh()
+        XCTAssertNil(vm.spoken)
+        XCTAssertEqual(vm.track.sentences, vm.briefing?.sentences)
+    }
+
+    func testTheChosenClubIsKeptToldAndDeleted() async {
+        let speech = PreviewSpeechService()
+        let service = MatchDayService.demo(weather: DemoWeatherRepository(scenario: .sunny), now: { Date() })
+        let vm = makePersonalizedViewModel(speech: speech, location: StubLocationService(.resolved(MockWeatherData.istanbul)), matchDay: service)
+        XCTAssertTrue(vm.offersMatchDay)
+        XCTAssertEqual(vm.matchDay.state, .noClub)
+        await vm.onAppear()
+        let besiktas = ClubCatalog.bundled.match("Beşiktaş")
+        vm.chooseClub(besiktas)
+        await vm.matchDay.load()
+        XCTAssertNotNil(besiktas)
+        XCTAssertEqual(vm.preferences.favouriteClubId, besiktas?.id)
+        XCTAssertEqual(vm.matchDay.report?.overview.title, "Beşiktaş – Örnekspor")
+        XCTAssertNotNil(vm.matchCardSource, "sample data, and the home forecast is not")
+        vm.showMatchDay = true
+        XCTAssertTrue(vm.isCovered)
+        vm.matchDay.narrate()
+        XCTAssertEqual(vm.spoken, vm.matchDay.report?.briefing)
+        await vm.deleteAllData()
+        XCTAssertNil(vm.preferences.favouriteClubId)
+        XCTAssertEqual(vm.matchDay.state, .noClub)
     }
 
     func testStyleAndSpeedPreferencesApply() async throws {

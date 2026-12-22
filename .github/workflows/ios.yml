@@ -68,6 +68,19 @@ jobs:
             sleep 8
             xcrun simctl io "$SIM_ID" screenshot "screenshots/longrange-$look.png"
           done
+          # "Maç Günü" (sample match): the screen in light + dark, the club list without a club
+          for look in light dark; do
+            xcrun simctl ui "$SIM_ID" appearance "$look"
+            xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+            xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario rainyAfternoon -pofuduk.matchDayClub fenerbahce -pofuduk.openMatchDay YES -pofuduk.soundOn NO
+            sleep 8
+            xcrun simctl io "$SIM_ID" screenshot "screenshots/matchday-$look.png"
+          done
+          xcrun simctl ui "$SIM_ID" appearance light
+          xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+          xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.openMatchDay YES -pofuduk.soundOn NO
+          sleep 8
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/matchday-picker.png"
           # Looked at by eye: home at the largest text size (badges), clothing sheet on a cloudy dark day.
           xcrun simctl ui "$SIM_ID" appearance light
           xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true

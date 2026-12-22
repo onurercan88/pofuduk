@@ -78,6 +78,16 @@ struct SettingsView: View {
                     }
                 }
 
+                if viewModel.offersMatchDay {
+                    Section {
+                        NavigationLink {
+                            FavouriteClubSetting(viewModel: viewModel)
+                        } label: {
+                            LabeledContent(MatchDayTexts.clubSetting, value: viewModel.matchDay.club?.name ?? MatchDayTexts.noClub)
+                        }
+                    } header: { Text(MatchDayTexts.title) } footer: { Text(MatchDayTexts.settingsNote) }
+                }
+
                 Section {
                     NavigationLink("Bildirimler") {
                         NotificationSettingsView(coordinator: viewModel.notifications,
@@ -122,7 +132,7 @@ struct SettingsView: View {
             .confirmationDialog("Tüm verilerin silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Verilerimi sil", role: .destructive) { Task { await viewModel.deleteAllData() } }
             } message: {
-                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme, sohbet geçmişi, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. Bekleyen bildirimler iptal edilir.")
+                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme\(viewModel.offersMatchDay ? ", seçtiğin takım" : ""), sohbet geçmişi, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. Bekleyen bildirimler iptal edilir.")
             }
         }
     }
@@ -130,5 +140,18 @@ struct SettingsView: View {
     private func changeLocation() {
         viewModel.showSettings = false
         viewModel.chooseCityInstead()
+    }
+}
+
+/// The club list as a settings page: choosing goes back.
+private struct FavouriteClubSetting: View {
+    let viewModel: HomeViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ClubPickerView(selected: viewModel.matchDay.club) { club in
+            viewModel.chooseClub(club)
+            dismiss()
+        }
     }
 }

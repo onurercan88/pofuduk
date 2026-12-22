@@ -97,12 +97,14 @@ public struct ClubCatalog: Sendable {
         return prefixed.count == 1 ? ClubMatch(club: clubs[prefixed[0]], approximate: true) : nil
     }
 
-    /// Clubs for a picker: those whose folded name or alias starts with the folded text, in catalog order, each once
-    /// (the same club under two aliases is one row). Empty text gives every club.
+    /// Clubs for a picker: those whose folded name or alias starts with the folded text, then those with a later word that
+    /// does ("madrid": Real Madrid), each group in catalog order and each club once. Empty text gives every club.
     public func search(_ prefix: String) -> [Club] {
         let wanted = ClubName.fold(prefix)
         if wanted.isEmpty { return clubs }
-        return clubs.indices.filter { index in keys[index].contains { $0.hasPrefix(wanted) } }.map { clubs[$0] }
+        let first = clubs.indices.filter { index in keys[index].contains { $0.hasPrefix(wanted) } }
+        let later = clubs.indices.filter { index in keys[index].contains { $0.contains(" " + wanted) } && !first.contains(index) }
+        return (first + later).map { clubs[$0] }
     }
 
     /// The stadium whose folded name or alias equals the folded `name` (the first one in catalog order), nil for a blank name.

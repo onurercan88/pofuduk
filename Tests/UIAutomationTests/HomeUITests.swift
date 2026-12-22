@@ -90,6 +90,32 @@ final class HomeUITests: XCTestCase {
         openSheet("Seyahat Hava Durumu", barTitle: "Seyahat Hava Durumu", in: app)
     }
 
+    func testMatchDayStartsWithTheClubListAndShowsTheSampleMatch() {
+        let app = launchDemo()
+        openSheet("Maç Günü", barTitle: "Takımını seç", in: app)
+        let field = app.searchFields["Takım ara"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("besik")
+        let club = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Beşiktaş'")).firstMatch
+        XCTAssertTrue(club.waitForExistence(timeout: 5))
+        club.tap()
+        XCTAssertTrue(app.navigationBars["Maç Günü"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Beşiktaş – Örnekspor"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Örnek veri — gerçek maç değil"].exists)
+        XCTAssertTrue(app.staticTexts["Stadın havası"].exists)
+        XCTAssertTrue(app.staticTexts["Stadın çevresinde son günler"].exists)
+        // Leaves no club behind for the other tests.
+        let change = app.buttons["Takımı değiştir"]
+        for _ in 0..<6 where !change.isHittable { app.swipeUp() }
+        change.tap()
+        let remove = app.buttons["Takımı kaldır"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(app.navigationBars["Takımını seç"].waitForExistence(timeout: 8))
+        XCTAssertFalse(remove.exists)
+    }
+
     func testRainMapOpensWithSampleData() {
         let app = launchDemo()
         openSheet("Yağış Haritası", barTitle: "Yağış Haritası", in: app)

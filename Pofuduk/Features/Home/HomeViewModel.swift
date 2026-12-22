@@ -70,6 +70,12 @@ final class HomeViewModel {
         guard let place = snapshot?.place else { return false }
         return RainMap.coverage.contains(place.coordinate)
     }
+    var showMatchDay = false
+    let matchDay: MatchDayViewModel
+    /// The "Maç Günü" card, screen and setting.
+    var offersMatchDay: Bool { container.offersMatchDay(demo: isDemoMode) }
+    /// The forecast on the match card, when its sources are not in the home footer already.
+    var matchCardSource: WeatherSnapshot? { offersMatchDay ? matchDay.report?.uncreditedSnapshot(besides: snapshot) : nil }
     var showTraffic = false
     let traffic: TrafficViewModel
     /// The "Yol Durumu" card: a live, precise place, anywhere (not in demo mode).
@@ -95,7 +101,7 @@ final class HomeViewModel {
     /// Something is on top of the home screen (the game pauses then).
     var isCovered: Bool {
         showTranscript || showSettings || showWarnings || showTravel || showTraffic || showLongRange || showRainMap
-            || showClothing || showLocationPicker || showQuiz || showSkyWorld || locationPrompt != nil
+            || showMatchDay || showClothing || showLocationPicker || showQuiz || showSkyWorld || locationPrompt != nil
     }
     private(set) var preferences: UserPreferences
     /// Fun reaction to a tap while not speaking (nil when none is playing).
@@ -125,6 +131,9 @@ final class HomeViewModel {
     private(set) var clothingToday: ClothingRecommendation?
     /// What the bubble currently speaks/shows: the main briefing or the latest answer.
     private(set) var spoken: Briefing?
+    /// Whether `spoken` is about the home place, and which one that was: see `narrationGoesOn(home:)`.
+    private var isAboutHome = true
+    private var toldHome: Place?
     let conversation: ConversationViewModel
 
     private let container: DependencyContainer
@@ -147,6 +156,7 @@ final class HomeViewModel {
         self.travel = TravelWeatherViewModel(service: TravelWeatherService(container: container), now: container.now)
         self.longRange = LongRangeViewModel()
         self.rainMap = RainMapViewModel()
+        self.matchDay = MatchDayViewModel()
         self.traffic = TrafficViewModel(defaults: defaults, now: container.now)
         self.adventure = container.makeWeatherAdventureViewModel(defaults: defaults)
         adventure.isSoundOn = { [weak self] in self?.isSoundOn ?? false }
@@ -167,6 +177,18 @@ final class HomeViewModel {
         longRange.service = { [weak self] in
             guard let self else { return nil }
             return self.container.longRangeService(demo: self.demoScenario != nil, snowy: self.demoScenario == .snowy)
+        }
+        matchDay.service = { [weak self] in
+            guard let self else { return nil }
+            return self.container.matchDayService(demoScenario: self.demoScenario)
+        }
+        matchDay.onNarrate = { [weak self] briefing in self?.present(briefing, aboutHome: false) }
+        if offersMatchDay {
+            if let clubId = prefs.favouriteClubId { matchDay.show(ClubCatalog.bundled.club(byId: clubId)) }
+            #if DEBUG
+            // CI screenshots: `-pofuduk.matchDayClub fenerbahce`
+            if let name = defaults.string(forKey: "pofuduk.matchDayClub") { matchDay.show(ClubCatalog.bundled.match(name)) }
+            #endif
         }
         travel.demoScenario = { [weak self] in self?.demoScenario }
         travel.onSpeak = { [weak self] briefing in self?.present(briefing) }
@@ -225,6 +247,13 @@ final class HomeViewModel {
         showQuiz = true
     }
 
+    /// The favourite club of "Maç Günü"; nil removes it.
+    func chooseClub(_ club: Club?) {
+        updatePreferences { $0.favouriteClubId = club?.id }
+        matchDay.show(club)
+        Task { await matchDay.load() }
+    }
+
     func speakClothing(_ rec: ClothingRecommendation) {
         present(Briefing(sentences: rec.sentences, restingMood: .happy, theme: briefing?.theme ?? .cloudy))
     }
@@ -249,6 +278,7 @@ final class HomeViewModel {
     func previewVoice() {
         present(Briefing(sentences: ["Merhaba! Ben Pofuduk.", "Sesim ve konuşma hızım şimdi böyle."],
                          restingMood: .happy, theme: briefing?.theme ?? .cloudy))
+        spoken = nil   // a sample of the voice, nothing to repeat or to keep: the weather comes back
     }
 
     /// Tapping Pofuduk: he invites you to a game, also in the middle of what he is saying (the bubble's own buttons
@@ -366,6 +396,7 @@ final class HomeViewModel {
     func deleteAllData() async {
         container.speech.stop()
         adventure.quit()
+        matchDay.reset()
         await container.deleteAllData()
         adventure.reloadBestScore()
         preferences = UserPreferences()
@@ -384,7 +415,8 @@ final class HomeViewModel {
     /// Speaks an answer through the same subtitle/speech pipeline as the briefing.
     /// An answer with follow-ups ("Detaylı hava analizini anlat.") is told part by part; without sound or a
     /// Turkish voice its whole text is shown at once, like any other answer.
-    func present(_ answer: Briefing) {
+    /// `aboutHome`: false when it does not depend on the home place (a match has a place of its own).
+    func present(_ answer: Briefing, aboutHome: Bool = true) {
         container.speech.stop()
         cancelNarration()
         adventure.decline()   // anything else said takes the invitation's place
@@ -398,6 +430,8 @@ final class HomeViewModel {
             }
         }
         spoken = first
+        isAboutHome = aboutHome
+        toldHome = snapshot?.place
         playOrReplay()
     }
 
@@ -502,6 +536,7 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openSettings") { showSettings = true }
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
+        if defaults.bool(forKey: "pofuduk.openMatchDay"), offersMatchDay { showMatchDay = true }
         // CI screenshots of the 3D Sky World (the UI tests use the flat one): `-pofuduk.openSkyWorld YES`, plus
         // `-pofuduk.skyIsland sun` for an island close-up, plus `-pofuduk.skyPlay YES` for a round of its game
         // (`-pofuduk.skySteps 5` plays that many steps of the water, snow or rainbow game first, `-pofuduk.skyAnswer
@@ -679,13 +714,18 @@ final class HomeViewModel {
 
     // MARK: - Loading
 
-    private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false) async {
+    /// `isRetry`: nobody asked for it (`retryLocation`), so it does not cut off a match being told.
+    private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false, isRetry: Bool = false) async {
         locationRetryTask?.cancel()
-        container.speech.stop()
-        cancelNarration()
+        if !isRetry || spoken == nil || isAboutHome {
+            container.speech.stop()
+            cancelNarration()
+            spoken = nil
+        }
         adventure.decline()
-        spoken = nil
         loadState = .loading
+        // Its own answer in its own time: it needs neither the home place nor its forecast.
+        Task { await matchDay.load(forceRefresh: forceRefresh) }
 
         let place: Place
         if demoScenario != nil {
@@ -721,7 +761,7 @@ final class HomeViewModel {
             }
             self.clothingToday = ClothingRecommendationEngine().recommend(for: snapshot, now: now)
             let notifications = container.notifications
-            if notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
+            if !narrationGoesOn(home: place), notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
                 // "Pofuduk Günaydın": once per day, from the chosen time until noon.
                 self.briefing = MorningBriefingEngine().briefing(snapshot: snapshot, analysis: analysis, warnings: activeWarnings,
                                                                  clothing: clothingToday, now: now)
@@ -740,6 +780,7 @@ final class HomeViewModel {
             briefing = personality.unavailableBriefing(reason: reason)
             loadState = .failed(reason)
         }
+        guard !narrationGoesOn(home: place) else { return }
         track.load(presentable(briefing?.sentences ?? []))
 
         guard autoSpeak else { return }
@@ -747,6 +788,7 @@ final class HomeViewModel {
             isWaking = true
             try? await Task.sleep(for: .milliseconds(1300))
             isWaking = false
+            guard spoken == nil else { return }
         }
         if isMorningBriefing && !container.notifications.morning.speaksAutomatically {
             track.showAllWithoutAudio()   // text-only morning greeting
@@ -757,6 +799,7 @@ final class HomeViewModel {
 
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
+        if hasAppeared { Task { await matchDay.load() } }   // silent; "Yarın" may have become "Bugün"
         // Nothing starts talking over a quiz or the mini game.
         guard !showQuiz, !showSkyWorld, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
@@ -800,8 +843,19 @@ final class HomeViewModel {
             snapshot?.place.source = .gps
         } else {
             locationRetryTask = nil   // this may be running inside that task: the load must not cancel itself
-            await load(autoSpeak: false, greetSleepily: false)
+            await load(autoSpeak: false, greetSleepily: false, isRetry: true)
         }
+    }
+
+    /// Something told while the weather was loading goes on undisturbed ("Maç Günü" needs no home forecast), unless it was
+    /// about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city.
+    private func narrationGoesOn(home place: Place?) -> Bool {
+        guard spoken != nil else { return false }
+        if !isAboutHome || (toldHome?.name == place?.name && toldHome?.district == place?.district) { return true }
+        container.speech.stop()
+        cancelNarration()
+        spoken = nil
+        return false
     }
 
     /// No weather is shown or spoken until the user decides how to share their location.
@@ -810,8 +864,10 @@ final class HomeViewModel {
         analysis = nil
         warningAvailability = nil
         briefing = personality.locationNeededBriefing()
-        track.load(briefing?.sentences ?? [])
-        track.showAllWithoutAudio()
+        if !narrationGoesOn(home: nil) {
+            track.load(briefing?.sentences ?? [])
+            track.showAllWithoutAudio()
+        }
         loadState = .needsLocation
         locationPrompt = prompt
     }

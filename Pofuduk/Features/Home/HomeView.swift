@@ -104,6 +104,10 @@ struct HomeView: View {
                     RainMapView(viewModel: viewModel.rainMap)
                 }
             Color.clear
+                .sheet(isPresented: $viewModel.showMatchDay) {
+                    MatchDayView(viewModel: viewModel.matchDay) { viewModel.chooseClub($0) }
+                }
+            Color.clear
                 .sheet(isPresented: $viewModel.showClothing) {
                     ClothingDetailView(theme: viewModel.appearance.theme, initialDayOffset: viewModel.clothingSheetDay,
                                        recommendationFor: { viewModel.clothing(dayOffset: $0) },
@@ -186,6 +190,10 @@ struct HomeView: View {
                     if let clothing = viewModel.clothing(dayOffset: 1) {
                         ClothingCard(title: "Yarın Ne Giysem?", recommendation: clothing) { viewModel.openClothing(dayOffset: 1) }
                     }
+                    // The match has a place of its own, so the card does not wait for the home forecast.
+                    if viewModel.offersMatchDay {
+                        MatchDayCard(viewModel: viewModel.matchDay) { viewModel.showMatchDay = true }
+                    }
                     if viewModel.snapshot != nil {
                         LongRangeCard { viewModel.showLongRange = true }
                     }
@@ -225,6 +233,12 @@ struct HomeView: View {
                         }
                     }
                     SourceFooter(snapshot: viewModel.snapshot, isStale: viewModel.isStale)
+                    if let snapshot = viewModel.matchCardSource {
+                        VStack(spacing: 4) {
+                            Text(MatchDayTexts.cardSource).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                            SourceFooter(snapshot: snapshot, isStale: false, clockZone: .current)
+                        }
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
