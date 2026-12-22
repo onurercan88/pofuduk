@@ -59,6 +59,17 @@ final class MatchDayHorizonTests: XCTestCase {
 
     // MARK: - day only
 
+    func testADayWithoutAMidnightEndsAtTheNextMidnight() {
+        // In the Azores the clocks jump from 00.00 to 01.00 on 28 March 2027: that day starts at 01.00 (01:00Z) and the
+        // next one at 00.00 (00:00Z).
+        let zone = "Atlantic/Azores"
+        XCTAssertEqual(plan(nil, .unknown, dateOnly: "2027-03-28", now: T.utc("2027-03-25T12:00:00Z"), zone: zone),
+                       .dayOnly(dayStart: T.utc("2027-03-28T01:00:00Z"), dayEnd: T.utc("2027-03-29T00:00:00Z")))
+        let noon = T.utc("2027-03-28T12:00:00Z")
+        XCTAssertEqual(plan(T.utc("2027-03-28T23:30:00Z"), now: noon, zone: zone, days: 1), .hourly(kickoff: T.utc("2027-03-28T23:30:00Z")))
+        XCTAssertEqual(plan(T.utc("2027-03-29T00:30:00Z"), now: noon, zone: zone, days: 1), .outOfRange)
+    }
+
     func testADateOnlyMatchTodayShowsTheWholeLocalDay() {
         XCTAssertEqual(plan(nil, .unknown, dateOnly: "2026-12-18"),
                        .dayOnly(dayStart: T.utc("2026-12-17T21:00:00Z"), dayEnd: T.utc("2026-12-18T21:00:00Z")))
@@ -73,6 +84,14 @@ final class MatchDayHorizonTests: XCTestCase {
                        .dayOnly(dayStart: T.utc("2026-12-20T00:00:00Z"), dayEnd: T.utc("2026-12-21T00:00:00Z")))
         XCTAssertEqual(plan(nil, .unknown, dateOnly: "2026-12-20", zone: "Not/AZone"),
                        .dayOnly(dayStart: T.utc("2026-12-20T00:00:00Z"), dayEnd: T.utc("2026-12-21T00:00:00Z")))
+    }
+
+    func testThePlaceholderMidnightNamesItsUtcDateEverywhere() {
+        // Midnight UTC is still the evening of the 19th in the Azores, but the source means "some time on the 20th".
+        XCTAssertEqual(plan(T.utc("2026-12-20T00:00:00Z"), .unknown, zone: "Atlantic/Azores"),
+                       .dayOnly(dayStart: T.utc("2026-12-20T01:00:00Z"), dayEnd: T.utc("2026-12-21T01:00:00Z")))
+        XCTAssertEqual(plan(T.utc("2026-12-20T00:00:00Z"), .unknown),
+                       .dayOnly(dayStart: T.utc("2026-12-19T21:00:00Z"), dayEnd: T.utc("2026-12-20T21:00:00Z")))
     }
 
     func testADayThatEndedHasPassedFromItsLastInstant() {

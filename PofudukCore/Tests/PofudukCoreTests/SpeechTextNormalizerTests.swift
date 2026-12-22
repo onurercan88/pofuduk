@@ -13,6 +13,10 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(SpeechTextNormalizer.spoken("Saat 09.30 sonrasında kar ihtimali.").text,
                        "Saat 9 30 sonrasında kar yağışı ihtimali.")
         XCTAssertEqual(SpeechTextNormalizer.spoken("Yarın saat 07.00'ye kadar").text, "Yarın saat 7'ye kadar")
+        // "20 5" would be heard as 25, and a bare "0" as nothing at all.
+        XCTAssertEqual(SpeechTextNormalizer.spoken("Maç bugün, başlama saati 20.05.").text, "Maç bugün, başlama saati 20 sıfır 5")
+        XCTAssertEqual(SpeechTextNormalizer.spoken("Saat 00.00 civarında").text, "Saat sıfır sıfır civarında")
+        XCTAssertEqual(SpeechTextNormalizer.spoken("Saat 00.30 civarında").text, "Saat 0 30 civarında")
     }
 
     /// Phone report: "yüzde 96." was read as an ordinal, "yüzde doksan altıncı".
@@ -23,7 +27,7 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(said("İhtimali yüzde 40. Şemsiyeni al."), "İhtimali yüzde 40, Şemsiyeni al.")
         XCTAssertEqual(said("Yağmur saat 21.00."), "Yağmur saat 21")
         // Real ordinals keep their full stop.
-        for text in ["15. soru finaldir.", "8. günden sonrası yalnız eğilimdir."] { XCTAssertEqual(said(text), text) }
+        for text in ["15. soru finaldir.", "8. günden sonrası yalnız eğilimdir.", "Rakip 1. FC Köln."] { XCTAssertEqual(said(text), text) }
         let spoken = SpeechTextNormalizer.spoken(subtitle)
         XCTAssertEqual(spoken.subtitleRange(for: range(of: "96", in: spoken.text)), range(of: "96", in: subtitle))
     }
@@ -114,9 +118,11 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(p.speechRateMultiplier, 1.1)
         XCTAssertEqual(p.subtitleSize, .large)
         XCTAssertEqual(p.voiceTone, .pofuduk)
+        XCTAssertNil(p.favouriteClubId)
 
         var changed = p
         changed.voiceTone = .natural
+        changed.favouriteClubId = "Q6601875"
         let roundTrip = try JSONDecoder().decode(UserPreferences.self, from: JSONEncoder().encode(changed))
         XCTAssertEqual(roundTrip, changed)
         XCTAssertEqual(VoiceTone.natural.pitchMultiplier, 1.0)

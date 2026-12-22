@@ -23,8 +23,11 @@ public protocol HTTPClient: Sendable {
 
 public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {
     private let session: URLSession
+    private let retry: Bool
 
-    public init(timeout: TimeInterval = 15) {
+    /// `retry: false` for answers that are optional or have a fallback, so a dead server does not hold up the rest.
+    public init(timeout: TimeInterval = 15, retry: Bool = true) {
+        self.retry = retry
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -36,6 +39,7 @@ public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {
         do {
             return try await attempt(url)
         } catch {
+            guard retry else { throw error }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             return try await attempt(url)
         }

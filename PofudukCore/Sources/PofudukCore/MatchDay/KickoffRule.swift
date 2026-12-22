@@ -25,7 +25,7 @@ public enum KickoffRule {
         return kickoff.timeIntervalSince(now) <= Double(finalWithinHours) * 3600 ? .final : .provisional
     }
 
-    private static func isMidnightUtc(_ instant: Date) -> Bool {
+    static func isMidnightUtc(_ instant: Date) -> Bool {
         instant.timeIntervalSince1970.truncatingRemainder(dividingBy: 86_400) == 0
     }
 }

@@ -349,6 +349,18 @@ final class MatchDayClubTests: XCTestCase {
 
     // MARK: - stadiums
 
+    func testFindsAStadiumByItsAliasAndIgnoresAliasesThatAreNotAList() throws {
+        func catalog(_ aliases: String) throws -> ClubCatalog {
+            try ClubCatalog.decode(from: Data(#"{"clubs":[{"id":"a","name":"A","stadium":{"name":"Beşiktaş Stadyumu",\#(aliases)"lat":41,"lon":29,"timezone":"Europe/Istanbul"}}]}"#.utf8))
+        }
+        let named = try catalog(#""aliases":[" Beşiktaş Stadium "],"#)
+        XCTAssertEqual(named.stadium(named: "besiktas stadium")?.name, "Beşiktaş Stadyumu")
+        XCTAssertEqual(named.stadium(named: "Beşiktaş Stadyumu")?.aliases, ["Beşiktaş Stadium"])
+        for broken in ["", #""aliases":null,"#, #""aliases":"x","#, #""aliases":[1],"#] {
+            XCTAssertEqual(try catalog(broken).clubs[0].stadium.aliases, [], broken)
+        }
+    }
+
     func testFindsAStadiumByItsFoldedName() {
         XCTAssertEqual(T.catalog.stadium(named: "RAMS PARK")?.lat, 41.1033)
         XCTAssertEqual(T.catalog.stadium(named: "Ülker Stadyumu Şükrü Saracoğlu Spor Kompleksi")?.timezone, T.istanbul)

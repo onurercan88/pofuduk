@@ -1,14 +1,18 @@
 import Foundation
 
 public struct Stadium: Equatable, Sendable {
+    /// As shown and said: Turkish for the grounds in Turkey.
     public var name: String
+    /// Other names a fixture may use for it ("Şükrü Saracoğlu Stadium").
+    public var aliases: [String]
     public var lat: Double
     public var lon: Double
     /// IANA id, e.g. "Europe/Istanbul": the kick-off is read in the stadium's zone, not the phone's.
     public var timezone: String
 
-    public init(name: String, lat: Double, lon: Double, timezone: String) {
+    public init(name: String, aliases: [String] = [], lat: Double, lon: Double, timezone: String) {
         self.name = name
+        self.aliases = aliases
         self.lat = lat
         self.lon = lon
         self.timezone = timezone
@@ -54,7 +58,7 @@ public struct ClubCatalog: Sendable {
 
     public let clubs: [Club]
     private let keys: [[String]]
-    private let stadiumKeys: [String]
+    private let stadiumKeys: [[String]]
 
     public init(clubs: [Club]) {
         self.clubs = clubs
@@ -68,7 +72,7 @@ public struct ClubCatalog: Sendable {
             keys.append(own)
         }
         self.keys = keys
-        self.stadiumKeys = clubs.map { ClubName.fold($0.stadium.name) }
+        self.stadiumKeys = clubs.map { ([$0.stadium.name] + $0.stadium.aliases).map(ClubName.fold) }
     }
 
     public func club(byId id: String) -> Club? {
@@ -101,18 +105,18 @@ public struct ClubCatalog: Sendable {
         return clubs.indices.filter { index in keys[index].contains { $0.hasPrefix(wanted) } }.map { clubs[$0] }
     }
 
-    /// The stadium whose folded name equals the folded `name` (the first one in catalog order), nil for a blank name.
+    /// The stadium whose folded name or alias equals the folded `name` (the first one in catalog order), nil for a blank name.
     public func stadium(named name: String) -> Stadium? {
         let wanted = ClubName.fold(name)
-        guard !wanted.isEmpty, let index = stadiumKeys.firstIndex(of: wanted) else { return nil }
+        guard !wanted.isEmpty, let index = stadiumKeys.firstIndex(where: { $0.contains(wanted) }) else { return nil }
         return clubs[index].stadium
     }
 
-    /// Reads `{"clubs":[{"id","name","aliases","stadium":{"name","lat","lon","timezone"}}]}`. Text fields are trimmed.
+    /// Reads `{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`. Text fields are trimmed.
     /// A file that is not JSON, or has no `clubs` array, is `ClubCatalogError.malformedJson`. A club without an id or
     /// name, with `aliases` that are not a list of strings, a stadium missing its name, latitude outside -90...90,
     /// longitude outside -180...180 or an empty time zone rejects the whole file with `ClubCatalogError.invalidClub`.
-    /// Missing (or null) `aliases` mean none.
+    /// Missing (or null) `aliases` mean none; so do stadium `aliases` that are not a list of strings (they only help to find it).
     public static func decode(from data: Data) throws -> ClubCatalog {
         let file: File
         do { file = try JSONDecoder().decode(File.self, from: data) } catch { throw ClubCatalogError.malformedJson }
@@ -130,7 +134,9 @@ public struct ClubCatalog: Sendable {
             else { throw ClubCatalogError.invalidClub(label) }
             clubs.append(Club(id: id, name: name,
                               aliases: aliases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
-                              stadium: Stadium(name: stadiumName, lat: lat, lon: lon, timezone: zone)))
+                              stadium: Stadium(name: stadiumName,
+                                               aliases: stadium.aliases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
+                                               lat: lat, lon: lon, timezone: zone)))
         }
         return ClubCatalog(clubs: clubs)
     }
@@ -162,15 +168,17 @@ public struct ClubCatalog: Sendable {
 
     private struct RawStadium: Decodable {
         var name: String?
+        var aliases: [String]
         var lat: Double?
         var lon: Double?
         var timezone: String?
 
-        private enum Keys: String, CodingKey { case name, lat, lon, timezone }
+        private enum Keys: String, CodingKey { case name, aliases, lat, lon, timezone }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
             name = try? c.decodeIfPresent(String.self, forKey: .name)
+            aliases = (try? c.decodeIfPresent([String].self, forKey: .aliases)) ?? []
             lat = try? c.decodeIfPresent(Double.self, forKey: .lat)
             lon = try? c.decodeIfPresent(Double.self, forKey: .lon)
             timezone = try? c.decodeIfPresent(String.self, forKey: .timezone)

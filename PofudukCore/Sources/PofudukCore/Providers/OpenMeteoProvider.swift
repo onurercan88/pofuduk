@@ -49,13 +49,15 @@ public struct OpenMeteoProvider: WeatherProvider {
 
     static func map(_ dto: OpenMeteoResponse, place: Place, retrievedAt: Date, lifetime: TimeInterval) throws -> WeatherSnapshot {
         let tz = place.timeZone
-        guard let cur = dto.current, let curTime = LocalTimeParser.dateTime(cur.time, timeZone: tz),
+        // Every stamp of an answer is written with one offset, the one in force now, also beyond a clock change.
+        let stamps = dto.utc_offset_seconds.flatMap { TimeZone(secondsFromGMT: $0) } ?? tz
+        guard let cur = dto.current, let curTime = LocalTimeParser.dateTime(cur.time, timeZone: stamps),
               let temp = cur.temperature_2m else { throw WeatherError.noData }
 
         var hourly: [HourlyForecast] = []
         if let h = dto.hourly {
             for (i, t) in h.time.enumerated() {
-                guard let time = LocalTimeParser.dateTime(t, timeZone: tz), let temp = h.temperature_2m.at(i) else { continue }
+                guard let time = LocalTimeParser.dateTime(t, timeZone: stamps), let temp = h.temperature_2m.at(i) else { continue }
                 hourly.append(HourlyForecast(
                     time: time, temperature: temp, feelsLike: h.apparent_temperature?.at(i),
                     condition: condition(wmo: h.weather_code?.at(i)),
@@ -77,8 +79,8 @@ public struct OpenMeteoProvider: WeatherProvider {
                     precipitationProbability: d.precipitation_probability_max?.at(i).map { Int($0.rounded()) },
                     precipitationSumMm: d.precipitation_sum?.at(i), maxWindKmh: d.wind_speed_10m_max?.at(i),
                     uvIndexMax: d.uv_index_max?.at(i),
-                    sunrise: d.sunrise?.at(i).flatMap { LocalTimeParser.dateTime($0, timeZone: tz) },
-                    sunset: d.sunset?.at(i).flatMap { LocalTimeParser.dateTime($0, timeZone: tz) }))
+                    sunrise: d.sunrise?.at(i).flatMap { LocalTimeParser.dateTime($0, timeZone: stamps) },
+                    sunset: d.sunset?.at(i).flatMap { LocalTimeParser.dateTime($0, timeZone: stamps) }))
             }
         }
 

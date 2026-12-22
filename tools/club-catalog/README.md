@@ -15,7 +15,7 @@ cd tools\club-catalog; node --test                             # build.test.mjs
 | `data/*.json` | Regional shards, the reviewed raw data: `{region, clubs:[{id, name, aliases, country, league, stadium:{name,lat,lon}, source, confidence, note}], unresolved}`. `id` is the club's Wikidata item. |
 | `overrides.json` | Manual decisions that win over the shards (below). |
 | `build.mjs` | Reads both, checks, writes the outputs. Exports its functions for the tests. |
-| `out/clubs.json` | The shipped JSON `{"clubs":[{"id","name","aliases","stadium":{"name","lat","lon","timezone"}}]}`, compact, no trailing newline. |
+| `out/clubs.json` | The shipped JSON `{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`, compact, no trailing newline. |
 | `out/report.json` | Dropped aliases, merged duplicates, overrides applied, clubs per country. |
 | `PofudukCore/.../Data/FootballClubs.swift`, `<android>/core/.../data/FootballClubs.kt` | Generated. Both embed the identical JSON text (one club per source line) and define `ClubCatalog.bundled`. Never edit by hand; the next build overwrites them. |
 
@@ -35,6 +35,7 @@ Every entry needs a `reason`; an entry whose club is gone fails the build, so a 
 - `patches`: `{id, set:{name, country, timezone, stadium:{name,lat,lon}}, addAliases, removeAliases, reason}`. A patch that only restates the shard (pins it against a later refresh) is reported as such.
 - `manualClubs`: `{id:"manual:<slug>", name, aliases, country, stadium:{name,lat,lon}, timezone?, reason}`.
 - `removeClubs`: `{id, reason}`.
+- `stadiumNames`: `{names:{"<name in the shard>":"<shown name>"}, reason}`. The app says the ground aloud, so grounds in Turkey are shown by their Turkish name; the shard's name is shipped as `stadium.aliases` (UEFA fixtures use the English one). A name no club uses any more fails the build.
 - `pinFirst`: `{ids:[...], reason}`.
 
 After editing the shards or overrides: run the build, then `scripts\swift-core.cmd test --filter MatchDay` and, in the Android repo, `scripts\gradle.cmd :core:test --tests "*matchday*"`. The two platform tests (`MatchDayCatalogDataTests` / `MatchDayCatalogDataTest`) check the data again with the apps' own `fold`.

@@ -223,7 +223,7 @@ test('time zones: single-zone countries by table', () => {
   assert.equal(timezoneFor('GB', 51.5, -0.1), 'Europe/London');
   assert.equal(timezoneFor('IE', 53.3, -6.2), 'Europe/Dublin');
   assert.equal(timezoneFor('DE', 52.5, 13.4), 'Europe/Berlin');
-  assert.equal(timezoneFor('UA', 50.45, 30.5), 'Europe/Kyiv');
+  assert.equal(timezoneFor('UA', 50.45, 30.5), 'Europe/Kiev'); // Android 8 and 9 do not know 'Europe/Kyiv'
   assert.equal(timezoneFor('IL', 32.08, 34.78), 'Asia/Jerusalem');
   assert.equal(timezoneFor('MC', 43.73, 7.42), 'Europe/Monaco');
   assert.equal(timezoneFor('XK', 42.66, 21.16), 'Europe/Belgrade');
@@ -242,7 +242,7 @@ test('time zones: Spain (Canary Islands), Portugal (Azores, Madeira) and Kazakhs
   assert.equal(timezoneFor('KZ', 42.34, 69.59), 'Asia/Almaty'); // Shymkent
   assert.equal(timezoneFor('KZ', 50.29, 57.16), 'Asia/Aqtobe');
   assert.equal(timezoneFor('KZ', 44.83, 65.5), 'Asia/Qyzylorda');
-  assert.equal(timezoneFor('KZ', 53.23, 63.64), 'Asia/Qostanay');
+  assert.equal(timezoneFor('KZ', 53.23, 63.64), 'Asia/Aqtobe'); // Qostanay; its own zone name is too new for Android 8
   assert.equal(timezoneFor('KZ', 47.1, 51.9), 'Asia/Atyrau');
   assert.equal(timezoneFor('KZ', 43.65, 51.2), 'Asia/Aqtau');
   assert.equal(timezoneFor('KZ', 51.2, 51.4), 'Asia/Oral');
@@ -314,6 +314,28 @@ test('overrides: a club can be removed; unknown sections are refused', () => {
   assert.throws(() => build(clubs, { surprise: [] }), /unknown section "surprise"/);
 });
 
+test('overrides: stadiumNames shows a ground under its Turkish name and keeps the shard\'s name as its alias', () => {
+  const clubs = [
+    shardClub('Q1', 'Altay', { stadium: 'Alsancak Stadium', lat: 38.43, lon: 27.14 }), shardClub('Q2', 'Karşıyaka', { stadium: 'Alsancak Stadium', lat: 38.43, lon: 27.14 }),
+    shardClub('Q3', 'Göztepe', { stadium: 'Gürsel Aksel Stadium', lat: 38.3969, lon: 27.0757 }),
+  ];
+  const stadiumNames = { reason: 'said aloud in Turkish', names: { 'Alsancak Stadium': 'Alsancak Stadyumu' } };
+  const { clubs: built, report } = build(clubs, { stadiumNames });
+  const ground = (id) => built.find((c) => c.id === id).stadium;
+  assert.deepEqual(ground('Q1'), { name: 'Alsancak Stadyumu', aliases: ['Alsancak Stadium'], lat: 38.43, lon: 27.14, timezone: 'Europe/Istanbul' });
+  assert.deepEqual(ground('Q2'), ground('Q1'));
+  assert.deepEqual(Object.keys(ground('Q3')), ['name', 'lat', 'lon', 'timezone'], 'no empty alias list in the shipped file');
+  assert.match(report.overridesApplied[0], /ground Alsancak Stadium: shown as Alsancak Stadyumu \(Q1, Q2\)/);
+  assert.throws(() => build(clubs, { stadiumNames: { ...stadiumNames, reason: '' } }), /"reason" is required/);
+  assert.throws(() => build(clubs, { stadiumNames: { ...stadiumNames, names: { 'Old Ground': 'Eski Stat' } } }), /no club plays in a ground of this name/);
+  assert.throws(() => build(clubs, { stadiumNames: { ...stadiumNames, names: { 'Alsancak Stadium': ' ' } } }), /is not a usable name/);
+  assert.throws(() => build(clubs, { stadiumNames: { ...stadiumNames, names: { 'Alsancak Stadium': 'ALSANCAK STADIUM' } } }), /nothing to rename/);
+  assert.throws(() => build(clubs, { stadiumNames: { reason: 'r', name: stadiumNames.names } }), /unknown key "name"[\s\S]*"names" is not a map/);
+  assert.throws(() => build(clubs, { stadiumNames: { reason: 'r', names: [] } }), /"names" is not a map/);
+  // an alias counts like a name: it may not lead to two places
+  assert.throws(() => build(clubs, { stadiumNames: { ...stadiumNames, names: { 'Alsancak Stadium': 'Gürsel Aksel Stadium' } } }), /more than 1 km apart/);
+});
+
 test('order: pinned clubs first, then the other Turkish clubs, then the rest, each by folded name', () => {
   const clubs = [
     shardClub('Q1', 'Zeta Spor'), shardClub('Q2', 'Çaykur Rizespor'), shardClub('Q3', 'Ajax', { country: 'NL', lat: 52.3, lon: 4.9 }),
@@ -362,7 +384,8 @@ test('real data: the shipped shape, at least 250 clubs, unique ids, no key share
   assert.equal(new Set(real.clubs.map((c) => c.id)).size, real.clubs.length);
   for (const club of real.clubs) {
     assert.deepEqual(Object.keys(club), ['id', 'name', 'aliases', 'stadium']);
-    assert.deepEqual(Object.keys(club.stadium), ['name', 'lat', 'lon', 'timezone']);
+    assert.deepEqual(Object.keys(club.stadium).filter((key) => key !== 'aliases'), ['name', 'lat', 'lon', 'timezone']);
+    assert.ok(club.stadium.aliases === undefined || club.stadium.aliases.length > 0, club.id);
     assert.ok(club.stadium.lat >= -90 && club.stadium.lat <= 90 && club.stadium.lon >= -180 && club.stadium.lon <= 180);
     assert.ok(isValidTimeZone(club.stadium.timezone), club.id);
   }
@@ -380,6 +403,14 @@ test('real data: the big four first, then the Turkish clubs, then the others', (
   assert.ok(real.clubs.slice(0, turkish).every((c) => c.stadium.timezone === 'Europe/Istanbul'));
   const tail = real.clubs.slice(4, turkish).map((c) => fold(c.name));
   assert.deepEqual(tail, [...tail].sort());
+});
+
+test('real data: the grounds in Turkey carry no English name, and the English one still finds them', () => {
+  for (const { name, stadium } of real.clubs.filter((c) => c.stadium.timezone === 'Europe/Istanbul')) {
+    assert.ok(!/stadium|sports complex|\bnew\b|\bcity\b/i.test(stadium.name), `${name}: ${stadium.name}`);
+  }
+  const saracoglu = real.clubs[0].stadium;
+  assert.deepEqual([saracoglu.name, saracoglu.aliases], ['Şükrü Saracoğlu Stadyumu', ['Şükrü Saracoğlu Stadium']]);
 });
 
 test('real data: every override still applies and says why', () => {

@@ -61,6 +61,16 @@ final class MatchDayCatalogDataTests: XCTestCase {
         XCTAssertEqual(shared, [])
     }
 
+    // (iii b)
+    func testTurkishGroundsAreNamedInTurkishAndStillFoundByTheirEnglishName() {
+        let english = ["stadium", "sports complex", "city", "new "]
+        let bad = catalog.clubs.filter { $0.stadium.timezone == istanbul }.map(\.stadium.name)
+            .filter { name in english.contains { name.lowercased().contains($0) } }
+        XCTAssertEqual(bad, [])
+        XCTAssertEqual(catalog.stadium(named: "Şükrü Saracoğlu Stadium")?.name, "Şükrü Saracoğlu Stadyumu")
+        XCTAssertEqual(catalog.stadium(named: "New Sivas 4 Eylül Stadium")?.name, "Sivas 4 Eylül Stadyumu")
+    }
+
     // (iv)
     func testEveryClubResolvesToItselfByNameAndByEachAlias() {
         var bad: [String] = []

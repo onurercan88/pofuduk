@@ -34,11 +34,13 @@ public struct UserPreferences: Codable, Equatable, Sendable {
     public var voiceIdentifier: String?
     public var subtitleSize: SubtitleSize = .standard
     public var voiceTone: VoiceTone = .pofuduk
+    /// The supported football club (`Club.id`) for "Maç günü"; nil = none chosen.
+    public var favouriteClubId: String?
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case style, briefingLength, speechRateMultiplier, voiceIdentifier, subtitleSize, voiceTone
+        case style, briefingLength, speechRateMultiplier, voiceIdentifier, subtitleSize, voiceTone, favouriteClubId
     }
 
     /// Missing keys keep their defaults, so preferences saved by an older version (without newer
@@ -52,6 +54,7 @@ public struct UserPreferences: Codable, Equatable, Sendable {
         voiceIdentifier = try c.decodeIfPresent(String.self, forKey: .voiceIdentifier)
         subtitleSize = (try? c.decodeIfPresent(SubtitleSize.self, forKey: .subtitleSize)) ?? d.subtitleSize
         voiceTone = (try? c.decodeIfPresent(VoiceTone.self, forKey: .voiceTone)) ?? d.voiceTone
+        favouriteClubId = (try? c.decodeIfPresent(String.self, forKey: .favouriteClubId)) ?? nil
     }
 
     public static let speechRateRange: ClosedRange<Double> = 0.8...1.25

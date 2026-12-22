@@ -57,6 +57,21 @@ final class MatchDayKickoffHoursTests: XCTestCase {
         XCTAssertEqual(hours(TestClock.date(hour: 22)), [21, 22, 23])
     }
 
+    // MARK: - the hours of the match itself
+
+    func testDuringTakesEveryHourTheTwoHoursOfTheMatchTouch() {
+        func during(_ kickoff: Date, now: Date = TestClock.date(hour: 9), _ forecast: [HourlyForecast]? = nil) -> [Int] {
+            KickoffHours.during(forecast ?? day, kickoff: kickoff, now: now).map { Int($0.temperature) }
+        }
+        XCTAssertEqual(during(TestClock.date(hour: 20)), [20, 21])
+        XCTAssertEqual(during(TestClock.date(hour: 20, minute: 30), day.reversed()), [20, 21, 22])
+        XCTAssertEqual(during(TestClock.date(hour: 23)), [23])
+        // once it has started, only what is left of it
+        XCTAssertEqual(during(TestClock.date(hour: 20), now: TestClock.date(hour: 20, minute: 59)), [20, 21])
+        XCTAssertEqual(during(TestClock.date(hour: 20), now: TestClock.date(hour: 21)), [21])
+        XCTAssertEqual(during(TestClock.date(hour: 20), now: TestClock.date(hour: 22)), [])
+    }
+
     // MARK: - stamps that are not on the clock hour
 
     /// `count` hourly entries from `start` (an ISO instant), the temperature of an entry being `first` + its index.

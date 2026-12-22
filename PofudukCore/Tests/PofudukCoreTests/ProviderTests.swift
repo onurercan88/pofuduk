@@ -69,6 +69,24 @@ final class OpenMeteoProviderTests: XCTestCase {
         XCTAssertEqual(snap.expiresAt, now.addingTimeInterval(1800))
     }
 
+    func testHoursBeyondAClockChangeKeepTheOffsetOfTheAnswer() async throws {
+        // Asked on 25 March 2027, answered with London's winter offset; summer time starts on the 28th. The stamp 19:00
+        // of 1 April is 19:00 UTC (20.00 on London's clocks); the day is still London's own day.
+        let json = """
+        {"utc_offset_seconds":0,
+         "current":{"time":"2027-03-25T09:00","temperature_2m":9.0,"weather_code":3},
+         "hourly":{"time":["2027-04-01T19:00"],"temperature_2m":[11.0],"weather_code":[61]},
+         "daily":{"time":["2027-04-01"],"weather_code":[61],"temperature_2m_max":[12.0],"temperature_2m_min":[5.0],
+                  "sunrise":["2027-04-01T05:36"],"sunset":["2027-04-01T18:33"]}}
+        """
+        let london = Place(name: "Emirates Stadium", coordinate: Coordinate(latitude: 51.55, longitude: -0.11), timeZoneIdentifier: "Europe/London", source: .manual)
+        let snap = try await OpenMeteoProvider(http: StubHTTPClient(json: json)).fetchSnapshot(for: london)
+        XCTAssertEqual(snap.hourly.map(\.time), [MatchDayTestData.utc("2027-04-01T19:00:00Z")])
+        XCTAssertEqual(snap.daily.map(\.date), [MatchDayTestData.utc("2027-03-31T23:00:00Z")])
+        XCTAssertEqual(snap.daily.first?.sunrise, MatchDayTestData.utc("2027-04-01T05:36:00Z"))
+        XCTAssertEqual(snap.daily.first?.sunset, MatchDayTestData.utc("2027-04-01T18:33:00Z"))
+    }
+
     func testRequestUsesPlaceTimeZoneAndNoKey() async throws {
         let http = StubHTTPClient(json: Fixtures.openMeteo)
         _ = try await OpenMeteoProvider(http: http).fetchSnapshot(for: place)

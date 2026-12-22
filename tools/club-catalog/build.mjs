@@ -136,13 +136,16 @@ export const COUNTRY_TIMEZONES = {
   MD: 'Europe/Chisinau', ME: 'Europe/Podgorica', MK: 'Europe/Skopje', MT: 'Europe/Malta', NL: 'Europe/Amsterdam',
   NO: 'Europe/Oslo', PL: 'Europe/Warsaw', PT: 'Europe/Lisbon', RO: 'Europe/Bucharest', RS: 'Europe/Belgrade',
   SE: 'Europe/Stockholm', SI: 'Europe/Ljubljana', SK: 'Europe/Bratislava', SM: 'Europe/San_Marino',
-  TR: 'Europe/Istanbul', UA: 'Europe/Kyiv', XK: 'Europe/Belgrade', // tzdata has no zone of its own for Kosovo
+  TR: 'Europe/Istanbul', UA: 'Europe/Kiev', XK: 'Europe/Belgrade', // tzdata has no zone of its own for Kosovo
 };
 
 /**
+ * Android 8 and 9 never get newer zone data, so only zone names from before 2018 may be shipped: 'Europe/Kyiv' (2022) and
+ * 'Asia/Qostanay' (2018) are unknown there, and a ground with an unknown zone has no weather.
+ *
  * Countries with several zones: the first rule whose box holds the ground wins, else the country default.
  * Kazakhstan has had one clock (UTC+5) since 2024-03-01; its zones stay separate in tzdata, so the ground picks the
- * tzdata zone of its region (west to east: Aqtau, Atyrau, Oral, Aqtobe, Qostanay, Qyzylorda, else Almaty).
+ * tzdata zone of its region (west to east: Aqtau, Atyrau, Oral, Aqtobe with Qostanay, Qyzylorda, else Almaty).
  */
 export const ZONE_RULES = {
   ES: [{ zone: 'Atlantic/Canary', box: [27.4, 29.6, -18.4, -13.2] }],
@@ -155,7 +158,7 @@ export const ZONE_RULES = {
     { zone: 'Asia/Atyrau', box: [45.5, 49.5, 46.4, 54.0] },
     { zone: 'Asia/Oral', box: [49.5, 55.6, 46.4, 54.0] },
     { zone: 'Asia/Aqtobe', box: [46.0, 52.0, 54.0, 62.0] },
-    { zone: 'Asia/Qostanay', box: [50.0, 55.6, 62.0, 68.0] },
+    { zone: 'Asia/Aqtobe', box: [50.0, 55.6, 62.0, 68.0] },
     { zone: 'Asia/Qyzylorda', box: [41.0, 47.0, 58.0, 68.0] },
   ],
 };
@@ -314,7 +317,7 @@ export function buildCatalog(shards, overrides = {}) {
 
   // 2. overrides
   for (const key of Object.keys(overrides)) {
-    if (!key.startsWith('_') && !['patches', 'manualClubs', 'removeClubs', 'pinFirst'].includes(key)) errors.push(`overrides.json: unknown section "${key}"`);
+    if (!key.startsWith('_') && !['patches', 'manualClubs', 'removeClubs', 'stadiumNames', 'pinFirst'].includes(key)) errors.push(`overrides.json: unknown section "${key}"`);
   }
   const needReason = (item, where) => {
     if (typeof item?.reason !== 'string' || item.reason.trim() === '') { errors.push(`${where}: "reason" is required`); return false; }
@@ -381,6 +384,24 @@ export function buildCatalog(shards, overrides = {}) {
   });
 
   let clubs = [...byId.values()];
+  for (const club of clubs) club.stadium.aliases = [];
+  if (overrides.stadiumNames !== undefined && needReason(overrides.stadiumNames, 'overrides.stadiumNames')) {
+    for (const key of Object.keys(overrides.stadiumNames)) if (!['names', 'reason'].includes(key)) errors.push(`overrides.stadiumNames: unknown key "${key}"`);
+    const { names } = overrides.stadiumNames;
+    const isMap = names !== null && typeof names === 'object' && !Array.isArray(names);
+    if (!isMap) errors.push('overrides.stadiumNames: "names" is not a map');
+    // The shown name of a ground; the shard's name stays findable as an alias of the ground.
+    for (const [from, to] of Object.entries(isMap ? names : {})) {
+      const where = `overrides.stadiumNames ${JSON.stringify(from)}`;
+      const shown = typeof to === 'string' ? cleanText(to) : '';
+      if (shown === '' || FORBIDDEN_CHARS.test(shown)) { errors.push(`${where}: ${JSON.stringify(to)} is not a usable name`); continue; }
+      const grounds = clubs.filter((club) => club.stadium.name === from);
+      if (grounds.length === 0) { errors.push(`${where}: no club plays in a ground of this name (stale override?)`); continue; }
+      if (fold(from) === fold(shown)) { errors.push(`${where}: folds like its new name, nothing to rename`); continue; }
+      for (const club of grounds) club.stadium = { ...club.stadium, name: shown, aliases: [from] };
+      report.overridesApplied.push(`ground ${from}: shown as ${shown} (${grounds.map((club) => club.id).join(', ')})`);
+    }
+  }
 
   // 3. the ground must be inside its country; the same stadium name must mean the same place
   for (const club of clubs) {
@@ -390,9 +411,10 @@ export function buildCatalog(shards, overrides = {}) {
   }
   const stadiumsByKey = new Map();
   for (const club of clubs) {
-    const key = fold(club.stadium.name);
-    if (!stadiumsByKey.has(key)) stadiumsByKey.set(key, []);
-    stadiumsByKey.get(key).push(club);
+    for (const key of new Set([club.stadium.name, ...club.stadium.aliases].map(fold))) {
+      if (!stadiumsByKey.has(key)) stadiumsByKey.set(key, []);
+      stadiumsByKey.get(key).push(club);
+    }
   }
   for (const [key, group] of stadiumsByKey) {
     if (group.some((club) => distanceKm(group[0].stadium, club.stadium) > 1)) {
@@ -492,6 +514,7 @@ export function buildCatalog(shards, overrides = {}) {
     aliases: club.aliases,
     stadium: {
       name: club.stadium.name,
+      ...(club.stadium.aliases.length > 0 ? { aliases: club.stadium.aliases } : {}),
       lat: Number(club.stadium.lat.toFixed(5)),
       lon: Number(club.stadium.lon.toFixed(5)),
       timezone: club.timezone,
@@ -551,7 +574,7 @@ public extension ClubCatalog {
 }
 
 enum FootballClubsData {
-    /// \`{"clubs":[{"id","name","aliases","stadium":{"name","lat","lon","timezone"}}]}\`, compact. One club per source line:
+    /// \`{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}\`, compact. One club per source line:
     /// each line but the last ends in \`\\#\`, which joins it to the next without a line break.
     static let json = #"""
 ${lines.map((line, i) => (i < lines.length - 1 ? `${line}\\#` : line)).join('\n')}
@@ -586,7 +609,7 @@ private val bundledCatalog: ClubCatalog by lazy {
 }
 
 internal object FootballClubsData {
-    /** \`{"clubs":[{"id","name","aliases","stadium":{"name","lat","lon","timezone"}}]}\`, compact. One club per source line, joined without a separator. */
+    /** \`{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}\`, compact. One club per source line, joined without a separator. */
     val json: String = listOf(
         // BEGIN JSON
 ${lines.map((line) => `        """${line}""",`).join('\n')}

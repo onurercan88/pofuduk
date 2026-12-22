@@ -53,6 +53,18 @@ final class MatchDayVenueTests: XCTestCase {
         let venue = resolve(T.fixture(home: "Trabzonspor", venueName: "Some Unknown Ground"))
         XCTAssertEqual(venue?.source, .homeClubStadium)
         XCTAssertEqual(venue?.name, "Papara Park")
+        XCTAssertEqual(venue?.approximate, true) // it may be neutral ground
+    }
+
+    func testTheHomeGroundIsRecognisedWithItsCityBehindAComma() {
+        let own = resolve(T.fixture(home: "Trabzonspor", venueName: "Papara Park, Trabzon"))
+        XCTAssertEqual(own?.source, .catalogStadium)
+        XCTAssertEqual(own?.approximate, false)
+        // Somebody else's ground is not: the name before the comma could be anybody's.
+        let other = resolve(T.fixture(home: "Trabzonspor", venueName: "RAMS Park, İstanbul"))
+        XCTAssertEqual(other?.name, "Papara Park")
+        XCTAssertEqual(other?.approximate, true)
+        XCTAssertNil(resolve(T.fixture(home: "Real Madrid", venueName: ", Madrid")))
     }
 
     func testAHomeClubFoundByPrefixIsApproximate() {
