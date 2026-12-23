@@ -122,7 +122,7 @@ private struct Scanner {
         "ENSO": "enso",
     ]
     /// Names whose first letter is a foreign I (dotted), not the Turkish ı.
-    private static let foreign = ["istra", "ivan", "ibrox", "iduna", "ion", "iraklis", "idrottsparken", "illovszky", "imps"]
+    private static let foreign = ["istra", "ivan", "ibrox", "iduna", "ion", "iraklis", "idrottsparken", "illovszky", "imps", "innsbruck"]
     /// Longest first.
     private static let units: [(key: [Unicode.Scalar], spoken: String)] = [
         ("°C/km", "derece bölü kilometre"), ("°C", "derece"), ("°", "derece"), ("mm", "milimetre"), ("cm", "santimetre"),
@@ -140,7 +140,7 @@ private struct Scanner {
     private static let folds: [Unicode.Scalar: String] = [
         "â": "a", "î": "i", "û": "u", "ø": "ö", "ő": "ö", "œ": "ö", "ű": "ü", "ä": "e", "æ": "e", "å": "o", "š": "ş", "ș": "ş",
         "ś": "s", "č": "ç", "ć": "ç", "ž": "j", "ż": "j", "ź": "z", "ñ": "ny", "ț": "ts", "ţ": "ts", "ł": "l", "đ": "c", "ð": "d",
-        "þ": "t", "ß": "ss", "ħ": "h", "ŋ": "n", "w": "v", "q": "k", "x": "ks",
+        "þ": "t", "ß": "ss", "ə": "e", "ħ": "h", "ŋ": "n", "w": "v", "q": "k", "x": "ks",
     ]
     private static let clean: [Unicode.Scalar: Unicode.Scalar] = [
         "’": "'", "‘": "'", "ʼ": "'", "´": "'", "`": "'", "“": "\"", "”": "\"", "„": "\"", "«": "\"", "»": "\"", "–": "-",

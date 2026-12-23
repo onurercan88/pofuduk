@@ -111,3 +111,7 @@ C şıkkı: Kilometre/saat → ce şıkkı: kilometre bölü saat.
 bere iyi olur; … → bere iyi olur.
 Inter Club d'Escaldes → inter club d'escaldes.
 Saat 20.30-21.00 arası → saat yirmi otuz ila yirmi bir arası.
+Innsbruck için bakıyorum. → innsbruck için bakıyorum.
+Innsbruck'ta şu an 3 derece. → innsbruck'ta şu an üç derece.
+Gəncə'de şu an 7 derece. → gence'de şu an yedi derece.
+Şəki için bakıyorum. → şeki için bakıyorum.

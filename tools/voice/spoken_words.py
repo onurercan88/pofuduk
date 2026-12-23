@@ -33,10 +33,10 @@ PHRASE={'Paris Saint-Germain':'pari sen jermen','Bayern Munich':'bayern münih',
  'Leipzig':'laypzig','Schalke':'şalke','Chicago':'şikago','St Joseph':'sent cozef','Dr.':'doktor','St.':'sankt','St':'sent','D.':'dom'}
 CAPS={'FC':'fe ce','FK':'fe ke','SK':'se ke','SFK':'se fe ke','UEFA':'uefa','NOAA':'noa','ICON':'ikon','GEM':'gem','CAPE':'keyp','CIN':'sin','CSKA':'ceska','ETO':'eto','UNA':'una','UTA':'uta',
  'ADO':'ado','OFI':'ofi','NEC':'nek','PEC':'pek','DAC':'dats','MOL':'mol','JYSK':'yusk','GAIS':'gais','II':'iki','III':'üç','ENSO':'enso'}
-FOREIGN=('istra','ivan','ibrox','iduna','ion','iraklis','idrottsparken','illovszky','imps')
+FOREIGN=('istra','ivan','ibrox','iduna','ion','iraklis','idrottsparken','illovszky','imps','innsbruck')
 UNIT=[('°C/km','derece bölü kilometre'),('°C','derece'),('°','derece'),('mm','milimetre'),('cm','santimetre'),('km','kilometre'),('m','metre'),('K','kelvin')]   # longest first
 GLUED={'hektopaskal','kilogram','saniye','derece','metre','kilometre','milimetre','santimetre','kelvin','sıfır','delta'}
-FOLD={'â':'a','î':'i','û':'u','ø':'ö','ő':'ö','œ':'ö','ű':'ü','ä':'e','æ':'e','å':'o','š':'ş','ș':'ş','ś':'s','č':'ç','ć':'ç','ž':'j','ż':'j','ź':'z','ñ':'ny','ț':'ts','ţ':'ts','ł':'l','đ':'c','ð':'d','þ':'t','ß':'ss','ħ':'h','ŋ':'n','w':'v','q':'k','x':'ks'}
+FOLD={'â':'a','î':'i','û':'u','ø':'ö','ő':'ö','œ':'ö','ű':'ü','ä':'e','æ':'e','å':'o','š':'ş','ș':'ş','ś':'s','č':'ç','ć':'ç','ž':'j','ż':'j','ź':'z','ñ':'ny','ț':'ts','ţ':'ts','ł':'l','đ':'c','ð':'d','þ':'t','ß':'ss','ə':'e','ħ':'h','ŋ':'n','w':'v','q':'k','x':'ks'}
 CLEAN={'’':"'",'‘':"'",'ʼ':"'",'´':"'",'`':"'",'“':'"','”':'"','„':'"','«':'"','»':'"','–':'-','—':'-','−':'-','…':'.','\u00a0':' ','\t':' ','\n':' ','\r':' '}
 VOWELS='aeıioöuü'
 def low(c): return {'İ':'i','I':'ı'}.get(c) or c.lower()
