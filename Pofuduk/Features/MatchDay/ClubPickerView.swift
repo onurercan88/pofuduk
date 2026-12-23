@@ -23,7 +23,7 @@ struct ClubPickerView: View {
                         .accessibilityAddTraits(club.id == selected?.id ? .isSelected : [])
                 }
                 if clubs.isEmpty {
-                    Text(MatchDayTexts.nothingFound).foregroundStyle(.secondary)
+                    Text(MatchDayTexts.nothingFound).foregroundStyle(PofudukColor.inkSecondary)
                 }
             }
         }
@@ -37,7 +37,8 @@ struct ClubPickerView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(club.name).foregroundStyle(PofudukColor.ink)
-                Text(club.stadium.name).font(.caption).foregroundStyle(.secondary)
+                // Not `.secondary`: inside a button that is a pale shade of the tint.
+                Text(club.stadium.name).font(.caption).foregroundStyle(PofudukColor.inkSecondary)
             }
             Spacer()
             if club.id == selected?.id {
