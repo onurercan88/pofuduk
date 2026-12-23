@@ -150,6 +150,13 @@ App Privacy: no change (Coarse Location). Apple's app privacy page: "You are not
 • Saat, iPhone yanında olmasa da tahmini kendisi alır. Konum izni yalnızca saat uygulamasını kullanırken sorulur; arka planda konum istenmez.
 • Bilgi eskiyse saat bunu açıkça yazar, eski veriyi güncelmiş gibi göstermez.
 
+## App Privacy — "Maç Günü" (first release that has it; answers prepared 2026-12-23, to confirm at submission)
+**No change to the label:** Coarse Location, App Functionality, not linked to the user, no tracking.
+- New on the wire: the chosen club's id to our fixtures Worker, and the **stadium's** coordinates to Apple Weather and Open-Meteo. The Worker writes neither the club id nor the IP address anywhere (`observability` off; the 5-minute edge cache is keyed by club, not by user).
+- Why nothing is added: Apple counts data as "collected" only when it can be read for longer than answering the request in real time takes, and says the same of an IP address that is not kept (https://developer.apple.com/app-store/app-privacy-details/, read 2026-12-23). The stadium's place is not the user's location.
+- ⚠ Changes if the Worker ever logs or stores requests, or a favourite club is kept on a server: then "Other Usage Data" (or "Product Interaction") for the club.
+- `PrivacyInfo.xcprivacy`: no change (UserDefaults CA92.1 covers the stored club). Public page: `docs/gizlilik.html` has the row.
+
 ## App Privacy — 1.0.21 (Sky World), submitted with the version
 No change to the label: the world's progress (stars, badges, accessories, scores, difficulty, sound choice) stays on the device; no account, microphone, location or network use in it. `PRIVACY.md` and the public `docs/gizlilik.html` already have its row.
 
