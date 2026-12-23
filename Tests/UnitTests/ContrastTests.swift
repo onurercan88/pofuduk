@@ -50,6 +50,7 @@ final class ContrastTests: XCTestCase {
                 // The question number and the points sit on the background itself.
                 XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.ink, style), resolve(background, style)), 4.5)
             }
+            // Every filled button in the app, not only the quiz's.
             XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.inkInverse, style), resolve(PofudukColor.accent, style)),
                                         4.5, "main button, \(scheme)")
         }

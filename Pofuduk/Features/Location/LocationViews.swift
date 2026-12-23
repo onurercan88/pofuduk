@@ -42,6 +42,7 @@ struct LocationPermissionSheet: View {
                     } else if let url = URL(string: UIApplication.openSettingsURLString) {
                         Link(destination: url) {
                             Label("Ayarlardan izin ver", systemImage: "gearshape.fill")
+                                .foregroundStyle(PofudukColor.inkInverse)
                                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                         }
                         .buttonStyle(.borderedProminent).tint(PofudukColor.accent)
@@ -66,7 +67,7 @@ struct LocationPermissionSheet: View {
 
     private func primaryButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(PofudukFont.headline)
+            Label(title, systemImage: icon).font(PofudukFont.headline).foregroundStyle(PofudukColor.inkInverse)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
         }
         .buttonStyle(.borderedProminent).tint(PofudukColor.accent).clipShape(Capsule())
@@ -101,7 +102,7 @@ struct LocationPickerView: View {
                         Button { onApproximate() } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Label("Yaklaşık konumumu kullan", systemImage: "network")
-                                Text("Şehir düzeyinde, GPS kadar hassas değil").font(.caption).foregroundStyle(.secondary)
+                                Text("Şehir düzeyinde, GPS kadar hassas değil").font(.caption).foregroundStyle(PofudukColor.inkSecondary)
                             }
                         }
                     }
@@ -115,7 +116,7 @@ struct LocationPickerView: View {
                                 VStack(alignment: .leading) {
                                     Text(place.district ?? place.name).foregroundStyle(PofudukColor.ink)
                                     if let province = place.province, province != place.district {
-                                        Text(province).font(.caption).foregroundStyle(.secondary)
+                                        Text(province).font(.caption).foregroundStyle(PofudukColor.inkSecondary)
                                     }
                                 }
                             }
@@ -131,7 +132,8 @@ struct LocationPickerView: View {
                             HStack {
                                 Text(province.name).foregroundStyle(PofudukColor.ink)
                                 Spacer()
-                                Text(String(format: "%02d", province.plate)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(String(format: "%02d", province.plate)).font(.caption.monospacedDigit())
+                                    .foregroundStyle(PofudukColor.inkSecondary)
                             }
                         }
                     }
@@ -145,7 +147,7 @@ struct LocationPickerView: View {
                                     HStack {
                                         Text(city.name).foregroundStyle(PofudukColor.ink)
                                         Spacer()
-                                        Text(city.country).font(.caption).foregroundStyle(.secondary)
+                                        Text(city.country).font(.caption).foregroundStyle(PofudukColor.inkSecondary)
                                     }
                                 }
                             }

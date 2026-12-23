@@ -30,7 +30,7 @@ struct RoundIconButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: prominent && !compact ? 22 : 18, weight: .semibold))
-                .foregroundStyle(prominent ? Color.white : PofudukColor.ink)
+                .foregroundStyle(prominent ? PofudukColor.inkInverse : PofudukColor.ink)
                 .frame(width: diameter, height: diameter)
                 .background {
                     if prominent {

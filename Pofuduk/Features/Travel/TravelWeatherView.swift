@@ -40,7 +40,7 @@ struct TravelWeatherView: View {
                         Button { viewModel.select(place) } label: {
                             VStack(alignment: .leading) {
                                 Text(place.district ?? place.name).foregroundStyle(PofudukColor.ink)
-                                if let p = place.province, p != place.district { Text(p).font(.caption).foregroundStyle(.secondary) }
+                                if let p = place.province, p != place.district { Text(p).font(.caption).foregroundStyle(PofudukColor.inkSecondary) }
                             }
                         }
                     }

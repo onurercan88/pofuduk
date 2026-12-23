@@ -164,7 +164,7 @@ struct HomeView: View {
                             if let action = viewModel.answerAction {
                                 Button { viewModel.performAnswerAction() } label: {
                                     Label(action.title, systemImage: "binoculars.fill")
-                                        .font(PofudukFont.headline)
+                                        .font(PofudukFont.headline).foregroundStyle(PofudukColor.inkInverse)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                 }
@@ -217,7 +217,7 @@ struct HomeView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Label("Konum gerekli", systemImage: "location.slash")
                                     .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                                Button("Konum seç") { viewModel.openLocationPicker() }
+                                Button { viewModel.openLocationPicker() } label: { Text("Konum seç").foregroundStyle(PofudukColor.inkInverse) }
                                     .buttonStyle(.borderedProminent).tint(PofudukColor.accent)
                             }
                         }

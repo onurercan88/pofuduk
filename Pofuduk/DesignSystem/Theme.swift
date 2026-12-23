@@ -4,7 +4,8 @@ import PofudukCore
 /// Pofuduk design tokens. All colours adapt to light/dark mode.
 enum PofudukColor {
     static let ink = Color(light: .init(red: 0.17, green: 0.19, blue: 0.33), dark: .init(red: 0.95, green: 0.95, blue: 1.0))
-    /// Text on `ink`-filled surfaces (always high contrast).
+    /// Text on `ink`- and `accent`-filled surfaces (always high contrast). A `.borderedProminent` button needs it on its
+    /// label: its own white is 2.2:1 on the pale accent of the dark look.
     static let inkInverse = Color(light: .white, dark: .init(red: 0.10, green: 0.11, blue: 0.20))
     static let inkSecondary = Color(light: .init(red: 0.36, green: 0.38, blue: 0.52), dark: .init(red: 0.78, green: 0.80, blue: 0.90))
     /// Card surfaces. Used instead of system materials so they follow the night-theme palette switch

@@ -91,7 +91,7 @@ struct WeatherAdventureLaneButton: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 26, weight: .heavy))
-            .foregroundStyle(.white)
+            .foregroundStyle(PofudukColor.inkInverse)
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(PofudukColor.accent.gradient, in: Capsule())
             .scaleEffect(isDown ? 0.95 : 1)
@@ -181,8 +181,8 @@ struct WeatherAdventureButton: View {
             Text(title)
                 .font(PofudukFont.headline)
                 // Set here: the card colours its text ink, which would be unreadable on the filled button. A button
-                // that is off turns pale, where white would vanish.
-                .foregroundStyle(prominent ? (isEnabled ? Color.white : PofudukColor.inkSecondary) : PofudukColor.accent)
+                // that is off turns pale, where that would vanish.
+                .foregroundStyle(prominent ? (isEnabled ? PofudukColor.inkInverse : PofudukColor.inkSecondary) : PofudukColor.accent)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }

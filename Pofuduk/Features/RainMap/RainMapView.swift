@@ -73,7 +73,7 @@ struct RainMapView: View {
         case .failed(let reason):
             VStack(spacing: 12) {
                 Text(reason).multilineTextAlignment(.center).foregroundStyle(PofudukColor.ink)
-                Button("Tekrar dene") { Task { await loadAndPlay() } }
+                Button { Task { await loadAndPlay() } } label: { Text("Tekrar dene").foregroundStyle(PofudukColor.inkInverse) }
                     .buttonStyle(.borderedProminent).tint(PofudukColor.accent)
             }
             .frame(maxWidth: .infinity)

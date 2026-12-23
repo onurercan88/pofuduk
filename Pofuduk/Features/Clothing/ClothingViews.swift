@@ -105,6 +105,7 @@ struct ClothingDetailView: View {
 
                         Button { onSpeak(rec); dismiss() } label: {
                             Label("Pofuduk anlatsın", systemImage: "speaker.wave.2.fill")
+                                .foregroundStyle(PofudukColor.inkInverse)
                                 .frame(maxWidth: .infinity).padding(.vertical, 12)
                         }
                         .buttonStyle(.borderedProminent).tint(PofudukColor.accent).clipShape(Capsule())

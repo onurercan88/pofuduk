@@ -54,6 +54,7 @@ struct LongRangeForecastView: View {
                             // travel screens do.
                             Button { viewModel.narrate(); dismiss() } label: {
                                 Label("Pofuduk anlatsın", systemImage: "speaker.wave.2.fill")
+                                    .foregroundStyle(PofudukColor.inkInverse)
                                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                             }
                             // A border shape, not a clip: at large text sizes a clip cuts the label's corners.
@@ -391,7 +392,7 @@ private struct ChartsCard: View {
         } label: {
             Text(chart.name)
                 .font(PofudukFont.caption.weight(isShown ? .bold : .regular))
-                .foregroundStyle(isShown ? Color.white : PofudukColor.ink)
+                .foregroundStyle(isShown ? PofudukColor.inkInverse : PofudukColor.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
                 .background(isShown ? PofudukColor.accent : PofudukColor.ink.opacity(0.08), in: Capsule())

@@ -141,6 +141,7 @@ private struct MatchDayReportView: View {
         // The subtitles are on the home screen, so this closes the sheet, like the long-range screen does.
         Button(action: onTell) {
             Label(MatchDayTexts.tell, systemImage: "speaker.wave.2.fill")
+                .foregroundStyle(PofudukColor.inkInverse)
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)

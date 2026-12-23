@@ -369,7 +369,7 @@ struct DemoScenarioPicker: View {
                                 .font(PofudukFont.caption.weight(.semibold))
                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                 .background(s == selected ? AnyShapeStyle(PofudukColor.accent) : AnyShapeStyle(PofudukColor.surface), in: Capsule())
-                                .foregroundStyle(s == selected ? Color.white : PofudukColor.ink)
+                                .foregroundStyle(s == selected ? PofudukColor.inkInverse : PofudukColor.ink)
                         }
                         .accessibilityAddTraits(s == selected ? .isSelected : [])
                     }
@@ -395,7 +395,7 @@ struct RetryCard: View {
                     Text(reason).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                 }
                 Spacer()
-                Button("Tekrar dene", action: action)
+                Button(action: action) { Text("Tekrar dene").foregroundStyle(PofudukColor.inkInverse) }
                     .font(PofudukFont.caption.weight(.semibold))
                     .buttonStyle(.borderedProminent)
                     .tint(PofudukColor.accent)
