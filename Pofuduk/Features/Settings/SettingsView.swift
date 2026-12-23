@@ -118,6 +118,7 @@ struct SettingsView: View {
                 Section {
                     Text("Konumun yalnızca uygulama açıkken ve sadece hava durumu için kullanılır; takip edilmez, satılmaz, paylaşılmaz. Mikrofon yalnızca sen düğmeye bastığında açılır. Tüm tercihler bu cihazda saklanır; hesap gerekmez.")
                         .font(.footnote)
+                    Link("Gizlilik politikası", destination: URL(string: "https://onurercan88.github.io/pofuduk/gizlilik.html")!)
                     Button("Verilerimi sil", role: .destructive) { confirmDelete = true }
                 } header: { Text("Gizlilik") }
 
