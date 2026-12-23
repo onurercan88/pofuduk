@@ -174,6 +174,8 @@ final class Stopper: @unchecked Sendable {
 /// Owns the model. Everything in it happens on one queue of its own: loading and rendering take long, and the model is for one
 /// thread at a time.
 private final class VoiceWorker: @unchecked Sendable {
+    /// Bytes that must be free, twice what the weights take.
+    private static let roomForWeights = 64_000_000
     private let queue = DispatchQueue(label: "com.pofuduk.app.voice", qos: .userInitiated)
     private let packed: URL
     private let version: String
@@ -253,6 +255,9 @@ private final class VoiceWorker: @unchecked Sendable {
                 try? files.removeItem(at: old)
             }
             try files.createDirectory(at: own, withIntermediateDirectories: true)
+            // LiteRT ends the whole app when the disk fills up while it writes the weights.
+            if let free = try? own.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
+               free < Self.roomForWeights { throw CocoaError(.fileWriteOutOfSpace) }
             let voice = try open(own)
             synthesizer = voice
             return voice

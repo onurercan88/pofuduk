@@ -129,6 +129,7 @@ final class HomeViewModel {
     /// True when only a basic ("Standart") Turkish voice is in use: Settings then explains how to get a
     /// more natural one ("Gelişmiş"/"Premium", a free download in iOS Settings).
     var canImproveVoice: Bool {
+        if offersRealisticVoice, preferences.realisticVoice, !realisticVoiceFailed { return false }   // the phone's voice is only the spare
         guard let voice = container.speech.activeVoice else { return false }
         return voice.qualityName == "Standart"
     }

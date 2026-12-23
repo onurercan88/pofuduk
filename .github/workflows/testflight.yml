@@ -63,6 +63,15 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" 2>&1 \
             | grep -E "error:|warning: .*(sign|provision)|\*\* ARCHIVE" | head -n 100
 
+      - name: Take arm64e out of the voice's runtime
+        # App Store Connect refuses LiteRT's arm64e slice (built with the iOS 18.5 SDK). The app itself is arm64 and never uses it.
+        # Before the signatures of the next step.
+        run: |
+          RUNTIME=build/Pofuduk.xcarchive/Products/Applications/Pofuduk.app/Frameworks/CLiteRT.framework/CLiteRT
+          if lipo -archs "$RUNTIME" | grep -qw arm64e; then lipo -remove arm64e "$RUNTIME" -output "$RUNTIME"; fi
+          ARCHS=$(lipo -archs "$RUNTIME" | xargs)
+          [ "$ARCHS" = "arm64" ] || { echo "::error::The voice's runtime should be arm64 only, not: $ARCHS"; exit 1; }
+
       - name: Carry entitlements into the unsigned archive
         # An unsigned app has no entitlements, so export would drop WeatherKit (and the watch's App Group). An ad-hoc
         # signature embeds them; export re-signs with the distribution profile and keeps them.

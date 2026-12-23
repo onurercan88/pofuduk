@@ -307,8 +307,10 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(vm.offersRealisticVoice)
         XCTAssertTrue(voice.isOn, "on until the user turns it off")
         XCTAssertEqual(voice.turns, [])
+        XCTAssertFalse(vm.canImproveVoice, "a better system voice would not be heard")
         vm.updatePreferences { $0.realisticVoice = false }
         XCTAssertEqual(voice.turns, [false])
+        XCTAssertTrue(vm.canImproveVoice)
         XCTAssertFalse(makeVoiceViewModel(StubRealisticVoice(), defaults: defaults).preferences.realisticVoice, "off is kept too")
         vm.updatePreferences { $0.realisticVoice = true }
         XCTAssertEqual(voice.turns, [false, true])
