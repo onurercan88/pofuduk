@@ -18,7 +18,14 @@ sys.path[:0] = [str(model), str(here)]
 import ema_host as host
 from spoken_words import Stage1, spoken
 
-host.W['first'] = 100                              # whole sentences are rendered: no short first window
+def windows(frames):                               # only the decoder's small size: the big one needs 380 MB more memory
+    out = []; at = 0
+    while at < frames:
+        a = max(0, at - 8); b = min(frames, a + 48); e = b if b == frames else b - 8; out.append((a, b, at, e)); at = e
+    return out
+
+
+host.decode_windows = windows
 CHILD, PACE, FADE = 1.18, .97, 283
 speed_for = lambda rate: min(max(rate, .8), 1.25) * PACE / CHILD
 stoi = {ch: i for i, ch in enumerate(host.CFG['vocab'])}
@@ -117,8 +124,8 @@ if __name__ == '__main__':
     import torch
     draw = lambda seed, n: torch.randn(n, generator=torch.Generator('cpu').manual_seed(seed)).numpy()
     out['noise'] = [dict(seed=s, count=n, first=num(draw(s, n)[:64]), last=num(draw(s, n)[-16:])) for s, n in ((0, 256), (1, 4 * 64 * 88), (2, 4 * 64 * 100))]
-    out['windows'] = [dict(frames=n, windows=[list(w) for w in host.decode_windows(n)]) for n in (1, 40, 48, 100, 101, 116, 200, 512)]
-    out['masks'] = [dict(frames=n, bucket=host.p_bucket(n), full=host.CFG['decoder_stage_lengths'][str(host.p_bucket(n))], real=host.stage_lengths(n)) for n in (1, 40, 48, 49, 108, 116)]
+    out['windows'] = [dict(frames=n, windows=[list(w) for w in host.decode_windows(n)]) for n in (1, 40, 48, 49, 72, 73, 100, 200, 512)]
+    out['masks'] = [dict(frames=n, bucket=host.p_bucket(n), full=host.CFG['decoder_stage_lengths'][str(host.p_bucket(n))], real=host.stage_lengths(n)) for n in (1, 2, 17, 40, 48)]
     out['buckets'] = [[l, t, *host.bucket_for(l, t)] for l, t in ((1, 1), (32, 48), (33, 48), (32, 49), (64, 97), (128, 192), (129, 10), (250, 384), (20, 385), (250, 512))]
     out['sentences'] = []
     for s, rate in ((APPROVED[1][0], 1.), ("Merhaba!", 1.25), (long4, 1.), (long4, .8)):

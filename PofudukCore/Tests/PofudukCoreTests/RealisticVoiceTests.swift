@@ -137,8 +137,8 @@ final class RealisticVoiceTests: XCTestCase {
             XCTAssertEqual(VoiceBuckets.windows(frames: w.frames).map { [$0.from, $0.to, $0.keepFrom, $0.keepTo] }, w.windows)
         }
         for m in golden.masks {
-            XCTAssertEqual(VoiceBuckets.decoder(frames: m.frames), m.bucket)
-            let masks = VoiceBuckets.masks(frames: m.frames, bucket: m.bucket)
+            XCTAssertEqual(VoiceBuckets.decoder, m.bucket)
+            let masks = VoiceBuckets.masks(frames: m.frames)
             XCTAssertEqual(masks.map(\.count), m.full)
             XCTAssertEqual(masks.map { Int($0.reduce(0, +)) }, m.real)
             XCTAssertTrue(masks.allSatisfy { mask in zip(mask, mask.dropFirst()).allSatisfy { $0 >= $1 } })

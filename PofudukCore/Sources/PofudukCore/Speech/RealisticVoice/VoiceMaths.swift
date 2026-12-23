@@ -11,7 +11,9 @@ public struct VoiceWindow: Equatable, Sendable {
 public enum VoiceBuckets {
     private static let texts = [32, 64, 128, 256]
     private static let sounds = [(32, 48), (64, 96), (128, 192), (256, 384), (256, 512)]
-    private static let core = 100, context = 8
+    /// Frames per decoding. The model file also has a size of 120, which needs 380 MB more memory for the same sound.
+    public static let decoder = 48
+    private static let context = 8
     /// Stretch and kernel of the decoder's steps, from frames to samples.
     private static let stages = [(8, 16), (6, 12), (5, 10), (2, 4), (2, 4), (2, 4)]
 
@@ -21,18 +23,20 @@ public enum VoiceBuckets {
         sounds.first { letters <= $0.0 && frames <= $0.1 }.map { (letters: $0.0, frames: $0.1) }
     }
 
-    public static func decoder(frames: Int) -> Int { frames <= 48 ? 48 : 120 }
-
     public static func windows(frames: Int) -> [VoiceWindow] {
-        stride(from: 0, to: frames, by: core).map { start in
-            let end = min(frames, start + core)
-            return VoiceWindow(from: max(0, start - context), to: min(frames, end + context), keepFrom: start, keepTo: end)
+        var out: [VoiceWindow] = []
+        while (out.last?.keepTo ?? 0) < frames {
+            let start = out.last?.keepTo ?? 0
+            let from = max(0, start - context)
+            let to = min(frames, from + decoder)
+            out.append(VoiceWindow(from: from, to: to, keepFrom: start, keepTo: to == frames ? to : to - context))
         }
+        return out
     }
 
     /// One mask per decoder step: 1 where there is sound, 0 in the padding.
-    public static func masks(frames: Int, bucket: Int) -> [[Float]] {
-        zip(lengths(bucket), lengths(frames)).map { full, real in
+    public static func masks(frames: Int) -> [[Float]] {
+        zip(lengths(decoder), lengths(frames)).map { full, real in
             [Float](repeating: 1, count: real) + [Float](repeating: 0, count: full - real)
         }
     }

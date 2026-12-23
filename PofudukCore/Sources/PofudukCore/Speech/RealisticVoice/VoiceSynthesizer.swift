@@ -108,12 +108,12 @@ public final class VoiceSynthesizer {
         for window in VoiceBuckets.windows(frames: frames) {
             try go()
             let n = window.to - window.from
-            let bucket = VoiceBuckets.decoder(frames: n)
+            let bucket = VoiceBuckets.decoder
             var latents = [Float](repeating: 0, count: Self.latent * bucket)
             for f in 0..<n {
                 for channel in 0..<Self.latent { latents[channel * bucket + f] = x[(window.from + f) * Self.latent + channel] }
             }
-            let sound = try graphs.decode(latents: latents, masks: VoiceBuckets.masks(frames: n, bucket: bucket), frames: bucket)
+            let sound = try graphs.decode(latents: latents, masks: VoiceBuckets.masks(frames: n), frames: bucket)
             let from = (window.keepFrom - window.from) * VoicePlayback.samplesPerFrame
             let to = (window.keepTo - window.from) * VoicePlayback.samplesPerFrame
             guard to <= sound.count else { throw VoiceError.badOutput }
