@@ -352,8 +352,15 @@ _Last updated: 2026-12-22_
 - [x] Screens (2026-12-22, both platforms; MATCHDAY.md item 5): home card, screen, club list, settings section, sources, sample match in debug demo mode. Hidden until the Worker's address is set (`MatchDayServiceURL` / `pofuduk.matchDayUrl`). Two independent reviews, every finding verified, 13 fixed: a narration started while the home forecast loads goes on (also through the automatic location retry), the home footer credits the card's forecast when its sources differ, a 20.30 kick-off is not read as 20.00, the club table is read with the first report instead of at the app start; Android "Tekrar dinle" repeats what was told, Android match screen refreshes by pulling. iOS core 1282, Android core 1233 tests, 0 failures; Android checked on an emulator with sample data. iOS app layer: see the CI run of this commit. Not checked: real phones, VoiceOver/TalkBack, live fixtures.
 - [x] Worker deployed by the owner and wired into both apps (2026-12-22); coverage gap (no cup, league only round by round, no foreign leagues) and what was done about the wording: MATCHDAY.md 5b.
 - [x] Readable buttons and lists, iOS (2026-12-23, owner: "Hepsini düzelt"; Android was right already): labels on `accent`-filled buttons and chips use `inkInverse` (dark look 2.2:1 → 7.5:1, `ContrastTests`), small texts inside list buttons `inkSecondary` instead of `.secondary` (a pale tint there, 1.9:1): club list, place picker, travel search.
-- [x] 1.0.24 (79) with the match-day section uploaded to TestFlight on 2026-12-23 18:25 (from `7e64616`); the package with the readable buttons follows when CI is green for `f5db77c`.
+- [x] 1.0.24 (79) with the match-day section uploaded to TestFlight on 2026-12-23 18:25 (from `7e64616`); the package with the readable buttons follows when CI is green for `cd99511`.
 - [ ] Next: App Review for 1.0.24 on the owner's word (App Privacy answers stay as they are, `APP_STORE_METADATA.md`); Odds API and fixtur.es answers.
+
+## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
+- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, off by default, home screen only.
+- [x] Core on both platforms with shared goldens; Android written, reviewed and tried on the emulator.
+- [x] iOS app layer written (`Pofuduk/Core/Speech/Realistic*`, `LiteRTVoiceGraphs`, setting, "Açık kaynak bildirimleri", privacy manifest, CI checks). 27 tests of the parts without Apple frameworks pass on Windows.
+- [ ] iOS: first CI build (LiteRT package, model on a simulator), then TestFlight; speed, sound and Bluetooth on a real iPhone.
+- [ ] Before a release: public privacy page sentence (owner's OK), LiteRT's GPLv2 notice entry (issue #13466).
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

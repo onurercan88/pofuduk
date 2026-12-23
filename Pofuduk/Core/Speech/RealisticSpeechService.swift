@@ -1,0 +1,389 @@
+import Foundation
+import PofudukCore
+
+/// Plays one rendered sentence.
+@MainActor
+protocol VoicePlaying: AnyObject {
+    /// The sample being heard.
+    var position: Int { get }
+    /// Heard to its end. Not the same as standing still: a phone call stops the player too.
+    var isFinished: Bool { get }
+    func play(_ sentence: VoiceSentence) -> Bool
+    func pause()
+    func resume() -> Bool
+    func stop()
+}
+
+/// The audio session, shared with `SpeechService`: whoever claimed it last may close it.
+@MainActor
+protocol SpokenSession: AnyObject {
+    func claim(for owner: AnyObject)
+    func open() async
+    func close(for owner: AnyObject)
+}
+
+/// What the app switches about "Gerçekçi ses"; the speaking itself goes through `SpeechServicing`.
+@MainActor
+protocol RealisticVoiceControlling: AnyObject {
+    /// The setting, as it was stored.
+    var isOn: Bool { get set }
+    var isUsable: Bool { get }
+    var onUsableChange: (() -> Void)? { get set }
+    /// The user changed the setting: "on" also tries again after an error.
+    func turn(_ on: Bool)
+    /// Gets ready to speak soon. Does nothing while the voice is off or the app is in the background.
+    func prepare()
+}
+
+/// Speaks with Pofuduk's own voice when the user turned it on, and with the phone's voice otherwise. Whatever goes wrong with the
+/// first, the second goes on from that sentence; the next `speak` tries again.
+@MainActor
+final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
+    var onEvent: ((SpeechEvent) -> Void)?
+    var isOn = false
+    /// Kept for as long as this object lives (see `followApp`).
+    var observers: [NSObjectProtocol] = []
+
+    private enum Speaker {
+        case none
+        /// The phone's voice, from this sentence on.
+        case system(from: Int)
+        case voice(Run)
+    }
+
+    /// One `speak` of the realistic voice.
+    @MainActor
+    private final class Run {
+        let sentences: [String]
+        let texts: [SpokenWordsText]
+        let rate: Float
+        var order: VoiceRun
+        var rendered: [Int: VoiceSentence] = [:]
+        var rendering: Task<Void, Never>?
+        var nextToRender = 0
+        var clock: Task<Void, Never>?
+        var isSessionOpen = false
+        var isPaused = false
+        /// The sentence being heard, or the next one.
+        var current = 0
+        var playing: VoiceSentence?
+        var nextWord = 0
+        /// Something was heard already.
+        var hasStarted = false
+        /// Seconds: waiting for the next sentence, silence left before it, and the player standing still at `position`.
+        var waited = 0.0, silence = 0.0, stoodStill = 0.0
+        var position = 0
+        /// Being late says something about the phone: the model was loaded, and nobody interrupted.
+        var isFair: Bool
+
+        init(_ sentences: [String], _ texts: [SpokenWordsText], rate: Float, isFair: Bool) {
+            self.sentences = sentences
+            self.texts = texts
+            self.rate = rate
+            self.isFair = isFair
+            order = VoiceRun(sentences: sentences.count)
+        }
+
+        func end() {
+            rendering?.cancel()
+            clock?.cancel()
+        }
+    }
+
+    private let system: SpeechServicing
+    private let voice: RealisticVoicing
+    private let player: VoicePlaying
+    private let session: SpokenSession
+    private let isAppInBackground: @MainActor () -> Bool
+    private let tickLength: Duration?
+    private var speaker = Speaker.none
+    private var closing: Task<Void, Never>?
+
+    /// - Parameter tickLength: nil in tests, which call `tick` themselves.
+    init(system: SpeechServicing, voice: RealisticVoicing, player: VoicePlaying, session: SpokenSession,
+         isAppInBackground: @escaping @MainActor () -> Bool, tickLength: Duration? = .milliseconds(25)) {
+        self.system = system
+        self.voice = voice
+        self.player = player
+        self.session = session
+        self.isAppInBackground = isAppInBackground
+        self.tickLength = tickLength
+        system.onEvent = { [weak self] in self?.systemReported($0) }
+    }
+
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    // MARK: - The setting
+
+    var isUsable: Bool { voice.isUsable }
+
+    var onUsableChange: (() -> Void)? {
+        get { voice.onUsableChange }
+        set { voice.onUsableChange = newValue }
+    }
+
+    func turn(_ on: Bool) {
+        stop()   // what is being said belongs to the other voice
+        isOn = on
+        if on {
+            voice.retry()
+            prepare()
+        } else {
+            voice.remove()
+        }
+    }
+
+    func prepare() {
+        if isOn, !isAppInBackground() { voice.prepare() }
+    }
+
+    // MARK: - SpeechServicing
+
+    var hasTurkishVoice: Bool { system.hasTurkishVoice || (isOn && voice.isUsable) }
+    var activeVoice: VoiceOption? { system.activeVoice }
+    func turkishVoices() -> [VoiceOption] { system.turkishVoices() }
+    func setVoice(_ identifier: String?) { system.setVoice(identifier) }
+    func setPitch(_ pitch: Float) { system.setPitch(pitch) }
+
+    /// Giggles are the phone's voice. Not into the middle of a sentence.
+    func playEffect(_ text: String) {
+        if case .voice = speaker { return }
+        system.playEffect(text)
+    }
+
+    func speak(_ sentences: [String], rate: Float) {
+        stop()
+        guard !sentences.isEmpty else { return }
+        guard isOn, voice.isUsable, !isAppInBackground() else { return speakWithSystem(sentences, rate: rate) }
+        let texts = sentences.map(SpokenWords.spoken)
+        guard texts.allSatisfy({ Self.knowsLetters(of: $0, rate: Self.factor(rate)) }) else {
+            return speakWithSystem(sentences, rate: rate)
+        }
+        let run = Run(sentences, texts, rate: rate, isFair: voice.isLoaded)
+        speaker = .voice(run)
+        openSession(for: run)
+        renderNext(of: run)
+        guard let tickLength else { return }
+        run.clock = Task { [weak self] in
+            var last = ContinuousClock.now
+            while !Task.isCancelled {
+                try? await Task.sleep(for: tickLength)
+                guard !Task.isCancelled, let self else { return }
+                let now = ContinuousClock.now
+                self.tick(min((now - last) / .seconds(1), 0.1))   // time in which this thread stood still does not count
+                last = now
+            }
+        }
+    }
+
+    func pause() {
+        switch speaker {
+        case .none: break
+        case .system: system.pause()
+        case .voice(let run):
+            guard run.hasStarted, !run.isPaused else { return }   // before the first sound there is nothing to pause
+            run.isPaused = true
+            run.isFair = false
+            player.pause()
+            onEvent?(.paused)
+        }
+    }
+
+    func resume() {
+        switch speaker {
+        case .none: break
+        case .system: system.resume()
+        case .voice(let run):
+            guard run.isPaused else { return }
+            run.isPaused = false
+            openSession(for: run)
+            onEvent?(.resumed)
+        }
+    }
+
+    /// Reports `.cancelled` at once, and only once.
+    func stop() {
+        guard case .voice(let run) = speaker else {
+            system.stop()
+            speaker = .none
+            return
+        }
+        silence(run)
+        speaker = .none
+        if run.hasStarted { voice.onTime() }   // it kept up for as long as anyone listened
+        system.stop()
+        // Not at once: the next answer usually follows right away.
+        closing = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self else { return }
+            self.session.close(for: self)
+        }
+        onEvent?(.cancelled)
+    }
+
+    // MARK: - The app and the phone (see `followApp`)
+
+    /// A call, Siri, or headphones that were pulled out. The user goes on when they want to.
+    func soundWasInterrupted() {
+        guard case .voice(let run) = speaker else { return }   // the phone's voice looks after itself
+        run.hasStarted ? pause() : stop()
+    }
+
+    func appEnteredBackground() {
+        soundWasInterrupted()
+        voice.release()
+    }
+
+    func memoryIsLow() {
+        if case .voice = speaker { return }
+        voice.release()
+    }
+
+    // MARK: - One tick
+
+    /// - Parameter seconds: since the last tick.
+    func tick(_ seconds: Double) {
+        guard case .voice(let run) = speaker, !run.isPaused, !isAppInBackground() else { return }
+        renderNext(of: run)
+        guard run.isSessionOpen else {
+            run.waited += seconds
+            if run.waited >= VoiceRun.startPatience { fallBack(run, isLate: true) }
+            return
+        }
+        if let sentence = run.playing { return listen(to: sentence, of: run, seconds) }
+        if run.silence > 0 {
+            run.silence -= seconds
+            if run.silence > 0 { return }
+        } else {
+            run.waited += seconds
+        }
+        switch run.order.next(waited: run.waited) {
+        case .wait: break
+        case .play(let i): play(i, of: run)
+        case .system(_, let isLate): fallBack(run, isLate: isLate)
+        case .done: finish(run)
+        }
+    }
+
+    private func play(_ i: Int, of run: Run) {
+        guard let sentence = run.rendered.removeValue(forKey: i), player.play(sentence) else { return fallBack(run, isLate: true) }
+        run.playing = sentence
+        run.nextWord = 0
+        run.position = 0
+        run.stoodStill = 0
+        run.hasStarted = true
+        onEvent?(.started(sentence: i))
+    }
+
+    private func listen(to sentence: VoiceSentence, of run: Run, _ seconds: Double) {
+        let isFinished = player.isFinished
+        let position = isFinished ? Int.max : player.position
+        while run.nextWord < sentence.words.count, sentence.words[run.nextWord].sample <= position {
+            run.nextWord += 1
+            onEvent?(.willSpeak(sentence.words[run.nextWord - 1].subtitle, sentence: run.current))
+            guard isSpeaking(run) else { return }
+        }
+        if isFinished {
+            let i = run.current
+            run.playing = nil
+            run.order.played(i)
+            run.current = i + 1
+            run.waited = 0
+            run.silence = VoicePlayback.sentencePause
+            voice.proven()
+            if run.current == run.sentences.count { finish(run) }
+            onEvent?(.finished(sentence: i))
+        } else if position != run.position {
+            run.position = position
+            run.stoodStill = 0
+        } else {
+            run.stoodStill += seconds
+            // Starting takes longer than going on (Bluetooth), and the player may count before anything is heard.
+            let patience = position < VoicePlayback.playbackRate / 4 ? VoiceRun.startPatience : VoiceRun.stallPatience
+            if run.stoodStill > patience { fallBack(run, isLate: true) }
+        }
+    }
+
+    private func finish(_ run: Run) {
+        run.end()
+        speaker = .none
+        voice.onTime()
+        session.close(for: self)
+    }
+
+    /// The phone's voice says the rest, a sentence that broke off from its beginning.
+    private func fallBack(_ run: Run, isLate: Bool) {
+        silence(run)
+        if isLate, run.isFair { voice.late() }
+        speakWithSystem(run.sentences, from: run.current, rate: run.rate)
+    }
+
+    // MARK: - Pieces
+
+    private func openSession(for run: Run) {
+        closing?.cancel()
+        session.claim(for: self)
+        run.isSessionOpen = false
+        run.waited = 0
+        Task { [weak self] in
+            await self?.session.open()
+            guard let self, self.isSpeaking(run), !run.isPaused else { return }
+            run.isSessionOpen = true
+            run.stoodStill = 0
+            if run.playing != nil, !self.player.resume() { self.fallBack(run, isLate: false) }
+        }
+    }
+
+    /// One sentence at a time, a little ahead of what is being heard.
+    private func renderNext(of run: Run) {
+        let i = run.nextToRender
+        guard run.rendering == nil, run.order.mayRender(i), !isAppInBackground() else { return }
+        run.nextToRender = i + 1
+        run.rendering = Task { [weak self, voice] in
+            let sentence = try? await voice.render(run.texts[i], rate: Self.factor(run.rate))
+            guard let self, self.isSpeaking(run) else { return }
+            run.rendering = nil
+            guard let sentence else {
+                run.order.failed(i)
+                run.nextToRender = run.sentences.count   // the phone's voice takes over there
+                return
+            }
+            run.rendered[i] = sentence
+            run.order.rendered(i)
+            self.renderNext(of: run)
+        }
+    }
+
+    private func silence(_ run: Run) {
+        run.end()
+        player.stop()
+    }
+
+    private func isSpeaking(_ run: Run) -> Bool {
+        if case .voice(let current) = speaker { return current === run }
+        return false
+    }
+
+    private func speakWithSystem(_ sentences: [String], from first: Int = 0, rate: Float) {
+        speaker = .system(from: first)
+        system.speak(Array(sentences[first...]), rate: rate)
+    }
+
+    private func systemReported(_ event: SpeechEvent) {
+        guard case .system(let first) = speaker else { return }
+        switch event {
+        case .started(let i): onEvent?(.started(sentence: first + i))
+        case .willSpeak(let range, let i): onEvent?(.willSpeak(range, sentence: first + i))
+        case .finished(let i): onEvent?(.finished(sentence: first + i))
+        default: onEvent?(event)
+        }
+    }
+
+    /// The user's speed, 1 = normal.
+    private static func factor(_ rate: Float) -> Double { Double(rate / SpeechService.defaultRate) }
+
+    private static func knowsLetters(of text: SpokenWordsText, rate: Double) -> Bool {
+        let pieces = VoiceChunker.pieces(text.text, speed: VoicePlayback.modelSpeed(rate: rate))
+        return !pieces.isEmpty && pieces.allSatisfy { VoiceAlphabet.ids($0.text) != nil }
+    }
+}

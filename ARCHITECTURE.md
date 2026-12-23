@@ -16,7 +16,7 @@ Pofuduk/              iOS app (SwiftUI, MVVM), generated Xcode project via Xcode
 PofudukWatch/         Apple Watch app (watchOS 10+, companion embedded in the iPhone app); shares Pofuduk/Character
 PofudukAppleShared/   Apple Weather provider, device location and the forecast stack, compiled into both the iPhone and the watch app
   App/                PofudukApp, AppCoordinator, DependencyContainer
-  Core/Speech/        AVSpeechSynthesizer adapter (SpeechService)
+  Core/Speech/        AVSpeechSynthesizer adapter (SpeechService); RealisticSpeechService — the optional model voice (LiteRT)
   Data/Repositories/  Repository implementations (Demo now; WeatherAPI/Open-Meteo/MGM in Phase 3/10)
   Features/Home/      Home screen views + HomeViewModel
   Character/          Character rendering, accessories, weather effects (replaceable)
@@ -46,6 +46,12 @@ HomeViewModel ──► WeatherRepository.snapshot(for: Place) ──► Weather
       │                                       └──► CharacterAppearance (mood + theme)
       └──► SpeechService.speak(sentences) ──callbacks──► SubtitleTrack (current sentence/word)
 ```
+
+## Realistic voice ("Gerçekçi ses (deneme)", 2026-12-23, off by default)
+- EMA Lightning (Apache 2.0) runs on the phone through LiteRT 2.5.0; no text or audio leaves it. Home screen only; quiz and games keep `SpeechService`.
+- Core: `SpokenWords` (the sentence spelled out, with ranges back to the subtitle) and `RealisticVoice/` (letters → alignment → sampler → decoder windows of 48 frames, crash guard). The Android core has the same code and the same goldens (`tools/voice`).
+- App: `RealisticVoice` (renders on its own queue, unloads after 60 s idle), `RealisticSpeechService` (plays, reports sentences and words like `SpeechService`). Whatever fails, the phone's voice goes on from that sentence; an error or a crash while rendering switches the voice off until the user turns it on again.
+- The model is in the app (`Resources/Voice`, about 28 MB); its hashes are in `tools/voice/voice.sha256`, checked by CI.
 
 ## Apple Watch (companion, decided 2026-12-02)
 ```

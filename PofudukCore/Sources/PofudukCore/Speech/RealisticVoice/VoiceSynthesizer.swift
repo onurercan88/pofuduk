@@ -14,6 +14,10 @@ public protocol VoiceGraphs: AnyObject {
 public struct VoiceWordTime: Equatable, Sendable {
     public let sample: Int
     public let subtitle: TextRange
+    public init(sample: Int, subtitle: TextRange) {
+        self.sample = sample
+        self.subtitle = subtitle
+    }
 }
 
 public struct VoiceSentence: Equatable, Sendable {

@@ -17,6 +17,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate
+      - name: Keep the Swift packages (LiteRT is 60 MB)
+        uses: actions/cache@v4
+        with:
+          path: spm
+          key: spm-${{ hashFiles('project.yml') }}
+          restore-keys: spm-
       - name: watchOS platform (the iPhone app embeds the watch app)
         run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
       - name: Build and test on first available iPhone simulator
@@ -28,9 +34,24 @@ jobs:
           echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
           mkdir -p screenshots
           TEST_RUNNER_POFUDUK_ICON_OUTPUT="$PWD/screenshots/AppIcon-1024.png" \
-          TEST_RUNNER_POFUDUK_SAMPLE_DIR="$PWD/screenshots" xcodebuild test -project Pofuduk.xcodeproj -scheme Pofuduk -derivedDataPath build \
+          TEST_RUNNER_POFUDUK_SAMPLE_DIR="$PWD/screenshots" xcodebuild test -project Pofuduk.xcodeproj -scheme Pofuduk -derivedDataPath build -clonedSourcePackagesDirPath "$PWD/spm" \
             -destination "id=$SIM_ID" CODE_SIGNING_ALLOWED=NO 2>&1 \
             | grep -E "error:|warning: .*Pofuduk|Test Case .*(passed|failed|skipped)|Test skipped|\*\* (BUILD|TEST)|AUDIT:" | head -n 1000
+      - name: The voice model and its runtime in the app
+        if: success() || failure()
+        run: |
+          shasum -a 256 -c tools/voice/voice.sha256
+          APP=build/Build/Products/Debug-iphonesimulator/Pofuduk.app
+          for f in Pofuduk/Resources/Voice/*; do cmp "$f" "$APP/Voice/$(basename "$f")"; done
+          if find "$APP/Watch" -name "*.tflite" | grep .; then echo "::error::The watch app carries the voice model"; exit 1; fi
+          RUNTIME="$APP/Frameworks/CLiteRT.framework"
+          test -d "$RUNTIME" || { echo "::error::The voice's runtime is missing"; ls "$APP/Frameworks"; exit 1; }
+          du -sh "$APP" "$RUNTIME" "$APP/Voice"
+          find "$RUNTIME" -maxdepth 1
+          plutil -p "$RUNTIME/Info.plist" | grep -iE "minimum|version|identifier" || true
+          lipo -info "$RUNTIME/CLiteRT" || true
+          # What Apple wants a reason for (PrivacyInfo.xcprivacy).
+          nm -u "$RUNTIME/CLiteRT" | grep -E "_(stat|fstat|lstat|fstatat|getattrlist|mach_absolute_time|statfs|statvfs|fstatfs)(\$|$)" || true
       - name: Screenshots (every demo scenario, light + dark)
         # Also after a failed test, to see what the failing screen looked like.
         if: success() || failure()
@@ -158,7 +179,7 @@ jobs:
           REC=$!
           sleep 2
           TEST_RUNNER_POFUDUK_TOUR=1 xcodebuild test-without-building -project Pofuduk.xcodeproj -scheme Pofuduk \
-            -derivedDataPath build -destination "id=$SIM_ID" \
+            -derivedDataPath build -clonedSourcePackagesDirPath "$PWD/spm" -destination "id=$SIM_ID" \
             -only-testing:PofudukUITests/DemoTourUITests 2>&1 | grep -E "Test Case|\*\* TEST" || true
           kill -INT $REC; wait $REC || true
           ls -la screenshots/pofuduk-tour.mp4
@@ -187,20 +208,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
         run: brew install xcodegen && xcodegen generate
+      - name: Keep the Swift packages (LiteRT is 60 MB)
+        uses: actions/cache@v4
+        with:
+          path: spm
+          key: spm-${{ hashFiles('project.yml') }}
+          restore-keys: spm-
       - name: watchOS platform
         run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
       - name: Build the watch app
         # A generic destination: the build does not depend on a simulator existing.
         run: |
           set -o pipefail
-          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build             -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1             | grep -E "error:|warning: .*Pofuduk|\*\* BUILD" | head -n 100
+          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build -clonedSourcePackagesDirPath "$PWD/spm"             -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1             | grep -E "error:|warning: .*Pofuduk|\*\* BUILD" | head -n 100
       - name: Build the watch app for the watch itself (arm64_32)
         # The real watch has a 32-bit Int: code that only compiles with a 64-bit Int fails here, not on the simulator.
         # (TestFlight archived the watch for the device and stopped at one such literal.)
         run: |
           xcodebuild -showsdks | grep -q -- "-sdk watchos[0-9]" || xcodebuild -downloadPlatform watchOS
           set -o pipefail
-          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build-device -destination 'generic/platform=watchOS' CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|\*\* BUILD" | head -n 100
+          xcodebuild build -project Pofuduk.xcodeproj -scheme PofudukWatch -derivedDataPath build-device -clonedSourcePackagesDirPath "$PWD/spm" -destination 'generic/platform=watchOS' CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|\*\* BUILD" | head -n 100
       - name: Pick or create a watch simulator
         run: |
           xcodebuild -version

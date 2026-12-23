@@ -65,8 +65,9 @@ final class SpeechService: NSObject, SpeechServicing {
     private var voice: AVSpeechSynthesisVoice?
     private var pitch: Float = VoiceTone.pofuduk.pitchMultiplier
     private var interruptionObserver: NSObjectProtocol?
-    /// Whose voice opened the shared audio session last (the home screen and the mini game each have their own).
-    private static weak var sessionOwner: SpeechService?
+    /// Whose voice opened the shared audio session last (the home screen and the mini game each have their own, and so
+    /// does "Gerçekçi ses").
+    static weak var sessionOwner: AnyObject?
     /// Every opening and closing of the session runs here, one after another: closing it holds its thread for about
     /// half a second, which must not be the main one, and an opening (the microphone too) must never pass a close.
     nonisolated static let sessionQueue = DispatchQueue(label: "com.pofuduk.app.audiosession", qos: .userInitiated)
@@ -227,7 +228,7 @@ final class SpeechService: NSObject, SpeechServicing {
         if wasActive { onEvent?(.cancelled) }
     }
 
-    nonisolated private static func openSpokenSession() {
+    nonisolated static func openSpokenSession() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
@@ -238,7 +239,12 @@ final class SpeechService: NSObject, SpeechServicing {
     /// opened, and no first countdown beep).
     private func deactivateAudioSession() {
         guard Self.sessionOwner === self, !effectsSynthesizer.isSpeaking else { return }
-        Self.sessionQueue.async {
+        Self.closeSpokenSession()
+    }
+
+    /// For the owner of the session only.
+    nonisolated static func closeSpokenSession() {
+        sessionQueue.async {
             let session = AVAudioSession.sharedInstance()
             // Read right before closing: the game's sounds may have taken it meanwhile.
             guard session.category == .playback else { return }

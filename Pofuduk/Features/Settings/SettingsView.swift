@@ -30,7 +30,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Ses", isOn: Binding(get: { viewModel.isSoundOn }, set: { _ in viewModel.toggleSound() }))
                     if viewModel.availableVoices.isEmpty {
-                        Text("Türkçe ses yüklü değil. iOS Ayarları › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden yükleyebilirsin. O zamana kadar altyazılar gösterilir.")
+                        Text("Türkçe ses yüklü değil. iOS Ayarları › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden yükleyebilirsin.\(viewModel.hasVoice ? "" : " O zamana kadar altyazılar gösterilir.")")
                             .font(.footnote).foregroundStyle(.secondary)
                     } else {
                         Picker("Türkçe ses", selection: Binding(get: { prefs.voiceIdentifier }, set: { v in viewModel.updatePreferences { $0.voiceIdentifier = v } })) {
@@ -47,6 +47,7 @@ struct SettingsView: View {
                             ForEach(VoiceTone.allCases, id: \.self) { Text($0.turkishName).tag($0) }
                         }
                     }
+                    if viewModel.offersRealisticVoice { realisticVoice }
                     VStack(alignment: .leading) {
                         Text("Konuşma hızı")
                         Slider(value: Binding(get: { prefs.speechRateMultiplier }, set: { v in viewModel.updatePreferences { $0.speechRateMultiplier = v } }),
@@ -55,7 +56,7 @@ struct SettingsView: View {
                         } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") }
                     }
                     Button("Sesi dene") { viewModel.previewVoice() }
-                        .disabled(!viewModel.isSoundOn || viewModel.availableVoices.isEmpty)
+                        .disabled(!viewModel.isSoundOn || !viewModel.hasVoice)
                 } header: { Text("Ses") }
 
                 Section {
@@ -125,6 +126,7 @@ struct SettingsView: View {
                 Section("Hakkında") {
                     LabeledContent("Sürüm", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-")
                     Text("Pofuduk, hava durumunu Türkçe anlatan sevimli bir bulut arkadaş.").font(.footnote)
+                    NavigationLink("Açık kaynak bildirimleri") { OpenSourceNoticesView() }
                 }
             }
             .navigationTitle("Ayarlar")
@@ -135,6 +137,19 @@ struct SettingsView: View {
             } message: {
                 Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme\(viewModel.offersMatchDay ? ", seçtiğin takım" : ""), sohbet geçmişi, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. Bekleyen bildirimler iptal edilir.")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var realisticVoice: some View {
+        Toggle("Gerçekçi ses (deneme)", isOn: Binding(get: { prefs.realisticVoice }, set: { v in viewModel.updatePreferences { $0.realisticVoice = v } }))
+        Text("Bu ses bir insana ait değil, yapay zekâ ile üretildi. Telefonunda çalışır; Pofuduk'un söyledikleri hiçbir yere gönderilmez. Şimdilik ana ekranda konuşur, yarışmada ve oyunlarda telefonunun sesi kalır.")
+            .font(.footnote).foregroundStyle(.secondary)
+        if viewModel.realisticVoiceFailed {
+            Text("Gerçekçi ses şu an açılamadı\(viewModel.availableVoices.isEmpty ? "" : ", Pofuduk telefonunun sesiyle konuşuyor"). Kapatıp açarak yeniden deneyebilirsin.")
+                .font(.footnote).foregroundStyle(.secondary)
+        } else if prefs.realisticVoice, !viewModel.availableVoices.isEmpty {
+            Text("Türkçe ses ve ses tonu seçimleri telefonunun sesi içindir.").font(.footnote).foregroundStyle(.secondary)
         }
     }
 

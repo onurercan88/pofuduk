@@ -1,0 +1,418 @@
+import XCTest
+import PofudukCore
+@testable import Pofuduk
+
+/// "Gerçekçi ses" without the model and without sound: who speaks, from which sentence, and what the home screen hears of it.
+/// The tests move the clock themselves.
+@MainActor
+final class RealisticSpeechServiceTests: XCTestCase {
+    private final class Voice: RealisticVoicing {
+        var isUsable = true
+        var onUsableChange: (() -> Void)?
+        var isLoaded = true
+        /// What rendering a sentence ends in; it waits until its sentence is here.
+        var results: [String: Result<VoiceSentence, Error>] = [:]
+        private(set) var asked: [String] = []
+        private(set) var cancelled = 0
+        private(set) var calls: [String] = []
+        func prepare() { calls.append("prepare") }
+        func release() { calls.append("release") }
+        func retry() { calls.append("retry") }
+        func remove() { calls.append("remove") }
+        func late() { calls.append("late") }
+        func onTime() { calls.append("onTime") }
+        func proven() { calls.append("proven") }
+        func appIsActive(_ isActive: Bool) {}
+        func render(_ text: SpokenWordsText, rate: Double) async throws -> VoiceSentence {
+            asked.append(text.subtitle)
+            while true {
+                if Task.isCancelled { cancelled += 1; throw VoiceError.cancelled }
+                if let result = results[text.subtitle] { return try result.get() }
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+        }
+    }
+
+    private final class Player: VoicePlaying {
+        var position = 0
+        var isFinished = false
+        var starts = true
+        private(set) var calls: [String] = []
+        func play(_ sentence: VoiceSentence) -> Bool {
+            calls.append("play")
+            position = 0
+            isFinished = false
+            return starts
+        }
+        func pause() { calls.append("pause") }
+        func resume() -> Bool { calls.append("resume"); return starts }
+        func stop() { calls.append("stop") }
+    }
+
+    private final class Session: SpokenSession {
+        private(set) var calls: [String] = []
+        private weak var owner: AnyObject?
+        func claim(for owner: AnyObject) { self.owner = owner; calls.append("claim") }
+        func open() async { calls.append("open") }
+        func close(for owner: AnyObject) { if self.owner === owner { calls.append("close") } }
+    }
+
+    private let system = PreviewSpeechService()
+    private let voice = Voice()
+    private let player = Player()
+    private let session = Session()
+    private var isInBackground = false
+    private var events: [SpeechEvent] = []
+    private let sentences = ["Merhaba, ben Pofuduk.", "Bugün hava güneşli.", "Yarın görüşürüz!"]
+
+    private func makeService(isOn: Bool = true) -> RealisticSpeechService {
+        let service = RealisticSpeechService(system: system, voice: voice, player: player, session: session,
+                                             isAppInBackground: { [unowned self] in self.isInBackground }, tickLength: nil)
+        service.isOn = isOn
+        service.onEvent = { [unowned self] in self.events.append($0) }
+        return service
+    }
+
+    /// Two words, at the beginning and at sample 1,000.
+    private let sound = VoiceSentence(samples: [Int16](repeating: 1, count: 2_000), words: [
+        VoiceWordTime(sample: 0, subtitle: TextRange(location: 0, length: 3)),
+        VoiceWordTime(sample: 1_000, subtitle: TextRange(location: 4, length: 2)),
+    ])
+
+    private func render(_ sentences: [String]) {
+        for sentence in sentences { voice.results[sentence] = .success(sound) }
+    }
+
+    /// Lets the tasks run until `condition` holds.
+    private func wait(for condition: () -> Bool, _ what: String, line: UInt = #line) async {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        XCTFail("Never happened: \(what)", line: line)
+    }
+
+    /// Ticks until the sentence starts.
+    private func start(_ i: Int, _ service: RealisticSpeechService, line: UInt = #line) async {
+        for _ in 0..<1_000 where !events.contains(.started(sentence: i)) {
+            service.tick(0.001)
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        XCTAssertTrue(events.contains(.started(sentence: i)), "Sentence \(i) never started", line: line)
+    }
+
+    private func finishSentence(_ service: RealisticSpeechService) {
+        player.isFinished = true
+        service.tick(0.025)
+    }
+
+    // MARK: - Speaking
+
+    func testOffMeansThePhonesVoice() {
+        let service = makeService(isOn: false)
+        service.speak(sentences, rate: 0.6)
+        XCTAssertEqual(system.spokenSentences, sentences)
+        XCTAssertEqual(system.lastRate, 0.6)
+        XCTAssertEqual(events, [.started(sentence: 0)])
+        XCTAssertEqual(voice.asked, [])
+        XCTAssertEqual(session.calls, [])
+        service.pause()
+        service.resume()
+        service.stop()
+        XCTAssertEqual(events, [.started(sentence: 0), .paused, .resumed, .cancelled])
+    }
+
+    func testSpeaksEverythingItself() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: SpeechService.defaultRate)
+        for i in sentences.indices {
+            await start(i, service)
+            service.tick(0.025)
+            player.position = 1_000
+            service.tick(0.025)
+            finishSentence(service)
+        }
+        XCTAssertEqual(events, sentences.indices.flatMap { i -> [SpeechEvent] in
+            [.started(sentence: i), .willSpeak(TextRange(location: 0, length: 3), sentence: i),
+             .willSpeak(TextRange(location: 4, length: 2), sentence: i), .finished(sentence: i)]
+        })
+        XCTAssertEqual(system.spokenHistory, [])
+        XCTAssertEqual(session.calls, ["claim", "open", "close"])
+        XCTAssertEqual(voice.calls, ["proven", "proven", "proven", "onTime"])
+        XCTAssertEqual(voice.asked, sentences)
+    }
+
+    /// Between two sentences there is a short silence, and a word that was not announced yet still is.
+    func testSilenceBetweenSentences() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: SpeechService.defaultRate)
+        await start(0, service)
+        await wait(for: { self.voice.asked.count == 3 }, "all rendered")
+        try? await Task.sleep(for: .milliseconds(20))
+        finishSentence(service)
+        XCTAssertEqual(events.count, 4)
+        service.tick(0.2)
+        XCTAssertEqual(events.last, .finished(sentence: 0))
+        service.tick(0.2)
+        XCTAssertEqual(events.last, .started(sentence: 1))
+    }
+
+    func testUnknownLettersAreForThePhonesVoice() {
+        let service = makeService()
+        service.speak(["Merhaba!", "雨"], rate: SpeechService.defaultRate)
+        XCTAssertEqual(system.spokenSentences, ["Merhaba!", "雨"])
+        XCTAssertEqual(voice.asked, [])
+    }
+
+    func testAnUnusableVoiceIsNotTried() {
+        voice.isUsable = false
+        let service = makeService()
+        service.speak(sentences, rate: SpeechService.defaultRate)
+        XCTAssertEqual(system.spokenSentences, sentences)
+    }
+
+    // MARK: - The phone's voice takes over
+
+    func testSlowStart() async {
+        let service = makeService()
+        service.speak(sentences, rate: 0.6)
+        service.tick(2.4)
+        XCTAssertEqual(system.spokenHistory, [])
+        service.tick(0.2)
+        XCTAssertEqual(system.spokenHistory, [sentences])
+        XCTAssertEqual(system.lastRate, 0.6)
+        XCTAssertEqual(voice.calls, ["late"])
+        XCTAssertEqual(events, [.started(sentence: 0)])
+        await wait(for: { self.voice.cancelled == 1 }, "rendering cancelled")
+        XCTAssertFalse(session.calls.contains("close"), "the session belongs to the phone's voice now")
+    }
+
+    func testLoadingTheModelIsNotLate() {
+        voice.isLoaded = false
+        let service = makeService()
+        service.speak(sentences, rate: 0.6)
+        service.tick(2.6)
+        XCTAssertEqual(system.spokenHistory, [sentences])
+        XCTAssertEqual(voice.calls, [])
+    }
+
+    func testSlowSecondSentence() async {
+        let service = makeService()
+        render([sentences[0]])
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        finishSentence(service)
+        service.tick(0.4)
+        service.tick(1.4)
+        XCTAssertEqual(system.spokenHistory, [])
+        service.tick(0.2)
+        XCTAssertEqual(system.spokenHistory, [Array(sentences[1...])])
+        XCTAssertEqual(voice.calls, ["proven", "late"])
+        XCTAssertEqual(events.suffix(2), [.finished(sentence: 0), .started(sentence: 1)])
+        // What the phone's voice says is counted on from there.
+        system.onEvent?(.willSpeak(TextRange(location: 0, length: 5), sentence: 1))
+        system.onEvent?(.finished(sentence: 1))
+        XCTAssertEqual(events.suffix(2), [.willSpeak(TextRange(location: 0, length: 5), sentence: 2), .finished(sentence: 2)])
+    }
+
+    func testBrokenSentence() async {
+        let service = makeService()
+        render([sentences[0]])
+        voice.results[sentences[1]] = .failure(VoiceError.badOutput)
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        await wait(for: { self.voice.asked.count == 2 }, "second asked")
+        try? await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(system.spokenHistory, [], "the first sentence is heard to its end")
+        finishSentence(service)
+        service.tick(0.4)
+        XCTAssertEqual(system.spokenHistory, [Array(sentences[1...])])
+        XCTAssertEqual(voice.calls, ["proven"], "an error is not lateness")
+        XCTAssertEqual(voice.asked.count, 2, "nothing is rendered after an error")
+    }
+
+    func testPlayerThatDoesNotStart() async {
+        player.starts = false
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        for _ in 0..<500 where system.spokenHistory.isEmpty {
+            service.tick(0.001)
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        XCTAssertEqual(system.spokenHistory, [sentences])
+        XCTAssertEqual(events, [.started(sentence: 0)])
+    }
+
+    func testPlayerThatStandsStill() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        service.tick(2.4)
+        XCTAssertEqual(system.spokenHistory, [], "starting may take long")
+        player.position = 20_000
+        service.tick(0.1)
+        service.tick(0.9)
+        XCTAssertEqual(system.spokenHistory, [])
+        service.tick(0.2)
+        XCTAssertEqual(system.spokenHistory, [sentences], "the broken sentence is repeated from its beginning")
+        XCTAssertEqual(voice.calls, ["late"])
+    }
+
+    func testWithoutAPhoneVoiceTheScreenIsTold() async {
+        let service = makeService()
+        XCTAssertTrue(service.hasTurkishVoice)
+        system.hasTurkishVoice = false
+        XCTAssertTrue(service.hasTurkishVoice)
+        voice.isUsable = false
+        XCTAssertFalse(service.hasTurkishVoice)
+        voice.isUsable = true
+        service.speak(sentences, rate: 0.6)
+        system.dropsUtterances = true
+        service.tick(2.6)
+        system.onEvent?(.voiceUnavailable)
+        XCTAssertEqual(events, [.voiceUnavailable])
+    }
+
+    // MARK: - Stop, pause, interruptions
+
+    func testStopIsSilentAtOnce() async {
+        let service = makeService()
+        render([sentences[0]])
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        service.stop()
+        service.stop()
+        XCTAssertEqual(events.filter { $0 == .cancelled }.count, 1)
+        XCTAssertEqual(player.calls.last, "stop")
+        XCTAssertFalse(session.calls.contains("close"), "the next answer may follow at once")
+        await wait(for: { self.voice.cancelled == 1 }, "rendering cancelled")
+        await wait(for: { self.session.calls.contains("close") }, "session closed")
+        service.tick(5)
+        XCTAssertEqual(system.spokenHistory, [])
+        XCTAssertEqual(events.last, .cancelled)
+    }
+
+    func testTheNextAnswerKeepsTheSession() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        service.stop()
+        events = []
+        service.speak(["Bugün hava güneşli."], rate: 0.6)
+        await start(0, service)
+        try? await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(session.calls.contains("close"))
+        XCTAssertEqual(events, [.started(sentence: 0)])
+    }
+
+    func testPauseInASentence() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        service.pause()
+        XCTAssertEqual(events, [], "nothing is heard yet")
+        await start(0, service)
+        service.pause()
+        service.pause()
+        XCTAssertEqual(events.last, .paused)
+        XCTAssertEqual(player.calls.last, "pause")
+        service.tick(60)
+        XCTAssertEqual(events.last, .paused)
+        service.resume()
+        XCTAssertEqual(events.last, .resumed)
+        await wait(for: { self.player.calls.last == "resume" }, "player resumed")
+        finishSentence(service)
+        XCTAssertEqual(events.last, .finished(sentence: 0))
+        XCTAssertEqual(system.spokenHistory, [])
+    }
+
+    func testPauseBetweenSentences() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        finishSentence(service)
+        service.pause()
+        service.tick(60)
+        XCTAssertEqual(events.last, .paused)
+        service.resume()
+        await start(1, service)
+        XCTAssertFalse(player.calls.contains("resume"))
+        XCTAssertEqual(system.spokenHistory, [])
+    }
+
+    func testPlayerThatDoesNotGoOn() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        service.pause()
+        player.starts = false
+        service.resume()
+        await wait(for: { self.system.spokenHistory == [self.sentences] }, "the phone's voice")
+        XCTAssertEqual(voice.calls, [])
+    }
+
+    func testLeavingTheApp() async {
+        let service = makeService()
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        isInBackground = true
+        service.appEnteredBackground()
+        XCTAssertEqual(events, [.cancelled], "before the first sound")
+        XCTAssertEqual(voice.calls, ["release"])
+        service.prepare()
+        XCTAssertEqual(voice.calls, ["release"])
+
+        isInBackground = false
+        events = []
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        isInBackground = true
+        service.appEnteredBackground()
+        XCTAssertEqual(events.last, .paused)
+        isInBackground = false
+        service.resume()
+        await wait(for: { self.player.calls.last == "resume" }, "player resumed")
+    }
+
+    // MARK: - Around it
+
+    func testGigglesDoNotInterrupt() async {
+        let service = makeService()
+        render(sentences)
+        service.playEffect("Hihi")
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        service.playEffect("Haha")
+        XCTAssertEqual(system.effects, ["Hihi"])
+        service.memoryIsLow()
+        XCTAssertEqual(voice.calls, [], "the model is needed")
+        service.stop()
+        XCTAssertEqual(voice.calls, ["onTime"], "in time for as long as anyone listened")
+        service.memoryIsLow()
+        XCTAssertEqual(voice.calls, ["onTime", "release"])
+    }
+
+    func testTheSetting() async {
+        let service = makeService(isOn: false)
+        service.prepare()
+        XCTAssertEqual(voice.calls, [])
+        service.turn(true)
+        XCTAssertEqual(voice.calls, ["retry", "prepare"])
+        render(sentences)
+        service.speak(sentences, rate: 0.6)
+        await start(0, service)
+        service.turn(false)
+        XCTAssertEqual(events.last, .cancelled)
+        XCTAssertEqual(voice.calls, ["retry", "prepare", "onTime", "remove"])
+        service.speak(sentences, rate: 0.6)
+        XCTAssertEqual(system.spokenHistory, [sentences])
+    }
+}

@@ -1,0 +1,181 @@
+import XCTest
+import PofudukCore
+@testable import Pofuduk
+
+/// Loading, letting go and giving up, with graphs that only pretend.
+@MainActor
+final class RealisticVoiceTests: XCTestCase {
+    /// Makes a sound of the right length for any text.
+    private final class PretendGraphs: VoiceGraphs {
+        let before: @Sendable () throws -> Void
+        init(_ before: @escaping @Sendable () throws -> Void) { self.before = before }
+        func text(ids: [Int32], mask: [Float], letters: Int) throws -> (features: [Float], durations: [Float]) {
+            try before()
+            return ([Float](repeating: 0.1, count: letters * 224), [Float](repeating: 1, count: letters))
+        }
+        func align(features: [Float], letterPositions: [Float], framePositions: [Float], allow: [Float],
+                   letters: Int, frames: Int) throws -> [Float] { [Float](repeating: 0.1, count: frames * 224) }
+        func step(x: [Float], condition: [Float], bc: [Float], sg: [Float], bias: [Float], frames: Int) throws -> [Float] { x }
+        func decode(latents: [Float], masks: [[Float]], frames: Int) throws -> [Float] {
+            (0..<frames * 1_920).map { 0.3 * sin(Float($0) / 20) }
+        }
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var value: Int { lock.withLock { count } }
+        func up() { lock.withLock { count += 1 } }
+    }
+
+    private struct Broken: Error {}
+
+    private var folder = URL(fileURLWithPath: "")
+    private let opened = Counter()
+    private let rendered = Counter()
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString)")
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private var guardText: String? { try? String(contentsOf: folder.appendingPathComponent("guard"), encoding: .utf8) }
+
+    private func makeVoice(idleTime: Duration = .seconds(60), opening: @escaping @Sendable () throws -> Void = {},
+                           rendering: @escaping @Sendable () throws -> Void = {}) -> RealisticVoice {
+        let numbers = VoiceSampler.times + [Float](repeating: 0, count: 28_688 / 4 - VoiceSampler.times.count)
+        let table = VoiceStepTable(data: numbers.withUnsafeBytes { Data($0) })
+        return RealisticVoice(folder: folder, version: "7", idleTime: idleTime) { [opened, rendered] packed in
+            opened.up()
+            try opening()
+            try Data("weights".utf8).write(to: packed.appendingPathComponent("weights"))
+            let graphs = PretendGraphs { rendered.up(); try rendering() }
+            return VoiceSynthesizer(graphs: graphs, table: try XCTUnwrap(table))
+        }
+    }
+
+    private func wait(for condition: () -> Bool, _ what: String, line: UInt = #line) async {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        XCTFail("Never happened: \(what)", line: line)
+    }
+
+    func testLoadsOnceAndLetsGo() async throws {
+        let voice = makeVoice(idleTime: .milliseconds(200))
+        XCTAssertFalse(voice.isLoaded)
+        voice.prepare()
+        voice.prepare()
+        await wait(for: { self.rendered.value == 1 }, "the sentence nobody hears")
+        let hello = SpokenWords.spoken("Merhaba!")
+        let first = try await voice.render(hello, rate: 1)
+        XCTAssertFalse(first.samples.isEmpty)
+        let second = try await voice.render(hello, rate: 1)
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(rendered.value, 2, "a sentence is rendered only once")
+        XCTAssertEqual(opened.value, 1)
+        XCTAssertTrue(voice.isLoaded)
+        await wait(for: { !voice.isLoaded }, "let go after a while")
+        _ = try await voice.render(hello, rate: 1)
+        XCTAssertEqual(opened.value, 2)
+        XCTAssertEqual(guardText, "0 0")
+        voice.remove()
+        await wait(for: { !FileManager.default.fileExists(atPath: self.folder.appendingPathComponent("packed").path) }, "files removed")
+        XCTAssertFalse(voice.isLoaded)
+    }
+
+    func testAnErrorTurnsItOff() async {
+        let voice = makeVoice(opening: { throw Broken() })
+        var changes = 0
+        voice.onUsableChange = { changes += 1 }
+        voice.prepare()
+        await wait(for: { !voice.isUsable }, "off")
+        XCTAssertEqual(changes, 1)
+        voice.prepare()
+        XCTAssertEqual(opened.value, 1)
+        voice.retry()
+        XCTAssertTrue(voice.isUsable)
+        XCTAssertEqual(changes, 2)
+        do {
+            _ = try await voice.render(SpokenWords.spoken("Merhaba!"), rate: 1)
+            XCTFail("no error")
+        } catch {
+            XCTAssertTrue(error is Broken)
+        }
+        XCTAssertFalse(voice.isUsable)
+    }
+
+    func testAnUnknownLetterDoesNotTurnItOff() async {
+        let voice = makeVoice()
+        do {
+            _ = try await voice.render(SpokenWords.spoken("雨"), rate: 1)
+            XCTFail("no error")
+        } catch {
+            XCTAssertEqual(error as? VoiceError, .unsupportedText)
+        }
+        XCTAssertTrue(voice.isUsable)
+    }
+
+    func testCancelledWorkIsNoFailure() async {
+        let voice = makeVoice(rendering: { Thread.sleep(forTimeInterval: 0.1) })
+        let task = Task { try await voice.render(SpokenWords.spoken("Merhaba!"), rate: 1) }
+        await wait(for: { self.rendered.value == 1 }, "rendering")
+        task.cancel()
+        let result = await task.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? VoiceError, .cancelled) }
+        XCTAssertTrue(voice.isUsable)
+    }
+
+    func testLateTwiceTurnsItOff() {
+        let voice = makeVoice()
+        voice.late()
+        voice.onTime()
+        voice.late()
+        XCTAssertTrue(voice.isUsable)
+        voice.late()
+        XCTAssertFalse(voice.isUsable)
+    }
+
+    /// The file a launch leaves behind when the app dies in the middle of the voice's work.
+    private func pretendCrash(_ text: String) throws {
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("packed/6"), withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: folder.appendingPathComponent("packed/6/weights"))
+        try Data(text.utf8).write(to: folder.appendingPathComponent("guard"))
+    }
+
+    func testOneCrashMakesNewFilesTwoTurnItOff() async throws {
+        try pretendCrash("0 1")
+        let voice = makeVoice()
+        XCTAssertTrue(voice.isUsable)
+        _ = try await voice.render(SpokenWords.spoken("Merhaba!"), rate: 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("packed").path), ["7"])
+        XCTAssertEqual(guardText, "1 0")
+        voice.proven()
+        XCTAssertEqual(guardText, "0 0")
+
+        try pretendCrash("1 1")
+        let next = makeVoice()
+        XCTAssertFalse(next.isUsable)
+        next.retry()
+        XCTAssertTrue(next.isUsable)
+        XCTAssertEqual(guardText, "0 0")
+    }
+
+    /// Closing the app from the app switcher while a sentence is made is no crash.
+    func testLeavingTheAppIsNoCrash() async throws {
+        let file = VoiceGuardFile(folder.appendingPathComponent("guard"))
+        file.working(true)
+        XCTAssertEqual(guardText, "0 1")
+        file.appIsActive(false)
+        XCTAssertEqual(guardText, "0 0")
+        file.appIsActive(true)
+        XCTAssertEqual(guardText, "0 1")
+        file.working(false)
+        XCTAssertEqual(guardText, "0 0")
+    }
+}

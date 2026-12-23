@@ -5,6 +5,8 @@ import PofudukCore
 @MainActor
 final class DependencyContainer {
     let speech: SpeechServicing
+    /// "Gerçekçi ses": the same object as `speech`. nil when the model is not in the app, and for tests that hand in their own speech.
+    let realisticVoice: RealisticVoiceControlling?
     let speechRecognizer: SpeechRecognizing
     let location: LocationServicing
     let alertRepository: WeatherAlertRepository
@@ -52,6 +54,7 @@ final class DependencyContainer {
     }
 
     init(speech: SpeechServicing? = nil,
+         realisticVoice: RealisticVoiceControlling? = nil,
          speechRecognizer: SpeechRecognizing? = nil,
          location: LocationServicing? = nil,
          notifications: NotificationCoordinator? = nil,
@@ -75,7 +78,9 @@ final class DependencyContainer {
         self.quizHistoryStore = quizHistoryStore ?? UserDefaultsQuizHistoryStore()
         self.adventureScoreStore = adventureScoreStore ?? UserDefaultsWeatherAdventureScoreStore()
         self.skyWorldProgressStore = skyWorldProgressStore ?? DefaultsSkyWorldProgressStore()
-        self.speech = speech ?? SpeechService()
+        let ownVoice = speech == nil ? RealisticSpeechService.make() : nil
+        self.realisticVoice = realisticVoice ?? ownVoice
+        self.speech = speech ?? ownVoice ?? SpeechService()
         self.speechRecognizer = speechRecognizer ?? SpeechRecognitionService()
         self.location = location ?? LocationService(ipProvider: Self.makeIPProvider(keychain: keychain, http: http))
         self.alertRepository = alertRepository

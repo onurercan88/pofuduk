@@ -19,7 +19,7 @@ jobs:
           set -o pipefail
           xcodegen generate
           xcodebuild build -project Pofuduk.xcodeproj -scheme Pofuduk -derivedDataPath build \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1 \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 2>&1 \
             | grep -E "error:|\*\* BUILD" | head -n 50
       - name: Record scenes
         timeout-minutes: 25

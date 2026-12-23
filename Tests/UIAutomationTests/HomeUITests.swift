@@ -39,7 +39,7 @@ final class HomeUITests: XCTestCase {
         app.buttons["Ayarlar"].tap()
         XCTAssertTrue(app.navigationBars["Ayarlar"].waitForExistence(timeout: 3))
         let delete = app.buttons["Verilerimi sil"]
-        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+        for _ in 0..<8 where !delete.isHittable { app.swipeUp() }
         XCTAssertTrue(delete.exists)
     }
 

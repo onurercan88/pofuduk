@@ -44,6 +44,8 @@ final class HomeViewModel {
     private(set) var warningAvailability: WarningAvailability?
     private(set) var isWaking = false
     private(set) var voiceMissing = false
+    /// "Gerçekçi ses" is on but cannot be used: the phone's own voice speaks.
+    private(set) var realisticVoiceFailed = false
     /// nil = live data. Non-nil only in labelled demo mode.
     private(set) var demoScenario: MockWeatherData.Scenario?
     private(set) var isSoundOn: Bool {
@@ -119,6 +121,9 @@ final class HomeViewModel {
     }
     var speechRate: Float { SpeechService.defaultRate * Float(preferences.clampedSpeechRate) }
     var availableVoices: [VoiceOption] { container.speech.turkishVoices() }
+    /// Pofuduk can be heard: an installed Turkish voice, or "Gerçekçi ses".
+    var hasVoice: Bool { container.speech.hasTurkishVoice }
+    var offersRealisticVoice: Bool { container.realisticVoice != nil }
     /// True when only a basic ("Standart") Turkish voice is in use: Settings then explains how to get a
     /// more natural one ("Gelişmiş"/"Premium", a free download in iOS Settings).
     var canImproveVoice: Bool {
@@ -151,6 +156,7 @@ final class HomeViewModel {
         self.preferences = prefs
         container.speech.setVoice(prefs.voiceIdentifier)
         container.speech.setPitch(prefs.voiceTone.pitchMultiplier)
+        container.realisticVoice?.isOn = prefs.realisticVoice
         self.conversation = ConversationViewModel(service: WeatherQueryService(container: container),
                                                   recognizer: container.speechRecognizer, now: container.now)
         self.travel = TravelWeatherViewModel(service: TravelWeatherService(container: container), now: container.now)
@@ -161,6 +167,8 @@ final class HomeViewModel {
         self.adventure = container.makeWeatherAdventureViewModel(defaults: defaults)
         adventure.isSoundOn = { [weak self] in self?.isSoundOn ?? false }
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
+        container.realisticVoice?.onUsableChange = { [weak self] in self?.checkRealisticVoice() }
+        checkRealisticVoice()
         traffic.place = { [weak self] in self?.snapshot?.place }
         travel.origin = { [weak self] in self?.snapshot?.place }
         rainMap.place = { [weak self] in self?.snapshot?.place }
@@ -266,12 +274,20 @@ final class HomeViewModel {
         container.preferencesStore.save(preferences)
         if old.voiceIdentifier != preferences.voiceIdentifier { container.speech.setVoice(preferences.voiceIdentifier) }
         if old.voiceTone != preferences.voiceTone { container.speech.setPitch(preferences.voiceTone.pitchMultiplier) }
+        if old.realisticVoice != preferences.realisticVoice {
+            container.realisticVoice?.turn(preferences.realisticVoice)
+            checkRealisticVoice()
+        }
         // Re-word the current briefing in the new style/length (facts unchanged).
         if (old.style != preferences.style || old.briefingLength != preferences.briefingLength),
            let analysis, !isMorningBriefing, loadState == .loaded {
             briefing = personality.briefing(for: analysis, warnings: activeWarnings, clothing: clothingToday)
             if spoken == nil, !track.isActive { track.load(briefing?.sentences ?? []); track.showAllWithoutAudio() }
         }
+    }
+
+    private func checkRealisticVoice() {
+        realisticVoiceFailed = preferences.realisticVoice && container.realisticVoice?.isUsable == false
     }
 
     /// Lets the user hear the selected voice and speed.
@@ -402,6 +418,8 @@ final class HomeViewModel {
         preferences = UserPreferences()
         container.speech.setVoice(nil)
         container.speech.setPitch(VoiceTone.pofuduk.pitchMultiplier)
+        container.realisticVoice?.turn(false)
+        checkRealisticVoice()
         isSoundOn = true
         defaults.removeObject(forKey: Self.soundKey)
         conversation.clearHistory()
@@ -529,6 +547,7 @@ final class HomeViewModel {
     func onAppear() async {
         guard !hasAppeared else { return }
         hasAppeared = true
+        if isSoundOn { container.realisticVoice?.prepare() }
         await load(autoSpeak: true, greetSleepily: true)
         #if DEBUG
         // CI screenshots: `-pofuduk.openClothing YES`
@@ -670,6 +689,7 @@ final class HomeViewModel {
         track.load(sentences)
         if isSoundOn, !showQuiz, !showSkyWorld, !adventure.isPanelOpen, !conversation.isListening,
            container.speech.hasTurkishVoice {
+            voiceMissing = false
             container.speech.speak(sentences, rate: speechRate)
             startSpeechWatchdog()
         } else {
@@ -804,6 +824,7 @@ final class HomeViewModel {
         guard !showQuiz, !showSkyWorld, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
+        if hasAppeared, isSoundOn { container.realisticVoice?.prepare() }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from
         // iOS Settings, tries the location again instead of waiting for the app to be closed and reopened. The
         // explanation sheet is left alone: the system prompt above it also makes the scene inactive and active.

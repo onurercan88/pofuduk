@@ -8,6 +8,10 @@ options:
 packages:
   PofudukCore:
     path: PofudukCore
+  # Runs the voice model ("Gerçekçi ses") on the phone. The iPhone app only.
+  LiteRT:
+    url: https://github.com/google-ai-edge/LiteRT-Swift
+    exactVersion: 2.5.0
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -21,11 +25,21 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Pofuduk
+      - path: Pofuduk
+        excludes: [Resources/Voice, Resources/Licenses]
+      # Folders of their own in the app: the voice model, and the licences shown in Settings.
+      - path: Pofuduk/Resources/Voice
+        type: folder
+        buildPhase: resources
+      - path: Pofuduk/Resources/Licenses
+        type: folder
+        buildPhase: resources
       # Apple Weather + device location, shared with the watch app (same forecast stack, same place rules).
       - PofudukAppleShared
     dependencies:
       - package: PofudukCore
+      - package: LiteRT
+        product: LiteRT
       # Apple Watch app (companion): embedded in the iPhone app. See ARCHITECTURE.md (Apple Watch).
       - target: PofudukWatch
     # WeatherKit: primary forecast + "now" cross-check (capability enabled on the App ID in the developer portal).
@@ -135,7 +149,11 @@ targets:
   PofudukTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/UnitTests]
+    sources:
+      - Tests/UnitTests
+      # What the voice model said on the PC, to compare with.
+      - path: tools/voice/golden/voice-sentence.bin
+        buildPhase: resources
     dependencies:
       - target: Pofuduk
       - package: PofudukCore

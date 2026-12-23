@@ -21,3 +21,6 @@ store-screenshots/
 
 # Instagram/marketing assets (generated locally, published manually)
 marketing/
+
+# LiteRT and other packages fetched by CI (-clonedSourcePackagesDirPath)
+spm/

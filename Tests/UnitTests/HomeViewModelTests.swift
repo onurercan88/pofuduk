@@ -286,6 +286,60 @@ final class HomeViewModelTests: XCTestCase {
         return HomeViewModel(container: container, defaults: defaults)
     }
 
+    // MARK: Realistic voice
+
+    private func makeVoiceViewModel(_ voice: StubRealisticVoice?, speech: PreviewSpeechService = PreviewSpeechService(),
+                                    defaults: UserDefaults) -> HomeViewModel {
+        let now = ISO8601DateFormatter().date(from: "2026-11-14T10:00:00Z")!
+        let container = DependencyContainer(speech: speech, realisticVoice: voice, speechRecognizer: StubRecognizer(),
+                                            location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                            preferencesStore: UserPreferencesStore(defaults: defaults),
+                                            liveRepository: FixedScenarioRepository(scenario: .rainyAfternoon, now: now),
+                                            now: { now })
+        return HomeViewModel(container: container, defaults: defaults)
+    }
+
+    func testTheRealisticVoiceFollowsItsSetting() async {
+        let defaults = UserDefaults(suiteName: "voice-\(UUID().uuidString)")!
+        XCTAssertFalse(makeVoiceViewModel(nil, defaults: defaults).offersRealisticVoice, "not without the model")
+
+        let voice = StubRealisticVoice()
+        let vm = makeVoiceViewModel(voice, defaults: defaults)
+        XCTAssertTrue(vm.offersRealisticVoice)
+        XCTAssertFalse(voice.isOn, "off until the user turns it on")
+        vm.updatePreferences { $0.realisticVoice = true }
+        XCTAssertEqual(voice.turns, [true])
+        vm.updatePreferences { $0.speechRateMultiplier = 1.1 }
+        XCTAssertEqual(voice.turns, [true], "other settings leave it alone")
+        XCTAssertFalse(vm.realisticVoiceFailed)
+        voice.isUsable = false
+        voice.onUsableChange?()
+        XCTAssertTrue(vm.realisticVoiceFailed)
+
+        let next = StubRealisticVoice()
+        let reopened = makeVoiceViewModel(next, defaults: defaults)
+        XCTAssertTrue(next.isOn, "the setting is kept")
+        XCTAssertEqual(next.turns, [], "only the user's own change counts as another try")
+        await reopened.onAppear()
+        XCTAssertEqual(next.preparations, 1)
+        reopened.updatePreferences { $0.realisticVoice = false }
+        next.isUsable = false
+        next.onUsableChange?()
+        XCTAssertFalse(reopened.realisticVoiceFailed, "nothing to report about a voice that is off")
+        XCTAssertEqual(next.turns, [false])
+    }
+
+    func testTheRealisticVoiceIsNotLoadedForASilentApp() async {
+        let defaults = UserDefaults(suiteName: "voice-\(UUID().uuidString)")!
+        let voice = StubRealisticVoice()
+        let vm = makeVoiceViewModel(voice, defaults: defaults)
+        vm.updatePreferences { $0.realisticVoice = true }
+        vm.toggleSound()
+        await vm.onAppear()
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(voice.preparations, 0)
+    }
+
     // MARK: Match day
 
     func testMatchDayIsHiddenUntilThereIsAFixturesService() async {
@@ -1068,4 +1122,15 @@ final class HomeViewModelTests: XCTestCase {
         guard case .unavailable? = vm.warningAvailability else { return XCTFail("Expected unavailable") }
         XCTAssertTrue(vm.activeWarnings.isEmpty)
     }
+}
+
+@MainActor
+private final class StubRealisticVoice: RealisticVoiceControlling {
+    var isOn = false
+    var isUsable = true
+    var onUsableChange: (() -> Void)?
+    private(set) var turns: [Bool] = []
+    private(set) var preparations = 0
+    func turn(_ on: Bool) { isOn = on; turns.append(on) }
+    func prepare() { preparations += 1 }
 }
