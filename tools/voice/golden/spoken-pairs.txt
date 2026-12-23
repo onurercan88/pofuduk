@@ -1,0 +1,113 @@
+Saat 14.00 civarında yağmur başlaması bekleniyor. → saat on dört civarında yağmur başlaması bekleniyor.
+Saat 09.30 sonrasında kar ihtimali var. → saat dokuz otuz sonrasında kar yağışı ihtimali var.
+Yarın saat 07.00'ye kadar → yarın saat yediye kadar.
+Maç bugün, başlama saati 20.05. → maç bugün, başlama saati yirmi sıfır beş.
+Saat 00.00 civarında → saat sıfır sıfır civarında.
+Saat 00.30 civarında → saat sıfır otuz civarında.
+gün doğumu saat 08.17, gün batımı saat 17.43. → gün doğumu saat sekiz on yedi, gün batımı saat on yedi kırk üç.
+Maç 24 Aralık Perşembe günü, başlama saati senin saatinle 01.30, stadın saatiyle yarın 22.30. → maç yirmi dört aralık perşembe günü, başlama saati senin saatinle bir otuz, stadın saatiyle yarın yirmi iki otuz.
+İhtimali yüzde 40. Şemsiyeni al. → ihtimali yüzde kırk, şemsiyeni al.
+İhtimali yüzde 96. → ihtimali yüzde doksan altı.
+İstanbul'da şu an 15 derece, hava parçalı bulutlu. → istanbul'da şu an on beş derece, hava parçalı bulutlu.
+Kars'ta şu an eksi 12 derece, hava karlı. → kars'ta şu an eksi on iki derece, hava kar yağışlı.
+sıcaklık -12 ile eksi 3 derece arasında olacak. → sıcaklık eksi on iki ile eksi üç derece arasında olacak.
+Bugün sıcaklık 0 ile 4 derece arasında olacak. → bugün sıcaklık sıfır ile dört derece arasında olacak.
+Ankara'da sabah 12 dereceyle başlıyoruz. → ankara'da sabah on iki dereceyle başlıyoruz.
+UV indeksi 7 seviyesine kadar çıkıyor, güneşten korunmayı unutma. → ultraviyole indeksi yedi seviyesine kadar çıkıyor, güneşten korunmayı unutma.
+Rüzgâr saatte 45 kilometreye kadar çıkabilir, ani esintiler 70 kilometreyi bulabilir. → rüzgar saatte kırk beş kilometreye kadar çıkabilir, ani esintiler yetmiş kilometreyi bulabilir.
+Bölgen için MGM tarafından uyarı yayımlanmış. → bölgen için meteoroloji tarafından uyarı yayımlanmış.
+4–7. gün: senaryolar büyük ölçüde uyumlu. → dördüncü ila yedinci gün: senaryolar büyük ölçüde uyumlu.
+8–16. gün: veri yetersiz. → sekizinci ila on altıncı gün: veri yetersiz.
+5. gün: iki model uyumlu (ortalama fark 1,2 derece). → beşinci gün: iki model uyumlu (ortalama fark bir virgül iki derece).
+(ortalama fark 1,5 derece) → (ortalama fark bir buçuk derece).
+ortalama fark 0,0 derece → ortalama fark sıfır derece.
+ortalama fark 0,5 derece → ortalama fark yarım derece.
+Kar bilgisi yalnızca 10. güne kadar var. → kar yağışı bilgisi yalnızca onuncu güne kadar var.
+NOAA'nın 31 senaryoluk topluluk tahminine → noa'nın otuz bir senaryoluk topluluk tahminine.
+ECMWF'nin 51 senaryoluk tahminiyle → e ce me ve fe'nin elli bir senaryoluk tahminiyle.
+Kanada GEM ve Alman ICON modelleri → kanada gem ve alman ikon modelleri.
+Örnek veri — gerçek tahmin değil. → örnek veri, gerçek tahmin değil.
+Seviye atladın! Şimdi 3. seviyedesin. → seviye atladın! şimdi üçüncü seviyedesin.
+2 can kaldı. → iki can kaldı.
+Su soğuyunca 0 derecede donabilir. → su soğuyunca sıfır derecede donabilir.
+Soru 15. → soru on beş.
+Doğru! 7.100 puan kazandın. → doğru! yedi bin yüz puan kazandın.
+A şıkkı: 10 °C. → a şıkkı: on derece.
+B şıkkı: 1.000 metre. → be şıkkı: bin metre.
+C şıkkı: −15 °C. → ce şıkkı: eksi on beş derece.
+D şıkkı: %60 dolayında. → de şıkkı: yüzde altmış dolayında.
+Doğru cevap: Hep 0 °C'de kalır. → doğru cevap: hep sıfır derecede kalır.
+Havanın yaklaşık yüzde 78'i azot, yüzde 21'i oksijendir. → havanın yaklaşık yüzde yetmiş sekizi azot, yüzde yirmi biri oksijendir.
+Bofor ölçeği 0'dan 12'ye uzanır. → bofor ölçeği sıfırdan on ikiye uzanır.
+Bağıl nemin %100 olması doyma demektir. → bağıl nemin yüzde yüz olması doyma demektir.
+artış her 1 °C için yaklaşık %7'dir; 3 °C için kabaca %20 eder. → artış her bir derece için yaklaşık yüzde yedidir; üç derece için kabaca yüzde yirmi eder.
+30° enlemleri → otuz derece enlemleri.
+500 hPa'da çevre sıcaklığı −15 °C → beş yüz hektopaskalda çevre sıcaklığı eksi on beş derece.
+seviye (LND) 500 hPa'a yakındır → seviye (le ne de) beş yüz hektopaskala yakındır.
+yaklaşık 17,8 hPa yeterlidir → yaklaşık on yedi virgül sekiz hektopaskal yeterlidir.
+CAPE değeri 1800 J/kg olan → keyp değeri bin sekiz yüz jul bölü kilogram olan.
+√(2×CAPE) = √3600 = 60 m/s'dir. → karekök (iki çarpı keyp) eşittir karekök üç bin altı yüz eşittir altmış metre bölü saniyedir.
+−15 − (−9) = −6 → eksi on beş eksi (eksi dokuz) eşittir eksi altı.
+başta 2 + 10 = 12, sonda 12 − 13 = −1. → başta iki artı on eşittir on iki, sonda on iki eksi on üç eşittir eksi bir.
++6; parsel çevreden soğuk → artı altı; parsel çevreden soğuk.
+5-6 × Δx (km) değeridir → beş ila altı çarpı delta iks (kilometre) değeridir.
+1000-500 hPa tabakasında → bin ila beş yüz hektopaskal tabakasında.
+2000 m'lik dağı aşıyor, 1000 m'de doyuyor → iki bin metrelik dağı aşıyor, bin metrede doyuyor.
+yaklaşık 6 °C/km → yaklaşık altı derece bölü kilometre.
+253 K × 1,22 ≈ 309 K, yani yaklaşık +36 °C. → iki yüz elli üç kelvin çarpı bir virgül yirmi iki yaklaşık üç yüz dokuz kelvin, yani yaklaşık artı otuz altı derece.
+Birim 10⁻⁵ s⁻¹ → birim on üzeri eksi beş bölü saniye.
+Medyan 1 mm, ortalama 5 mm'dir. → medyan bir milimetre, ortalama beş milimetredir.
+12 km'den 3 km'ye indirilirse → on iki kilometreden üç kilometreye indirilirse.
+A'da 2 °C, B'de 18 °C'dir. → a'da iki derece, be'de on sekiz derecedir.
+La Niña'da normal düzen güçlenir → la ninya'da normal düzen güçlenir.
+rüzgâr hızı km/saat veya metre/saniye gibi → rüzgar hızı kilometre bölü saat veya metre bölü saniye gibi.
+ITCZ kuzeye kayar, LFC'ye ulaşır, WRF'de kullanılır. → i te ce ze kuzeye kayar, le fe ce'ye ulaşır, ve re fe'de kullanılır.
+Öte yakada deniz düzeyinde kaç °C olur? → öte yakada deniz düzeyinde kaç derece olur?
+Sıradaki maç 1. FC Köln ile Fenerbahçe arasında. → sıradaki maç birinci fe ce köln ile fenerbahçe arasında.
+Sıradaki UEFA Avrupa Ligi maçı Schalke 04 ile Galatasaray arasında. → sıradaki uefa avrupa ligi maçı şalke sıfır dört ile galatasaray arasında.
+1461 Trabzon deplasmanda. → bin dört yüz altmış bir trabzon deplasmanda.
+Mardin 1969 ile 52 Orduspor → mardin bin dokuz yüz altmış dokuz ile elli iki orduspor.
+07 Vestur ile B36 Tórshavn → sıfır yedi vestur ile be otuz altı torshavn.
+Bodø/Glimt kendi evinde → bodö glimt kendi evinde.
+stat Ordu 19 Eylül Stadyumu. → stat ordu on dokuz eylül stadyumu.
+stat bet365 Stadium. → stat bet üç yüz altmış beş stadium.
+Bodrum FK kendi evinde, stat Bodrum İlçe Stadı. → bodrum fe ke kendi evinde, stat bodrum ilçe stadı.
+Iğdır FK ile Isparta 32 Spor → ığdır fe ke ile ısparta otuz iki spor.
+Iberia 1999 ile Istra 1961 → iberia bin dokuz yüz doksan dokuz ile istra bin dokuz yüz altmış bir.
+Brighton & Hove Albion → brighton ve hove albion.
+Willem II ile Paris Saint-Germain → villem iki ile pari sen jermen.
+Radnički Niš ile Widzew Łódź → radniçki niş ile vidzev lodz.
+Brøndby IF ile CSKA 1948 → bröndby i fe ile ceska bin dokuz yüz kırk sekiz.
+Omonia 29M → omonia yirmi dokuz mayıs.
+TFF → te fe fe.
+Saat 4'e kadar, ayın 4'ü → saat dörde kadar, ayın dördü.
+ince bir mont veya sweatshirt tercih edebilirsin. → ince bir mont veya svetşört tercih edebilirsin.
+"Yarın hava nasıl?" diye sorabilirsin. → "yarın hava nasıl?" diye sorabilirsin.
+1.234.567 → bir milyon iki yüz otuz dört bin beş yüz altmış yedi.
+12.345,6 → on iki bin üç yüz kırk beş virgül altı.
+Saat 5'te, 20'ye → saat beşte, yirmiye.
+1,5'e çıkar → bir virgül beşe çıkar.
+0,5'i aşar → sıfır virgül beşi aşar.
+%1,5 artar → yüzde bir virgül beş artar.
+Rüzgâr 12 km/sa esiyor. → rüzgar saatte on iki kilometre esiyor.
+20-30 km/sa'ye çıkar → saatte yirmi ila otuz kilometreye çıkar.
+St. Jakob-Park → sankt jakob park.
+FC St. Gallen → fe ce sankt gallen.
+GAIS → gais.
+Signal Iduna Park → signal iduna park.
+Ilves Tampere ile Inter Turku → ilves tampere ile inter turku.
+TransINVEST → transinvest.
+ISPARTA ve IĞDIR → ısparta ve ığdır.
+MKE Ankaragücü → me ke e ankaragücü.
+Gençlerbirliği A.Ş. → gençlerbirliği a şe.
+Beşiktaş J.K. deplasmanda. → beşiktaş je ke deplasmanda.
+FC Zürich'e karşı → fe ce zürich'e karşı.
+FK'nin sahası → fe ke'nin sahası.
+14:30'da → on dört otuzda.
+2,05 milimetre → iki virgül sıfır beş milimetre.
+yağış 1.250,5 mm oldu → yağış bin iki yüz elli buçuk milimetre oldu.
+çarpıcı bir çarpışma → çarpıcı bir çarpışma.
+C şıkkı: Kilometre/saat → ce şıkkı: kilometre bölü saat.
+bere iyi olur; … → bere iyi olur.
+Inter Club d'Escaldes → inter club d'escaldes.
+Saat 20.30-21.00 arası → saat yirmi otuz ila yirmi bir arası.
