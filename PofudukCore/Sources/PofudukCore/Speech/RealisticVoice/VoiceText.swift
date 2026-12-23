@@ -63,7 +63,8 @@ public enum VoiceChunker {
     }
 
     private static func cutPlace(_ c: [Unicode.Scalar], _ from: Int, _ limit: Int) -> (Int, Int)? {
-        let places = (1...max(1, limit)).reversed().filter { c[from + $0] == " " && c[from + $0 - 1] != " " }
+        let space: Unicode.Scalar = " "
+        let places = (1...max(1, limit)).reversed().filter { (e: Int) -> Bool in c[from + e] == space && c[from + e - 1] != space }
         let sentence = places.first { e in
             var i = from + e - 1
             while i > from, c[i] == "\"" || c[i] == "'" || c[i] == ")" { i -= 1 }

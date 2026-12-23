@@ -43,7 +43,11 @@ public enum VoiceBuckets {
 
     private static func lengths(_ frames: Int) -> [Int] {
         var out = [frames]
-        for (stretch, kernel) in stages { out.append((out[out.count - 1] - 1) * stretch - 2 * ((kernel - stretch) / 2) + kernel) }
+        for (stretch, kernel) in stages {
+            let padding: Int = (kernel - stretch) / 2
+            let steps: Int = out[out.count - 1] - 1
+            out.append(steps * stretch - 2 * padding + kernel)
+        }
         return out
     }
 }
@@ -103,8 +107,11 @@ public struct VoiceStepTable: Sendable {
     public init?(data: Data) {
         guard data.count == 4 * Self.steps * (1 + Self.bcSize + Self.sgSize) else { return nil }
         let bytes = [UInt8](data)
-        values = stride(from: 0, to: bytes.count, by: 4).map { i in
-            Float(bitPattern: UInt32(bytes[i]) | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]) << 16 | UInt32(bytes[i + 3]) << 24)
+        values = stride(from: 0, to: bytes.count, by: 4).map { (i: Int) -> Float in
+            // In steps: as one expression it is too much for Xcode's type checker.
+            var bits: UInt32 = 0
+            for k in 0..<4 { bits |= UInt32(bytes[i + k]) << UInt32(8 * k) }
+            return Float(bitPattern: bits)
         }
         guard Array(values[0..<Self.steps]) == VoiceSampler.times else { return nil }
     }
@@ -143,9 +150,13 @@ public enum VoicePlayback {
     /// Louder (the model is quieter than the system voice), soft at the limit, with short fades against clicks.
     public static func samples(_ audio: [Float]) -> [Int16] {
         let fade = 283
-        return audio.indices.map { i in
-            var x = audio[i] * 1.82
-            if abs(x) > 0.8 { x = (x < 0 ? -1 : 1) * (0.8 + 0.2 * Float(tanh(Double((abs(x) - 0.8) / 0.2)))) }
+        return audio.indices.map { (i: Int) -> Int16 in
+            var x: Float = audio[i] * 1.82
+            if abs(x) > 0.8 {
+                let over: Float = (abs(x) - 0.8) / 0.2
+                let soft: Float = 0.8 + 0.2 * Float(tanh(Double(over)))
+                x = x < 0 ? -soft : soft
+            }
             let edge = min(i, audio.count - 1 - i)
             if edge < fade { x *= Float(edge) / Float(fade) }
             return Int16((x * 32_767).rounded(.toNearestOrEven))

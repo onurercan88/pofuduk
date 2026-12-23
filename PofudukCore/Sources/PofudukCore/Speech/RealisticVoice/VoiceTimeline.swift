@@ -48,15 +48,18 @@ public struct VoiceTimeline: Equatable, Sendable {
         length = length.map { max($0, 1) }
         var offset: [Float] = [], letterCount: Float = 0
         for n in length { offset.append(letterCount); letterCount += n }
-        letterPositions = letters.indices.map { i in
+        letterPositions = letters.indices.map { (i: Int) -> Float in
             let w = wordOfLetter[i], first = firstLetter[w]
-            let place = (done[i] - (done[first] - c[first]) - 0.5 * c[i]) / max(totals[w], 1e-8)
+            let before: Float = done[first] - c[first]
+            let middle: Float = done[i] - before - 0.5 * c[i]
+            let place: Float = middle / max(totals[w], 1e-8)
             return offset[w] + min(max(place, 0), 1) * length[w]
         }
         var positions: [Float] = [], wordOfFrame: [Int] = []
         for w in 0..<words {
             for f in 0..<counts[w] where positions.count < frames {
-                positions.append(offset[w] + Float(Double(f) / Double(counts[w])) * length[w])
+                let part = Float(Double(f) / Double(counts[w]))
+                positions.append(offset[w] + part * length[w])
                 wordOfFrame.append(w)
             }
         }

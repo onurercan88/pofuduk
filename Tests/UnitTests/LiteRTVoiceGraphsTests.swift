@@ -38,7 +38,8 @@ final class LiteRTVoiceGraphsTests: XCTestCase {
         func say(_ text: String) async throws -> VoiceSentence {
             let started = ContinuousClock.now
             let sentence = try await voice.render(SpokenWords.spoken(text), rate: 1)
-            report.append(String(format: "%.2f s, %d MB", (ContinuousClock.now - started) / .seconds(1), megabytes))
+            let seconds: Double = (ContinuousClock.now - started) / .seconds(1)
+            report.append(String(format: "%.2f s, %d MB", seconds, megabytes))
             return sentence
         }
         let own = try await say("Ankara'da şu an 6 derece, hava bulutlu.")
@@ -49,8 +50,9 @@ final class LiteRTVoiceGraphsTests: XCTestCase {
         XCTAssertEqual(own.samples.count, reference.count)
         var signal = 0.0, error = 0.0
         for (mine, theirs) in zip(own.samples, reference) {
-            signal += Double(theirs) * Double(theirs)
-            error += (Double(mine) - Double(theirs)) * (Double(mine) - Double(theirs))
+            let wanted = Double(theirs), difference = Double(mine) - wanted
+            signal += wanted * wanted
+            error += difference * difference
         }
         let ratio = 10 * log10(signal / max(error, 1))
         XCTAssertGreaterThan(ratio, 30, "not the same voice")
@@ -60,12 +62,13 @@ final class LiteRTVoiceGraphsTests: XCTestCase {
         for _ in 0..<200 where voice.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertFalse(voice.isLoaded)
         try await Task.sleep(for: .milliseconds(200))
-        print("AUDIT: voice \(String(format: "%.1f", ratio)) dB; \(report.joined(separator: "; ")); \(megabytes) MB after")
+        let steps = report.joined(separator: "; ")
+        print("AUDIT: voice \(Int(ratio.rounded())) dB; \(steps); \(megabytes) MB after")
     }
 
     /// 56,640 samples a second is no usual rate.
     func testThePlayerTakesThisSampleRate() throws {
-        let samples = (0..<VoicePlayback.playbackRate).map { Int16(8_000 * sin(Double($0) / 20)) }
+        let samples = (0..<VoicePlayback.playbackRate).map { (i: Int) -> Int16 in Int16(8_000 * sin(Double(i) / 20)) }
         let player = try AVAudioPlayer(data: VoicePlayback.wavData(samples))
         XCTAssertEqual(player.duration, 1, accuracy: 0.01)
         XCTAssertEqual(player.format.sampleRate, 56_640)

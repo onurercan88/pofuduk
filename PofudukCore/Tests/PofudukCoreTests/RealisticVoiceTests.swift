@@ -50,8 +50,14 @@ final class RealisticVoiceTests: XCTestCase {
             XCTAssertEqual(mask.count, letters)
             var h: [Float] = []
             h.reserveCapacity(letters * 224)
-            for id in ids { for d in 0..<224 { h.append(Float(Double((Int(id) * 31 + d * 7) % 97) / 97 - 0.5)) } }
-            return (h, ids.map { Float(1 + 0.4 * Double($0 % 5)) })
+            // Small steps with types: longer ones are too much for Xcode's type checker.
+            for id in ids {
+                for d in 0..<224 {
+                    let place: Int = (Int(id) * 31 + d * 7) % 97
+                    h.append(Float(Double(place) / 97 - 0.5))
+                }
+            }
+            return (h, ids.map { (id: Int32) -> Float in Float(1 + 0.4 * Double(id % 5)) })
         }
         func align(features: [Float], letterPositions: [Float], framePositions: [Float], allow: [Float],
                    letters: Int, frames: Int) throws -> [Float] {
@@ -61,7 +67,7 @@ final class RealisticVoiceTests: XCTestCase {
             var out = [Float](repeating: 0, count: frames * 224)
             for t in 0..<frames {
                 let seen = (0..<letters).filter { allow[t * letters + $0] > 0 }
-                let base = 0.01 * framePositions[t] + 0.001 * letterPositions[t % letters]
+                let base: Float = 0.01 * framePositions[t] + 0.001 * letterPositions[t % letters]
                 for d in 0..<224 {
                     var sum: Float = 0
                     for l in seen { sum += features[l * 224 + d] }
@@ -73,25 +79,38 @@ final class RealisticVoiceTests: XCTestCase {
         func step(x: [Float], condition: [Float], bc: [Float], sg: [Float], bias: [Float], frames: Int) throws -> [Float] {
             calls += 1
             XCTAssertEqual([x.count, condition.count, bc.count, sg.count, bias.count], [frames * 64, frames * 224, 1_344, 448, frames])
-            return x.indices.map { i in
-                let (t, c) = (i / 64, i % 64)
-                return 0.5 * x[i] + condition[t * 224 + 3 * c] + 0.01 * bc[5 * c] + 0.01 * sg[c] + 1e-6 * bias[t]
+            return x.indices.map { (i: Int) -> Float in
+                let t = i / 64, c = i % 64
+                var sum: Float = 0.5 * x[i]
+                sum += condition[t * 224 + 3 * c]
+                sum += 0.01 * bc[5 * c]
+                sum += 0.01 * sg[c]
+                sum += 1e-6 * bias[t]
+                return sum
             }
         }
         func decode(latents: [Float], masks: [[Float]], frames: Int) throws -> [Float] {
             calls += 1
             XCTAssertEqual(latents.count, 64 * frames)
             XCTAssertEqual(masks.count, 7)
-            let loud = latents.map { Float(0.3 * tanh(Double($0))) }
-            return (0..<(frames * 1_920)).map { n in loud[(n % 64) * frames + n / 1_920] * masks[0][n / 1_920] * masks[6][n] }
+            let loud = latents.map { (x: Float) -> Float in Float(0.3 * tanh(Double(x))) }
+            return (0..<(frames * 1_920)).map { (n: Int) -> Float in
+                let frame = n / 1_920
+                let value: Float = loud[(n % 64) * frames + frame]
+                return value * masks[0][frame] * masks[6][n]
+            }
         }
     }
 
     static func formulaTable() -> VoiceStepTable {
         var values: [Float] = VoiceSampler.times
-        for k in 0..<4 { values += (0..<1_344).map { Float(Double((1_344 * k + $0) % 101) / 101) } }
-        for k in 0..<4 { values += (0..<448).map { Float(Double((448 * k + $0) % 89) / 89) } }
-        return VoiceStepTable(data: Data(values.flatMap { v in (0..<4).map { UInt8(truncatingIfNeeded: v.bitPattern >> UInt32(8 * $0)) } }))!
+        for i in 0..<(4 * 1_344) { values.append(Float(Double(i % 101) / 101)) }
+        for i in 0..<(4 * 448) { values.append(Float(Double(i % 89) / 89)) }
+        var bytes: [UInt8] = []
+        for v in values {
+            for k in 0..<4 { bytes.append(UInt8(truncatingIfNeeded: v.bitPattern >> UInt32(8 * k))) }
+        }
+        return VoiceStepTable(data: Data(bytes))!
     }
 
     func testChunks() throws {
@@ -117,8 +136,12 @@ final class RealisticVoiceTests: XCTestCase {
             assertClose(line.letterPositions, t.letterPositions, t.text)
             assertClose(line.framePositions, t.framePositions, t.text)
             let allow = line.allow(letters: t.letters, frames: t.frames)
-            XCTAssertEqual((0..<t.frames).map { f in Int(allow[(f * t.letters)..<((f + 1) * t.letters)].reduce(0, +)) }, t.allowRows)
-            XCTAssertEqual((0..<t.letters).map { l in Int((0..<t.frames).reduce(0) { $0 + allow[$1 * t.letters + l] }) }, t.allowColumns)
+            var rows = [Int](repeating: 0, count: t.frames), columns = [Int](repeating: 0, count: t.letters)
+            for f in 0..<t.frames {
+                for l in 0..<t.letters where allow[f * t.letters + l] == 1 { rows[f] += 1; columns[l] += 1 }
+            }
+            XCTAssertEqual(rows, t.allowRows)
+            XCTAssertEqual(columns, t.allowColumns)
         }
         XCTAssertNil(VoiceAlphabet.ids("7"))
     }

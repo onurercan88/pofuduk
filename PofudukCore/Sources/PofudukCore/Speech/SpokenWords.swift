@@ -106,13 +106,15 @@ private struct Scanner {
         "i": "i", "j": "je", "k": "ke", "l": "le", "m": "me", "n": "ne", "o": "o", "ö": "ö", "p": "pe", "r": "re", "s": "se",
         "ş": "şe", "t": "te", "u": "u", "ü": "ü", "v": "ve", "y": "ye", "z": "ze", "q": "kü", "w": "ve", "x": "iks",
     ]
-    private static let phrases: [(key: [Unicode.Scalar], spoken: String)] = [
+    private static let phraseList: [(String, String)] = [
         ("Paris Saint-Germain", "pari sen jermen"), ("Bayern Munich", "bayern münih"), ("Los Angeles", "los anceles"),
         ("Omonia 29M", "omonia yirmi dokuz mayıs"), ("MAC³PARK", "mak park"), ("Manchester", "mançester"),
         ("Washington", "vaşington"), ("Liverpool", "liverpul"), ("sweatshirt", "svetşört"), ("Sweatshirt", "svetşört"),
         ("Naxçıvan", "nahçıvan"), ("New York", "niv york"), ("Chelsea", "çelsi"), ("Leipzig", "laypzig"), ("Schalke", "şalke"),
         ("Chicago", "şikago"), ("St Joseph", "sent cozef"), ("Dr.", "doktor"), ("St.", "sankt"), ("St", "sent"), ("D.", "dom"),
-    ].map { (Array($0.0.unicodeScalars), $0.1) }.sorted { $0.key.count > $1.key.count }
+    ]
+    private static let phrases: [(key: [Unicode.Scalar], spoken: String)] = phraseList
+        .map { (key: Array($0.0.unicodeScalars), spoken: $0.1) }.sorted { $0.key.count > $1.key.count }
     /// Phrases that mean something else at the end of the text.
     private static let notLast: Set<String> = ["sent", "dom", "sankt"]
     private static let capitals = [
