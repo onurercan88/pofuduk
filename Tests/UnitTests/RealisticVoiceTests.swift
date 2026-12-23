@@ -89,6 +89,23 @@ final class RealisticVoiceTests: XCTestCase {
         XCTAssertFalse(voice.isLoaded)
     }
 
+    /// The app is left, or the voice switched off, while the model loads.
+    func testLettingGoDuringTheLoadIsFinal() async {
+        let packed = folder.appendingPathComponent("packed").path
+        for isRemoved in [false, true] {
+            let before = opened.value
+            let voice = makeVoice(opening: { Thread.sleep(forTimeInterval: 0.1) })
+            voice.prepare()
+            await wait(for: { self.opened.value == before + 1 }, "loading")
+            if isRemoved { voice.remove() } else { voice.release() }
+            try? await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(opened.value, before + 1, "not loaded again")
+            XCTAssertFalse(voice.isLoaded)
+            if isRemoved { XCTAssertFalse(FileManager.default.fileExists(atPath: packed)) }
+        }
+        XCTAssertEqual(rendered.value, 0)
+    }
+
     func testAnErrorTurnsItOff() async {
         let voice = makeVoice(opening: { throw Broken() })
         var changes = 0

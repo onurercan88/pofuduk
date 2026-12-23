@@ -44,6 +44,8 @@ final class HomeViewModel {
     private(set) var warningAvailability: WarningAvailability?
     private(set) var isWaking = false
     private(set) var voiceMissing = false
+    /// From asking him to speak until the first sentence starts ("Gerçekçi ses" may take a moment).
+    private(set) var isPreparingSpeech = false
     /// "Gerçekçi ses" is on but cannot be used: the phone's own voice speaks.
     private(set) var realisticVoiceFailed = false
     /// nil = live data. Non-nil only in labelled demo mode.
@@ -282,12 +284,13 @@ final class HomeViewModel {
         if (old.style != preferences.style || old.briefingLength != preferences.briefingLength),
            let analysis, !isMorningBriefing, loadState == .loaded {
             briefing = personality.briefing(for: analysis, warnings: activeWarnings, clothing: clothingToday)
-            if spoken == nil, !track.isActive { track.load(briefing?.sentences ?? []); track.showAllWithoutAudio() }
+            if spoken == nil, !track.isActive, !isPreparingSpeech { track.load(briefing?.sentences ?? []); track.showAllWithoutAudio() }
         }
     }
 
     private func checkRealisticVoice() {
         realisticVoiceFailed = preferences.realisticVoice && container.realisticVoice?.isUsable == false
+        if hasVoice { voiceMissing = false }
     }
 
     /// Lets the user hear the selected voice and speed.
@@ -489,6 +492,7 @@ final class HomeViewModel {
     private func showEverythingWithoutAudio() {
         let rest = pendingParts.flatMap(\.sentences)
         cancelNarration()
+        isPreparingSpeech = false
         if !rest.isEmpty {
             track.load(track.sentences + rest)
             if var current = spoken { current.sentences = track.sentences; spoken = current }
@@ -686,10 +690,12 @@ final class HomeViewModel {
     func playOrReplay() {
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
+        container.speech.stop()   // what was being said ends on its own track
         track.load(sentences)
         if isSoundOn, !showQuiz, !showSkyWorld, !adventure.isPanelOpen, !conversation.isListening,
            container.speech.hasTurkishVoice {
             voiceMissing = false
+            isPreparingSpeech = true
             container.speech.speak(sentences, rate: speechRate)
             startSpeechWatchdog()
         } else {
@@ -701,8 +707,10 @@ final class HomeViewModel {
     private func startSpeechWatchdog() {
         speechStartWatchdog?.cancel()
         let sentences = track.sentences
-        let timeout = speechStartTimeout
-        speechStartWatchdog = Task { [weak self] in
+        var timeout = speechStartTimeout
+        // The phone's voice takes over from a slow one, and needs its own time after that.
+        if let voice = container.realisticVoice, voice.isOn, voice.isUsable { timeout += .seconds(VoiceRun.startPatience) }
+        speechStartWatchdog = Task { [weak self, timeout] in
             try? await Task.sleep(for: timeout)
             guard let self, !Task.isCancelled, self.track.status == .idle, self.track.sentences == sentences else { return }
             self.container.speech.stop()
@@ -903,7 +911,9 @@ final class HomeViewModel {
 
     private func handle(_ event: SpeechEvent) {
         switch event {
-        case .started(let i): track.didStart(sentenceAt: i)
+        case .started(let i):
+            isPreparingSpeech = false
+            track.didStart(sentenceAt: i)
         case .willSpeak(let range, let i):
             track.willSpeak(range, sentenceAt: i)
             let now = Date()
@@ -925,7 +935,9 @@ final class HomeViewModel {
             speechCue = nil
         case .resumed: track.didResume()
         case .cancelled:
+            isPreparingSpeech = false
             track.didStop()
+            if track.currentIndex == nil { track.showBeginningWithoutAudio() }   // not "hazırlanıyor…" for ever
             speechCue = nil
         case .voiceUnavailable:
             voiceMissing = true

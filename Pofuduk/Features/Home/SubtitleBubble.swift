@@ -5,6 +5,8 @@ import PofudukCore
 /// controls under it (as a row of their own below the bubble they ended up behind the ask bar).
 struct SubtitleBubble: View {
     let track: SubtitleTrack
+    /// He was asked to speak and has not started yet: "Durdur" works already.
+    var isPreparing = false
     var size: SubtitleSize = .standard
     /// There is a briefing to play again.
     var canReplay = false
@@ -88,7 +90,7 @@ struct SubtitleBubble: View {
 
     private var playbackButtons: some View {
         HStack(spacing: 10) {
-            RoundIconButton(systemImage: "stop.fill", label: "Durdur", isEnabled: track.isActive, compact: true,
+            RoundIconButton(systemImage: "stop.fill", label: "Durdur", isEnabled: track.isActive || isPreparing, compact: true,
                             action: onStop)
             RoundIconButton(systemImage: track.status == .speaking ? "pause.fill" : (track.status == .paused ? "play.fill" : "arrow.counterclockwise"),
                             label: track.status == .speaking ? "Duraklat" : (track.status == .paused ? "Devam et" : "Tekrar dinle"),

@@ -156,7 +156,8 @@ struct HomeView: View {
                             .id(Self.invitationID)
                     } else {
                         VStack(spacing: 12) {
-                            SubtitleBubble(track: viewModel.track, size: viewModel.preferences.subtitleSize,
+                            SubtitleBubble(track: viewModel.track, isPreparing: viewModel.isPreparingSpeech,
+                                           size: viewModel.preferences.subtitleSize,
                                            canReplay: viewModel.briefing != nil, voiceMissing: viewModel.voiceMissing,
                                            onStop: { viewModel.stop() }, onTogglePause: { viewModel.togglePause() },
                                            onShowTranscript: { viewModel.showTranscript = true })

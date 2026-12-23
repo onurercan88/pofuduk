@@ -290,7 +290,6 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
             run.current = i + 1
             run.waited = 0
             run.silence = VoicePlayback.sentencePause
-            voice.proven()
             if run.current == run.sentences.count { finish(run) }
             onEvent?(.finished(sentence: i))
         } else if position != run.position {
@@ -307,6 +306,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     private func finish(_ run: Run) {
         run.end()
         speaker = .none
+        voice.proven()
         voice.onTime()
         session.close(for: self)
     }
@@ -375,6 +375,9 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         case .started(let i): onEvent?(.started(sentence: first + i))
         case .willSpeak(let range, let i): onEvent?(.willSpeak(range, sentence: first + i))
         case .finished(let i): onEvent?(.finished(sentence: first + i))
+        case .voiceUnavailable:
+            session.close(for: self)   // nobody took it over
+            onEvent?(event)
         default: onEvent?(event)
         }
     }

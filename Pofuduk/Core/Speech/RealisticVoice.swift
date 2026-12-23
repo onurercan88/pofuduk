@@ -24,7 +24,7 @@ protocol RealisticVoicing: AnyObject {
     func late()
     /// Every sentence of a `speak()` came in time, up to its end or until it was stopped.
     func onTime()
-    /// A sentence was heard to its end.
+    /// Every sentence of a `speak()` was heard to its end.
     func proven()
     /// The app is on the screen, or no longer.
     func appIsActive(_ isActive: Bool)
@@ -65,7 +65,7 @@ final class RealisticVoice: RealisticVoicing {
         warmUp = stopper
         Task {
             do {
-                try await worker.run { try $0.load() }
+                try await worker.run { try $0.load(stopper) }
                 while !isWarm {
                     let seconds = try await worker.run { try $0.warmUp(stopper) }
                     let measureAgain = changing { health.warmedUp(seconds: seconds) }
@@ -208,10 +208,14 @@ private final class VoiceWorker: @unchecked Sendable {
 
     // On the queue
 
-    func load() throws { _ = try opened() }
+    func load(_ stopper: Stopper) throws {
+        if stopper.isStopped { throw VoiceError.cancelled }
+        _ = try opened()
+    }
 
     /// - Returns: seconds, without loading.
     func warmUp(_ stopper: Stopper) throws -> Double {
+        if stopper.isStopped { throw VoiceError.cancelled }   // let go meanwhile: it must not be loaded again
         let voice = try opened()
         let started = DispatchTime.now().uptimeNanoseconds
         _ = try guarded {

@@ -288,10 +288,9 @@ final class HomeViewModelTests: XCTestCase {
 
     // MARK: Realistic voice
 
-    private func makeVoiceViewModel(_ voice: StubRealisticVoice?, speech: PreviewSpeechService = PreviewSpeechService(),
-                                    defaults: UserDefaults) -> HomeViewModel {
+    private func makeVoiceViewModel(_ voice: StubRealisticVoice?, defaults: UserDefaults) -> HomeViewModel {
         let now = ISO8601DateFormatter().date(from: "2026-11-14T10:00:00Z")!
-        let container = DependencyContainer(speech: speech, realisticVoice: voice, speechRecognizer: StubRecognizer(),
+        let container = DependencyContainer(speech: PreviewSpeechService(), realisticVoice: voice, speechRecognizer: StubRecognizer(),
                                             location: StubLocationService(.resolved(MockWeatherData.istanbul)),
                                             preferencesStore: UserPreferencesStore(defaults: defaults),
                                             liveRepository: FixedScenarioRepository(scenario: .rainyAfternoon, now: now),
@@ -923,6 +922,27 @@ final class HomeViewModelTests: XCTestCase {
         vm.stop()
         XCTAssertEqual(vm.track.status, .stopped)
         XCTAssertNotNil(vm.track.currentSentence, "Subtitle stays visible after stop")
+    }
+
+    /// The app was left, or "Durdur" tapped, before the first sound.
+    func testStoppedBeforeTheFirstWordShowsTheText() async throws {
+        let speech = PreviewSpeechService()
+        speech.dropsUtterances = true
+        let vm = makeViewModel(speech: speech)
+        await vm.onAppear()
+        XCTAssertTrue(vm.isPreparingSpeech)
+        XCTAssertNil(vm.track.currentSentence)
+        vm.togglePause()   // "Tekrar dinle" while he prepares: starts again and is still watched
+        XCTAssertTrue(vm.isPreparingSpeech)
+        XCTAssertEqual(vm.track.status, .idle)
+        vm.stop()
+        XCTAssertFalse(vm.isPreparingSpeech)
+        XCTAssertEqual(vm.track.status, .stopped)
+        XCTAssertEqual(vm.track.currentSentence, vm.track.sentences.first, "not 'hazırlanıyor' for ever")
+        speech.dropsUtterances = false
+        vm.togglePause()
+        XCTAssertFalse(vm.isPreparingSpeech)
+        XCTAssertEqual(vm.track.status, .speaking)
     }
 
     func testSoundDisabledShowsFullTextWithoutSpeaking() async {

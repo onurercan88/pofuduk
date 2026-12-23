@@ -88,7 +88,8 @@ public struct VoiceGuard: Equatable, Sendable {
     public var stored: String { "\(crashes) \(isBusy ? 1 : 0)" }
     public mutating func begin() { isBusy = true }
     public mutating func end() { isBusy = false }
-    /// A sentence was heard to its end.
+    /// Everything that was to be said was heard to its end. Not after each sentence: an error that always comes at the fourth one
+    /// would never count twice.
     public mutating func proven() { crashes = 0 }
     /// The user switched the voice off and on.
     public mutating func reset() { crashes = 0; isBusy = false }

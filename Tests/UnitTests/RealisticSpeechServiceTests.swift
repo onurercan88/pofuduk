@@ -140,7 +140,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         })
         XCTAssertEqual(system.spokenHistory, [])
         XCTAssertEqual(session.calls, ["claim", "open", "close"])
-        XCTAssertEqual(voice.calls, ["proven", "proven", "proven", "onTime"])
+        XCTAssertEqual(voice.calls, ["proven", "onTime"])
         XCTAssertEqual(voice.asked, sentences)
     }
 
@@ -210,7 +210,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         XCTAssertEqual(system.spokenHistory, [])
         service.tick(0.2)
         XCTAssertEqual(system.spokenHistory, [Array(sentences[1...])])
-        XCTAssertEqual(voice.calls, ["proven", "late"])
+        XCTAssertEqual(voice.calls, ["late"])
         XCTAssertEqual(events.suffix(2), [.finished(sentence: 0), .started(sentence: 1)])
         // What the phone's voice says is counted on from there.
         system.onEvent?(.willSpeak(TextRange(location: 0, length: 5), sentence: 1))
@@ -230,7 +230,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         finishSentence(service)
         service.tick(0.4)
         XCTAssertEqual(system.spokenHistory, [Array(sentences[1...])])
-        XCTAssertEqual(voice.calls, ["proven"], "an error is not lateness")
+        XCTAssertEqual(voice.calls, [], "an error is not lateness")
         XCTAssertEqual(voice.asked.count, 2, "nothing is rendered after an error")
     }
 
@@ -276,6 +276,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         service.tick(2.6)
         system.onEvent?(.voiceUnavailable)
         XCTAssertEqual(events, [.voiceUnavailable])
+        XCTAssertEqual(session.calls.last, "close", "other apps' sound must not stay low")
     }
 
     // MARK: - Stop, pause, interruptions
