@@ -421,7 +421,8 @@ final class HomeViewModel {
         preferences = UserPreferences()
         container.speech.setVoice(nil)
         container.speech.setPitch(VoiceTone.pofuduk.pitchMultiplier)
-        container.realisticVoice?.turn(false)
+        container.realisticVoice?.turn(false)   // its files go
+        container.realisticVoice?.turn(preferences.realisticVoice)
         checkRealisticVoice()
         isSoundOn = true
         defaults.removeObject(forKey: Self.soundKey)

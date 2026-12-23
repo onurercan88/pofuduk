@@ -305,11 +305,15 @@ final class HomeViewModelTests: XCTestCase {
         let voice = StubRealisticVoice()
         let vm = makeVoiceViewModel(voice, defaults: defaults)
         XCTAssertTrue(vm.offersRealisticVoice)
-        XCTAssertFalse(voice.isOn, "off until the user turns it on")
+        XCTAssertTrue(voice.isOn, "on until the user turns it off")
+        XCTAssertEqual(voice.turns, [])
+        vm.updatePreferences { $0.realisticVoice = false }
+        XCTAssertEqual(voice.turns, [false])
+        XCTAssertFalse(makeVoiceViewModel(StubRealisticVoice(), defaults: defaults).preferences.realisticVoice, "off is kept too")
         vm.updatePreferences { $0.realisticVoice = true }
-        XCTAssertEqual(voice.turns, [true])
+        XCTAssertEqual(voice.turns, [false, true])
         vm.updatePreferences { $0.speechRateMultiplier = 1.1 }
-        XCTAssertEqual(voice.turns, [true], "other settings leave it alone")
+        XCTAssertEqual(voice.turns, [false, true], "other settings leave it alone")
         XCTAssertFalse(vm.realisticVoiceFailed)
         voice.isUsable = false
         voice.onUsableChange?()
@@ -326,13 +330,16 @@ final class HomeViewModelTests: XCTestCase {
         next.onUsableChange?()
         XCTAssertFalse(reopened.realisticVoiceFailed, "nothing to report about a voice that is off")
         XCTAssertEqual(next.turns, [false])
+        await reopened.deleteAllData()
+        XCTAssertEqual(next.turns, [false, false, true], "its files go, and it is as on the first day")
+        XCTAssertTrue(next.isOn)
+        XCTAssertTrue(reopened.preferences.realisticVoice)
     }
 
     func testTheRealisticVoiceIsNotLoadedForASilentApp() async {
         let defaults = UserDefaults(suiteName: "voice-\(UUID().uuidString)")!
         let voice = StubRealisticVoice()
         let vm = makeVoiceViewModel(voice, defaults: defaults)
-        vm.updatePreferences { $0.realisticVoice = true }
         vm.toggleSound()
         await vm.onAppear()
         await vm.sceneDidBecomeActive()

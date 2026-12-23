@@ -356,7 +356,7 @@ _Last updated: 2026-12-22_
 - [ ] Next: App Review for 1.0.24 on the owner's word (App Privacy answers stay as they are, `APP_STORE_METADATA.md`); Odds API and fixtur.es answers.
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
-- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, off by default, home screen only.
+- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, on by default (owner, 2026-12-23), home screen only.
 - [x] Core on both platforms with shared goldens; Android written, reviewed and tried on the emulator.
 - [x] iOS app layer written (`Pofuduk/Core/Speech/Realistic*`, `LiteRTVoiceGraphs`, setting, "Açık kaynak bildirimleri", privacy manifest, CI checks). 27 tests of the parts without Apple frameworks pass on Windows.
 - [ ] iOS: first CI build (LiteRT package, model on a simulator), then TestFlight; speed, sound and Bluetooth on a real iPhone.

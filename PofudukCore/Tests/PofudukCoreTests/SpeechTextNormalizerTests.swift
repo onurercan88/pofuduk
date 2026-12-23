@@ -119,12 +119,12 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(p.subtitleSize, .large)
         XCTAssertEqual(p.voiceTone, .pofuduk)
         XCTAssertNil(p.favouriteClubId)
-        XCTAssertFalse(p.realisticVoice)
+        XCTAssertTrue(p.realisticVoice, "on until the user turns it off")
 
         var changed = p
         changed.voiceTone = .natural
         changed.favouriteClubId = "Q6601875"
-        changed.realisticVoice = true
+        changed.realisticVoice = false
         let roundTrip = try JSONDecoder().decode(UserPreferences.self, from: JSONEncoder().encode(changed))
         XCTAssertEqual(roundTrip, changed)
         XCTAssertEqual(VoiceTone.natural.pitchMultiplier, 1.0)

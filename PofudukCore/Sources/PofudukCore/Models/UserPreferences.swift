@@ -37,7 +37,7 @@ public struct UserPreferences: Codable, Equatable, Sendable {
     /// The supported football club (`Club.id`) for "Maç günü"; nil = none chosen.
     public var favouriteClubId: String?
     /// "Gerçekçi ses (deneme)": the voice model on the phone instead of the system voice, on the home screen.
-    public var realisticVoice = false
+    public var realisticVoice = true
 
     public init() {}
 
