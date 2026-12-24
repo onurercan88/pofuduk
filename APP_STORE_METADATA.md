@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.22 (build 75) submitted 2026-12-17, "Waiting for Review" (releases automatically after approval). 1.0.21 (build 71) is live ("Ready for Distribution", released 2026-12-16) |
+| Version | 1.0.24 (build 83) submitted 2026-12-24, "Waiting for Review" (releases automatically after approval). 1.0.23 (build 77) is live ("Ready for Distribution") |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,20 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.23 (submitted 2026-12-18 about 09:30 local; "Waiting for Review")
+## 1.0.24 (submitted 2026-12-24 about 18:40 local; "Waiting for Review")
+Build 83 (`63e8d05`, TestFlight run 51609000752). The owner tried it on a phone and said "App Review'a gönder" in chat; the What's New text was shown before they signed in to App Store Connect. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged. App Store Connect warned of a high volume over the holidays: reviews may take longer.
+
+What's New (Turkish, replaced the 1.0.23 text):
+• Yeni: Pofuduk'un artık kendi sesi var! Ana ekranda daha doğal bir sesle konuşuyor, dokununca aynı sesle gülüyor. Bu ses bir insana ait değil, yapay zekâ ile üretildi; telefonunda çalışır, Pofuduk'un söyledikleri hiçbir yere gönderilmez. İstersen Ayarlar'da "Gerçekçi ses" düğmesinden kapatabilirsin.
+• Yeni: Maç Günü! Takımını seç; Pofuduk sıradaki maçını, maça yaklaşık 10 gün kala da stadın havasını söylesin. Lig arasında ya da listede olmayan kupalarda maç görünmeyebilir.
+• Yağmur saatleri artık daha doğru söyleniyor.
+• Koyu görünümde düğme yazıları daha okunaklı; Ayarlar'a gizlilik politikası bağlantısı eklendi.
+
+App Review note (two added lines; Apple wants new features named there):
+`"Gerçekçi ses (deneme)" (new in 1.0.24, on by default, can be turned off in Settings (Ayarlar) > Pofuduk): the character's own voice on the home screen. It is a computer-generated voice made on the device by a speech model inside the app; no text or audio is sent anywhere. If it is not ready in time, the system's Turkish voice speaks instead.`
+`"Maç Günü" (new in 1.0.24) is a card on the home screen: choose a football club to see its next match and the weather forecast at the stadium. No account, scores, betting or club logos. The chosen club is stored on the device; only its ID is sent to our server to look up the next match, and it is not stored there. During a league break some clubs have no upcoming match; the screen then says so.`
+
+## 1.0.23 (submitted 2026-12-18 about 09:30 local; approved, "Ready for Distribution" seen 2026-12-24)
 Build 77 (`ecd207d`, TestFlight run 50235542488; build 76 was refused: the 1.0.22 train closed when App Review approved it). The owner tried it on a phone and said "App Review'a gönder" in chat; I wrote the What's New text (in the same wording as Android's 1.0.19 note) and showed it afterwards. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, review note and App Privacy unchanged. Created in App Store Connect with the "+" next to "iOS App" → 1.0.23; the owner was signed in.
 
 What's New (Turkish, replaced the 1.0.22 text):
