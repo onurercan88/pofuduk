@@ -91,7 +91,8 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     }
 
     private let system: SpeechServicing
-    private let voice: RealisticVoicing
+    /// Also makes the sound of the videos to share.
+    let voice: RealisticVoicing
     private let player: VoicePlaying
     private let session: SpokenSession
     private let isAppInBackground: @MainActor () -> Bool

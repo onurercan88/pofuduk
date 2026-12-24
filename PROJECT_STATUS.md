@@ -1,6 +1,6 @@
 # Pofuduk — Project Status
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-24_
 
 ## Environment
 - Dev machine: Windows 11, no Xcode. Swift 6.4.2 → `PofudukCore` builds and tests here (`scripts\swift-core.cmd test`); console demo with live data via `.\scripts\pofuduk.cmd Ankara --ses` (Turkish voice "Microsoft Tolga").
@@ -355,7 +355,7 @@ _Last updated: 2026-12-22_
 - [x] Readable buttons and lists, iOS (2026-12-23, owner: "Hepsini düzelt"; Android was right already): labels on `accent`-filled buttons and chips use `inkInverse` (dark look 2.2:1 → 7.5:1, `ContrastTests`), small texts inside list buttons `inkSecondary` instead of `.secondary` (a pale tint there, 1.9:1): club list, place picker, travel search.
 - [x] 1.0.24 (79) with the match-day section uploaded to TestFlight on 2026-12-23 18:25 (from `7e64616`); the package with the readable buttons follows when CI is green for `cd99511`.
 - [x] 1.0.24 (83) submitted to App Review on 2026-12-24 about 18:40, after the owner tried it on a phone ("Waiting for Review"; texts in `APP_STORE_METADATA.md`, App Privacy unchanged).
-- [ ] Konyaspor and Erzurumspor (2026-12-24): the feed's old names for them are known now and `/next` sends released apps the names they know (MATCHDAY.md 5b). **Waits for the owner's `wrangler deploy`**; then check `/status` (`unmatched` empty) after the next refresh.
+- [x] Konyaspor and Erzurumspor (2026-12-24): the feed's old names for them are known now and `/next` sends released apps the names they know (MATCHDAY.md 5b). Deployed on the owner's word at 20:10; after the 21:10 run `unmatched` is empty (45 matches) and both clubs and Trabzonspor have their match.
 - [ ] Odds API and fixtur.es answers.
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
@@ -369,6 +369,14 @@ _Last updated: 2026-12-22_
 - [x] On TestFlight since 2026-12-24 17:30: 1.0.24 (82) = `cb40857`, the first package with the voice; since 18:27 also 1.0.24 (83) = `63e8d05` with the giggles and the slow-phone memory (iOS CI green, run 51595454653).
 - [ ] Speed, sound and Bluetooth on a real iPhone.
 - [ ] LiteRT's GPLv2 notice entry (issue #13466).
+
+## "Pofuduk'tan Video Gönder" — a video to share (owner: "Evet, ekle", 2026-12-24; ARCHITECTURE.md "Videos to share")
+- [x] Core on both platforms (`Clip/`, 17 tests each): what he says about tomorrow, whom he greets, when what is heard and seen.
+- [x] Android: tried on the emulator with a live forecast (13 s of video made in 34 s; share sheet, stopping, leaving the app, no network).
+- [x] iOS app layer written (`Features/Clip`, `ClipTests`, CI pictures `check-clip-*`). Compiles and runs in CI only.
+- [x] Independent review of both apps: 12 findings fixed (rain after midnight told as "yarın", a possible storm told as certain, a screen left open past midnight, "Bulunduğun konum" as a city …). A device fix abroad is now named after the city, as in the search.
+- [ ] On a real phone, both platforms: how long it takes, heat, sharing to WhatsApp, "Videoyu Kaydet".
+- [ ] Public privacy page: a sentence about the videos (owner's OK needed); Android version code 24.
 
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).

@@ -7,6 +7,8 @@ final class DependencyContainer {
     let speech: SpeechServicing
     /// "Gerçekçi ses": the same object as `speech`. nil when the model is not in the app, and for tests that hand in their own speech.
     let realisticVoice: RealisticVoiceControlling?
+    /// "Pofuduk'tan Video Gönder"; nil where the realistic voice is not in the app.
+    let clips: ClipStudio?
     let speechRecognizer: SpeechRecognizing
     let location: LocationServicing
     let alertRepository: WeatherAlertRepository
@@ -55,6 +57,7 @@ final class DependencyContainer {
 
     init(speech: SpeechServicing? = nil,
          realisticVoice: RealisticVoiceControlling? = nil,
+         clips: ClipStudio? = nil,
          speechRecognizer: SpeechRecognizing? = nil,
          location: LocationServicing? = nil,
          notifications: NotificationCoordinator? = nil,
@@ -81,6 +84,7 @@ final class DependencyContainer {
         let ownVoice = speech == nil ? RealisticSpeechService.make() : nil
         self.realisticVoice = realisticVoice ?? ownVoice
         self.speech = speech ?? ownVoice ?? SpeechService()
+        self.clips = clips ?? Self.makeClips(voice: ownVoice?.voice, http: http, now: now)
         self.speechRecognizer = speechRecognizer ?? SpeechRecognitionService()
         self.location = location ?? LocationService(ipProvider: Self.makeIPProvider(keychain: keychain, http: http))
         self.alertRepository = alertRepository
@@ -111,6 +115,14 @@ final class DependencyContainer {
         self.notifications = notifications ?? NotificationCoordinator(
             scheduler: UserNotificationService(), store: NotificationPreferenceStore(),
             morningStore: MorningBriefingStore(), log: UserDefaultsNotificationLog(), now: now)
+    }
+
+    /// The forecast is asked from Open-Meteo itself: see `ClipForecast`.
+    private static func makeClips(voice: RealisticVoicing?, http: HTTPClient, now: @escaping () -> Date) -> ClipStudio? {
+        guard let voice, let sounds = VoiceFiles.bundled?.folder else { return nil }
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Clips")
+        return ClipStudio(voice: voice, forecast: ClipForecast(openMeteo: OpenMeteoProvider(http: http)), now: now,
+                          maker: ClipMaker(voice: voice, sounds: sounds, folder: folder))
     }
 
     /// Background refresh (best effort): fresh forecast for the last known place → replan notifications.
@@ -179,12 +191,13 @@ final class DependencyContainer {
     }
 
     /// "Verilerimi sil": cached forecasts (including long-range data and place heights), location choice and last place, notification + morning settings
-    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, the mini game's best score, and the summary the Apple Watch stored.
+    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, the mini game's best score, the videos made to share, and the summary the Apple Watch stored.
     /// The developer API key in the Keychain is not user data and is kept.
     func deleteAllData() async {
         await cacheStore.removeAll()
         await longRange.removeAll()
         await matchDay?.clear()
+        clips?.erase()
         location.reset()
         watchSync.clear()
         await notifications.reset()

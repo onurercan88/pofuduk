@@ -52,11 +52,16 @@ public struct DayQuarter: Equatable, Sendable, Identifiable {
     public var rainChance: Int?
     /// Daylight in the middle of the part (sun or moon).
     public var isDay: Bool
+    /// What falls in the hours in which it is likely, not only possible: the rain when a storm beside it is only
+    /// possible. nil when no hour is like that.
+    public var likelyCondition: WeatherCondition?
     /// What falls here is likely, not only possible; false in a dry part.
-    public var isLikely: Bool
+    public var isLikely: Bool { likelyCondition != nil }
 
     /// One or two words under the icon.
-    public var shortName: String {
+    public var shortName: String { Self.shortName(condition, isDay: isDay) }
+
+    static func shortName(_ condition: WeatherCondition, isDay: Bool) -> String {
         switch condition {
         case .clear: return isDay ? "Güneşli" : "Açık"
         case .partlyCloudy: return "Parçalı"
@@ -234,13 +239,14 @@ public struct DayOutlookEngine: Sendable {
             let hours = hourly.filter { $0.time >= from && $0.time < from.addingTimeInterval(6 * 3600) }
             guard !hours.isEmpty else { return nil }
             let middle = from.addingTimeInterval(3 * 3600)
-            let isLikely = hours.contains {
+            let likely = hours.filter {
                 $0.condition.isPrecipitation && rain.effectiveProbability($0) >= thresholds.likelyPrecipitationProbability
             }
             return DayQuarter(slot: slot, condition: Self.condition(of: hours.map(\.condition)),
                               temperature: hours.map(\.temperature).reduce(0, +) / Double(hours.count),
                               rainChance: hours.compactMap(\.precipitationProbability).max(),
-                              isDay: [day].isDaylight(at: middle, timeZone: calendar.timeZone), isLikely: isLikely)
+                              isDay: [day].isDaylight(at: middle, timeZone: calendar.timeZone),
+                              likelyCondition: likely.isEmpty ? nil : Self.condition(of: likely.map(\.condition)))
         }
         return found.count == DayQuarter.Slot.allCases.count ? found : []
     }

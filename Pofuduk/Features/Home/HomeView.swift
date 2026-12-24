@@ -47,7 +47,10 @@ struct HomeView: View {
             } else {
                 viewModel.adventure.appBecameInactive()
                 // Only in the background: the permission question itself makes the app inactive.
-                if phase == .background { viewModel.conversation.cancelListening() }
+                if phase == .background {
+                    viewModel.conversation.cancelListening()
+                    viewModel.clips?.appLeftScreen()
+                }
             }
         }
         .onChange(of: viewModel.isCovered) { _, isCovered in
@@ -106,6 +109,10 @@ struct HomeView: View {
             Color.clear
                 .sheet(isPresented: $viewModel.showMatchDay) {
                     MatchDayView(viewModel: viewModel.matchDay) { viewModel.chooseClub($0) }
+                }
+            Color.clear
+                .sheet(isPresented: $viewModel.showClips, onDismiss: { viewModel.clips?.close() }) {
+                    if let clips = viewModel.clips { ClipView(studio: clips, playsAtOnce: viewModel.isSoundOn) }
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showClothing) {
@@ -190,6 +197,9 @@ struct HomeView: View {
                     // Tomorrow's advice right under tomorrow's weather; today's is one tap away in the sheet ("Bugün").
                     if let clothing = viewModel.clothing(dayOffset: 1) {
                         ClothingCard(title: "Yarın Ne Giysem?", recommendation: clothing) { viewModel.openClothing(dayOffset: 1) }
+                    }
+                    if viewModel.offersClips {
+                        ClipCard { viewModel.openClips() }
                     }
                     // The match has a place of its own, so the card does not wait for the home forecast.
                     if viewModel.offersMatchDay {

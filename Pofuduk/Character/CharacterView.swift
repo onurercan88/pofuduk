@@ -95,9 +95,14 @@ struct CharacterFigure: View {
         return motion
     }
 
+    private var motion: Motion { currentMotion(dancing: reaction?.kind == .dance ? reaction?.progress : nil) }
+
+    /// How high he floats right now.
+    var height: CGFloat { motion.bob }
+
     var body: some View {
         let reaction = self.reaction
-        let motion = currentMotion(dancing: reaction?.kind == .dance ? reaction?.progress : nil)
+        let motion = self.motion
         let tossing = reaction?.kind == .tossGlasses
         let worn = SkyOutfit.drawn(accessories, on: appearance)
         ZStack {

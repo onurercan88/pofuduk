@@ -121,6 +121,28 @@ jobs:
           xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.manualPlate 6
           sleep 40
           xcrun simctl io "$SIM_ID" screenshot "screenshots/live-ankara-light.png"
+          # "Pofuduk'tan Video Gönder": the choice, and then a real video with his voice (live forecast, like the one above).
+          # The launches above were ended in the middle of its work, which the voice counts as crashes: it starts afresh.
+          xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+          DATA="$(xcrun simctl get_app_container "$SIM_ID" com.pofuduk.app data)"
+          rm -rf "$DATA/Library/Caches/Voice"
+          clips() { # extra launch arguments
+            xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+            xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.manualPlate 6 -pofuduk.openClips YES "$@"
+          }
+          clips
+          sleep 30
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/check-clip-choice.png"
+          VIDEOS="$DATA/Library/Caches/Clips"
+          clips -pofuduk.makeClip YES
+          for i in $(seq 1 30); do
+            sleep 8
+            if ls "$VIDEOS"/pofuduk-*.mp4 >/dev/null 2>&1; then break; fi
+            xcrun simctl io "$SIM_ID" screenshot "screenshots/check-clip-making.png"
+          done
+          sleep 4
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/check-clip-finished.png"
+          cp "$VIDEOS"/pofuduk-*.mp4 screenshots/check-clip.mp4 || echo "::warning::No clip was made"
           # The 3D Sky World. The UI tests use the flat one, so this is the only place the RealityKit scene runs.
           sky_failed=0
           sky() { # name, seconds before the picture, extra launch arguments
@@ -198,6 +220,7 @@ jobs:
             screenshots/audit-longrange-*.png
             screenshots/longrange-*.png
             screenshots/check-*.png
+            screenshots/check-clip*.mp4
             screenshots/sky-*.png
             screenshots/quiz-*.png
           retention-days: 14

@@ -98,7 +98,10 @@ final class CoreLocationProvider: NSObject {
         let placemark = try? await geocoder.reverseGeocodeLocation(location, preferredLocale: Locale(identifier: "tr_TR")).first
         let province = placemark?.administrativeArea
         let district = placemark?.subAdministrativeArea ?? placemark?.locality
-        return Place(name: province ?? district ?? "Bulunduğun konum", district: district, province: province,
+        // Abroad the city is the natural name, as in the search; in Turkey the province.
+        let isAbroad = placemark?.isoCountryCode.map { $0 != "TR" } ?? false
+        let city = isAbroad ? placemark?.locality : nil
+        return Place(name: city ?? province ?? district ?? PlaceMention.unnamedHere, district: district, province: province,
                      coordinate: coordinate,
                      timeZoneIdentifier: placemark?.timeZone?.identifier ?? TimeZone.current.identifier,
                      source: .gps)

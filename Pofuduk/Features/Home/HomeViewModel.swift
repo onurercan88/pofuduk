@@ -80,6 +80,10 @@ final class HomeViewModel {
     var offersMatchDay: Bool { container.offersMatchDay(demo: isDemoMode) }
     /// The forecast on the match card, when its sources are not in the home footer already.
     var matchCardSource: WeatherSnapshot? { offersMatchDay ? matchDay.report?.uncreditedSnapshot(besides: snapshot) : nil }
+    var showClips = false
+    var clips: ClipStudio? { container.clips }
+    /// The "Pofuduk'tan Video Gönder" card. A video tells a real forecast, so not in demo mode.
+    var offersClips: Bool { !isDemoMode && snapshot.map { PlaceMention.hasName($0.place) } == true && clips?.isAvailable == true }
     var showTraffic = false
     let traffic: TrafficViewModel
     /// The "Yol Durumu" card: a live, precise place, anywhere (not in demo mode).
@@ -105,7 +109,7 @@ final class HomeViewModel {
     /// Something is on top of the home screen (the game pauses then).
     var isCovered: Bool {
         showTranscript || showSettings || showWarnings || showTravel || showTraffic || showLongRange || showRainMap
-            || showMatchDay || showClothing || showLocationPicker || showQuiz || showSkyWorld || locationPrompt != nil
+            || showMatchDay || showClips || showClothing || showLocationPicker || showQuiz || showSkyWorld || locationPrompt != nil
     }
     private(set) var preferences: UserPreferences
     /// Fun reaction to a tap while not speaking (nil when none is playing).
@@ -170,6 +174,7 @@ final class HomeViewModel {
         self.adventure = container.makeWeatherAdventureViewModel(defaults: defaults)
         adventure.isSoundOn = { [weak self] in self?.isSoundOn ?? false }
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
+        container.clips?.keepsVoice = { [weak self] in self?.preferences.realisticVoice ?? true }
         container.realisticVoice?.onUsableChange = { [weak self] in self?.checkRealisticVoice() }
         checkRealisticVoice()
         traffic.place = { [weak self] in self?.snapshot?.place }
@@ -256,6 +261,14 @@ final class HomeViewModel {
         stop()
         quiz = container.makeQuizViewModel(defaults: defaults)
         showQuiz = true
+    }
+
+    func openClips() {
+        guard let snapshot, let clips else { return }
+        conversation.cancelListening()
+        stop()
+        clips.open(home: snapshot)
+        showClips = true
     }
 
     /// The favourite club of "Maç Günü"; nil removes it.
@@ -562,6 +575,15 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
         if defaults.bool(forKey: "pofuduk.openMatchDay"), offersMatchDay { showMatchDay = true }
+        if defaults.bool(forKey: "pofuduk.openClips"), offersClips, let clips {
+            openClips()
+            // `-pofuduk.makeClip YES` makes the video, too.
+            if defaults.bool(forKey: "pofuduk.makeClip") {
+                while clips.isFetching { try? await Task.sleep(for: .milliseconds(200)) }
+                clips.choose(.mother)
+                clips.makeVideo()
+            }
+        }
         // CI screenshots of the 3D Sky World (the UI tests use the flat one): `-pofuduk.openSkyWorld YES`, plus
         // `-pofuduk.skyIsland sun` for an island close-up, plus `-pofuduk.skyPlay YES` for a round of its game
         // (`-pofuduk.skySteps 5` plays that many steps of the water, snow or rainbow game first, `-pofuduk.skyAnswer
@@ -694,7 +716,7 @@ final class HomeViewModel {
         let sentences = presentable(briefing.sentences)
         container.speech.stop()   // what was being said ends on its own track
         track.load(sentences)
-        if isSoundOn, !showQuiz, !showSkyWorld, !adventure.isPanelOpen, !conversation.isListening,
+        if isSoundOn, !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen, !conversation.isListening,
            container.speech.hasTurkishVoice {
             voiceMissing = false
             isPreparingSpeech = true
@@ -830,8 +852,9 @@ final class HomeViewModel {
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
         if hasAppeared { Task { await matchDay.load() } }   // silent; "Yarın" may have become "Bugün"
-        // Nothing starts talking over a quiz or the mini game.
-        guard !showQuiz, !showSkyWorld, !adventure.isPanelOpen else { return }
+        clips?.renewIfOld()
+        // Nothing starts talking over a quiz, the mini game or a video.
+        guard !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
         if hasAppeared, isSoundOn { container.realisticVoice?.prepare() }

@@ -6,6 +6,11 @@ import Foundation
 public enum PlaceMention {
     /// What the geocoder calls a result that has no name of its own (a country, a region): not a place to ask about.
     public static let unnamedPlace = "Seçilen konum"
+    /// What the place of a device fix is called when nobody could name it.
+    public static let unnamedHere = "Bulunduğun konum"
+
+    /// Whether others can be told this name: to them "Bulunduğun konum" would be where they are.
+    public static func hasName(_ place: Place) -> Bool { place.name != unnamedPlace && place.name != unnamedHere }
 
     /// The result, named as it was asked about ("Kadıköy", not its province "İstanbul"), if its name or district is the
     /// mention: the same, its first word(s) ("Frankfurt" ↔ "Frankfurt am Main") or one or two letters off
