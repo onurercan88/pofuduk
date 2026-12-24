@@ -81,15 +81,18 @@ final class ClipTests: XCTestCase {
         var steps: [Double] = []
         let started = ContinuousClock.now
         let memory = Self.memory()
-        var most = memory
+        var most = memory, drawn = started
         let file = try await maker().make(clip) {
             steps.append($0)
             most = max(most, Self.memory())
+            drawn = ContinuousClock.now
         }
         let seconds: Double = (ContinuousClock.now - started) / .seconds(1)
+        let finishing: Double = (ContinuousClock.now - drawn) / .seconds(1)
 
-        print("AUDIT: a clip takes \(most - memory) MB, \(memory) MB before")
+        print(String(format: "AUDIT: a clip takes %d MB (%d MB before), %.1f s after the last picture", most - memory, memory, finishing))
         XCTAssertLessThan(most - memory, 500, "the pictures pile up")
+        XCTAssertLessThan(finishing, 15, "the pictures pile up in the encoder")
         XCTAssertEqual(steps, steps.sorted())
         XCTAssertEqual(steps.last, 1)
         XCTAssertEqual(files(), [file.lastPathComponent], "nothing unfinished stays")

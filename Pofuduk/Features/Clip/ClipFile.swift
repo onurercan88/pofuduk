@@ -87,6 +87,7 @@ actor ClipFile {
     }
 
     func finish() async throws {
+        guard writer.status == .writing else { throw writer.error ?? ClipError.refused }   // a failed one takes no `markAsFinished`
         video.markAsFinished()
         try await waitUntil { written == samples.count }
         await writer.finishWriting()
