@@ -49,6 +49,10 @@ final class SpeechService: NSObject, SpeechServicing {
     private let synthesizer = AVSpeechSynthesizer()
     /// Separate synthesizer (no delegate) for giggles, so they never emit briefing events.
     private let effectsSynthesizer = AVSpeechSynthesizer()
+    /// A giggle that was recorded, for when the phone's voice is not the one speaking (see `RealisticSpeechService`).
+    var recordedEffect: (String) -> URL? = { _ in nil }
+    private var effectPlayer: AVAudioPlayer?
+    private var isEffectPlaying: Bool { effectsSynthesizer.isSpeaking || effectPlayer?.isPlaying == true }
     /// Set by `stop()`; the next `speak()` waits until the stop has really completed. Utterances queued
     /// while `stopSpeaking(at: .immediate)` is still in progress can be silently dropped (answers stuck at
     /// "hazırlanıyor" — seen in the CI tour recording). Replacing the synthesizer instead left audio stalled.
@@ -187,22 +191,35 @@ final class SpeechService: NSObject, SpeechServicing {
     }
 
     func playEffect(_ text: String) {
-        guard let voice, !synthesizer.isSpeaking else { return }
-        if effectsSynthesizer.isSpeaking { effectsSynthesizer.stopSpeaking(at: .immediate) }
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
-        utterance.rate = Self.effectRate
-        utterance.pitchMultiplier = Self.effectPitch
+        let recording = recordedEffect(text).flatMap { try? AVAudioPlayer(contentsOf: $0) }
+        // `pending`: sentences that are about to be spoken, as soon as the session is open.
+        guard recording != nil || voice != nil, pending.isEmpty, !synthesizer.isSpeaking else { return }
+        stopEffect()
         Self.sessionOwner = self
         Self.sessionQueue.sync { Self.openSpokenSession() }   // waits only if a close is under way
-        effectsSynthesizer.speak(utterance)
+        if let recording {
+            effectPlayer = recording
+            recording.play()
+        } else {
+            let utterance = AVSpeechUtterance(string: text)
+            utterance.voice = voice
+            utterance.rate = Self.effectRate
+            utterance.pitchMultiplier = Self.effectPitch
+            effectsSynthesizer.speak(utterance)
+        }
         // Release the session (un-duck other audio) once the giggle is over and no briefing started.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
-            guard let self, !self.effectsSynthesizer.isSpeaking, !self.synthesizer.isSpeaking,
+            guard let self, !self.isEffectPlaying, !self.synthesizer.isSpeaking,
                   self.pending.isEmpty else { return }
             self.deactivateAudioSession()
         }
+    }
+
+    private func stopEffect() {
+        if effectsSynthesizer.isSpeaking { effectsSynthesizer.stopSpeaking(at: .immediate) }
+        effectPlayer?.stop()
+        effectPlayer = nil
     }
 
     func pause() {
@@ -216,7 +233,7 @@ final class SpeechService: NSObject, SpeechServicing {
     /// Reports `.cancelled` synchronously (once). Late delegate cancel callbacks are ignored, so they
     /// can never disturb a briefing that starts right after.
     func stop() {
-        if effectsSynthesizer.isSpeaking { effectsSynthesizer.stopSpeaking(at: .immediate) }
+        stopEffect()
         let wasActive = !pending.isEmpty
         pending.removeAll()      // callbacks of everything queued so far are now stale
         pendingSpeak?.cancel()   // an answer still waiting to be queued is dropped too
@@ -238,7 +255,7 @@ final class SpeechService: NSObject, SpeechServicing {
     /// or the mini game's own sounds. Closing it then would cut them off (seen on a phone: a blank screen as the game
     /// opened, and no first countdown beep).
     private func deactivateAudioSession() {
-        guard Self.sessionOwner === self, !effectsSynthesizer.isSpeaking else { return }
+        guard Self.sessionOwner === self, !isEffectPlaying else { return }
         Self.closeSpokenSession()
     }
 

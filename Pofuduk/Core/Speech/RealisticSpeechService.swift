@@ -145,7 +145,12 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     func setVoice(_ identifier: String?) { system.setVoice(identifier) }
     func setPitch(_ pitch: Float) { system.setPitch(pitch) }
 
-    /// Giggles are the phone's voice. Not into the middle of a sentence.
+    /// The file for a giggle while this voice is the one speaking. Recorded, so it is heard at once, whether the model is loaded or not.
+    func recording(of laugh: String) -> String? {
+        isOn && voice.isUsable ? TapReaction.recording(of: laugh) : nil
+    }
+
+    /// Not into the middle of a sentence. `system` asks for the recording.
     func playEffect(_ text: String) {
         if case .voice = speaker { return }
         system.playEffect(text)

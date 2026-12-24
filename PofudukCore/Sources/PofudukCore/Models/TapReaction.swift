@@ -21,6 +21,12 @@ public enum TapReaction: String, Sendable, CaseIterable {
         laughs[((count % laughs.count) + laughs.count) % laughs.count]
     }
 
+    /// The file with a giggle in Pofuduk's own voice ("Gerçekçi ses"). Recorded in the order of `laughs`: after a change
+    /// there, run `tools/voice/laughs.py`.
+    public static func recording(of laugh: String) -> String? {
+        laughs.firstIndex(of: laugh).map { "laugh-\($0).m4a" }
+    }
+
     public static let duration: TimeInterval = 1.8
 }
 

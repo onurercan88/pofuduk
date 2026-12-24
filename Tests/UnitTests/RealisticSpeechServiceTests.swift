@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 import PofudukCore
 @testable import Pofuduk
@@ -399,6 +400,20 @@ final class RealisticSpeechServiceTests: XCTestCase {
         XCTAssertEqual(voice.calls, ["onTime"], "in time for as long as anyone listened")
         service.memoryIsLow()
         XCTAssertEqual(voice.calls, ["onTime", "release"])
+    }
+
+    func testGigglesAreRecordedWhileTheVoiceIsInUse() throws {
+        let service = makeService()
+        let folder = try XCTUnwrap(VoiceFiles.bundled).folder
+        for laugh in TapReaction.laughs {
+            let file = folder.appendingPathComponent(try XCTUnwrap(service.recording(of: laugh)))
+            XCTAssertGreaterThan(try AVAudioPlayer(contentsOf: file).duration, 0.3, laugh)
+        }
+        voice.isUsable = false
+        XCTAssertNil(service.recording(of: TapReaction.laughs[0]), "the phone's voice speaks")
+        voice.isUsable = true
+        service.isOn = false
+        XCTAssertNil(service.recording(of: TapReaction.laughs[0]))
     }
 
     func testTheSetting() async {

@@ -37,8 +37,10 @@ extension RealisticSpeechService {
         guard let files = VoiceFiles.bundled else { return nil }
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let voice = RealisticVoice(files: files, folder: caches.appendingPathComponent("Voice"))
-        let service = RealisticSpeechService(system: SpeechService(), voice: voice, player: VoicePlayer(), session: SharedSpokenSession(),
+        let system = SpeechService()
+        let service = RealisticSpeechService(system: system, voice: voice, player: VoicePlayer(), session: SharedSpokenSession(),
                                              isAppInBackground: { UIApplication.shared.applicationState == .background })
+        system.recordedEffect = { [weak service] in service?.recording(of: $0).map { files.folder.appendingPathComponent($0) } }
         service.followApp(voice)
         return service
     }

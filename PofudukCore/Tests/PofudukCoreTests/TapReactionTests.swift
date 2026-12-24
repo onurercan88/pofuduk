@@ -23,6 +23,13 @@ final class TapReactionTests: XCTestCase {
         XCTAssertEqual(TapReaction.laugh(forTap: -1), TapReaction.laughs[n - 1])
     }
 
+    func testRecordingsFollowTheOrderOfTheLaughs() {
+        // The recordings were made from exactly these words (`tools/voice/laughs.py`).
+        XCTAssertEqual(TapReaction.laughs, ["Hihi!", "Ha ha ha!", "Gıdıklanıyorum!", "Hi hi hi, bir daha!", "Vay, ne eğlenceli!"])
+        XCTAssertEqual(TapReaction.laughs.map(TapReaction.recording), (0..<5).map { "laugh-\($0).m4a" })
+        XCTAssertNil(TapReaction.recording(of: "Merhaba!"))
+    }
+
     func testProgressOnlyWhilePlaying() {
         let start = Date(timeIntervalSinceReferenceDate: 1000)
         let playback = TapReactionPlayback(reaction: .dance, laugh: "Hihi!", startedAt: start)
