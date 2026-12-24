@@ -187,7 +187,7 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         XCTAssertEqual(voice.spokenSentences, SkyWorldTexts.declined)
         home.stop()
         home.playOrReplay()
-        XCTAssertEqual(voice.spokenSentences, weather)
+        XCTAssertEqual(voice.spokenSentences.dropFirst(), weather.dropFirst(), "the same weather, without introducing himself again")
     }
 
     func testTheLoadingPictureStandsBetweenTheLaughAndTheWorld() async throws {

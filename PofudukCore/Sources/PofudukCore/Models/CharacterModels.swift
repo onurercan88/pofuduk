@@ -81,15 +81,29 @@ public struct Briefing: Equatable, Sendable {
     public var followUps: [Briefing]
     /// A button shown with the answer ("Önümüzdeki Günlerde Hava Nasıl?"); nil for most answers.
     public var action: BriefingAction?
+    /// Set while the first sentence says who he is ("Ben Pofuduk"): what it says once he is known (`IntroductionStore`).
+    public var greetingOnceKnown: String?
 
     public init(sentences: [String], restingMood: CharacterMood, theme: WeatherTheme, advice: [String] = [],
-                followUps: [Briefing] = [], action: BriefingAction? = nil) {
+                followUps: [Briefing] = [], action: BriefingAction? = nil, greetingOnceKnown: String? = nil) {
         self.sentences = sentences
         self.restingMood = restingMood
         self.theme = theme
         self.advice = advice
         self.followUps = followUps
         self.action = action
+        self.greetingOnceKnown = greetingOnceKnown
+    }
+
+    public var introduces: Bool { greetingOnceKnown != nil }
+
+    /// The same message for someone who knows him.
+    public var onceKnown: Briefing {
+        guard let greetingOnceKnown, !sentences.isEmpty else { return self }
+        var known = self
+        known.sentences[0] = greetingOnceKnown
+        known.greetingOnceKnown = nil
+        return known
     }
 
     /// Everything that will be said, follow-ups included, so the whole text can be read again.

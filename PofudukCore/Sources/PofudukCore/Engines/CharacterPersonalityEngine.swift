@@ -13,8 +13,9 @@ public struct CharacterPersonalityEngine: Sendable {
 
     // MARK: - Briefing
 
+    /// `introducing`: he says who he is, once (`IntroductionStore`).
     public func briefing(for analysis: WeatherAnalysis, warnings: [OfficialWarning] = [],
-                         clothing: ClothingRecommendation? = nil) -> Briefing {
+                         clothing: ClothingRecommendation? = nil, introducing: Bool = false) -> Briefing {
         let tz = analysis.place.timeZone
         let activeWarnings = warnings
             .filter { $0.isActive(at: analysis.analyzedAt) }
@@ -23,7 +24,7 @@ public struct CharacterPersonalityEngine: Sendable {
         let serious = (activeWarnings.first?.level ?? .green) >= .orange || analysis.outlookTheme == .stormy
         var s: [String] = []
 
-        s.append(greeting(at: analysis.analyzedAt, timeZone: tz, serious: serious))
+        s.append(greeting(at: analysis.analyzedAt, timeZone: tz, serious: serious, introducing: introducing))
 
         if analysis.source == .demo {
             s.append("Şu an örnek verilerle konuşuyorum, bu gerçek bir tahmin değil.")
@@ -79,15 +80,17 @@ public struct CharacterPersonalityEngine: Sendable {
         }
 
         let mood: CharacterMood = serious ? .warning : restingMood(for: analysis.theme)
-        return Briefing(sentences: s, restingMood: mood, theme: analysis.theme, advice: advice(for: analysis))
+        return Briefing(sentences: s, restingMood: mood, theme: analysis.theme, advice: advice(for: analysis),
+                        greetingOnceKnown: introducing ? greeting(at: analysis.analyzedAt, timeZone: tz, serious: serious) : nil)
     }
 
     /// Shown while no location is available. Contains no weather claims.
-    public func locationNeededBriefing() -> Briefing {
+    public func locationNeededBriefing(introducing: Bool = false) -> Briefing {
         Briefing(
-            sentences: ["Merhaba! Ben Pofuduk.", "Havayı anlatabilmem için önce nerede olduğunu bilmem gerekiyor."],
+            sentences: [introducing ? "Merhaba! Ben Pofuduk." : "Merhaba!", "Havayı anlatabilmem için önce nerede olduğunu bilmem gerekiyor."],
             restingMood: .idle,
-            theme: .cloudy
+            theme: .cloudy,
+            greetingOnceKnown: introducing ? "Merhaba!" : nil
         )
     }
 
@@ -102,7 +105,7 @@ public struct CharacterPersonalityEngine: Sendable {
 
     // MARK: - Pieces
 
-    func greeting(at date: Date, timeZone: TimeZone, serious: Bool) -> String {
+    func greeting(at date: Date, timeZone: TimeZone, serious: Bool, introducing: Bool = false) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let hour = calendar.component(.hour, from: date)
@@ -113,12 +116,15 @@ public struct CharacterPersonalityEngine: Sendable {
         case 17..<22: base = "İyi akşamlar"
         default: base = "Merhaba"
         }
-        if serious { return "\(base)." }
+        if serious { return introducing ? "\(base). Ben Pofuduk." : "\(base)." }
         switch style {
-        case .friendly: return "\(base)! Ben Pofuduk, havayı senin için kontrol ettim."
-        case .playful: return "\(base)! Pofuduk bildiriyor, bulutlarla konuştum bile."
-        case .calm: return hour >= 17 ? "\(base). Bu akşamın ve yarının havasına birlikte bakalım."
-                                      : "\(base). Bugünün havasına birlikte bakalım."
+        case .friendly: return introducing ? "\(base)! Ben Pofuduk, havayı senin için kontrol ettim."
+                                           : "\(base)! Senin için hava durumunu inceledim."
+        case .playful: return introducing ? "\(base)! Ben Pofuduk, bulutlarla konuştum bile."
+                                          : "\(base)! Bulutlarla konuştum bile."
+        case .calm:
+            let look = hour >= 17 ? "Bu akşamın ve yarının havasına birlikte bakalım." : "Bugünün havasına birlikte bakalım."
+            return introducing ? "\(base). Ben Pofuduk. \(look)" : "\(base). \(look)"
         }
     }
 

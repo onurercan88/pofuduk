@@ -141,7 +141,7 @@ final class WiderAnswersTests: XCTestCase {
         let thanks = answers.smallTalk(for: ResolvedQuery(topic: .thanks, date: .today, dayPart: nil, province: nil))
         XCTAssertEqual(thanks?.sentences.first, "Rica ederim!")
         XCTAssertEqual(answers.smallTalk(for: ResolvedQuery(topic: .greeting, date: .today, dayPart: nil, province: nil))?.sentences.first,
-                       "Merhaba! Ben Pofuduk.")
+                       "Merhaba!")
         XCTAssertNotNil(answers.smallTalk(for: ResolvedQuery(topic: .unknown, date: .today, dayPart: nil, province: nil)))
         XCTAssertNil(answers.smallTalk(for: ResolvedQuery(topic: .rain, date: .today, dayPart: nil, province: nil)),
                      "a weather question is for the forecast")

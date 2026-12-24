@@ -65,8 +65,9 @@ public struct MorningBriefingEngine: Sendable {
 
     // MARK: - Spoken briefing
 
+    /// `introducing`: he says who he is, once (`IntroductionStore`).
     public func briefing(snapshot: WeatherSnapshot, analysis: WeatherAnalysis, warnings: [OfficialWarning] = [],
-                         clothing: ClothingRecommendation?, now: Date) -> Briefing {
+                         clothing: ClothingRecommendation?, now: Date, introducing: Bool = false) -> Briefing {
         let tz = snapshot.place.timeZone
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = tz
@@ -75,7 +76,8 @@ public struct MorningBriefingEngine: Sendable {
         let p = analysis.precipitation
         var s: [String] = []
 
-        s.append(serious ? "Günaydın." : "Günaydın!")
+        let greeting = serious ? "Günaydın." : "Günaydın!"
+        s.append(introducing ? "\(greeting) Ben Pofuduk." : greeting)
         if !serious, p == nil, analysis.outlookTheme == .sunny || analysis.outlookTheme == .cloudy, analysis.wind?.isStrong != true {
             s.append("Bugün senin için güzel bir gün olabilir.")
         }
@@ -151,7 +153,7 @@ public struct MorningBriefingEngine: Sendable {
         }
 
         let mood: CharacterMood = serious ? .warning : .happy
-        return Briefing(sentences: s, restingMood: mood, theme: analysis.theme)
+        return Briefing(sentences: s, restingMood: mood, theme: analysis.theme, greetingOnceKnown: introducing ? greeting : nil)
     }
 
     static func dayPartPhrase(_ hour: Int) -> String {

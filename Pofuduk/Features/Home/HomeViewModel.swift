@@ -150,12 +150,15 @@ final class HomeViewModel {
 
     private let container: DependencyContainer
     private let defaults: UserDefaults
+    private let introduction: IntroductionStore
     private var hasAppeared = false
     private static let soundKey = "pofuduk.soundOn"
 
     init(container: DependencyContainer, defaults: UserDefaults = .standard) {
         self.container = container
         self.defaults = defaults
+        let known = container.location.preference
+        self.introduction = IntroductionStore(defaults: defaults, knowsUser: known.lastPlace != nil || known.manualPlace != nil)
         // bool(forKey:) also understands launch arguments like `-pofuduk.soundOn NO` (UI tests).
         self.isSoundOn = defaults.object(forKey: Self.soundKey) == nil ? true : defaults.bool(forKey: Self.soundKey)
         self.demoScenario = container.initialDemoScenario
@@ -297,7 +300,8 @@ final class HomeViewModel {
         // Re-word the current briefing in the new style/length (facts unchanged).
         if (old.style != preferences.style || old.briefingLength != preferences.briefingLength),
            let analysis, !isMorningBriefing, loadState == .loaded {
-            briefing = personality.briefing(for: analysis, warnings: activeWarnings, clothing: clothingToday)
+            briefing = personality.briefing(for: analysis, warnings: activeWarnings, clothing: clothingToday,
+                                            introducing: !introduction.isDone)
             if spoken == nil, !track.isActive, !isPreparingSpeech { track.load(briefing?.sentences ?? []); track.showAllWithoutAudio() }
         }
     }
@@ -339,6 +343,7 @@ final class HomeViewModel {
         conversation.cancelListening()   // now, not after the cheer: an open microphone could answer in between
         stop()
         spoken = nil
+        dropIntroductionOnceSaid()
         track.load(presentable(briefing?.sentences ?? []))
         track.showBeginningWithoutAudio()
         adventure.decline()
@@ -399,6 +404,7 @@ final class HomeViewModel {
         conversation.cancelListening()   // the game takes the ask bar away, and with it the way to stop listening
         stop()
         spoken = nil
+        dropIntroductionOnceSaid()
         track.load(presentable(briefing?.sentences ?? []))
         track.showBeginningWithoutAudio()
         tapReaction = nil
@@ -440,6 +446,7 @@ final class HomeViewModel {
         checkRealisticVoice()
         isSoundOn = true
         defaults.removeObject(forKey: Self.soundKey)
+        introduction.reset()
         conversation.clearHistory()
         longRange.reset()
         traffic.reset()
@@ -513,6 +520,17 @@ final class HomeViewModel {
             if var current = spoken { current.sentences = track.sentences; spoken = current }
         }
         track.showAllWithoutAudio()
+    }
+
+    /// Heard saying who he is: not with the sound off or behind another screen, then it waits for the next time.
+    private func noteIntroduction() {
+        guard let briefing, briefing.introduces, track.sentences == presentable(briefing.sentences) else { return }
+        introduction.markDone()
+    }
+
+    /// Told or shown again, the weather does not say it a second time.
+    private func dropIntroductionOnceSaid() {
+        if introduction.isDone, let known = briefing?.onceKnown { briefing = known }
     }
 
     var isDemo: Bool { snapshot?.source == .demo }
@@ -712,6 +730,7 @@ final class HomeViewModel {
     }
 
     func playOrReplay() {
+        dropIntroductionOnceSaid()
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
         container.speech.stop()   // what was being said ends on its own track
@@ -816,11 +835,13 @@ final class HomeViewModel {
             if !narrationGoesOn(home: place), notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
                 // "Pofuduk Günaydın": once per day, from the chosen time until noon.
                 self.briefing = MorningBriefingEngine().briefing(snapshot: snapshot, analysis: analysis, warnings: activeWarnings,
-                                                                 clothing: clothingToday, now: now)
+                                                                 clothing: clothingToday, now: now,
+                                                                 introducing: !introduction.isDone)
                 notifications.markGreeted(timeZone: snapshot.place.timeZone)
                 isMorningBriefing = true
             } else {
-                self.briefing = personality.briefing(for: analysis, warnings: activeWarnings, clothing: clothingToday)
+                self.briefing = personality.briefing(for: analysis, warnings: activeWarnings, clothing: clothingToday,
+                                                     introducing: !introduction.isDone)
                 isMorningBriefing = false
             }
             loadState = .loaded
@@ -917,7 +938,7 @@ final class HomeViewModel {
         snapshot = nil
         analysis = nil
         warningAvailability = nil
-        briefing = personality.locationNeededBriefing()
+        briefing = personality.locationNeededBriefing(introducing: !introduction.isDone)
         if !narrationGoesOn(home: nil) {
             track.load(briefing?.sentences ?? [])
             track.showAllWithoutAudio()
@@ -939,6 +960,7 @@ final class HomeViewModel {
         case .started(let i):
             isPreparingSpeech = false
             track.didStart(sentenceAt: i)
+            if i == 0 { noteIntroduction() }
         case .willSpeak(let range, let i):
             track.willSpeak(range, sentenceAt: i)
             let now = Date()

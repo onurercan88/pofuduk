@@ -170,7 +170,7 @@ public struct WeatherAnswerEngine: Sendable {
     public func smallTalk(for query: ResolvedQuery) -> Briefing? {
         switch query.topic {
         case .greeting:
-            return Briefing(sentences: ["Merhaba! Ben Pofuduk.", "Hava durumuyla ilgili merak ettiğini sorabilirsin."],
+            return Briefing(sentences: ["Merhaba!", "Hava durumuyla ilgili merak ettiğini sorabilirsin."],
                             restingMood: .happy, theme: .cloudy)
         case .thanks:
             return Briefing(sentences: ["Rica ederim!", "Başka bir şey merak edersen sor."], restingMood: .happy, theme: .cloudy)

@@ -378,6 +378,10 @@ _Last updated: 2026-12-24_
 - [ ] On a real phone, both platforms: how long it takes, heat, sharing to WhatsApp, "Videoyu Kaydet".
 - [ ] Public privacy page: a sentence about the videos (owner's OK needed); Android version code 24.
 
+## He introduces himself once (owner, 2026-12-24; both platforms)
+- [x] "Ben Pofuduk" only in the first thing he is heard saying after installing (forecast, morning greeting or the location text); afterwards "Merhaba! Senin için hava durumunu inceledim." and straight to the weather. `IntroductionStore` (a stored place = updated from an older version = known), `Briefing.onceKnown`; "Verilerimi sil" starts afresh. The videos and the voice sample in Settings keep the introduction.
+- [x] Independent review: replay repeated it on iOS, silent openings counted as heard, the location text could say it twice; fixed. Android tried on the emulator (new user, second opening, update, sound off, replay).
+
 ## Known limitations
 - MGM: no authorized machine-readable source → the app shows "unavailable" + the official page (https://www.mgm.gov.tr/meteouyari/turkiye.aspx, verified).
 - Licences: WeatherAPI terms were checked (commercial OK on the free plan). Open-Meteo's free API is non-commercial; Open-Meteo confirmed on 2026-12-02 that this free, ad-free app qualifies.

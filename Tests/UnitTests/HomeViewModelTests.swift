@@ -203,7 +203,7 @@ final class HomeViewModelTests: XCTestCase {
                                            enabled: false, hour: 8)
         await vm.onAppear()
         XCTAssertTrue(vm.isMorningBriefing)
-        XCTAssertEqual(vm.briefing?.sentences.first, "Günaydın!")
+        XCTAssertEqual(vm.briefing?.sentences.first, "Günaydın! Ben Pofuduk.", "the first forecast of all")
         await vm.refresh()
         XCTAssertFalse(vm.isMorningBriefing, "Only the first opening of the day gets the greeting")
     }
@@ -441,6 +441,57 @@ final class HomeViewModelTests: XCTestCase {
         vm.updatePreferences { $0.voiceTone = .natural }
         XCTAssertEqual(speech.pitch, 1.0)
         XCTAssertTrue(vm.canImproveVoice, "preview voice is Standart → settings shows the download hint")
+    }
+
+    // MARK: Introduction
+
+    func testHeIntroducesHimselfOnlyOnce() async {
+        let speech = PreviewSpeechService()
+        let vm = makePersonalizedViewModel(speech: speech, location: StubLocationService(.resolved(MockWeatherData.istanbul)))
+        await vm.onAppear()
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Ben Pofuduk, havayı senin için kontrol ettim.")
+        vm.stop()
+        vm.togglePause()   // "Tekrar dinle"
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Senin için hava durumunu inceledim.")
+        await vm.refresh()
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Senin için hava durumunu inceledim.")
+        await vm.deleteAllData()
+        XCTAssertEqual(vm.track.sentences.first, "İyi günler! Ben Pofuduk, havayı senin için kontrol ettim.", "a fresh start")
+    }
+
+    func testSomeoneWhoUsedAnOlderVersionKnowsHim() async {
+        let speech = PreviewSpeechService()
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        location.preference.lastPlace = MockWeatherData.istanbul
+        let vm = makePersonalizedViewModel(speech: speech, location: location)
+        await vm.onAppear()
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Senin için hava durumunu inceledim.")
+    }
+
+    func testWithoutSoundHeIntroducesHimselfWhenFirstHeard() async {
+        let speech = PreviewSpeechService()
+        let vm = makePersonalizedViewModel(speech: speech, location: StubLocationService(.resolved(MockWeatherData.istanbul)))
+        vm.toggleSound()
+        await vm.onAppear()
+        XCTAssertTrue(speech.spokenSentences.isEmpty)
+        vm.toggleSound()
+        vm.playOrReplay()
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Ben Pofuduk, havayı senin için kontrol ettim.")
+        vm.playOrReplay()
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Senin için hava durumunu inceledim.")
+    }
+
+    func testAskedToSpeakBeforeAPlaceIsChosenHeSaysItThereOnly() async {
+        let speech = PreviewSpeechService()
+        let location = StubLocationService(.needsUserChoice(.permissionDenied))
+        let vm = makePersonalizedViewModel(speech: speech, location: location)
+        await vm.onAppear()
+        vm.playOrReplay()
+        XCTAssertEqual(speech.spokenSentences.first, "Merhaba! Ben Pofuduk.")
+        vm.playOrReplay()
+        XCTAssertEqual(speech.spokenSentences.first, "Merhaba!")
+        await vm.selectPlace(MockWeatherData.istanbul)
+        XCTAssertEqual(speech.spokenSentences.first, "İyi günler! Senin için hava durumunu inceledim.")
     }
 
     func testDeleteAllDataResetsEverything() async {
