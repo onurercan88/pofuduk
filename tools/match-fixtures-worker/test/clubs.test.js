@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { fold, createClubIndex, getClubIndex, MIN_PREFIX_LENGTH } from "../src/clubs.js";
+import { fold, createClubIndex, getClubIndex, LATE_SPELLINGS, MIN_PREFIX_LENGTH, nameForApps } from "../src/clubs.js";
 import { fold as referenceFold } from "../../club-catalog/build.mjs";
 import { catalogOf } from "./core-support.js";
 
@@ -219,6 +219,21 @@ test("real feed spellings resolve to the right clubs (Odds API and fixtur.es sty
   for (const [name, id] of expected) assert.equal(real.match(name), id, name);
   assert.equal(real.match("Fenerbahçe"), "Q6601875");
   assert.equal(real.match("FENERBAHCE S.K."), "Q6601875");
+});
+
+test("a late spelling is sent to the apps as the catalog name of its club, every other name as written", () => {
+  for (const [spelling, name] of Object.entries(LATE_SPELLINGS)) {
+    assert.equal(fold(spelling), spelling, "the key is folded");
+    const club = catalog.clubs.find((c) => c.id === real.match(spelling));
+    assert.equal(club?.name, name, spelling); // fails when the club is renamed: apps that are out know only the old name
+    assert.deepEqual(real.lookup(name), { id: club.id, approximate: false }, name);
+  }
+  assert.equal(nameForApps("Torku Konyaspor"), "Konyaspor");
+  assert.equal(nameForApps("Erzurum BB"), "Erzurumspor FK");
+  for (const club of catalog.clubs) assert.equal(nameForApps(club.name), club.name);
+  for (const name of ["Genclerbirligi SK", "Erzurum", "Torku", "constructor", "__proto__", "", null, undefined]) {
+    assert.equal(nameForApps(name), name, String(name));
+  }
 });
 
 test("names of clubs outside the catalog are not forced onto another club", () => {

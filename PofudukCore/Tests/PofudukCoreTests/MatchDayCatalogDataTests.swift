@@ -131,6 +131,7 @@ final class MatchDayCatalogDataTests: XCTestCase {
             ("Real Madrid C.F.", "Q8682"), ("Koeln", "Q104770"), ("Frankfurt", "Q38245"), ("M'gladbach", "Q101959"),
             ("Barça", "Q7156"), ("Villareal", "Q12297"), ("İSTANBUL BAŞAKŞEHİR FUTBOL KULÜBÜ", "Q857938"),
             ("Genclerbirligi Ankara", "Q641373"), ("A.F.C. Bournemouth", "Q19568"), ("Leipzig", "Q702455"), ("Ath Bilbao", "Q8687"),
+            ("Torku Konyaspor", "Q513840"), ("Erzurum BB", "Q2426819"),
         ]
         for (name, id) in feed {
             XCTAssertEqual(catalog.match(name)?.id, id, name)

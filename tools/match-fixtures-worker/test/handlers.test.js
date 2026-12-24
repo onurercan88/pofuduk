@@ -409,6 +409,25 @@ test("runRefresh matches team names against the bundled catalog by default", asy
   assert.deepEqual([match.homeId, match.awayId], ["Q6601875", "Q495299"]); // Fenerbahçe, Galatasaray
 });
 
+test("Konyaspor and Erzurumspor under the feed's old names: matched, and sent with the name that released apps know", async () => {
+  const kv = fakeKv();
+  const events = [
+    { home: "Çorum FK", away: "Torku Konyaspor", kickoffUtc: "2027-01-16T13:00:00Z" },
+    { home: "Erzurum BB", away: "Trabzonspor", kickoffUtc: "2027-01-17T13:00:00Z" },
+  ];
+  await runRefresh({ FIXTURES: kv, ODDS_API_KEY: KEY },
+    { now: NOW, fetch: sourceFetch({ odds: { soccer_turkey_super_league: events } }), parsers: fakeParsers });
+  assert.deepEqual(kv.state().unmatched, []);
+  const teams = async (club) => {
+    const { match } = await body(await handleRequest(request(`/next?club=${club}`), { FIXTURES: kv }, { now: NOW }));
+    return [match.home, match.away];
+  };
+  assert.deepEqual(await teams("Q513840"), ["Çorum FK", "Konyaspor"]);
+  assert.deepEqual(await teams("Q2426819"), ["Erzurumspor FK", "Trabzonspor"]);
+  const trabzonspor = realCatalog.clubs.find((club) => club.name === "Trabzonspor").id;
+  assert.deepEqual(await teams(trabzonspor), ["Erzurumspor FK", "Trabzonspor"]); // the guests get the ground too
+});
+
 test("scheduled: unconfigured is a quiet success; a total failure is a failed run", async (t) => {
   const lines = [];
   t.mock.method(console, "log", (...a) => lines.push(a.join(" ")));

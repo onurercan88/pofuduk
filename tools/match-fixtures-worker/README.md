@@ -156,7 +156,9 @@ where neither team matches is dropped (`dropped` in `/status`); where one matche
 that club in `tools/club-catalog/overrides.json`, run `node tools/club-catalog/build.mjs` (it also rewrites the generated
 app files), run the platform catalog tests as `tools/club-catalog/README.md` says, run `npm run keys` in this folder (it rewrites
 `src/club-keys.json`; `npm test` fails while that file is stale), and redeploy the Worker. Do not add bare words several clubs
-share.
+share. The fixtures get the club's id at the next refresh (cron or `POST /refresh`), not at the deploy.
+Apps that are already out do not know the new spelling and find the stadium by the team's name: add it to `LATE_SPELLINGS` in
+`src/clubs.js` too, then `/next` sends them the club's catalog name instead.
 
 ### Club keys
 Folding about 2,000 club names and aliases costs about 9 ms of CPU on a cold isolate, which is the whole 10 ms of Workers

@@ -84,6 +84,7 @@
     "Q203573 Bursaspor: changed - The shard name (Bursa Metropolitan Stadium, Timsah Arena) is two names in one and matches neither of them; the popular one is kept as the alias, the shown name comes from stadiumNames.",
     "Q206692 FC Zürich: changed - Swiss-German ASCII form (ü written as ue), used by Swiss and German feeds.",
     "Q240783 Omonia Nicosia: changed - UEFA and English Wikipedia write the club \"Omonia\"/\"Omonoia\"; the bare name was ambiguous against Omonia 29M and Omonia Aradippou (the exact key wins over the prefix rule).",
+    "Q2426819 Erzurumspor FK: changed - Erzurumspor FK: The Odds API writes the club's earlier name (Büyükşehir Belediye Erzurumspor) in short (Worker /status, 2026-12-24), so the club had no next match and its guests no stadium.",
     "Q244317 Pyunik: changed - Pyunik (sources conflict, low confidence): the 2026-27 Armenian Premier League table says Junior Sport Stadium (Shengavit, Yerevan, OSM point); the club article still says Vazgen Sargsyan Republican Stadium (40.17194,44.52583). The shard's Yerevan Football Academy Stadium matched neither. All three are in Yerevan, so the weather is the same; the season table wins.",
     "Q301431 AGF: changed - AGF: the enwiki infobox and the 2026-27 Superliga table list Ceres Park Vejlby (Vejlby Stadium) as the temporary home ground while Aarhus Stadium is rebuilt; dawiki and enwiki agree on the coordinates. 6.8 km off before. Revisit when AGF return to Ceres Park & Arena (56.13194,10.19639).",
     "Q3038689 Pardubice: changed - Pardubice: CFIG Arena is the current name of Letní stadion Arnošta Košťála (enwiki 50.04111,15.77111, cswiki agrees); the shard point was the old Stadion Pod Vinicí, 1.5 km away.",
@@ -94,6 +95,7 @@
     "Q477830 Narva Trans: changed - Narva Trans: the club infobox and the 2026 Meistriliiga table say Narva Kalev-Fama Stadium, not Kreenholm; enwiki coordinates. 2 km off before.",
     "Q496190 Kristiansund BK: changed - Kristiansund BK: Nordmøre stadion (Kristiansund Stadion) is at 63.1247,7.7181 (enwiki, nowiki and OSM agree); the shard point was 1.6 km away.",
     "Q506224 Tre Fiori: changed - Tre Fiori: Stadio di Fiorentino is at 43.90868,12.44794 (enwiki map pin and OSM); the shard point was 0.65 km away.",
+    "Q513840 Konyaspor: changed - Konyaspor: The Odds API still writes the name of an old sponsor (Worker /status, 2026-12-24), so the club had no next match.",
     "Q535121 Podbrezová: changed - Podbrezová: ZELPO Aréna is at 48.8075,19.5233 (dewiki, plwiki, ukwiki and OSM agree); the shard point was the village centre, 1.3 km away.",
     "Q641373 Gençlerbirliği: changed - English-style \"name city\" form; the longer text is not a prefix of the name, so the prefix rule misses it.",
     "Q702455 RB Leipzig: changed - Same as Red Bull Salzburg: the stadium name must be unique in the table. Alias: feeds write the bare city name.",
@@ -161,5 +163,5 @@
     "ground Şükrü Saracoğlu Stadium: shown as Şükrü Saracoğlu Stadyumu (Q6601875)",
     "pin first Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor: The picker lists Turkish clubs first; the four traditional big clubs (Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor) lead it, the other Turkish clubs follow by name."
   ],
-  "jsonBytes": 119502
+  "jsonBytes": 119533
 }

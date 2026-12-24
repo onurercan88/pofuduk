@@ -6,7 +6,7 @@
 // appear in a response, a log line or an error message.
 
 import clubKeys from "./club-keys.json" with { type: "json" };
-import { createClubIndexFromKeys } from "./clubs.js";
+import { createClubIndexFromKeys, nameForApps } from "./clubs.js";
 import { selectNext } from "./merge.js";
 import { ALL_FAILED_PREFIX, parseWindowDays, refresh } from "./refresh.js";
 import { enabledSources } from "./sources.js";
@@ -44,8 +44,8 @@ function matchAnswer(fixture) {
     id: wellFormed(fixture.id),
     competition: wellFormed(fixture.competition ?? null),
     uefa: fixture.uefa === true,
-    home: wellFormed(fixture.home),
-    away: wellFormed(fixture.away),
+    home: wellFormed(nameForApps(fixture.home)),
+    away: wellFormed(nameForApps(fixture.away)),
     kickoffUtc: fixture.kickoffUtc ?? null,
     dateOnly: fixture.dateOnly ?? null,
     venueName: wellFormed(fixture.venueName ?? null),

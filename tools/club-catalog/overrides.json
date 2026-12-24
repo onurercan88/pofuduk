@@ -86,6 +86,16 @@
       "reason": "Eyüpspor (low confidence in the shard): Wikidata has no home venue (P115) and Wikipedia is not consistent (the club prose still names Recep Tayyip Erdoğan Stadium, Pendik Stadium and Eyüp Stadium). The 2026-27 Süper Lig stadium table, the infobox, the stadium article and trwiki name Esenyurt Necmi Kadıoğlu Stadium (checked again by the verifier on 2026-12-18). The sponsor-prefixed TFF name \"İKAS EYÜPSPOR\" is the alias."
     },
     {
+      "id": "Q513840",
+      "addAliases": ["Torku Konyaspor"],
+      "reason": "Konyaspor: The Odds API still writes the name of an old sponsor (Worker /status, 2026-12-24), so the club had no next match."
+    },
+    {
+      "id": "Q2426819",
+      "addAliases": ["Erzurum BB"],
+      "reason": "Erzurumspor FK: The Odds API writes the club's earlier name (Büyükşehir Belediye Erzurumspor) in short (Worker /status, 2026-12-24), so the club had no next match and its guests no stadium."
+    },
+    {
       "id": "Q1423118",
       "set": {
         "stadium": {

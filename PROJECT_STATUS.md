@@ -355,6 +355,7 @@ _Last updated: 2026-12-22_
 - [x] Readable buttons and lists, iOS (2026-12-23, owner: "Hepsini düzelt"; Android was right already): labels on `accent`-filled buttons and chips use `inkInverse` (dark look 2.2:1 → 7.5:1, `ContrastTests`), small texts inside list buttons `inkSecondary` instead of `.secondary` (a pale tint there, 1.9:1): club list, place picker, travel search.
 - [x] 1.0.24 (79) with the match-day section uploaded to TestFlight on 2026-12-23 18:25 (from `7e64616`); the package with the readable buttons follows when CI is green for `cd99511`.
 - [x] 1.0.24 (83) submitted to App Review on 2026-12-24 about 18:40, after the owner tried it on a phone ("Waiting for Review"; texts in `APP_STORE_METADATA.md`, App Privacy unchanged).
+- [ ] Konyaspor and Erzurumspor (2026-12-24): the feed's old names for them are known now and `/next` sends released apps the names they know (MATCHDAY.md 5b). **Waits for the owner's `wrangler deploy`**; then check `/status` (`unmatched` empty) after the next refresh.
 - [ ] Odds API and fixtur.es answers.
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")

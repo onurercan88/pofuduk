@@ -156,6 +156,24 @@ export function createClubIndexFromKeys(data) {
   return indexOver(ids, () => exact);
 }
 
+/**
+ * Spellings that joined the catalog when apps were already out: folded spelling -> the club's catalog `name`, which every
+ * app version knows. The apps find the ground (and which side the favourite club is) by the team's name in their own copy
+ * of the catalog, so without this an app older than the alias has the match but no stadium. An entry may go once no app
+ * version from before its date is in use. test/clubs.test.js keeps the names equal to the catalog's.
+ */
+export const LATE_SPELLINGS = Object.freeze({
+  "erzurum bb": "Erzurumspor FK", // 2026-12-24, after iOS 1.0.24 and Android 1.0.22
+  "torku konyaspor": "Konyaspor", // 2026-12-24, after iOS 1.0.24 and Android 1.0.22
+});
+
+/** The team name as /next sends it: the source's own spelling, but for the late ones. */
+export function nameForApps(name) {
+  if (typeof name !== "string") return name;
+  const folded = fold(name);
+  return Object.hasOwn(LATE_SPELLINGS, folded) ? LATE_SPELLINGS[folded] : name;
+}
+
 const cache = new WeakMap();
 
 /** One index per catalog object and isolate: module-level cache (the Worker builds it on the first lookup only). */
