@@ -364,7 +364,7 @@ _Last updated: 2026-12-22_
 - [x] After the review of the Android release: no loading on a nearly full disk (LiteRT ends the app there), no "download a better voice" hint while the new voice speaks. Public privacy page sentence (owner's OK, 2026-12-23).
 - [x] Giggles after a tap in the same voice, both platforms (owner chose sample 1, "aynı ses", 2026-12-24): five recordings, 59 KB. Tried on the Android emulator; not in the packages before that date.
 - [x] A phone that is too slow is remembered (2026-12-24, both platforms): after 5 such launches in a row the voice is no longer tried until the user switches it off and on. Before, every launch could begin with up to 2.5 s of waiting.
-- [x] On TestFlight since 2026-12-24 17:30: 1.0.24 (82) = `cb40857`, the first package with the voice (without the giggles and the slow-phone memory).
+- [x] On TestFlight since 2026-12-24 17:30: 1.0.24 (82) = `cb40857`, the first package with the voice; since 18:27 also 1.0.24 (83) = `63e8d05` with the giggles and the slow-phone memory (iOS CI green, run 51595454653).
 - [ ] Speed, sound and Bluetooth on a real iPhone.
 - [ ] LiteRT's GPLv2 notice entry (issue #13466).
 
