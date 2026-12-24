@@ -308,7 +308,7 @@ public struct WeatherQueryParser: Sendable {
         if has("hissedil", "hissedecek", "hissettir", "hissi") { return .feelsLike }
         if has("nem") { return .humidity }
         if has("derece", "sicaklik", "soguk", "sicak", "serin", "isi") { return .temperature }
-        if has("gidece", "gidiyor", "gitmek", "gitcem", "yolculuk", "seyahat", "tatil", "ziyaret") { return .travel }
+        if has("gidece", "gidiyor", "gitmek", "gitcem", "yolcu", "yola cik", "seyahat", "tatil", "ziyaret") { return .travel }
         // Last, so a question about rain this week stays a rain question. Pressure is only in that report.
         if date != .weekend, has("bu hafta", "haftalik", "hafta boyunca", "onumuzdeki hafta", "haftaya", "gelecek hafta",
                                  "onumuzdeki gunler", "basinc") { return .longRange }

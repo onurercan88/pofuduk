@@ -83,7 +83,9 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         XCTAssertEqual(model.bestScore, 10)
         XCTAssertTrue(feedback.sounds.contains(.victory))
         XCTAssertEqual(feedback.haptics.last, .success)
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<500 where speech.spokenSentences != WeatherAdventureTexts.victory {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         XCTAssertEqual(speech.spokenSentences, WeatherAdventureTexts.victory)
 
         model.play()   // "Tekrar Oyna"

@@ -43,6 +43,23 @@ final class WeatherQueryParserTests: XCTestCase {
         XCTAssertEqual(parser.parse("İstanbul'dan Ankara'ya yolculuk yapacağım").province?.name, "Ankara", "Destination wins")
     }
 
+    /// "yolculuk" loses its k before a vowel, and nobody says it when they say "yola çıkmak".
+    func testTravelWordsInAnyForm() {
+        for text in ["Yarın yolculuk var", "Yarın yolculuğa çıkıyorum", "Yolculuğum var, yarın hava nasıl?", "Yarın yolcuyum, hava nasıl?",
+                     "Hafta sonu yola çıkacağım", "yarın yola çıkıyoruz hava nasıl"] {
+            let q = parser.parse(text)
+            XCTAssertEqual(q.topic, .travel, text)
+            XCTAssertNil(q.placeMention, text)
+        }
+        let q = parser.parse("Yarın İzmir'e yolculuğa çıkıyorum")
+        XCTAssertEqual(q.topic, .travel)
+        XCTAssertEqual(q.province?.name, "İzmir")
+        XCTAssertEqual(parser.parse("Yolculuğumda yağmur var mı?").topic, .rain)
+        XCTAssertEqual(parser.parse("Yarın yolda kar var mı?").topic, .snow)
+        XCTAssertEqual(parser.parse("Yola çıkmadan ne giysem?").topic, .clothing)
+        XCTAssertEqual(parser.parse("yarın yolda hava nasıl").topic, .overview)
+    }
+
     func testHourHeuristicsAndWeekdays() {
         XCTAssertEqual(parser.parse("saat 5'te yağmur var mı").dayPart, .hour(17))
         XCTAssertEqual(parser.parse("sabah saat 6 da hava").dayPart, .hour(6))
