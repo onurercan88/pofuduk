@@ -80,9 +80,16 @@ final class ClipTests: XCTestCase {
         let clip = try clip(.rainyAfternoon)
         var steps: [Double] = []
         let started = ContinuousClock.now
-        let file = try await maker().make(clip) { steps.append($0) }
+        let memory = Self.memory()
+        var most = memory
+        let file = try await maker().make(clip) {
+            steps.append($0)
+            most = max(most, Self.memory())
+        }
         let seconds: Double = (ContinuousClock.now - started) / .seconds(1)
 
+        print("AUDIT: a clip takes \(most - memory) MB, \(memory) MB before")
+        XCTAssertLessThan(most - memory, 500, "the pictures pile up")
         XCTAssertEqual(steps, steps.sorted())
         XCTAssertEqual(steps.last, 1)
         XCTAssertEqual(files(), [file.lastPathComponent], "nothing unfinished stays")
@@ -108,6 +115,18 @@ final class ClipTests: XCTestCase {
         try keep(try Data(contentsOf: file), as: "check-clip-hummed.mp4")
         print(String(format: "AUDIT: clip of %.1f s made in %.1f s, %d ms a picture, %.1f MB", duration, seconds,
                      Int(seconds * 1000 / (duration * 30)), Double(try Data(contentsOf: file).count) / 1_048_576))
+    }
+
+    /// What the system counts for this app, in MB.
+    private static func memory() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
     }
 
     private func brightness(of image: CGImage, x: Double, y: Double) -> Double {

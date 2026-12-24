@@ -1,0 +1,46 @@
+# Some of the app's unit tests only, several times: tries one fix in minutes, the whole check (ios.yml) takes about 70.
+#   gh workflow run ios-quick.yml -f tests=ClipTests -f times=3
+name: iOS quick test
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: A test class, or Class/testName
+        required: true
+      times:
+        description: How often each test runs
+        default: "3"
+jobs:
+  quick:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Keep the Swift packages (LiteRT is 60 MB)
+        uses: actions/cache@v4
+        with:
+          path: spm
+          key: spm-${{ hashFiles('project.yml') }}
+          restore-keys: spm-
+      - name: watchOS platform (the iPhone app embeds the watch app)
+        run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
+      - name: Build and test
+        env:
+          TESTS: ${{ inputs.tests }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          set -o pipefail
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          mkdir -p samples
+          TEST_RUNNER_POFUDUK_SAMPLE_DIR="$PWD/samples" xcodebuild test -project Pofuduk.xcodeproj -scheme Pofuduk -derivedDataPath build \
+            -clonedSourcePackagesDirPath "$PWD/spm" -destination "id=$SIM_ID" -only-testing:"PofudukTests/$TESTS" \
+            -test-iterations "$TIMES" CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | grep --line-buffered -E "error:|warning: .*Pofuduk|Test Case .*(passed|failed|skipped)|\*\* (BUILD|TEST)|AUDIT:"
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: samples
+          path: samples
+          retention-days: 7

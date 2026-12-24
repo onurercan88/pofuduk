@@ -10,6 +10,10 @@ enum ClipError: Error {
 actor ClipFile {
     static let width = 1080, height = 1920, framesPerSecond = 30
     private static let samplesPerFrame = ClipTimeline.rate / framesPerSecond
+    /// Drawing can be faster than encoding, and a picture is 8 MB: only this many may wait for the encoder.
+    private static let mostPictures = 16
+    /// So long without any progress means that nothing will come any more.
+    private static let patience = Duration.seconds(20)
 
     private let writer: AVAssetWriter
     private let video: AVAssetWriterInput
@@ -71,17 +75,20 @@ actor ClipFile {
 
     /// - Parameter n: 0, 1, 2 …
     func append(_ picture: CGImage, at n: Int) async throws {
-        try await appendSound(until: (n + 1) * Self.samplesPerFrame)   // the writer waits for whichever of the two is behind
-        try await waitUntilReady(video)
-        guard let buffer = pixels(of: picture) else { throw ClipError.noPicture }
-        guard pictures.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(Self.framesPerSecond)))
+        while written < (n + 1) * Self.samplesPerFrame, try appendSound() {}
+        var room: CVPixelBuffer?
+        try await waitUntil {
+            if video.isReadyForMoreMediaData { room = try emptyPicture() }
+            return room != nil
+        }
+        guard let room, draw(picture, into: room) else { throw ClipError.noPicture }
+        guard pictures.append(room, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(Self.framesPerSecond)))
         else { throw writer.error ?? ClipError.refused }
     }
 
     func finish() async throws {
-        try await appendSound(until: samples.count)
         video.markAsFinished()
-        audio.markAsFinished()
+        try await waitUntil { written == samples.count }
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? ClipError.refused }
     }
@@ -91,36 +98,47 @@ actor ClipFile {
         if writer.status == .writing { writer.cancelWriting() }
     }
 
-    /// Ten seconds without progress mean that nothing will come any more.
-    private func waitUntilReady(_ input: AVAssetWriterInput) async throws {
-        let started = ContinuousClock.now
-        while !input.isReadyForMoreMediaData {
+    /// Meanwhile the writer gets all the sound it takes: it may want that first, and then neither waits for the other.
+    private func waitUntil(_ isTrue: () throws -> Bool) async throws {
+        var lastStep = ContinuousClock.now
+        while true {
             guard writer.status == .writing else { throw writer.error ?? ClipError.refused }
-            guard ContinuousClock.now - started < .seconds(10) else { throw ClipError.stuck }
+            if try isTrue() { return }
+            if try appendSound() {
+                lastStep = ContinuousClock.now
+                continue
+            }
+            guard ContinuousClock.now - lastStep < Self.patience else { throw ClipError.stuck }
             try await Task.sleep(for: .milliseconds(4))
         }
     }
 
-    private func pixels(of picture: CGImage) -> CVPixelBuffer? {
-        guard let pool = pictures.pixelBufferPool else { return nil }
+    /// nil as long as `mostPictures` wait for the encoder.
+    private func emptyPicture() throws -> CVPixelBuffer? {
+        guard let pool = pictures.pixelBufferPool else { throw ClipError.noPicture }
+        let limit = [kCVPixelBufferPoolAllocationThresholdKey as String: Self.mostPictures] as CFDictionary
         var made: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-        guard let buffer = made else { return nil }
+        let result = CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(nil, pool, limit, &made)
+        guard result == kCVReturnSuccess || result == kCVReturnWouldExceedAllocationThreshold else { throw ClipError.noPicture }
+        return made
+    }
+
+    private func draw(_ picture: CGImage, into buffer: CVPixelBuffer) -> Bool {
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: Self.width, height: Self.height,
                                       bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        else { return nil }
+        else { return false }
         context.draw(picture, in: CGRect(x: 0, y: 0, width: Self.width, height: Self.height))
-        return buffer
+        return true
     }
 
-    private func appendSound(until end: Int) async throws {
-        let range = written..<max(written, min(end, samples.count))
-        guard !range.isEmpty else { return }
-        try await waitUntilReady(audio)
+    /// The next tenth of a second. False when the writer takes none now, or has it all.
+    private func appendSound() throws -> Bool {
+        guard written < samples.count, audio.isReadyForMoreMediaData else { return false }
+        let range = written..<min(written + ClipTimeline.rate / 10, samples.count)
         let size = range.count * 2
         var block: CMBlockBuffer?
         CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil, customBlockSource: nil,
@@ -137,5 +155,7 @@ actor ClipFile {
         guard copied == noErr, let piece else { throw ClipError.noSound }
         guard audio.append(piece) else { throw writer.error ?? ClipError.refused }
         written = range.upperBound
+        if written == samples.count { audio.markAsFinished() }
+        return true
     }
 }
