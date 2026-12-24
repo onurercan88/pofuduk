@@ -145,7 +145,7 @@ final class ClipTests: XCTestCase {
         let clip = try clip(.cloudy)
         let maker = try maker()
         let job = Task { try await maker.make(clip) { _ in } }
-        await wait { !files().isEmpty }
+        await wait { (try? FileManager.default.subpathsOfDirectory(atPath: folder.path))?.contains { $0.contains("/") } ?? false }   // it is being written
         job.cancel()
         let result = await job.result
         XCTAssertThrowsError(try result.get())

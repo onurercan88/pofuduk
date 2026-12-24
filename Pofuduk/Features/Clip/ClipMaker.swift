@@ -33,27 +33,25 @@ final class ClipMaker {
         try Task.checkCancellation()
 
         clear(before: Date().addingTimeInterval(-Self.anHour))   // not a video that another app may still be sending
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A folder of its own until it is finished: the writer keeps files of its own beside the video, and may leave them there.
+        let room = folder.appendingPathComponent("unfinished-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: room, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: room) }
         let name = "pofuduk-\(Int(Date().timeIntervalSince1970)).mp4"
-        let unfinished = folder.appendingPathComponent("unfinished-\(name)")
+        let unfinished = room.appendingPathComponent(name)
+        let file = try ClipFile(unfinished, samples: timeline.samples)
         do {
-            let file = try ClipFile(unfinished, samples: timeline.samples)
-            do {
-                try await draw(timeline, into: file) { onProgress(Self.voiceShare + (1 - Self.voiceShare) * $0) }
-                try await file.finish()
-                try Task.checkCancellation()
-            } catch {
-                await file.cancel()
-                throw error
-            }
-            let finished = folder.appendingPathComponent(name)
-            try? FileManager.default.removeItem(at: finished)
-            try FileManager.default.moveItem(at: unfinished, to: finished)
-            return finished
+            try await draw(timeline, into: file) { onProgress(Self.voiceShare + (1 - Self.voiceShare) * $0) }
+            try await file.finish()
+            try Task.checkCancellation()
         } catch {
-            try? FileManager.default.removeItem(at: unfinished)
+            await file.cancel()
             throw error
         }
+        let finished = folder.appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: finished)
+        try FileManager.default.moveItem(at: unfinished, to: finished)
+        return finished
     }
 
     /// Removes the videos made before `date`.
