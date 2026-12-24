@@ -362,6 +362,7 @@ _Last updated: 2026-12-22_
 - [x] iOS CI green on `890348b` (run 51412363749; the voice runs on the simulator: 88 dB, 1.9 s to load, 440 MB while loaded). The first upload (run 51426190358) was refused: App Store Connect does not take LiteRT's arm64e slice. `testflight.yml` now removes it before signing.
 - [x] After the review of the Android release: no loading on a nearly full disk (LiteRT ends the app there), no "download a better voice" hint while the new voice speaks. Public privacy page sentence (owner's OK, 2026-12-23).
 - [x] Giggles after a tap in the same voice, both platforms (owner chose sample 1, "aynı ses", 2026-12-24): five recordings, 59 KB. Tried on the Android emulator; not in the packages before that date.
+- [x] A phone that is too slow is remembered (2026-12-24, both platforms): after 5 such launches in a row the voice is no longer tried until the user switches it off and on. Before, every launch could begin with up to 2.5 s of waiting.
 - [ ] TestFlight; speed, sound and Bluetooth on a real iPhone.
 - [ ] LiteRT's GPLv2 notice entry (issue #13466).
 

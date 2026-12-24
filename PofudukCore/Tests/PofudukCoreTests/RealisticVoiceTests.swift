@@ -314,6 +314,38 @@ final class RealisticVoiceTests: XCTestCase {
         for broken in ["", "x", "1", "-3 1", "1 2 3"] { XCTAssertEqual(VoiceGuard(stored: broken, lastExitWasCrash: true).stored, "0 0") }
     }
 
+    func testGuardRemembersASlowPhone() {
+        /// One launch in which the phone is too slow.
+        func slowLaunch(_ stored: String?) -> VoiceGuard {
+            var g = VoiceGuard(stored: stored, lastExitWasCrash: nil)
+            g.begin(); g.end()
+            g.tooSlow(); g.tooSlow()
+            return g
+        }
+        var last = slowLaunch(nil)
+        XCTAssertEqual(last.stored, "0 0 1", "once in a launch")
+        for n in 2..<VoiceGuard.slowLaunches {
+            last = slowLaunch(last.stored)
+            XCTAssertEqual(last.stored, "0 0 \(n)")
+            XCTAssertTrue(last.isUsable, "the phone may have been busy")
+            XCTAssertFalse(last.hasCrashed)
+        }
+        var good = VoiceGuard(stored: "1 0 4", lastExitWasCrash: nil)
+        good.inTime()
+        XCTAssertEqual(good.stored, "1 0", "in a row; a crash is forgiven only after everything was heard")
+        good.tooSlow()
+        XCTAssertEqual(good.stored, "1 0 1")
+        last = slowLaunch(last.stored)
+        XCTAssertFalse(last.isUsable)
+        var next = VoiceGuard(stored: last.stored, lastExitWasCrash: nil)
+        XCTAssertFalse(next.isUsable, "not tried at the next launch either")
+        next.reset()
+        XCTAssertEqual(next.stored, "0 0")
+        let crashed = VoiceGuard(stored: "0 1 2", lastExitWasCrash: true)
+        XCTAssertTrue(crashed.hasCrashed)
+        XCTAssertEqual(crashed.stored, "1 0 2")
+    }
+
     func testCacheDropsTheOldest() {
         func sentence(_ n: Int) -> VoiceSentence { VoiceSentence(samples: [Int16](repeating: 0, count: n), words: []) }
         var cache = VoiceCache()

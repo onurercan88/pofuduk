@@ -20,8 +20,8 @@ protocol RealisticVoicing: AnyObject {
     func remove()
     /// Sentences are rendered one after another. Cancelling the task stops at the next graph.
     func render(_ text: SpokenWordsText, rate: Double) async throws -> VoiceSentence
-    /// A sentence came too late, or the player stood still.
-    func late()
+    /// A sentence was not ready in time (`isTooSlow`), or the player stood still.
+    func late(isTooSlow: Bool)
     /// Every sentence of a `speak()` came in time, up to its end or until it was stopped.
     func onTime()
     /// Every sentence of a `speak()` was heard to its end.
@@ -41,6 +41,8 @@ final class RealisticVoice: RealisticVoicing {
     private var health = VoiceHealth()
     private var isWarm = false
     private var warmUp: Stopper?
+    /// `prepare()` came while work was going on that nobody wants any more; it is made up for afterwards.
+    private var isPrepareWanted = false
     private var rendering = 0
     private var idle: Task<Void, Never>?
 
@@ -59,7 +61,12 @@ final class RealisticVoice: RealisticVoicing {
     var isLoaded: Bool { worker.isLoaded }
 
     func prepare() {
-        guard isUsable, warmUp == nil, rendering == 0 else { return }
+        guard isUsable else { return }
+        guard rendering == 0, warmUp?.isStopped != true else {
+            isPrepareWanted = true
+            return
+        }
+        guard warmUp == nil else { return }
         idle?.cancel()
         let stopper = Stopper()
         warmUp = stopper
@@ -68,7 +75,12 @@ final class RealisticVoice: RealisticVoicing {
                 try await worker.run { try $0.load(stopper) }
                 while !isWarm {
                     let seconds = try await worker.run { try $0.warmUp(stopper) }
-                    let measureAgain = changing { health.warmedUp(seconds: seconds) }
+                    let measureAgain = changing { () -> Bool in
+                        let before = health.isUsable
+                        let again = health.warmedUp(seconds: seconds)
+                        if before, !health.isUsable { guardFile.change { $0.tooSlow() } }
+                        return again
+                    }
                     isWarm = !measureAgain
                 }
             } catch {
@@ -76,10 +88,18 @@ final class RealisticVoice: RealisticVoicing {
             }
             warmUp = nil
             unloadLater()
+            prepareIfWanted()
         }
     }
 
+    private func prepareIfWanted() {
+        guard isPrepareWanted, rendering == 0, warmUp == nil else { return }
+        isPrepareWanted = false
+        prepare()
+    }
+
     func release() {
+        isPrepareWanted = false
         warmUp?.stop()
         idle?.cancel()
         worker.start { $0.unload() }
@@ -104,6 +124,7 @@ final class RealisticVoice: RealisticVoicing {
         defer {
             rendering -= 1
             unloadLater()
+            prepareIfWanted()
         }
         let stopper = Stopper()
         do {
@@ -120,12 +141,18 @@ final class RealisticVoice: RealisticVoicing {
         }
     }
 
-    func late() {
+    func late(isTooSlow: Bool) {
         Self.log.info("Realistic voice late")
-        changing { health.late() }
+        changing {
+            health.late()
+            if isTooSlow { guardFile.change { $0.tooSlow() } }
+        }
     }
 
-    func onTime() { health.onTime() }
+    func onTime() {
+        health.onTime()
+        guardFile.change { $0.inTime() }
+    }
 
     func proven() {
         guardFile.change { $0.proven() }
@@ -288,7 +315,7 @@ final class VoiceGuardFile: @unchecked Sendable {
         self.file = file
         written = try? String(contentsOf: file, encoding: .utf8)
         state = VoiceGuard(stored: written, lastExitWasCrash: nil)
-        crashed = written?.hasSuffix(" 1") == true
+        crashed = state.hasCrashed
     }
 
     var isUsable: Bool { lock.withLock { state.isUsable } }

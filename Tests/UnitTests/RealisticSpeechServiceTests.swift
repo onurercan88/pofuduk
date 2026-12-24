@@ -20,7 +20,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         func release() { calls.append("release") }
         func retry() { calls.append("retry") }
         func remove() { calls.append("remove") }
-        func late() { calls.append("late") }
+        func late(isTooSlow: Bool) { calls.append(isTooSlow ? "too slow" : "late") }
         func onTime() { calls.append("onTime") }
         func proven() { calls.append("proven") }
         func appIsActive(_ isActive: Bool) {}
@@ -180,24 +180,34 @@ final class RealisticSpeechServiceTests: XCTestCase {
     func testSlowStart() async {
         let service = makeService()
         service.speak(sentences, rate: 0.6)
+        await wait(for: { self.session.calls.contains("open") }, "session open")
         service.tick(2.4)
         XCTAssertEqual(system.spokenHistory, [])
         service.tick(0.2)
         XCTAssertEqual(system.spokenHistory, [sentences])
         XCTAssertEqual(system.lastRate, 0.6)
-        XCTAssertEqual(voice.calls, ["late"])
+        XCTAssertEqual(voice.calls, ["too slow", "prepare"])
         XCTAssertEqual(events, [.started(sentence: 0)])
         await wait(for: { self.voice.cancelled == 1 }, "rendering cancelled")
         XCTAssertFalse(session.calls.contains("close"), "the session belongs to the phone's voice now")
     }
 
-    func testLoadingTheModelIsNotLate() {
+    func testASessionThatDoesNotOpenIsNoSlowness() {
+        let service = makeService()
+        service.speak(sentences, rate: 0.6)
+        service.tick(2.6)   // nothing else has run yet
+        XCTAssertEqual(system.spokenHistory, [sentences])
+        XCTAssertEqual(voice.calls, ["late"])
+    }
+
+    func testLoadingTheModelIsNotLate() async {
         voice.isLoaded = false
         let service = makeService()
         service.speak(sentences, rate: 0.6)
+        await wait(for: { self.session.calls.contains("open") }, "session open")
         service.tick(2.6)
         XCTAssertEqual(system.spokenHistory, [sentences])
-        XCTAssertEqual(voice.calls, [])
+        XCTAssertEqual(voice.calls, ["prepare"], "how fast the phone is shows afterwards")
     }
 
     func testSlowSecondSentence() async {
@@ -211,7 +221,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         XCTAssertEqual(system.spokenHistory, [])
         service.tick(0.2)
         XCTAssertEqual(system.spokenHistory, [Array(sentences[1...])])
-        XCTAssertEqual(voice.calls, ["late"])
+        XCTAssertEqual(voice.calls, ["too slow", "prepare"])
         XCTAssertEqual(events.suffix(2), [.finished(sentence: 0), .started(sentence: 1)])
         // What the phone's voice says is counted on from there.
         system.onEvent?(.willSpeak(TextRange(location: 0, length: 5), sentence: 1))
@@ -358,7 +368,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         player.starts = false
         service.resume()
         await wait(for: { self.system.spokenHistory == [self.sentences] }, "the phone's voice")
-        XCTAssertEqual(voice.calls, [])
+        XCTAssertEqual(voice.calls, ["onTime"], "until the pause")
     }
 
     func testLeavingTheApp() async {
@@ -379,6 +389,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         isInBackground = true
         service.appEnteredBackground()
         XCTAssertEqual(events.last, .paused)
+        XCTAssertEqual(voice.calls, ["release", "onTime", "release"], "it kept up, and the app may not come back")
         isInBackground = false
         service.resume()
         await wait(for: { self.player.calls.last == "resume" }, "player resumed")

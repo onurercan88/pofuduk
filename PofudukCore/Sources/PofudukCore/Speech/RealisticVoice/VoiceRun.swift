@@ -71,28 +71,42 @@ public struct VoiceHealth: Equatable, Sendable {
 }
 
 /// Remembers across launches that the app died while the voice was working: an error in native code cannot be caught, and must not
-/// stop the app from opening again and again. `stored` goes to a small file before and after each piece of work.
+/// stop the app from opening again and again. `stored` goes to a small file before and after each piece of work. It also remembers
+/// that the phone was too slow, so that not every launch begins with waiting for a voice that does not come.
 public struct VoiceGuard: Equatable, Sendable {
+    /// Launches in a row in which the phone was too slow, until the voice is no longer tried. Several: a good phone may be hot or
+    /// save its battery for a day.
+    public static let slowLaunches = 5
     private var crashes = 0
     private var isBusy = false
+    private var slowBefore = 0
+    private var isSlow = false
+    private var slow: Int { min(slowBefore + (isSlow ? 1 : 0), Self.slowLaunches) }
+    /// The launch before this one ended in the middle of the voice's work, and that counts as a crash.
+    public private(set) var hasCrashed = false
 
     /// - Parameter lastExitWasCrash: what the system says about it; nil when it does not say.
     public init(stored: String?, lastExitWasCrash: Bool?) {
         let parts = (stored ?? "").split(separator: " ").compactMap { Int($0) }
-        guard parts.count == 2, parts[0] >= 0 else { return }
-        crashes = min(parts[0], 9)
-        if parts[1] == 1, lastExitWasCrash != false { crashes += 1 }
+        guard (2...3).contains(parts.count), parts[0] >= 0, (0...1).contains(parts[1]) else { return }
+        hasCrashed = parts[1] == 1 && lastExitWasCrash != false
+        crashes = min(parts[0], 9) + (hasCrashed ? 1 : 0)
+        if parts.count == 3 { slowBefore = min(max(parts[2], 0), Self.slowLaunches) }
     }
 
-    public var isUsable: Bool { crashes < 2 }
-    public var stored: String { "\(crashes) \(isBusy ? 1 : 0)" }
+    public var isUsable: Bool { crashes < 2 && slow < Self.slowLaunches }
+    public var stored: String { "\(crashes) \(isBusy ? 1 : 0)" + (slow > 0 ? " \(slow)" : "") }
     public mutating func begin() { isBusy = true }
     public mutating func end() { isBusy = false }
     /// Everything that was to be said was heard to its end. Not after each sentence: an error that always comes at the fourth one
     /// would never count twice.
     public mutating func proven() { crashes = 0 }
+    /// A sentence was not ready in time, or the unheard one took too long. Counts once in a launch.
+    public mutating func tooSlow() { isSlow = true }
+    /// The phone kept up for as long as anyone listened.
+    public mutating func inTime() { slowBefore = 0; isSlow = false }
     /// The user switched the voice off and on.
-    public mutating func reset() { crashes = 0; isBusy = false }
+    public mutating func reset() { self = VoiceGuard(stored: nil, lastExitWasCrash: nil) }
 }
 
 /// Rendered sentences, so that a repeated briefing starts at once. The oldest go first.

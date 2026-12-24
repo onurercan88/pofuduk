@@ -148,14 +148,53 @@ final class RealisticVoiceTests: XCTestCase {
         XCTAssertTrue(voice.isUsable)
     }
 
+    /// A sentence came too late while the model was still loading: how fast the phone is has to be measured afterwards.
+    func testPreparingDuringOtherWorkIsMadeUpFor() async {
+        let gate = DispatchSemaphore(value: 0)
+        let voice = makeVoice(rendering: { gate.wait() })
+        let task = Task { try await voice.render(SpokenWords.spoken("Merhaba!"), rate: 1) }
+        await wait(for: { self.rendered.value == 1 }, "rendering")
+        voice.prepare()
+        task.cancel()
+        gate.signal()
+        await wait(for: { self.rendered.value == 2 }, "the sentence nobody hears")
+        gate.signal()
+
+        let next = makeVoice(opening: { Thread.sleep(forTimeInterval: 0.1) })
+        next.prepare()
+        await wait(for: { self.opened.value == 2 }, "loading")
+        next.release()
+        next.prepare()
+        await wait(for: { self.rendered.value == 3 }, "back before the loading was over")
+    }
+
     func testLateTwiceTurnsItOff() {
         let voice = makeVoice()
-        voice.late()
+        voice.late(isTooSlow: false)
         voice.onTime()
-        voice.late()
+        voice.late(isTooSlow: false)
         XCTAssertTrue(voice.isUsable)
-        voice.late()
+        voice.late(isTooSlow: false)
         XCTAssertFalse(voice.isUsable)
+        XCTAssertEqual(guardText, "0 0", "a player that stands still says nothing about the phone's speed")
+    }
+
+    func testATooSlowPhoneIsNotTriedAtEveryLaunch() {
+        for launch in 1..<VoiceGuard.slowLaunches { makeVoice().late(isTooSlow: true); XCTAssertEqual(guardText, "0 0 \(launch)") }
+        makeVoice().onTime()
+        XCTAssertEqual(guardText, "0 0", "in a row")
+        for launch in 1...VoiceGuard.slowLaunches {
+            let voice = makeVoice()
+            XCTAssertTrue(voice.isUsable, "launch \(launch)")
+            voice.late(isTooSlow: true)
+        }
+        let voice = makeVoice()
+        XCTAssertFalse(voice.isUsable)
+        voice.prepare()
+        XCTAssertEqual(opened.value, 0)
+        voice.retry()
+        XCTAssertTrue(voice.isUsable)
+        XCTAssertEqual(guardText, "0 0")
     }
 
     /// The file a launch leaves behind when the app dies in the middle of the voice's work.

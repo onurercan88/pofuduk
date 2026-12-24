@@ -188,6 +188,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         case .voice(let run):
             guard run.hasStarted, !run.isPaused else { return }   // before the first sound there is nothing to pause
             run.isPaused = true
+            voice.onTime()   // it kept up so far, and the app may not come back
             run.isFair = false
             player.pause()
             onEvent?(.paused)
@@ -252,7 +253,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         renderNext(of: run)
         guard run.isSessionOpen else {
             run.waited += seconds
-            if run.waited >= VoiceRun.startPatience { fallBack(run, isLate: true) }
+            if run.waited >= VoiceRun.startPatience { fallBack(run, after: .silence) }
             return
         }
         if let sentence = run.playing { return listen(to: sentence, of: run, seconds) }
@@ -265,13 +266,13 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         switch run.order.next(waited: run.waited) {
         case .wait: break
         case .play(let i): play(i, of: run)
-        case .system(_, let isLate): fallBack(run, isLate: isLate)
+        case .system(_, let isLate): fallBack(run, after: isLate ? .slowness : .error)
         case .done: finish(run)
         }
     }
 
     private func play(_ i: Int, of run: Run) {
-        guard let sentence = run.rendered.removeValue(forKey: i), player.play(sentence) else { return fallBack(run, isLate: true) }
+        guard let sentence = run.rendered.removeValue(forKey: i), player.play(sentence) else { return fallBack(run, after: .silence) }
         run.playing = sentence
         run.nextWord = 0
         run.position = 0
@@ -304,7 +305,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
             run.stoodStill += seconds
             // Starting takes longer than going on (Bluetooth), and the player may count before anything is heard.
             let patience = position < VoicePlayback.playbackRate / 4 ? VoiceRun.startPatience : VoiceRun.stallPatience
-            if run.stoodStill > patience { fallBack(run, isLate: true) }
+            if run.stoodStill > patience { fallBack(run, after: .silence) }
         }
     }
 
@@ -316,11 +317,20 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         session.close(for: self)
     }
 
+    private enum Trouble {
+        case error
+        /// The sentence is there, but the player or the audio session does not go on.
+        case silence
+        /// The sentence was not ready in time.
+        case slowness
+    }
+
     /// The phone's voice says the rest, a sentence that broke off from its beginning.
-    private func fallBack(_ run: Run, isLate: Bool) {
+    private func fallBack(_ run: Run, after trouble: Trouble) {
         silence(run)
-        if isLate, run.isFair { voice.late() }
+        if trouble != .error, run.isFair { voice.late(isTooSlow: trouble == .slowness) }
         speakWithSystem(run.sentences, from: run.current, rate: run.rate)
+        if trouble == .slowness { prepare() }   // the next one comes sooner, or it turns out that this phone is too slow
     }
 
     // MARK: - Pieces
@@ -335,7 +345,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
             guard let self, self.isSpeaking(run), !run.isPaused else { return }
             run.isSessionOpen = true
             run.stoodStill = 0
-            if run.playing != nil, !self.player.resume() { self.fallBack(run, isLate: false) }
+            if run.playing != nil, !self.player.resume() { self.fallBack(run, after: .error) }
         }
     }
 
