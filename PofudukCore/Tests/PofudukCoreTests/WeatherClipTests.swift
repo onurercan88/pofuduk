@@ -190,7 +190,7 @@ final class WeatherClipTests: XCTestCase {
     /// A second per sentence, its words evenly spread.
     private func voice(_ sentence: String) -> (text: SpokenWordsText, voice: VoiceSentence) {
         let text = SpokenWords.spoken(sentence)
-        var pieces: [TextRange] = []
+        var pieces: [PofudukCore.TextRange] = []
         for word in text.words where pieces.last != word.subtitle { pieces.append(word.subtitle) }
         let rate = VoicePlayback.playbackRate
         return (text, VoiceSentence(samples: [Int16](repeating: 1_000, count: rate),
