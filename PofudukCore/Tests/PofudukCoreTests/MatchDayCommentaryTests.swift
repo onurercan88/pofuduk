@@ -118,8 +118,7 @@ final class MatchDayCommentaryTests: XCTestCase {
             "Bundan önce listemde olmayan bir maç daha olabilir.",
             "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
             "Hava tahmini maça yaklaşık 10 gün kala geliyor, o zaman tekrar bakalım.",
-            "Stadın çevresinde son 5 gün yağışsız geçti, gündüz en yüksek sıcaklık 9 derece civarındaydı.",
-        ])
+        ], "the last days say nothing about a match weeks away")
     }
 
     func testAnUnknownTimeIsSaidAndTheDayIsTold() {
@@ -508,7 +507,7 @@ final class MatchDayCommentaryTests: XCTestCase {
     func testADayWithOnlyAChanceNamesNoKind() {
         var f = facts(Data.fixture(dateOnly: "2026-12-22"))
         let start = LocalTimeParser.day("2026-12-22", timeZone: istanbul)!
-        f.snapshot = snapshot(f, day: "2026-12-22", days: [
+        f.snapshot = snapshot(f, day: "2026-12-22", hourCount: 0, days: [
             DailyForecast(date: start, minTemperature: 14.6, maxTemperature: 15.4, condition: .cloudy, precipitationProbability: 45, precipitationSumMm: 1),
         ])
         XCTAssertEqual(Array(say(f).sentences.dropFirst()), [
@@ -580,7 +579,7 @@ final class MatchDayCommentaryTests: XCTestCase {
 
     func testTheLastDaysNeedFiveDaysAndEveryAmountForATotal() {
         func told(_ amounts: [Double?], _ highs: [Double]) -> String? {
-            var f = facts(Data.fixture(kickoff: Data.utc("2027-01-10T16:00:00Z")))
+            var f = facts(Data.fixture(kickoff: tomorrowEvening))
             f.past = pastDays(amounts, highs: highs)
             let sentences = say(f).sentences
             return sentences.count == 6 ? sentences[5] : nil
@@ -588,6 +587,103 @@ final class MatchDayCommentaryTests: XCTestCase {
         XCTAssertEqual(told([0, 0, 0.3, 0.2, 0], [-3, 2, 1, 0, 1]), "Stadın çevresinde son 5 gün neredeyse yağışsız geçti, gündüz en yüksek sıcaklık eksi 3 ile 2 derece arasındaydı.")
         XCTAssertEqual(told([0, nil, 9, 0, 0], [8, 9, 10, 11, 12]), "Stadın çevresinde son 5 günde gündüz en yüksek sıcaklık 8 ile 12 derece arasındaydı.")
         XCTAssertNil(told([5, 5, 5, 5], [8, 9, 10, 11]))
+    }
+
+    func testTheLastDaysAreToldOnlyWhenTheMatchIsNear() {
+        func tells(_ kickoff: String) -> Bool {
+            var f = facts(Data.fixture(kickoff: Data.utc(kickoff)))
+            f.past = pastDays([0, 0, 0, 0, 0], highs: [9, 9, 9, 9, 9])
+            XCTAssertEqual(MatchDayCommentary().tellsPastDays(f, now: now, userZone: istanbul), say(f).sentences.contains { $0.contains("son 5 gün") })
+            return say(f).sentences.contains { $0.contains("son 5 gün") }
+        }
+        XCTAssertTrue(tells("2026-12-22T17:00:00Z"))
+        XCTAssertTrue(tells("2026-12-24T17:00:00Z"))
+        XCTAssertFalse(tells("2026-12-25T17:00:00Z"))
+        XCTAssertFalse(MatchDayCommentary().tellsPastDays(facts(nil), now: now, userZone: istanbul))
+    }
+
+    // MARK: - The coming days
+
+    /// The two sentences about the coming days of a match weeks away; the forecast starts at the ground's `first` day.
+    /// The hours are like their day, or only the `wet` ones of today (UTC) when they are given.
+    private func coming(_ days: [(WeatherCondition, chance: Int?, high: Double)], first: String = "2026-12-22", now: Date? = nil, zone: TimeZone? = nil,
+                        home: String = "Kasimpasa", wet: ClosedRange<Int>? = nil) -> [String] {
+        var f = facts(Data.fixture(home: home, kickoff: Data.utc("2027-01-10T16:00:00Z")), now: now)
+        let start = LocalTimeParser.day(first, timeZone: f.ground!.timeZone)!
+        f.snapshot = snapshot(f, day: "2026-12-22", days: days.enumerated().map { index, day in
+            DailyForecast(date: start.addingTimeInterval(Double(index) * 86_400), minTemperature: day.high - 6, maxTemperature: day.high, condition: day.0,
+                          precipitationProbability: day.chance)
+        }, retrieved: now) { index, hour in
+            let offset = Int((hour.time.timeIntervalSince(start) / 86_400).rounded(.down))
+            guard days.indices.contains(offset), wet?.contains(index) ?? true else { return }
+            (hour.condition, hour.precipitationProbability, hour.precipitationMm) = (days[offset].0, days[offset].chance, nil)
+        }
+        let sentences = say(f, now: now, zone: zone).sentences
+        let horizon = sentences.firstIndex { $0.contains("10 gün kala") }!
+        return Array(sentences.suffix(from: horizon + 1))
+    }
+
+    func testAMatchBeyondTheForecastGetsTheComingDaysAtTheGround() {
+        XCTAssertEqual(coming([(.rain, 80, 12), (.cloudy, 10, 14.6), (.clear, 0, 9), (.rain, 70, 11), (.rain, 40, 10), (.snow, 90, -3), (.rain, 90, 20)]), [
+            "Stadın çevresinde önümüzdeki 5 günde gündüz en yüksek sıcaklık 9 ile 15 derece arasında.",
+            "Bugün ve Cuma günü yağış bekleniyor, Cumartesi günü de yağış ihtimali var.",
+        ])
+        let dry = (WeatherCondition.clear, chance: Int?.some(5), high: 10.0)
+        func rain(_ days: [(WeatherCondition, chance: Int?, high: Double)]) -> String { coming(days).last! }
+        XCTAssertEqual(rain([dry, dry, dry, dry, dry]), "Yağış beklenmiyor.")
+        XCTAssertEqual(rain([dry, (.rain, 10, 10), dry, dry, dry]), "Yağış ihtimali düşük.")
+        XCTAssertEqual(rain([dry, (.rain, 40, 10), dry, dry, dry]), "Yarın yağış ihtimali var.")
+        XCTAssertEqual(rain([dry, dry, dry, dry, (.snow, 40, 0)]), "Cumartesi günü yağış ihtimali var.")
+        XCTAssertEqual(rain([dry, (.rain, 80, 10), (.rain, 80, 10), (.rain, 80, 10), dry]), "Yarın, Perşembe ve Cuma günü yağış bekleniyor.")
+        XCTAssertEqual(rain([(.rain, 80, 10), (.rain, 80, 10), dry, dry, dry]), "Bugün ve yarın yağış bekleniyor.")
+        XCTAssertEqual(rain(Array(repeating: (.rain, chance: 80, high: 10), count: 5)), "Her gün yağış bekleniyor.")
+        let possible = (WeatherCondition.rain, chance: Int?.some(40), high: 10.0), likely = (WeatherCondition.rain, chance: Int?.some(80), high: 10.0)
+        XCTAssertEqual(rain([likely, possible, dry, dry, dry]), "Bugün yağış bekleniyor, yarın da yağış ihtimali var.")
+        XCTAssertEqual(rain([likely, possible, possible, possible, possible]), "Bugün yağış bekleniyor, diğer günlerde de yağış ihtimali var.")
+        XCTAssertEqual(rain([possible, likely, dry, likely, dry]), "Bugün yağış ihtimali var, yarın ve Cuma günü yağış bekleniyor.")
+        XCTAssertEqual(rain([possible, possible, possible, possible, possible]), "Her gün yağış ihtimali var.")
+        XCTAssertEqual(coming([dry]), [], "one day is no outlook")
+        XCTAssertEqual(coming([dry, dry], first: "2026-12-20"), [], "days that are over are not told")
+    }
+
+    func testWhatIsOverTodayIsNotToldAsComing() {
+        // Rain from 06.00 to 10.00 in Istanbul.
+        let days: [(WeatherCondition, chance: Int?, high: Double)] = [(.rain, 90, 12), (.clear, 0, 10), (.clear, 0, 9), (.clear, 0, 10), (.rain, 45, 9)]
+        XCTAssertEqual(coming(days, now: Data.utc("2026-12-22T18:00:00Z"), wet: 3...7), [
+            "Stadın çevresinde önümüzdeki 5 günde gündüz en yüksek sıcaklık 9 ile 10 derece arasında.", "Cumartesi günü yağış ihtimali var.",
+        ])
+        XCTAssertEqual(coming(days, now: Data.utc("2026-12-22T06:00:00Z"), wet: 3...7), [
+            "Stadın çevresinde önümüzdeki 5 günde gündüz en yüksek sıcaklık 9 ile 12 derece arasında.",
+            "Bugün yağış bekleniyor, Cumartesi günü de yağış ihtimali var.",
+        ])
+    }
+
+    func testTheLikelyRainOfTodayIsToldBeforeAPossibleStorm() {
+        func today(_ fixture: MatchFixture, at: Date) -> [String] {
+            var f = facts(fixture, now: at)
+            let start = LocalTimeParser.day("2026-12-22", timeZone: istanbul)!
+            f.snapshot = snapshot(f, day: "2026-12-22", condition: .clear, days: (0..<2).map {
+                DailyForecast(date: start.addingTimeInterval(Double($0) * 86_400), minTemperature: 4, maxTemperature: 12, condition: .clear,
+                              precipitationProbability: 0)
+            }, retrieved: at) { index, hour in
+                // Rain from 12.00 to 16.00 in Istanbul, perhaps a storm at 17.00.
+                if (9...12).contains(index) { (hour.condition, hour.precipitationProbability, hour.precipitationMm) = (.rain, 80, 1) }
+                if index == 14 { (hour.condition, hour.precipitationProbability, hour.precipitationMm) = (.thunderstorm, 35, 0.5) }
+            }
+            return say(f, now: at).sentences
+        }
+        let morning = Data.utc("2026-12-22T07:00:00Z"), open = Data.fixture(dateOnly: "2026-12-22")
+        XCTAssertEqual(today(Data.fixture(kickoff: Data.utc("2027-01-10T16:00:00Z")), at: morning).last, "Bugün yağış bekleniyor.")
+        XCTAssertTrue(today(open, at: morning).contains("Yağmur bekleniyor, ihtimal yüzde 80."))
+        XCTAssertTrue(today(open, at: Data.utc("2026-12-22T18:00:00Z")).contains("Bugün hava açık, sıcaklık 4 ile 12 derece arasında."))
+    }
+
+    func testTheComingDaysHaveNoTodayWhileTheGroundHasAnotherDate() {
+        // 00.30 on Wednesday in Istanbul, 21.30 on Tuesday in London.
+        let days: [(WeatherCondition, chance: Int?, high: Double)] = [(.rain, 80, 10), (.clear, 0, 10), (.rain, 80, 10)]
+        let night = Data.utc("2026-12-22T21:30:00Z")
+        XCTAssertEqual(coming(days, now: night, home: "Arsenal").last, "Salı ve Perşembe günü yağış bekleniyor.")
+        XCTAssertEqual(coming(days, now: night, zone: TimeZone(identifier: "Europe/London")!, home: "Arsenal").last, "Bugün ve Perşembe günü yağış bekleniyor.")
     }
 
     // MARK: - Voice

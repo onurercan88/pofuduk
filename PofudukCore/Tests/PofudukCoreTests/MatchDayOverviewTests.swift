@@ -64,7 +64,7 @@ final class MatchDayOverviewTests: XCTestCase {
         XCTAssertEqual(o.hours.map(\.isKickoff), [false, true, false, false])
         XCTAssertEqual(o.hours.map(\.temperature), ["14°", "14°", "14°", "14°"])
         XCTAssertEqual(o.hours[1].accessibilityLabel, "Saat 20.00, maçın başladığı saat, 14 derece, parçalı bulutlu")
-        XCTAssertEqual(o.pastDays, [])
+        XCTAssertEqual(o.comingDays, [])
         XCTAssertEqual(o.notices, [])
     }
 
@@ -218,25 +218,90 @@ final class MatchDayOverviewTests: XCTestCase {
         XCTAssertEqual(overview(noHoursYet).summary, "Maç günü 9° / 4° · bulutlu · kuvvetli rüzgâr")
     }
 
-    // MARK: - The last days and what to know about the data
+    // MARK: - The coming days and what to know about the data
 
-    func testTheLastDaysAreListedNewestFirst() {
+    /// Twelve days at the ground from 21 December (yesterday): 10, 11, 12… degrees, cloudy; `change` edits the days it wants.
+    private func days(_ facts: MatchDayFacts, change: (Int, inout DailyForecast) -> Void = { _, _ in }) -> [DailyForecast] {
+        let start = LocalTimeParser.day("2026-12-21", timeZone: facts.ground!.timeZone)!
+        return (0..<12).map { index in
+            var day = DailyForecast(date: start.addingTimeInterval(Double(index) * 86_400), minTemperature: Double(index) - 3, maxTemperature: Double(index) + 9,
+                                    condition: .cloudy, precipitationProbability: 5)
+            change(index, &day)
+            return day
+        }
+    }
+
+    func testTheComingDaysAreListedFromTodayAndTheMatchDayIsMarked() {
         var f = tomorrow()
-        let amounts: [Double?] = [0, 0.6, 5.7, nil]
-        f.past = PastWeather(days: amounts.enumerated().map { index, amount in
-            DailyForecast(date: Data.utc("2026-12-17T21:00:00Z").addingTimeInterval(Double(index) * 86_400), minTemperature: -2.4,
-                          maxTemperature: 4, condition: .cloudy, precipitationSumMm: amount)
-        }, retrievedAt: now)
-        let days = overview(f).pastDays
-        XCTAssertEqual(days.map(\.name), ["21 Aralık Pazartesi", "20 Aralık Pazar", "19 Aralık Cumartesi", "18 Aralık Cuma"])
-        XCTAssertEqual(days.map(\.rain), [nil, "6 mm", "1 mm'den az", "yağışsız"])
-        XCTAssertEqual(days[0].temperatures, "4° / -2°")
-        XCTAssertEqual(days.map(\.accessibilityLabel), [
-            "21 Aralık Pazartesi, bulutlu, en yüksek 4 derece, en düşük eksi 2 derece",
-            "20 Aralık Pazar, bulutlu, en yüksek 4 derece, en düşük eksi 2 derece, yağış 6 mm",
-            "19 Aralık Cumartesi, bulutlu, en yüksek 4 derece, en düşük eksi 2 derece, yağış 1 mm'den az",
-            "18 Aralık Cuma, bulutlu, en yüksek 4 derece, en düşük eksi 2 derece, yağışsız",
+        f.snapshot!.daily = days(f) { index, day in
+            if index == 1 { (day.condition, day.precipitationProbability, day.maxWindKmh) = (.rain, 60, 50) }
+            if index == 3 { (day.condition, day.precipitationProbability) = (.rain, 10) }
+        }
+        let coming = overview(f).comingDays
+        XCTAssertEqual(coming.map(\.name), ["Bugün", "Yarın · maç günü", "24 Aralık Perşembe", "25 Aralık Cuma", "26 Aralık Cumartesi"])
+        XCTAssertEqual(coming.map(\.words), ["Yağmur ihtimali %60 · kuvvetli rüzgâr", "Bulutlu", "Düşük yağış ihtimali", "Bulutlu", "Bulutlu"])
+        XCTAssertEqual(coming.map(\.condition), [.rain, .cloudy, .cloudy, .cloudy, .cloudy])
+        XCTAssertEqual(coming.map(\.temperatures), ["10° / -2°", "11° / -1°", "12° / 0°", "13° / 1°", "14° / 2°"])
+        XCTAssertEqual(coming.prefix(2).map(\.accessibilityLabel), [
+            "Bugün, yağmur ihtimali yüzde 60, kuvvetli rüzgâr, en yüksek 10 derece, en düşük eksi 2 derece",
+            "Yarın, maç günü, bulutlu, en yüksek 11 derece, en düşük eksi 1 derece",
         ])
+    }
+
+    func testTheListReachesTheDayOfTheMatchOnlyInsideTheForecast() {
+        func names(_ kickoff: String) -> [String] {
+            var f = facts(Data.fixture(kickoff: Data.utc(kickoff)))
+            f.snapshot = snapshot(f, days: days(f))
+            return overview(f).comingDays.map(\.name)
+        }
+        let five = ["Bugün", "Yarın", "24 Aralık Perşembe", "25 Aralık Cuma", "26 Aralık Cumartesi"]
+        XCTAssertEqual(names("2026-12-28T17:00:00Z"), five + ["27 Aralık Pazar", "28 Aralık Pazartesi · maç günü"])
+        XCTAssertEqual(names("2027-01-01T17:00:00Z"), five, "beyond the forecast, though the data has that day")
+        XCTAssertEqual(names("2027-01-16T16:00:00Z"), five)
+        XCTAssertEqual(names("2026-12-22T06:10:00Z"), [], "about over: nothing left to say")
+    }
+
+    func testAMatchWeeksAwayStillSaysThatItsOwnForecastIsNotThere() {
+        var f = facts(Data.fixture(kickoff: Data.utc("2027-01-16T16:00:00Z")))
+        f.snapshot = snapshot(f, days: days(f))
+        let o = overview(f)
+        XCTAssertEqual(o.summary, "Hava tahmini maça yaklaşık 10 gün kala geliyor.")
+        XCTAssertNil(o.condition)
+        XCTAssertEqual(o.hours, [])
+        f.snapshot = nil
+        f.forecastError = .network
+        XCTAssertEqual(overview(f).summary, "Hava tahmini maça yaklaşık 10 gün kala geliyor.")
+        XCTAssertEqual(overview(f).comingDays, [])
+    }
+
+    func testInTheEveningTodayIsWhatIsLeftOfIt() {
+        // 21.00 on the 23rd: the rain of that morning is over, and so is the forecast's freshness.
+        let evening = Data.utc("2026-12-23T18:00:00Z")
+        var f = facts(Data.fixture(kickoff: Data.utc("2027-01-16T16:00:00Z")), now: evening)
+        f.snapshot = snapshot(f, days: days(f) { index, day in
+            if index == 2 { (day.condition, day.precipitationProbability, day.maxWindKmh) = (.rain, 90, 50) }
+        }) { index, hour in
+            if index < 6 { (hour.condition, hour.precipitationProbability, hour.precipitationMm) = (.rain, 90, 2) }
+        }
+        let o = overview(f, now: evening)
+        XCTAssertEqual(o.comingDays.first?.name, "Bugün")
+        XCTAssertEqual(o.comingDays.first?.words, "Parçalı bulutlu")
+        XCTAssertEqual(o.comingDays.first?.condition, .partlyCloudy)
+        XCTAssertEqual(o.comingDays.prefix(2).map(\.isDay), [false, true])
+        // There is no forecast of the match that could be old; that of the days is, and that is said beside them.
+        XCTAssertEqual(o.notices, ["Bundan önce listede olmayan bir maç olabilir"])
+        XCTAssertEqual(o.comingNote, "Bu tahmin güncel olmayabilir. İleriki günlerin tahmini değişebilir.")
+        XCTAssertEqual(overview(f, now: now).comingNote, "İleriki günlerin tahmini değişebilir.")
+    }
+
+    func testTheDaysHaveTheirDatesWhileTheGroundHasAnotherOne() {
+        // 00.30 on Wednesday in Istanbul, 21.30 on Tuesday in London.
+        let night = Data.utc("2026-12-22T21:30:00Z")
+        var f = facts(Data.fixture(home: "Arsenal", kickoff: Data.utc("2026-12-24T20:00:00Z")), now: night)
+        f.snapshot = snapshot(f, days: days(f))
+        XCTAssertEqual(overview(f, now: night).comingDays.map(\.name),
+                       ["22 Aralık Salı", "23 Aralık Çarşamba", "24 Aralık Perşembe · maç günü", "25 Aralık Cuma", "26 Aralık Cumartesi"])
+        XCTAssertEqual(overview(f, now: night, zone: TimeZone(identifier: "Europe/London")!).comingDays.prefix(2).map(\.name), ["Bugün", "Yarın"])
     }
 
     func testOldAndSampleDataAreNamed() {
@@ -271,8 +336,8 @@ final class MatchDayOverviewTests: XCTestCase {
         XCTAssertEqual(o.place, "Emirates Stadium · Evinde")
         XCTAssertEqual(o.notices, ["Örnek veri — gerçek maç değil"])
         XCTAssertEqual(o.hours.count, 4)
-        XCTAssertEqual(o.pastDays.map(\.rain), ["yağışsız", "1 mm'den az", "6 mm", "yağışsız", "yağışsız"])
-        XCTAssertEqual(o.pastDays.first?.name, "21 Aralık Pazartesi")
+        XCTAssertEqual(o.comingDays.map(\.name), ["Bugün", "Yarın · maç günü", "24 Aralık Perşembe", "25 Aralık Cuma", "26 Aralık Cumartesi"])
+        XCTAssertTrue(report.briefing.sentences.contains { $0.contains("son 5 günde toplam yaklaşık 7 milimetre") })
         XCTAssertTrue(report.briefing.sentences.contains("Bu cevap örnek verilere dayanıyor."))
     }
 

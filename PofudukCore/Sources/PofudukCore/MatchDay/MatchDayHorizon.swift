@@ -15,6 +15,8 @@ public enum MatchDayPlan: Equatable, Sendable {
 public enum MatchDayHorizon {
     /// How many local days the app's forecast reaches, today included (about 10).
     public static let forecastDays = 10
+    /// How many of the coming days at the ground are told, today included.
+    public static let listedDays = 5
     /// A match is still "now" this long after its kick-off.
     public static let matchHours = 3
 

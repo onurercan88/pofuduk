@@ -267,7 +267,7 @@ final class MatchDayServiceTests: XCTestCase {
         XCTAssertEqual(t.past.asked.count, 2)
     }
 
-    func testNoWeatherIsAskedWithoutAMatchAGroundOrAForecastThatReachesIt() async throws {
+    func testNoWeatherIsAskedWithoutAMatchOrAGroundAndNoLastDaysForAMatchWeeksAway() async throws {
         for fixture in [nil, Data.fixture(home: "Bodø/Glimt", kickoff: Data.utc("2026-12-23T17:00:00Z")),
                         Data.fixture(kickoff: Data.utc("2026-12-22T05:00:00Z"))] {
             let t = setUp(fixture)
@@ -276,8 +276,12 @@ final class MatchDayServiceTests: XCTestCase {
         }
         let far = setUp(Data.fixture(kickoff: Data.utc("2027-01-10T16:00:00Z")))
         let report = try await far.service.report(for: club, userZone: istanbul)
-        XCTAssertEqual([far.weather.asked.count, far.past.asked.count], [0, 1])
-        XCTAssertNil(report.facts.forecastError)
+        XCTAssertEqual([far.weather.asked.count, far.past.asked.count], [1, 0])
+        XCTAssertNotNil(report.facts.snapshot)
+        far.weather.error = WeatherError.rateLimited
+        let failed = try await far.service.report(for: club, userZone: istanbul)
+        XCTAssertEqual(failed.facts.forecastError, .rateLimited)
+        XCTAssertEqual(failed.briefing.sentences, report.briefing.sentences, "the match has no forecast yet in any case")
     }
 
     // MARK: - The Worker's client

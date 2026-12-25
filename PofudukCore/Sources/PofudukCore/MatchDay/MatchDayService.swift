@@ -15,7 +15,7 @@ public struct MatchDayReport: Equatable, Sendable {
     }
 }
 
-/// Puts "Maç günü" together: the next match, the forecast at its ground, the last five days there, and the words.
+/// Puts "Maç günü" together: the next match, the forecast at its ground (the last five days too when it is near), and the words.
 public actor MatchDayService {
     /// The Worker's data changes twice a day; asking it again within the hour gives nothing new.
     public static let matchLifetime: TimeInterval = 3600
@@ -72,13 +72,12 @@ public actor MatchDayService {
         try checkStillWanted(club)
         var facts = MatchDayFacts(club: club, answer: answer, catalog: catalog, now: now())
         if facts.fixture != nil, facts.plan != .passed, let ground = facts.ground {
-            async let past = pastDays(at: ground, for: club)
-            if facts.plan != .outOfRange {
-                do {
-                    facts.snapshot = try await weather.snapshot(for: ground, forceRefresh: forceRefresh)
-                } catch {
-                    facts.forecastError = (error as? WeatherError) ?? .network
-                }
+            let tellsPast = commentary.tellsPastDays(facts, now: now(), userZone: userZone)
+            async let past = tellsPast ? pastDays(at: ground, for: club) : nil
+            do {
+                facts.snapshot = try await weather.snapshot(for: ground, forceRefresh: forceRefresh)
+            } catch {
+                facts.forecastError = (error as? WeatherError) ?? .network
             }
             facts.past = await past
         }

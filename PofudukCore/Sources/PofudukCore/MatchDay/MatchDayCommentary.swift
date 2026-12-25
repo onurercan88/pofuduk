@@ -57,13 +57,13 @@ public struct MatchDayCommentary: Sendable {
                 : "Bu maçın stadını bulamadım, o yüzden havasını söyleyemiyorum.")
             return Briefing(sentences: s, restingMood: .idle, theme: .cloudy)
         }
-        var weather = weatherPart(facts, timing: timing, now: now)
+        var weather = weatherPart(facts, timing: timing, now: now, userZone: userZone)
         if let snapshot = facts.snapshot, !weather.sentences.isEmpty {
             if snapshot.isStale(at: now) { weather.sentences.append("Bu bilgiler güncel olmayabilir.") }
             if snapshot.source == .demo { weather.sentences.append("Bu cevap örnek verilere dayanıyor.") }
         }
         s += weather.sentences
-        if let sentence = pastSentence(facts.past) { s.append(sentence) }
+        if Self.tellsPastDays(timing), let sentence = pastSentence(facts.past) { s.append(sentence) }
         return Briefing(sentences: s, restingMood: weather.mood, theme: weather.theme)
     }
 
@@ -121,9 +121,22 @@ public struct MatchDayCommentary: Sendable {
             }
         }
 
-        private static func dayNumber(_ instant: Date, _ calendar: Calendar) -> Int {
+        static func dayNumber(_ instant: Date, _ calendar: Calendar) -> Int {
             let c = calendar.dateComponents([.year, .month, .day], from: instant)
             return MatchDayDates.daysSinceEpoch(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1)
+        }
+    }
+
+    /// "bugün" or "yarın" for a day at the ground; nil for later days, and while the ground has another date than the user.
+    static func nearDay(_ day: Date, zone: TimeZone, now: Date, userZone: TimeZone) -> String? {
+        var ground = Calendar(identifier: .gregorian), user = ground
+        (ground.timeZone, user.timeZone) = (zone, userZone)
+        let today = Timing.dayNumber(now, ground)
+        guard today == Timing.dayNumber(now, user) else { return nil }
+        switch Timing.dayNumber(day, ground) - today {
+        case 0: return "bugün"
+        case 1: return "yarın"
+        default: return nil
         }
     }
 
@@ -156,9 +169,10 @@ public struct MatchDayCommentary: Sendable {
         var theme: WeatherTheme = .cloudy
     }
 
-    private func weatherPart(_ facts: MatchDayFacts, timing: Timing, now: Date) -> Weather {
+    private func weatherPart(_ facts: MatchDayFacts, timing: Timing, now: Date, userZone: TimeZone) -> Weather {
         if facts.plan == .outOfRange {
-            return Weather(sentences: ["Hava tahmini maça yaklaşık \(MatchDayHorizon.forecastDays) gün kala geliyor, o zaman tekrar bakalım."])
+            return Weather(sentences: ["Hava tahmini maça yaklaşık \(MatchDayHorizon.forecastDays) gün kala geliyor, o zaman tekrar bakalım."]
+                           + comingSentences(facts, now: now, userZone: userZone))
         }
         guard let ground = facts.ground, let snapshot = facts.snapshot else {
             return Weather(sentences: ["Stadın hava tahminine şu an ulaşamadım.", (facts.forecastError ?? .noData).turkishExplanation])
@@ -172,7 +186,7 @@ public struct MatchDayCommentary: Sendable {
                                         snapshot: snapshot, zone: ground.timeZone, now: now) {
             weather = told
         } else if let day = facts.day {
-            weather = matchDay(day, timing: timing, snapshot: snapshot, zone: ground.timeZone)
+            weather = matchDay(day, timing: timing, snapshot: snapshot, zone: ground.timeZone, now: now)
         } else {
             return Weather(sentences: ["Bu maç için hava tahmini henüz yok."])
         }
@@ -225,8 +239,8 @@ public struct MatchDayCommentary: Sendable {
     }
 
     /// Only the day is known, or the forecast has no hours for the match yet.
-    private func matchDay(_ forecast: DailyForecast, timing: Timing, snapshot: WeatherSnapshot, zone: TimeZone) -> Weather {
-        let day = Self.trusted(forecast, snapshot: snapshot, zone: zone)
+    private func matchDay(_ forecast: DailyForecast, timing: Timing, snapshot: WeatherSnapshot, zone: TimeZone, now: Date) -> Weather {
+        let day = ahead(forecast, snapshot: snapshot, zone: zone, now: now)
         let lead: String
         switch (timing.isOtherDayAtGround, timing.dayOffset) {
         case (true, _): lead = "Maç günü statta" // the user's "bugün" is another day than the forecast's
@@ -234,8 +248,8 @@ public struct MatchDayCommentary: Sendable {
         case (_, 1): lead = "Yarın"
         default: lead = "O gün"
         }
-        let falling = falling(on: day)
-        let sky = day.condition.isPrecipitation ? "" : "hava \(TurkishFormatting.conditionName(day.condition)), "
+        let falling = falling(on: day), isDay = !Self.isEvening(of: forecast, zone: zone, now: now)
+        let sky = day.condition.isPrecipitation ? "" : "hava \(TurkishFormatting.conditionName(day.condition, isDay: isDay)), "
         var s = ["\(lead) \(sky)sıcaklık \(Self.range(day.minTemperature, day.maxTemperature))."]
         s.append(Self.capitalized(falling.map { chance(of: $0) } ?? Self.slightChance([day.condition]) ?? "yağış beklenmiyor."))
 
@@ -246,7 +260,7 @@ public struct MatchDayCommentary: Sendable {
             s.append(remark(falling: falling, conditions: [day.condition], isFoggy: day.condition == .fog, wind: wind,
                             cold: (day.minTemperature + day.maxTemperature) / 2, heat: day.maxTemperature - Self.coolerThanTheDaysHigh))
         }
-        return look(time: day.date, temperature: day.maxTemperature, condition: day.condition, isDay: true, falling: falling,
+        return look(time: day.date, temperature: day.maxTemperature, condition: day.condition, isDay: isDay, falling: falling,
                     wind: wind, sentences: s)
     }
 
@@ -408,9 +422,48 @@ public struct MatchDayCommentary: Sendable {
         return conditions.contains(where: \.isPrecipitation) ? "Yine de futbol için fena bir hava değil." : "Futbol için güzel bir hava görünüyor."
     }
 
-    // MARK: - The last days
+    // MARK: - The days before the match
 
-    /// Said only for five full days; the list on the screen shows whatever there is.
+    /// While the match is beyond the forecast: what the coming days at its ground are like.
+    private func comingSentences(_ facts: MatchDayFacts, now: Date, userZone: TimeZone) -> [String] {
+        let days = facts.comingDays(from: now)
+        guard days.count > 1, let snapshot = facts.snapshot, let zone = facts.ground?.timeZone else { return [] }
+        // This evening today's highest temperature is over.
+        let highs = days.filter { !Self.isEvening(of: $0, zone: zone, now: now) }.map(\.maxTemperature)
+        guard let low = highs.min(), let high = highs.max() else { return [] }
+        let told = days.map { ahead($0, snapshot: snapshot, zone: zone, now: now) }
+        func names(_ days: [DailyForecast]) -> String {
+            let names = days.map { Self.nearDay($0.date, zone: zone, now: now, userZone: userZone) ?? TurkishFormatting.weekday($0.date, timeZone: zone) }
+            let last = names[names.count - 1]
+            return (names.count == 1 ? "" : names.dropLast().joined(separator: ", ") + " ve ") + last + (["bugün", "yarın"].contains(last) ? "" : " günü")
+        }
+        let likely = told.filter { falling(on: $0)?.isLikely == true }, possible = told.filter { falling(on: $0)?.isLikely == false }
+        let rain: String
+        if likely.isEmpty, possible.isEmpty {
+            rain = told.contains { $0.condition.isPrecipitation } ? "Yağış ihtimali düşük." : "Yağış beklenmiyor."
+        } else if likely.count == told.count || possible.count == told.count {
+            rain = "Her gün yağış \(likely.isEmpty ? "ihtimali var" : "bekleniyor")."
+        } else if likely.isEmpty || possible.isEmpty {
+            rain = "\(Self.capitalized(names(likely + possible))) yağış \(likely.isEmpty ? "ihtimali var" : "bekleniyor")."
+        } else {
+            // The nearer days first.
+            let startsLikely = likely[0].date < possible[0].date, later = startsLikely ? possible : likely
+            let others = later.count > 1 && likely.count + possible.count == told.count ? "diğer günlerde" : names(later)
+            rain = startsLikely
+                ? "\(Self.capitalized(names(likely))) yağış bekleniyor, \(others) \(others.hasSuffix("yarın") ? "da" : "de") yağış ihtimali var."
+                : "\(Self.capitalized(names(possible))) yağış ihtimali var, \(others) yağış bekleniyor."
+        }
+        return ["Stadın çevresinde önümüzdeki \(days.count) günde gündüz en yüksek sıcaklık \(Self.range(low, high)).", rain]
+    }
+
+    /// The last days say something about the pitch, so only a match that is near has them.
+    func tellsPastDays(_ facts: MatchDayFacts, now: Date, userZone: TimeZone) -> Bool {
+        facts.fixture.map { Self.tellsPastDays(Timing($0, facts: facts, now: now, userZone: userZone)) } ?? false
+    }
+
+    private static func tellsPastDays(_ timing: Timing) -> Bool { timing.dayOffset < uncertainFromDayOffset }
+
+    /// Said only for five full days.
     private func pastSentence(_ past: PastWeather?) -> String? {
         guard let days = past?.days, days.count == OpenMeteoPastWeather.dayCount,
               let low = days.map(\.maxTemperature).min(), let high = days.map(\.maxTemperature).max() else { return nil }
@@ -438,6 +491,35 @@ public struct MatchDayCommentary: Sendable {
     private static func isComplete(_ hours: [HourlyForecast], until: Date) -> Bool {
         guard let last = hours.last, last.time.addingTimeInterval(3600) >= until else { return false }
         return zip(hours, hours.dropFirst()).allSatisfy { $1.time.timeIntervalSince($0.time) <= 3600 }
+    }
+
+    /// The day as far as it is still ahead: of the ground's today only the hours that are left tell what falls and blows,
+    /// not the rain of this morning.
+    func ahead(_ forecast: DailyForecast, snapshot: WeatherSnapshot, zone: TimeZone, now: Date) -> DailyForecast {
+        var day = Self.trusted(forecast, snapshot: snapshot, zone: zone)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        guard calendar.isDate(now, inSameDayAs: day.date), Self.coversEnd(of: day.date, snapshot.hourly, zone: zone) else { return day }
+        let left = snapshot.hourly.filter { $0.time > now.addingTimeInterval(-3600) && calendar.isDate($0.time, inSameDayAs: day.date) }
+        guard let first = left.first else { return day }
+        let told = falling(in: left), rain = told.first(where: \.isLikely) ?? told.first
+        let chance = left.compactMap(\.precipitationProbability).max(), amounts = left.compactMap(\.precipitationMm)
+        day.precipitationProbability = rain == nil ? chance.map { min($0, thresholds.possiblePrecipitationProbability - 1) } : rain?.chance
+        day.precipitationSumMm = amounts.isEmpty ? nil : amounts.reduce(0, +)
+        day.maxWindKmh = left.compactMap(\.windSpeedKmh).max() ?? day.maxWindKmh
+        if let condition = rain?.condition ?? left.first(where: \.condition.isPrecipitation)?.condition {
+            day.condition = condition
+        } else if !left.contains(where: { $0.condition == day.condition }) {
+            day.condition = first.condition
+        }
+        return day
+    }
+
+    /// It is this day at the ground and the sun has set there.
+    static func isEvening(of day: DailyForecast, zone: TimeZone, now: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.isDate(now, inSameDayAs: day.date) && day.sunset.map { now >= $0 } ?? (calendar.component(.hour, from: now) >= 18)
     }
 
     /// Without its amount of rain when that was added up from the first hours only: it says nothing about the evening.

@@ -19,16 +19,18 @@ public struct MatchDayOverview: Equatable, Sendable {
         public var id: Date { time }
     }
 
-    /// One of the last days at the ground.
-    public struct PastDay: Equatable, Sendable, Identifiable {
+    /// One of the coming days at the ground.
+    public struct Day: Equatable, Sendable, Identifiable {
         public var date: Date
-        /// "17 Aralık Perşembe"
+        /// "Bugün", "27 Aralık Pazar · maç günü"
         public var name: String
         public var condition: WeatherCondition
+        /// False for today once the sun has set.
+        public var isDay: Bool
         /// "12° / 4°"
         public var temperatures: String
-        /// "6 mm", "yağışsız"; nil when it is unknown.
-        public var rain: String?
+        /// "Yağmur ihtimali %60 · kuvvetli rüzgâr"
+        public var words: String
         public var accessibilityLabel: String
         public var id: Date { date }
     }
@@ -49,8 +51,10 @@ public struct MatchDayOverview: Equatable, Sendable {
     public var isDay = true
     /// Empty when only the day is known, and once the match is about over.
     public var hours: [Hour] = []
-    /// Newest first.
-    public var pastDays: [PastDay] = []
+    /// From today on; empty without a forecast, and once the match is about over.
+    public var comingDays: [Day] = []
+    /// Below the coming days.
+    public var comingNote = MatchDayTexts.comingNote
     /// What the reader has to know about the data: sample, old, not refreshed.
     public var notices: [String] = []
 }
@@ -63,10 +67,10 @@ extension MatchDayCommentary {
             return MatchDayOverview(title: facts.club.name, summary: facts.fixture == nil ? "Önümüzdeki haftalarda kayıtlı maç yok."
                                         : "Sıradaki maçın bilgisi henüz gelmedi.", notices: notices)
         }
-        if let snapshot = facts.snapshot {
-            if snapshot.source == .demo { notices.insert("Örnek veri — gerçek maç değil", at: 0) }
-            if snapshot.isStale(at: now) { notices.append("Hava tahmini güncel olmayabilir") }
-        }
+        // Before the match has a forecast, only the coming days can be out of date: that is said beside them.
+        let isStale = facts.snapshot?.isStale(at: now) == true, showsDaysOnly = facts.plan == .outOfRange
+        if facts.snapshot?.source == .demo { notices.insert("Örnek veri — gerçek maç değil", at: 0) }
+        if isStale, !showsDaysOnly { notices.append("Hava tahmini güncel olmayabilir") }
 
         let timing = Timing(fixture, facts: facts, now: now, userZone: userZone)
         if timing.dayOffset > Self.unlistedMatchAfterDays { notices.append("Bundan önce listede olmayan bir maç olabilir") }
@@ -79,12 +83,16 @@ extension MatchDayCommentary {
         var overview = MatchDayOverview(title: "\(facts.homeName) – \(facts.awayName)", competition: fixture.competition,
                                         when: "\(Self.capitalized(timing.date)) · \(clock)",
                                         groundClock: timing.groundClock.map { "Stadın saatiyle \($0)" }, place: place.isEmpty ? nil : place,
-                                        pastDays: pastDays(facts), notices: notices)
+                                        notices: notices)
         let weather = shortWeather(facts, now: now)
         overview.summary = weather.text
         overview.condition = weather.condition
         overview.isDay = weather.isDay
-        if weather.text != nil { overview.hours = hours(facts, userZone: userZone) }
+        if weather.text != nil {
+            overview.hours = hours(facts, userZone: userZone)
+            overview.comingDays = comingDays(facts, now: now, userZone: userZone)
+            if isStale, showsDaysOnly { overview.comingNote = "Bu tahmin güncel olmayabilir. " + overview.comingNote }
+        }
         return overview
     }
 
@@ -108,9 +116,15 @@ extension MatchDayCommentary {
             }
         }
         guard let forecast = facts.day else { return ("Bu maç için hava tahmini henüz yok.", nil, true) }
-        let day = Self.trusted(forecast, snapshot: snapshot, zone: ground.timeZone)
-        let sky = sky(falling(on: day), conditions: [day.condition], isDay: true, wind: Wind(speed: day.maxWindKmh, gust: nil, thresholds))
-        return ("Maç günü \(Self.temperatures(day)) · \(sky.words)", sky.condition, true)
+        let isDay = !Self.isEvening(of: forecast, zone: ground.timeZone, now: now)
+        let sky = sky(on: forecast, isDay: isDay, snapshot: snapshot, zone: ground.timeZone, now: now)
+        return ("Maç günü \(Self.temperatures(forecast)) · \(sky.words)", sky.condition, isDay)
+    }
+
+    private func sky(on forecast: DailyForecast, isDay: Bool, snapshot: WeatherSnapshot, zone: TimeZone,
+                     now: Date) -> (words: String, condition: WeatherCondition) {
+        let day = ahead(forecast, snapshot: snapshot, zone: zone, now: now)
+        return sky(falling(on: day), conditions: [day.condition], isDay: isDay, wind: Wind(speed: day.maxWindKmh, gust: nil, thresholds))
     }
 
     /// The most important thing in the air. `conditions`: of the hours the match takes, the first one first.
@@ -150,17 +164,19 @@ extension MatchDayCommentary {
         }
     }
 
-    private func pastDays(_ facts: MatchDayFacts) -> [MatchDayOverview.PastDay] {
-        guard let ground = facts.ground, let past = facts.past else { return [] }
-        return past.days.reversed().map { day in
-            let name = TurkishFormatting.longDate(day.date, timeZone: ground.timeZone)
-            let rain = day.precipitationSumMm.map { amount in
-                amount < thresholds.minimumWetHourMm ? "yağışsız" : amount < 1 ? "1 mm'den az" : "\(Int(amount.rounded())) mm"
-            }
-            let label = "\(name), \(TurkishFormatting.conditionName(day.condition)), en yüksek \(TurkishFormatting.temperature(day.maxTemperature)), "
-                + "en düşük \(TurkishFormatting.temperature(day.minTemperature))" + (rain.map { $0 == "yağışsız" ? ", yağışsız" : ", yağış \($0)" } ?? "")
-            return MatchDayOverview.PastDay(date: day.date, name: name, condition: day.condition, temperatures: Self.temperatures(day),
-                                            rain: rain, accessibilityLabel: label)
+    private func comingDays(_ facts: MatchDayFacts, now: Date, userZone: TimeZone) -> [MatchDayOverview.Day] {
+        guard let zone = facts.ground?.timeZone, let snapshot = facts.snapshot else { return [] }
+        let matchDay = facts.plan == .outOfRange ? nil : facts.day?.date
+        return facts.comingDays(from: now).map { day in
+            let isDay = !Self.isEvening(of: day, zone: zone, now: now)
+            let sky = sky(on: day, isDay: isDay, snapshot: snapshot, zone: zone, now: now)
+            let name = Self.capitalized(Self.nearDay(day.date, zone: zone, now: now, userZone: userZone) ?? TurkishFormatting.longDate(day.date, timeZone: zone))
+                + (day.date == matchDay ? " · maç günü" : "")
+            let spoken = "\(name), \(sky.words)".replacingOccurrences(of: " · ", with: ", ").replacingOccurrences(of: "%", with: "yüzde ")
+            return MatchDayOverview.Day(date: day.date, name: name, condition: sky.condition, isDay: isDay, temperatures: Self.temperatures(day),
+                                        words: Self.capitalized(sky.words),
+                                        accessibilityLabel: "\(spoken), en yüksek \(TurkishFormatting.temperature(day.maxTemperature)), "
+                                            + "en düşük \(TurkishFormatting.temperature(day.minTemperature))")
         }
     }
 

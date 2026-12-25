@@ -24,7 +24,7 @@ public struct MatchDayFacts: Equatable, Sendable {
     public var fixturesUpdatedAt: Date
 
     public var snapshot: WeatherSnapshot?
-    /// Why there is no `snapshot` although the match is inside the forecast.
+    /// Why there is no `snapshot` although there is a ground.
     public var forecastError: WeatherError?
     public var past: PastWeather?
 
@@ -80,6 +80,17 @@ public struct MatchDayFacts: Equatable, Sendable {
         case .passed, .outOfRange: start = MatchDayHorizon.dayStart(of: fixture, calendar: calendar)
         }
         return start.flatMap { start in snapshot.daily.first { calendar.isDate($0.date, inSameDayAs: start) } }
+    }
+
+    /// The forecast of the coming days at the ground, today first: `MatchDayHorizon.listedDays` of them, or more to reach the
+    /// day of a match that is inside the forecast.
+    func comingDays(from now: Date) -> [DailyForecast] {
+        guard let ground, let snapshot else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = ground.timeZone
+        let today = calendar.startOfDay(for: now), match = plan == .outOfRange ? nil : day?.date
+        return snapshot.daily.filter { $0.date >= today }.enumerated()
+            .filter { index, day in index < MatchDayHorizon.listedDays || match.map { day.date <= $0 } == true }.map(\.element)
     }
 
     /// A club found only by the start of its name keeps the source's spelling: it may be another club.

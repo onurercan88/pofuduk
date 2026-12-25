@@ -104,7 +104,7 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Beşiktaş – Örnekspor"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["Örnek veri — gerçek maç değil"].exists)
         XCTAssertTrue(app.staticTexts["Stadın havası"].exists)
-        XCTAssertTrue(app.staticTexts["Stadın çevresinde son günler"].exists)
+        XCTAssertTrue(app.staticTexts["Stadın çevresinde önümüzdeki günler"].exists)
         // Leaves no club behind for the other tests.
         let change = app.buttons["Takımı değiştir"]
         for _ in 0..<6 where !change.isHittable { app.swipeUp() }

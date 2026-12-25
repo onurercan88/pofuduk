@@ -66,7 +66,7 @@ private struct MatchDaySummary: View {
     }
 }
 
-/// "Maç Günü": the next match, the weather at its ground and the last days there. Without a club, the club list.
+/// "Maç Günü": the next match, the weather at its ground and the coming days there. Without a club, the club list.
 struct MatchDayView: View {
     let viewModel: MatchDayViewModel
     let onSelect: (Club?) -> Void
@@ -151,7 +151,7 @@ private struct MatchDayReportView: View {
             Text(report.briefing.sentences.joined(separator: " "))
                 .font(PofudukFont.body).foregroundStyle(PofudukColor.ink)
         }
-        if !overview.pastDays.isEmpty { pastDays }
+        if !overview.comingDays.isEmpty { comingDays }
         sources
     }
 
@@ -196,18 +196,18 @@ private struct MatchDayReportView: View {
         }
     }
 
-    private var pastDays: some View {
+    private var comingDays: some View {
         // "Cumartesi" does not fit beside the temperatures at the largest text sizes.
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 10))
-        return card(MatchDayTexts.pastTitle) {
-            ForEach(overview.pastDays) { day in
+        return card(MatchDayTexts.comingTitle) {
+            ForEach(overview.comingDays) { day in
                 layout {
-                    WeatherIcon(condition: day.condition, isDay: true).frame(width: 28)
+                    WeatherIcon(condition: day.condition, isDay: day.isDay).frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(day.name).font(PofudukFont.body).foregroundStyle(PofudukColor.ink)
-                        if let rain = day.rain { small(rain) }
+                        small(day.words)
                     }
                     if !typeSize.isAccessibilitySize { Spacer() }
                     Text(day.temperatures).font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
@@ -215,7 +215,7 @@ private struct MatchDayReportView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(day.accessibilityLabel)
             }
-            small(MatchDayTexts.pastNote)
+            small(overview.comingNote)
         }
     }
 
@@ -224,7 +224,7 @@ private struct MatchDayReportView: View {
             SourceFooter(snapshot: report.facts.snapshot, isStale: false, clockZone: .current)
             VStack(spacing: 4) {
                 if !isDemo {
-                    if !overview.pastDays.isEmpty {
+                    if report.facts.past != nil {
                         Link(destination: URL(string: "https://open-meteo.com/")!) {
                             Text("Son günler: Open-Meteo.com (CC BY 4.0)").underline()
                         }
