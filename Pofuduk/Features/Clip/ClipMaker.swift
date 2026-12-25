@@ -1,4 +1,4 @@
-import AVFoundation
+import Foundation
 import PofudukCore
 import SwiftUI
 
@@ -8,15 +8,11 @@ final class ClipMaker {
     private static let voiceShare = 0.25, anHour: TimeInterval = 3600
 
     private let voice: RealisticVoicing
-    private let sounds: URL
     private let folder: URL
 
-    /// - Parameters:
-    ///   - sounds: the folder with his recorded giggles.
-    ///   - folder: for the videos; a folder of its own.
-    init(voice: RealisticVoicing, sounds: URL, folder: URL) {
+    /// - Parameter folder: for the videos; a folder of its own.
+    init(voice: RealisticVoicing, folder: URL) {
         self.voice = voice
-        self.sounds = sounds
         self.folder = folder
     }
 
@@ -28,8 +24,7 @@ final class ClipMaker {
             spoken.append((text, try await voice.render(text, rate: 1)))
             onProgress(Self.voiceShare * Double(spoken.count) / Double(clip.sentences.count))
         }
-        guard let giggle = TapReaction.recording(of: clip.laugh) else { throw ClipError.noSound }
-        let timeline = try await Self.timeline(clip, spoken, giggle: sounds.appendingPathComponent(giggle))
+        let timeline = await Self.timeline(clip, spoken)
         try Task.checkCancellation()
 
         clear(before: Date().addingTimeInterval(-Self.anHour))   // not a video that another app may still be sending
@@ -83,20 +78,7 @@ final class ClipMaker {
     }
 
     /// Not on the main thread: the sounds are brought to the clip's rate.
-    private nonisolated static func timeline(_ clip: WeatherClip, _ spoken: [(text: SpokenWordsText, voice: VoiceSentence)],
-                                             giggle: URL) async throws -> ClipTimeline {
-        ClipTimeline(clip: clip, spoken: spoken, laugh: try samples(of: giggle))
-    }
-
-    /// A mono sound file at the clip's rate.
-    nonisolated static func samples(of url: URL) throws -> [Int16] {
-        let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: false)
-        let format = file.processingFormat
-        guard format.channelCount == 1, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))
-        else { throw ClipError.noSound }
-        try file.read(into: buffer)
-        guard let data = buffer.int16ChannelData else { throw ClipError.noSound }
-        let samples = Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
-        return ClipSounds.resampled(samples, from: Int(format.sampleRate), to: ClipTimeline.rate)
+    private nonisolated static func timeline(_ clip: WeatherClip, _ spoken: [(text: SpokenWordsText, voice: VoiceSentence)]) async -> ClipTimeline {
+        ClipTimeline(clip: clip, spoken: spoken)
     }
 }

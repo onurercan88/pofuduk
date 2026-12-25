@@ -91,8 +91,8 @@ struct ClipScene: View {
 
     @ViewBuilder private var words: some View {
         Group {
-            if let age = moment.outroAge {
-                outro.scaleEffect(0.7 + 0.3 * min(age / 0.25, 1), anchor: UnitPoint(x: 0.5, y: 0.46))
+            if let age = moment.outroAge, let sentence = moment.sentence {
+                outro(sentence.text).scaleEffect(0.7 + 0.3 * min(age / 0.25, 1), anchor: UnitPoint(x: 0.5, y: 0.42))
             } else if let sentence = moment.sentence {
                 // As large as fits.
                 ViewThatFits(in: .vertical) {
@@ -127,12 +127,15 @@ struct ClipScene: View {
         return text
     }
 
-    private var outro: some View {
+    private func outro(_ sentence: String) -> some View {
         VStack(spacing: 2) {
             Text(WeatherClipTexts.outroTitle).font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(PofudukColor.accent)
-            Text(WeatherClipTexts.outroClaim).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(PofudukColor.ink)
+            Text(highlighted(sentence))
+                .font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(PofudukColor.ink)
+                .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
         }
-        .frame(width: Self.panelWidth, height: 98)
+        .padding(.horizontal, 14)
+        .frame(width: Self.panelWidth, height: 122)
         .background { panel(RoundedRectangle(cornerRadius: 24, style: .continuous), opacity: 0.95) }
     }
 }
@@ -157,7 +160,6 @@ struct ClipPictures {
 
     /// Every mood floats in its own way; he glides from one to the next instead of jumping.
     private func settling(_ seconds: Double) -> CGFloat {
-        // The giggle comes so soon after the last word that two of them overlap.
         jumps.filter { $0.at <= seconds }.reduce(0) { sum, jump in
             let left = 1 - min((seconds - jump.at) / 0.25, 1)
             return sum + jump.by * CGFloat(left * left * (3 - 2 * left))

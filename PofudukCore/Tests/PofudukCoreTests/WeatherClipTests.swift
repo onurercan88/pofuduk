@@ -29,21 +29,21 @@ final class WeatherClipTests: XCTestCase {
     func testRainForEveryone() throws {
         let clip = try clip(snapshot(.rain, chance: 90, low: 10.3, high: 14.7))
         XCTAssertEqual(clip.sentences, ["Merhaba, ben Pofuduk!", "Yarın İstanbul'da yağmur var, hava en fazla 15 derece.",
-                                        "Şemsiyeni yanına almayı unutma!"])
+                                        "Şemsiyeni yanına almayı unutma!", "Beni telefonuna ücretsiz yükleyebilirsin!"],
+                       "his name once")
         XCTAssertEqual(clip.theme, .rainy)
         XCTAssertEqual(clip.place, "İstanbul")
         XCTAssertEqual(clip.date, "15 Kasım Pazar", "a clip is still around when \"yarın\" is over")
         XCTAssertEqual(clip.condition, "Yağmurlu")
         XCTAssertEqual(clip.temperatures, "10° / 15°")
-        XCTAssertEqual(clip.laugh, "Ha ha ha!")
     }
 
     func testSnowForMother() throws {
         let clip = try clip(snapshot(.snow, chance: 80, low: -7, high: -3.2), .mother)
         XCTAssertEqual(clip.sentences, ["Anneciğim, merhaba!", "Yarın İstanbul'da kar yağışı var, hava en fazla eksi 3 derece.",
-                                        "Atkını ve bereni takmayı unutma!", "Seni çok seviyorum!"])
+                                        "Atkını ve bereni takmayı unutma!", "Seni çok seviyorum!",
+                                        "Beni telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!"])
         XCTAssertEqual(clip.temperatures, "−7° / −3°")
-        XCTAssertEqual(clip.laugh, "Hihi!")
     }
 
     func testWhatIsOnlyPossibleIsCalledPossible() throws {
@@ -199,24 +199,25 @@ final class WeatherClipTests: XCTestCase {
 
     private func timeline() throws -> ClipTimeline {
         let clip = try clip(snapshot(.rain, chance: 90))
-        return ClipTimeline(clip: clip, spoken: clip.sentences.map(voice), laugh: [Int16](repeating: -2_000, count: ClipTimeline.rate / 2))
+        return ClipTimeline(clip: clip, spoken: clip.sentences.map(voice))
     }
 
     func testOneAfterTheOther() throws {
         let timeline = try timeline()
-        for (sentence, from) in zip(timeline.sentences, [0.7, 2.05, 3.4]) { XCTAssertEqual(sentence.from, from, accuracy: 1e-9) }
-        XCTAssertEqual(timeline.laughAt, 4.65, accuracy: 1e-9)
-        XCTAssertEqual(timeline.duration, 4.65 + TapReaction.duration + 1.9, accuracy: 1e-9)
+        for (sentence, from) in zip(timeline.sentences, [0.7, 2.05, 3.4, 4.75]) { XCTAssertEqual(sentence.from, from, accuracy: 1e-9) }
+        XCTAssertEqual(timeline.nameAt, 4.75, accuracy: 1e-9)
+        XCTAssertEqual(timeline.duration, 5.75 + 1.6, accuracy: 1e-9)
         XCTAssertEqual(timeline.samples.count, Int(timeline.duration * 48_000))
         func heard(_ at: Double) -> Int16 { timeline.samples[Int(at * 48_000)] }
         XCTAssertEqual(heard(0.3), 0, "it begins with a silent smile")
         XCTAssertEqual(heard(1.2), 1_000)
         XCTAssertEqual(heard(1.9), 0, "a pause between the sentences")
         XCTAssertEqual(heard(2.5), 1_000)
-        XCTAssertEqual(heard(4.9), -2_000, "the giggle")
+        XCTAssertEqual(heard(4.9), 1_000, "the invitation")
+        XCTAssertEqual(heard(5.8), 0, "no giggle")
         XCTAssertEqual(heard(timeline.duration - 0.1), 0)
-        for (change, at) in zip(timeline.changes, [0.7, 4.52, 4.65, 6.45]) { XCTAssertEqual(change, at, accuracy: 1e-9) }
-        XCTAssertEqual(timeline.changes.count, 4)
+        for (change, at) in zip(timeline.changes, [0.7, 5.87]) { XCTAssertEqual(change, at, accuracy: 1e-9) }
+        XCTAssertEqual(timeline.changes.count, 2)
     }
 
     func testPicturesFollowTheSound() throws {
@@ -237,18 +238,22 @@ final class WeatherClipTests: XCTestCase {
         let pause = timeline.moment(at: 3.2)
         XCTAssertEqual(pause.sentence?.text, "Yarın İstanbul'da yağmur var, hava en fazla 15 derece.", "it stays until the next one")
         XCTAssertNil(pause.spoken)
+        XCTAssertNil(pause.outroAge)
 
-        let laughing = timeline.moment(at: timeline.laughAt + 0.5)
-        XCTAssertEqual(laughing.appearance.mood, .happy)
-        let playback = try XCTUnwrap(laughing.appearance.tapReaction)
-        XCTAssertEqual(playback.reaction, .twirlUmbrella)
-        XCTAssertEqual(try XCTUnwrap(playback.progress(at: laughing.clock)), 0.5 / TapReaction.duration, accuracy: 1e-6)
-        XCTAssertNil(playback.progress(at: timeline.moment(at: 1).clock))
+        // The app's name comes with the invitation, whose words are followed like all the others.
+        let inviting = timeline.moment(at: timeline.nameAt + 0.5)
+        XCTAssertEqual(inviting.appearance.mood, .speaking)
+        XCTAssertEqual(inviting.sentence?.text, ClipRecipient.everyone.invitation)
+        XCTAssertNotNil(inviting.spoken)
+        XCTAssertEqual(try XCTUnwrap(inviting.outroAge), 0.5, accuracy: 1e-9)
 
         let outro = timeline.moment(at: timeline.duration - 0.1)
         XCTAssertEqual(outro.appearance.mood, .celebrating)
-        XCTAssertNil(outro.sentence)
-        XCTAssertEqual(try XCTUnwrap(outro.outroAge), 1.8, accuracy: 1e-9)
+        XCTAssertEqual(outro.sentence?.text, ClipRecipient.everyone.invitation, "it stays to be read")
+        XCTAssertNil(outro.spoken)
+        XCTAssertEqual(try XCTUnwrap(outro.outroAge), 2.5, accuracy: 1e-9)
+        // He does not laugh in a video.
+        XCTAssertTrue(stride(from: 0, to: timeline.duration, by: 0.1).allSatisfy { timeline.moment(at: $0).appearance.tapReaction == nil })
     }
 
     // MARK: Another sample rate

@@ -60,7 +60,7 @@ final class ClipTests: XCTestCase {
     }
 
     private func timeline(_ clip: WeatherClip) -> ClipTimeline {
-        ClipTimeline(clip: clip, spoken: clip.sentences.map { let text = SpokenWords.spoken($0); return (text, Self.hummed(text)) }, laugh: [])
+        ClipTimeline(clip: clip, spoken: clip.sentences.map { let text = SpokenWords.spoken($0); return (text, Self.hummed(text)) })
     }
 
     private func keep(_ data: Data?, as name: String) throws {
@@ -68,9 +68,7 @@ final class ClipTests: XCTestCase {
         try XCTUnwrap(data).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
     }
 
-    private func maker() throws -> ClipMaker {
-        ClipMaker(voice: Voice(), sounds: try XCTUnwrap(VoiceFiles.bundled).folder, folder: folder)
-    }
+    private func maker() -> ClipMaker { ClipMaker(voice: Voice(), folder: folder) }
 
     private func files() -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] }
 
@@ -143,7 +141,7 @@ final class ClipTests: XCTestCase {
 
     func testStoppedVideoLeavesNothingBehind() async throws {
         let clip = try clip(.cloudy)
-        let maker = try maker()
+        let maker = maker()
         let job = Task { try await maker.make(clip) { _ in } }
         await wait { (try? FileManager.default.subpathsOfDirectory(atPath: folder.path))?.contains { $0.contains("/") } ?? false }   // it is being written
         job.cancel()
@@ -153,7 +151,7 @@ final class ClipTests: XCTestCase {
     }
 
     func testOldVideosAreRemovedAndNewOnesStay() throws {
-        let maker = try maker()
+        let maker = maker()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, age) in [("old.mp4", 7200.0), ("new.mp4", 60)] {
             let file = folder.appendingPathComponent(name)
@@ -171,7 +169,7 @@ final class ClipTests: XCTestCase {
     func testPicturesOfEveryWeather() throws {
         func sheet(_ clip: WeatherClip, _ name: String) throws {
             let timeline = timeline(clip), pictures = ClipPictures(timeline)
-            let moments = [timeline.sentences[1].from + 1, timeline.sentences[2].from + 0.6, timeline.laughAt + 0.7, timeline.duration - 0.1]
+            let moments = [timeline.sentences[1].from + 1, timeline.sentences[2].from + 0.6, timeline.nameAt + 0.7, timeline.duration - 0.1]
             let renderer = ImageRenderer(content: HStack(spacing: 8) { ForEach(moments, id: \.self) { pictures.scene(at: $0) } })
             renderer.scale = 1.5
             let image = try XCTUnwrap(renderer.uiImage, name)
@@ -191,7 +189,7 @@ final class ClipTests: XCTestCase {
                 let scene = pictures.scene(at: seconds)
                 return CharacterFigure(appearance: scene.moment.appearance, time: scene.moment.clock).height + scene.settling
             }
-            XCTAssertEqual(timeline.changes.count, 4)
+            XCTAssertEqual(timeline.changes.count, 2)
             for change in timeline.changes {
                 XCTAssertEqual(height(change - 0.0005), height(change + 0.0005), accuracy: 0.2, "\(scenario) \(change)")
             }

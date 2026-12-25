@@ -38,7 +38,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
 ## 1.0.25 (texts prepared 2026-12-25; not submitted yet)
-Build 86 (`cf07ac9`, TestFlight run 51782440271). The owner tried it on a phone and said "App Review'a gönder" in chat. App Privacy: no change (the video is made on the device; its forecast sends the same ~1 km coordinates to Open-Meteo as before; the photo permission is only for "Save Video" in the share sheet, nothing is read).
+The owner tried build 86 (`cf07ac9`) on a phone and said "App Review'a gönder" in chat, then asked for another ending of the videos: a newer build goes to review, after they have tried it. 1.0.24 (83) was still "Waiting for Review" on 2026-12-25 15:44 and has to be approved or removed first. App Privacy: no change (the video is made on the device; its forecast sends the same ~1 km coordinates to Open-Meteo as before; the photo permission is only for "Save Video" in the share sheet, nothing is read).
 
 What's New (Turkish; if 1.0.24 never went public, add its four points below these):
 • Yeni: "Pofuduk'tan Video Gönder". Pofuduk yarının havasını annene, babana ya da arkadaşına kendi sesiyle anlatan kısa bir video hazırlar; sen de istediğin uygulamadan paylaşırsın. Video telefonunda hazırlanır; Pofuduk'un kendi sesinin çalıştığı telefonlarda var.
@@ -47,7 +47,7 @@ What's New (Turkish; if 1.0.24 never went public, add its four points below thes
 • Pofuduk her açılışta kendini yeniden tanıtmıyor, doğrudan havaya geçiyor. "Yarın yolculuğa çıkıyorum" gibi soruları da daha iyi anlıyor.
 
 App Review note (one line added to the ones of 1.0.24):
-`"Pofuduk'tan Video Gönder" (new in 1.0.25) is a card on the home screen: choose whom the character greets and tap "Videoyu hazırla" to make a short video (about 13 seconds) of tomorrow's forecast. The video is made on the device and leaves it only through the system share sheet. The forecast in it comes from Open-Meteo (CC BY 4.0, credited in the picture). The card appears only on devices where the character's own voice works. Photo library access is add-only and is asked for only if the user chooses "Save Video".`
+`"Pofuduk'tan Video Gönder" (new in 1.0.25) is a card on the home screen: choose whom the character greets and tap "Videoyu hazırla" to make a short video (about 15 seconds) of tomorrow's forecast, which ends with the character inviting the viewer to install the app. The video is made on the device and leaves it only through the system share sheet. The forecast in it comes from Open-Meteo (CC BY 4.0, credited in the picture). The card appears only on devices where the character's own voice works. Photo library access is add-only and is asked for only if the user chooses "Save Video".`
 
 ## 1.0.24 (submitted 2026-12-24 about 18:40 local; "Waiting for Review")
 Build 83 (`63e8d05`, TestFlight run 51609000752). The owner tried it on a phone and said "App Review'a gönder" in chat; the What's New text was shown before they signed in to App Store Connect. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged. App Store Connect warned of a high volume over the holidays: reviews may take longer.

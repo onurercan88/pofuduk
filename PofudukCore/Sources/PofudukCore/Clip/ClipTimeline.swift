@@ -19,21 +19,22 @@ public struct ClipMoment: Equatable, Sendable {
     public let appearance: CharacterAppearance
     /// What the character's animation clock shows (seconds since the reference date).
     public let clock: TimeInterval
-    /// On the screen until the next one begins, or the outro.
+    /// On the screen until the next one begins; the last one stays, on the card with the app's name.
     public let sentence: ClipSentence?
     /// Being heard right now.
     public let spoken: TextRange?
     /// Seconds since `sentence` appeared.
     public let sentenceAge: Double
-    /// Seconds since the app's name appeared; nil before.
+    /// Seconds since the card with the app's name appeared; nil before.
     public let outroAge: Double?
 }
 
-/// What is heard in a clip and when: a silent smile, the sentences, a giggle, and the name of the app. Times are seconds in the clip.
+/// What is heard in a clip and when: a silent smile, the sentences, the last of them beside the app's name, and a happy end.
+/// Times are seconds in the clip.
 public struct ClipTimeline: Sendable {
     /// Samples per second; what every phone's AAC encoder takes.
     public static let rate = 48_000
-    static let intro = 0.7, beforeLaugh = 0.25, outro = 1.9
+    static let intro = 0.7, ending = 1.6
     private static let mouthCloses = 0.12
     /// Seconds. A word before a pause is not stretched over the pause.
     private static let fastestLetter = 0.02, slowestLetter = 0.09
@@ -42,18 +43,16 @@ public struct ClipTimeline: Sendable {
 
     public let clip: WeatherClip
     public let sentences: [ClipSentence]
-    public let laughAt: Double
+    /// When the card with the app's name appears: with the last sentence.
+    public let nameAt: Double
     public let duration: Double
     /// When Pofuduk begins to move in another way. The pictures ease over the jump.
     public let changes: [Double]
     /// Mono at `rate`, as long as the clip.
     public let samples: [Int16]
-    private let playback: TapReactionPlayback
 
-    /// - Parameters:
-    ///   - spoken: at least one sentence.
-    ///   - laugh: the giggle, mono at `rate`.
-    public init(clip: WeatherClip, spoken: [(text: SpokenWordsText, voice: VoiceSentence)], laugh: [Int16]) {
+    /// - Parameter spoken: the clip's sentences; at least one.
+    public init(clip: WeatherClip, spoken: [(text: SpokenWordsText, voice: VoiceSentence)]) {
         self.clip = clip
         var at = Self.intro
         sentences = spoken.map { text, voice in
@@ -62,23 +61,17 @@ public struct ClipTimeline: Sendable {
             at = to + VoicePlayback.sentencePause
             return ClipSentence(text: text.subtitle, from: from, to: to, words: Self.words(text, voice, from: from, to: to))
         }
-        laughAt = (sentences.last?.to ?? at) + Self.beforeLaugh
-        duration = laughAt + TapReaction.duration + Self.outro
+        nameAt = sentences.last?.from ?? at
+        duration = (sentences.last?.to ?? at) + Self.ending
         changes = [sentences.first?.from, sentences.last.map { $0.to + Self.mouthCloses }].compactMap { $0 }
-            + [laughAt, laughAt + TapReaction.duration]
         var samples = [Int16](repeating: 0, count: Int(duration * Double(Self.rate)))
-        func place(_ sound: [Int16], at seconds: Double) {
-            let first = Int(seconds * Double(Self.rate))
+        for (sentence, piece) in zip(sentences, spoken) {
+            let sound = ClipSounds.resampled(piece.voice.samples, from: VoicePlayback.playbackRate, to: Self.rate)
+            let first = Int(sentence.from * Double(Self.rate))
             let count = min(sound.count, samples.count - first)
             samples.replaceSubrange(first..<(first + count), with: sound[..<count])
         }
-        for (sentence, piece) in zip(sentences, spoken) {
-            place(ClipSounds.resampled(piece.voice.samples, from: VoicePlayback.playbackRate, to: Self.rate), at: sentence.from)
-        }
-        place(laugh, at: laughAt)
         self.samples = samples
-        playback = TapReactionPlayback(reaction: TapReaction.choose(for: clip.theme, mood: .happy), laugh: clip.laugh,
-                                       startedAt: Self.date(laughAt))
     }
 
     private static func date(_ seconds: Double) -> Date { Date(timeIntervalSinceReferenceDate: clockStart + seconds) }
@@ -99,17 +92,15 @@ public struct ClipTimeline: Sendable {
     public func moment(at seconds: Double) -> ClipMoment {
         let sentence = sentences.last { $0.from <= seconds }
         let word = sentence?.words.last { $0.from <= seconds }
-        let afterLaugh = seconds - laughAt - TapReaction.duration
-        let outro = afterLaugh >= 0 ? afterLaugh : nil
-        let speaks = sentence != nil && seconds < (sentences.last?.to ?? 0) + Self.mouthCloses
+        let speaks = seconds < (sentences.last?.to ?? 0) + Self.mouthCloses
         return ClipMoment(
-            appearance: CharacterAppearance(mood: speaks ? .speaking : outro != nil ? .celebrating : .happy, theme: clip.theme,
-                                            speechCue: word?.cue, tapReaction: playback),
+            appearance: CharacterAppearance(mood: sentence == nil ? .happy : speaks ? .speaking : .celebrating, theme: clip.theme,
+                                            speechCue: word?.cue),
             clock: Self.clockStart + seconds,
-            sentence: outro == nil ? sentence : nil,
+            sentence: sentence,
             spoken: sentence.flatMap { seconds < $0.to ? word?.range : nil },
             sentenceAge: sentence.map { seconds - $0.from } ?? 0,
-            outroAge: outro)
+            outroAge: seconds >= nameAt ? seconds - nameAt : nil)
     }
 }
 

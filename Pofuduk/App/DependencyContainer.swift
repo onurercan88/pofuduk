@@ -119,10 +119,10 @@ final class DependencyContainer {
 
     /// The forecast is asked from Open-Meteo itself: see `ClipForecast`.
     private static func makeClips(voice: RealisticVoicing?, http: HTTPClient, now: @escaping () -> Date) -> ClipStudio? {
-        guard let voice, let sounds = VoiceFiles.bundled?.folder else { return nil }
+        guard let voice else { return nil }
         let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Clips")
         return ClipStudio(voice: voice, forecast: ClipForecast(openMeteo: OpenMeteoProvider(http: http)), now: now,
-                          maker: ClipMaker(voice: voice, sounds: sounds, folder: folder))
+                          maker: ClipMaker(voice: voice, folder: folder))
     }
 
     /// Background refresh (best effort): fresh forecast for the last known place → replan notifications.

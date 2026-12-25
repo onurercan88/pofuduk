@@ -31,6 +31,12 @@ public enum ClipRecipient: String, CaseIterable, Sendable {
         case .friend: return "Kendine iyi bak!"
         }
     }
+
+    /// The last sentence, for whoever receives the video, on whatever phone. It names no platform: App Review Guideline 2.3.10 does
+    /// not want others in the app. His name is in it where the greeting has not told it.
+    public var invitation: String {
+        self == .everyone ? "Beni telefonuna ücretsiz yükleyebilirsin!" : "Beni telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!"
+    }
 }
 
 /// What a clip to share says and shows: tomorrow's weather, told by Pofuduk.
@@ -44,10 +50,8 @@ public struct WeatherClip: Equatable, Sendable {
     public let condition: String
     /// "10° / 15°"
     public let temperatures: String
-    /// Spoken, and shown as they are.
+    /// Spoken, and shown as they are. The last one is the recipient's `invitation`.
     public let sentences: [String]
-    /// One of `TapReaction.laughs`.
-    public let laugh: String
 }
 
 /// Fixed words of the clips and their screen.
@@ -56,7 +60,6 @@ public enum WeatherClipTexts {
     public static let cardSubtitle = "Yarının havasını sevdiklerine Pofuduk anlatsın"
     public static let brand = "Pofuduk · Konuşan Hava Durumu"
     public static let outroTitle = "Pofuduk"
-    public static let outroClaim = "Havayı bir de ondan dinle!"
     /// In every picture. Clips always tell Open-Meteo's forecast: its licence lets everybody pass it on when it is named.
     public static let credit = "Hava verisi: Open-Meteo.com (CC BY 4.0) · Ses: yapay zekâ"
 
@@ -131,8 +134,7 @@ public struct WeatherClipEngine: Sendable {
             condition: shown,
             temperatures: "\(minus(day.low)) / \(minus(day.high))",
             sentences: [recipient.greeting, weather(at: snapshot.place.name, day, falling, sky), advice(theme, condition, high: day.high),
-                        recipient.farewell].compactMap { $0 },
-            laugh: TapReaction.laughs[recipient == .everyone ? 1 : 0])
+                        recipient.farewell, recipient.invitation].compactMap { $0 })
     }
 
     private func minus(_ value: Double) -> String {

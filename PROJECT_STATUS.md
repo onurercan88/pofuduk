@@ -377,6 +377,7 @@ _Last updated: 2026-12-24_
 - [x] Android: tried on the emulator with a live forecast (13 s of video made in 34 s; share sheet, stopping, leaving the app, no network).
 - [x] iOS app layer (`Features/Clip`, `ClipTests`, CI pictures `check-clip-*`). Compiles and runs in CI only: green on `39e12c0` (run 51665857618, 2026-12-25; 213 app tests; an 8 s clip in 25-70 s on the simulator).
 - [x] Found by that CI, fixed: pictures were drawn faster than encoded and piled up until the writer gave up (now at most 16 wait, the sound goes in on its own); a stopped video could leave the writer's own file behind. `ios-quick.yml` runs chosen app tests in about 10 minutes.
+- [x] The videos end with an invitation instead of the giggle, both platforms (2026-12-25, owner's idea): "Beni telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!", spoken and shown under his name. It names no platform (App Review Guideline 2.3.10). Tried on the Android emulator. After 1.0.25 (86).
 - [x] Independent review of both apps: 12 findings fixed (rain after midnight told as "yarın", a possible storm told as certain, a screen left open past midnight, "Bulunduğun konum" as a city …). A device fix abroad is now named after the city, as in the search.
 - [ ] On a real phone, both platforms: how long it takes, heat, sharing to WhatsApp, "Videoyu Kaydet".
 - [x] With the testers: Android since 2026-12-24 23:35 (1.0.23, code 24); iOS on TestFlight since 2026-12-25 10:16, 1.0.24 (85) = `39e12c0` (run 51681531721, fourth attempt: no free GitHub Mac in the night).

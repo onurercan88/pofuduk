@@ -55,9 +55,9 @@ HomeViewModel ──► WeatherRepository.snapshot(for: Place) ──► Weather
 - The giggles after a tap are recordings in the same voice (`laugh-N.m4a`, in the order of `TapReaction.laughs`; `tools/voice/laughs.py` makes them), so they are heard at once. While the voice is off or not usable, the phone's voice giggles.
 
 ## Videos to share ("Pofuduk'tan Video Gönder", 2026-12-24)
-- An MP4 (1080x1920, 30 fps, H.264 + AAC, about 13 s) in which Pofuduk tells tomorrow's weather to someone. Made on the phone; it leaves it only through the system's share sheet.
+- An MP4 (1080x1920, 30 fps, H.264 + AAC, about 15 s) in which Pofuduk tells tomorrow's weather to someone. Made on the phone; it leaves it only through the system's share sheet.
 - **Always Open-Meteo's forecast** (CC BY 4.0, credited in every picture): Apple Weather's terms do not cover passing its data on. The home snapshot is used only when nobody else had a part in it, otherwise `ClipForecast` asks Open-Meteo itself, so the two may differ a little (the screen says so).
-- Core `Clip/`, mirrored on Android: `WeatherClipEngine` (the sentences, fixed recipients instead of free text, city only) and `ClipTimeline` (sentences, words, giggle and outro on one clock; the mixed sound at 48 kHz).
+- Core `Clip/`, mirrored on Android: `WeatherClipEngine` (the sentences, fixed recipients instead of free text, city only) and `ClipTimeline` (sentences, words and the ending on one clock: he invites whoever got the video, without naming a platform, App Review Guideline 2.3.10; the mixed sound at 48 kHz).
 - iOS `Features/Clip`: `ClipScene` (SwiftUI, 360x640 design space, the app's own character and effects) through `ImageRenderer` into `ClipFile` (`AVAssetWriter`); `ClipStudio` is the screen's state. Android `share/`: Compose drawing on bitmaps, `MediaCodec` + `MediaMuxer`.
 - Needs the realistic voice, so the card is hidden where that voice is not usable and in demo mode. Videos older than an hour are deleted when the next one is made, all of them with "Verilerimi sil".
 
