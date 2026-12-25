@@ -5,10 +5,11 @@ final class HomeUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchDemo(_ scenario: String = "rainyAfternoon", soundOff: Bool = true) -> XCUIApplication {
+    private func launchDemo(_ scenario: String = "rainyAfternoon", soundOff: Bool = true, hour: Int? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-pofuduk.demoScenario", scenario]
         if soundOff { app.launchArguments += ["-pofuduk.soundOn", "NO"] }
+        if let hour { app.launchArguments += ["-pofuduk.fixedHour", "\(hour)"] }
         app.launch()
         XCTAssertTrue(app.staticTexts["Örnek veri — gerçek tahmin değil"].waitForExistence(timeout: 8))
         return app
@@ -24,7 +25,8 @@ final class HomeUITests: XCTestCase {
     }
 
     func testTypedQuestionIsAnswered() {
-        let app = launchDemo()
+        // Past midnight the answer names the day ("Pazar İstanbul'da …"), "yarın" may be either (CI run 51844376879 at 00:12).
+        let app = launchDemo(hour: 15)
         let field = app.textFields["Soru"]
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         field.tap()
