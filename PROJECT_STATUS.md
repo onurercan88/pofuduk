@@ -378,7 +378,7 @@ _Last updated: 2026-12-24_
 - [x] Independent review of both apps: 12 findings fixed (rain after midnight told as "yarın", a possible storm told as certain, a screen left open past midnight, "Bulunduğun konum" as a city …). A device fix abroad is now named after the city, as in the search.
 - [ ] On a real phone, both platforms: how long it takes, heat, sharing to WhatsApp, "Videoyu Kaydet".
 - [x] With the testers: Android since 2026-12-24 23:35 (1.0.23, code 24); iOS on TestFlight since 2026-12-25 10:16, 1.0.24 (85) = `39e12c0` (run 51681531721, fourth attempt: no free GitHub Mac in the night).
-- [ ] Public privacy page: a sentence about the videos (owner's OK needed).
+- [x] Public privacy pages of both apps: a row about the videos, on the owner's OK ("Yayınla", 2026-12-25).
 
 ## He introduces himself once (owner, 2026-12-24; both platforms)
 - [x] "Ben Pofuduk" only in the first thing he is heard saying after installing (forecast, morning greeting or the location text); afterwards "Merhaba! Senin için hava durumunu inceledim." and straight to the weather. `IntroductionStore` (a stored place = updated from an older version = known), `Briefing.onceKnown`; "Verilerimi sil" starts afresh. The videos and the voice sample in Settings keep the introduction.
