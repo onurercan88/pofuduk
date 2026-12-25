@@ -79,6 +79,18 @@ public enum TurkishGrammar {
         "\(word)'\(consonant(word))\(vowel(word))"
     }
 
+    /// "16.00'ya", "08.00'e": as the hour is read.
+    static func dative(ofHour hour: Int) -> String {
+        let ending: String
+        switch hour {
+        case 0, 9, 10, 19: ending = "a"
+        case 6, 16: ending = "ya"
+        case 2, 7, 12, 17, 20, 22: ending = "ye"
+        default: ending = "e"
+        }
+        return String(format: "%02d.00'", hour) + ending
+    }
+
     /// "İstanbul" → "İstanbul'dan", "İzmir" → "İzmir'den", "Kars" → "Kars'tan".
     public static func ablative(_ word: String) -> String {
         "\(word)'\(consonant(word))\(vowel(word))n"

@@ -28,7 +28,7 @@ final class PastDayPartTests: XCTestCase {
               "Şu an yağmur var ve yaklaşık 3 saat daha sürebilir.",
               "Orta şiddette bir yağış görünüyor.",
               "Gün sonuna kadar toplam yaklaşık 10 milimetre yağış bekleniyor."])
-        check(18, .cloudy, "Öğleden sonra kar var mı?", ["Öğleden sonrası geride kaldı, günün kalanına bakıyorum.",
+        check(18, .cloudy, "Bugün öğleden sonra kar var mı?", ["Öğleden sonrası geride kaldı, günün kalanına bakıyorum.",
               "Bugün kar beklenmiyor."])
         check(12, .cloudy, "Sabah şemsiye lazım mı?", ["Sabah saatleri geride kaldı, günün kalanına bakıyorum.",
               "Şemsiyeye gerek yok gibi görünüyor.",
@@ -87,7 +87,7 @@ final class PastDayPartTests: XCTestCase {
         for (text, part) in parts { XCTAssertEqual(WeatherQueryParser().parse(text).dayPart, part, text) }
     }
 
-    /// A part word moves the hour it belongs to and no other one; greetings and ranges name no part.
+    /// A part word moves the hour it belongs to and no other one; greetings name no part, and from when, until when are hours of their own.
     func testThePartBelongsToTheHourItIsSaidWith() {
         let parts: [(String, DayPart?)] = [
             ("İyi geceler, yarın saat 7'de hava nasıl?", .hour(7)),
@@ -96,14 +96,14 @@ final class PastDayPartTests: XCTestCase {
             ("Bu akşam yola çıkıyorum, yarın saat 9'da hava nasıl?", .hour(9)),
             ("Sabah yağmur yağdı, saat 5'te yine yağar mı?", .hour(17)),
             ("Sabah yağmur yağdı, akşam da yağar mı?", .evening),
-            ("Öğlen 12.00 ile akşam 18.00 arası yağmur var mı?", nil),
-            ("Saat 12'den akşama kadar yağmur var mı?", nil),
-            ("Akşama kadar yağmur yağacak mı?", nil),
-            ("Akşam 8'e kadar yağmur var mı?", nil),
-            ("Akşam 8'den 11'e kadar yağmur var mı?", .evening),
-            ("Akşam 8'den sonra yağmur var mı?", .evening),
-            ("Sabah 9'dan sonra yağmur var mı?", nil),
-            ("Akşam saat 8'den sabaha kadar yağmur var mı?", .night),
+            ("Öğlen 12.00 ile akşam 18.00 arası yağmur var mı?", .span(12, 18)),
+            ("Saat 12'den akşama kadar yağmur var mı?", .span(12, 18)),
+            ("Akşama kadar yağmur yağacak mı?", .span(0, 18)),
+            ("Akşam 8'e kadar yağmur var mı?", .span(0, 20)),
+            ("Akşam 8'den 11'e kadar yağmur var mı?", .span(20, 23)),
+            ("Akşam 8'den sonra yağmur var mı?", .span(20, 24)),
+            ("Sabah 9'dan sonra yağmur var mı?", .span(9, 24)),
+            ("Akşam saat 8'den sabaha kadar yağmur var mı?", .span(20, 30)),
             ("Bu gece sabaha kadar yağmur yağar mı?", .night),
             ("Sabaha karşı don olur mu, hava nasıl?", .night),
             ("Sabaha karşı saat 5'te hava nasıl?", .nightHour(5)),
@@ -122,8 +122,8 @@ final class PastDayPartTests: XCTestCase {
             ("Öğleden sonra 3'te yağmur var mı?", .hour(15)),
             ("19:00'da hava nasıl?", .hour(19)),
             ("Akşam 10 derece olur mu?", .evening),
-            ("Gece yarısından sonra yağmur var mı?", .night),
-            ("Geceyarısından sonra kar yağar mı?", .night),
+            ("Gece yarısından sonra yağmur var mı?", .span(24, 30)),
+            ("Geceyarısından sonra kar yağar mı?", .span(24, 30)),
             ("Bu gecemi yağmur yağacak?", .night),
             ("Öğleden önce yağmur var mı?", .morning),
         ]
@@ -153,50 +153,52 @@ final class PastDayPartTests: XCTestCase {
             ("Sabah 9'da çıktım, akşam 8'de döneceğim, yağmur var mı?", .hour(20)),
             ("Ayın 3'ü gece yağmur var mı?", .night),
             ("Aralığın 31'i gece kar yağar mı?", .night),
-            ("Gece yarısına kadar yağmur var mı?", nil),
-            ("Gece yarısından önce yağmur var mı?", nil),
-            ("Akşam saat 8'den gece yarısına kadar yağmur var mı?", .evening),
-            ("Gece 2'ye kadar yağmur yağar mı?", .night),
-            ("Gece 12'ye kadar yağmur yağar mı?", nil),
-            ("Akşam 8'den gece 2'ye kadar yağmur var mı?", .night),
-            ("Akşam 10 ile gece 2 arası yağmur var mı?", .night),
-            ("Gece 12 ile sabah 6 arası yağmur var mı?", .night),
-            ("Sabah 9'dan akşam 6'ya kadar yağmur var mı?", nil),
-            ("Saat 2 ile 4 saatleri arasında yağmur var mı?", nil),
+            ("Gece yarısına kadar yağmur var mı?", .span(0, 24)),
+            ("Gece yarısından önce yağmur var mı?", .span(0, 24)),
+            ("Akşam saat 8'den gece yarısına kadar yağmur var mı?", .span(20, 24)),
+            ("Gece 2'ye kadar yağmur yağar mı?", .span(0, 26)),
+            ("Gece 12'ye kadar yağmur yağar mı?", .span(0, 24)),
+            ("Akşam 8'den gece 2'ye kadar yağmur var mı?", .span(20, 26)),
+            ("Akşam 10 ile gece 2 arası yağmur var mı?", .span(22, 26)),
+            ("Gece 12 ile sabah 6 arası yağmur var mı?", .span(24, 30)),
+            ("Sabah 9'dan akşam 6'ya kadar yağmur var mı?", .span(9, 18)),
+            ("Saat 2 ile 4 saatleri arasında yağmur var mı?", .span(14, 16)),
             ("Ankara İstanbul arası yola çıkıyorum, saat 8'de yağmur var mı?", .hour(8)),
             ("Sıcaklık gece 5'e kadar düşer mi?", .night),
             ("Hava bu akşam 10'a kadar düşer mi?", .evening),
         ]
         for (text, part) in parts { XCTAssertEqual(WeatherQueryParser().parse(text).dayPart, part, text) }
         // The night of the named day, or the one before its morning.
-        let nights: [(String, DateReference)] = [
-            ("Yarın gece sabaha kadar yağmur yağar mı?", .tomorrow),
-            ("Yarın akşam 8'den sabaha kadar yağmur var mı?", .tomorrow),
-            ("Yarın gece sabaha karşı yağmur var mı?", .tomorrow),
-            ("Cumartesi gecesi sabaha kadar yağmur var mı?", .weekday(7)),
-            ("Bu akşam yola çıkıyorum, yarın sabaha kadar yağmur var mı?", .today),
-            ("Yarın sabaha karşı yağmur var mı?", .today),
+        let nights: [(String, DateReference, DayPart)] = [
+            ("Yarın gece sabaha kadar yağmur yağar mı?", .tomorrow, .night),
+            ("Yarın akşam 8'den sabaha kadar yağmur var mı?", .tomorrow, .span(20, 30)),
+            ("Yarın gece sabaha karşı yağmur var mı?", .tomorrow, .night),
+            ("Cumartesi gecesi sabaha kadar yağmur var mı?", .weekday(7), .night),
+            ("Bu akşam yola çıkıyorum, yarın sabaha kadar yağmur var mı?", .today, .span(18, 30)),
+            ("Yarın sabaha karşı yağmur var mı?", .today, .night),
         ]
-        for (text, date) in nights {
+        for (text, date, part) in nights {
             let intent = WeatherQueryParser().parse(text)
             XCTAssertEqual(intent.date, date, text)
-            XCTAssertEqual(intent.dayPart, .night, text)
+            XCTAssertEqual(intent.dayPart, part, text)
         }
     }
 
     /// "Akşama kadar" after a question about noon does not mean noon.
     func testASpanDoesNotKeepThePartAskedBefore() {
         let now = TestClock.date(hour: 10)
-        for text in ["Akşama kadar yağmur yağar mı?", "Peki saat 5'ten sonra?", "Saat 14 ile 16 arası yağmur var mı?", "Sabah ve akşam yağmur var mı?"] {
+        let spans: [(String, DayPart)] = [("Akşama kadar yağmur yağar mı?", .span(0, 18)), ("Peki saat 5'ten sonra?", .span(17, 24)),
+                                          ("Saat 14 ile 16 arası yağmur var mı?", .span(14, 16)), ("Sabah ve akşam yağmur var mı?", .span(6, 23))]
+        for (text, span) in spans {
             var talk = ConversationManager()
             _ = talk.interpret("Öğlen yağmur var mı?", now: now)
-            XCTAssertNil(talk.interpret(text, now: now).dayPart, text)
+            XCTAssertEqual(talk.interpret(text, now: now).dayPart, span, text)
         }
         var talk = ConversationManager()
         _ = talk.interpret("Yarın öğlen yağmur var mı?", now: now)
         let next = talk.interpret("Akşama kadar yağmur yağar mı?", now: now)
         XCTAssertEqual(next.date, .tomorrow)
-        XCTAssertNil(next.dayPart)
+        XCTAssertEqual(next.dayPart, .span(0, 18))
         // Since when is no such span, nor is a temperature.
         _ = talk.interpret("Akşam yağmur var mı?", now: now)
         XCTAssertEqual(talk.interpret("Sıcaklık 5'e kadar düşer mi?", now: now).dayPart, .evening)
@@ -266,7 +268,7 @@ final class PastDayPartTests: XCTestCase {
         func first(_ text: String, _ hour: Int, _ s: WeatherSnapshot) -> String? { ask(text, hour, s).first }
         XCTAssertEqual(first("Bu gece yağmur var mı?", 20, rainy(20, day: 1, 2...4)), "Bu gece yağmur bekleniyor, yaklaşık 3 saat sürebilir.")
         XCTAssertEqual(first("Yarın sabaha kadar yağmur var mı?", 20, rainy(20, day: 1, 2...4)),
-                       "Bu gece yağmur bekleniyor, yaklaşık 3 saat sürebilir.")
+                       "Bu gece saat 02.00 civarında yağmur bekleniyor, yaklaşık 3 saat sürebilir.")
         XCTAssertEqual(first("Yarın gece saat 2'de yağmur var mı?", 20, rainy(20, day: 2, 2...2)),
                        "Yarın gece saat 02.00 civarında yağmur bekleniyor.")
         XCTAssertEqual(first("Yarın gece saat 2'de yağmur var mı?", 20, rainy(20, day: 1, 2...2)),
@@ -284,7 +286,7 @@ final class PastDayPartTests: XCTestCase {
               ["Saat 05.00 geride kaldı, günün kalanına bakıyorum.", "Bugün yağış beklenmiyor."])
     }
 
-    /// Clothes, sun, sunscreen and wind do not take over the hour asked before.
+    /// Sun, sunscreen and wind do not take over the hour asked before.
     func testAnswersThatAreNotAboutTheHour() {
         func follow(_ hour: Int, _ s: WeatherSnapshot, _ texts: String...) -> [String] {
             var talk = ConversationManager()
@@ -296,7 +298,6 @@ final class PastDayPartTests: XCTestCase {
                        "Bugün UV indeksi 7 seviyesine çıkıyor; güneş kremi kullanmanı öneririm.")
         XCTAssertEqual(follow(12, sunny, "Gece saat 2'de yağmur var mı?", "Gün batımı saat kaçta?").first,
                        "Bugün İstanbul'da gün doğumu saat 07.00, gün batımı saat 17.30.")
-        XCTAssertEqual(follow(20, snapshot(20, .cloudy), "Gece saat 2'de ne giysem?"), follow(20, snapshot(20, .cloudy), "Bugün ne giysem?"))
         // Gusts alone make it windy.
         var gusty = snapshot(15, .cloudy)
         var foggy = gusty
@@ -331,7 +332,7 @@ final class PastDayPartTests: XCTestCase {
         var talk = ConversationManager()
         let answers = WeatherAnswerEngine()
         func say(_ text: String) -> [String] { answers.answer(talk.interpret(text, now: now), snapshot: s, now: now).sentences }
-        XCTAssertEqual(say("Öğlen yağmur var mı?").first, "Öğle saatleri geride kaldı, günün kalanına bakıyorum.")
+        XCTAssertEqual(say("Sabah yağmur yağdı mı?").first, "Sabah saatleri geride kaldı, günün kalanına bakıyorum.")
         let next = talk.interpret("Yağmur ne zaman yağacak?", now: now)
         XCTAssertTrue(next.dayPartInherited)
         XCTAssertTrue(answers.needsLongRange(for: next, snapshot: s, now: now))
@@ -349,7 +350,7 @@ final class PastDayPartTests: XCTestCase {
     /// The rain the day's summary names has fallen already, or falls at another hour.
     func testRainAtAnotherHourIsNotPutOnTheAskedOnes() {
         check(19, .rainyAfternoon, "Bugün yağmur var mı?", ["Bugün yağış beklenmiyor."])
-        check(19, .rainyAfternoon, "Öğlen yağmur var mı?",
+        check(19, .rainyAfternoon, "Bugün öğlen yağmur var mı?",
               ["Öğle saatleri geride kaldı, günün kalanına bakıyorum.", "Bugün yağış beklenmiyor."])
         check(9, .rainyAfternoon, "Akşam yağmur var mı?", ["Bu akşam yağış beklenmiyor."])
         check(9, .rainyAfternoon, "Yarın sabah yağmur var mı?", ["Yarın sabah yağış beklenmiyor."])
@@ -358,7 +359,7 @@ final class PastDayPartTests: XCTestCase {
     /// The day's strongest sun and wind are not the evening's, nor those of what is left of the day.
     func testTheDaysMaximumIsNotThatOfItsParts() {
         check(15, .sunny, "Akşam UV kaç?", ["Bu akşam UV indeksi 1, düşük seviyede."])
-        check(20, .sunny, "Öğlen UV kaç?", ["Öğle saatleri geride kaldı.", "Bugünün kalanında UV indeksi 1, düşük seviyede."])
+        check(20, .sunny, "Bugün öğlen UV kaç?", ["Öğle saatleri geride kaldı.", "Bugünün kalanında UV indeksi 1, düşük seviyede."])
         check(9, .sunny, "Bugün UV kaç?", ["Bugün UV indeksi 7 seviyesine çıkıyor; güneş kremi kullanmanı öneririm."])
         check(9, .sunny, "Yarın UV kaç?", ["Yarın UV indeksi 7 seviyesine çıkıyor; güneş kremi kullanmanı öneririm."])
         check(15, .stormy, "Gece rüzgâr nasıl?",
@@ -404,20 +405,20 @@ final class PastDayPartTests: XCTestCase {
         tokyo.name = "Tokyo"
         tokyo.timeZoneIdentifier = "Asia/Tokyo"
         let there = MockWeatherData.snapshot(.cloudy, now: now, place: tokyo)
-        XCTAssertEqual(ask("Öğlen yağmur var mı?", 14, there).first, "Öğle saatleri geride kaldı, günün kalanına bakıyorum.")
+        XCTAssertEqual(ask("Bugün öğlen yağmur var mı?", 14, there).first, "Öğle saatleri geride kaldı, günün kalanına bakıyorum.")
     }
 
     /// Of several clauses the one that asks counts: what somebody does at another time is not asked about.
     func testTheTimeOfTheClauseThatAsks() {
         let parts: [(String, DayPart?)] = [
-            ("Yarın akşam 7'den gece 12'ye kadar yağmur var mı?", .evening),
-            ("Akşam 7 ile gece 12 arası yağmur var mı?", .evening),
-            ("Akşam 8 ile gece 11 arasında yağmur var mı?", .evening),
-            ("Akşam 10'dan sabah 7'ye kadar yağmur var mı?", .night),
-            ("Sabah 9'da çıkıyorum, akşama kadar yağmur yağar mı?", nil),
-            ("Saat 2'de pikniğe gideceğiz, akşama kadar yağmur yağar mı?", nil),
-            ("Bu gece 11'de yola çıkacağız, sabaha kadar kar yağar mı?", .night),
-            ("Akşam 10'da yola çıkıyoruz, sabaha kadar yağmur var mı?", .night),
+            ("Yarın akşam 7'den gece 12'ye kadar yağmur var mı?", .span(19, 24)),
+            ("Akşam 7 ile gece 12 arası yağmur var mı?", .span(19, 24)),
+            ("Akşam 8 ile gece 11 arasında yağmur var mı?", .span(20, 23)),
+            ("Akşam 10'dan sabah 7'ye kadar yağmur var mı?", .span(22, 31)),
+            ("Sabah 9'da çıkıyorum, akşama kadar yağmur yağar mı?", .span(9, 18)),
+            ("Saat 2'de pikniğe gideceğiz, akşama kadar yağmur yağar mı?", .span(14, 18)),
+            ("Bu gece 11'de yola çıkacağız, sabaha kadar kar yağar mı?", .span(23, 30)),
+            ("Akşam 10'da yola çıkıyoruz, sabaha kadar yağmur var mı?", .span(22, 30)),
             ("Yarın saat 6'da yola çıkıyoruz, sabah yağmur var mı?", .morning),
             ("Yarın saat 8'de maç var, akşam yağmur yağar mı?", .evening),
             ("Saat 3'te toplantım var, akşam yağmur yağacak mı?", .evening),
@@ -427,16 +428,16 @@ final class PastDayPartTests: XCTestCase {
             ("Dün gece yağmur yağdı, bugün de yağar mı?", nil),
             ("Bu akşam yola çıkacağız, yarın Ankara'da hava nasıl?", nil),
             ("Akşam yağmur var mı yarın?", .evening),
-            ("Sabah çıkıp akşam döneceğim, yağmur var mı?", nil),
-            ("Sabah ve akşam yağmur var mı?", nil),
-            ("Yarın öğlen mi akşam mı yağmur yağacak?", nil),
-            ("Bu akşam ve gece yağmur var mı?", .evening),
+            ("Sabah çıkıp akşam döneceğim, yağmur var mı?", .span(6, 23)),
+            ("Sabah ve akşam yağmur var mı?", .span(6, 23)),
+            ("Yarın öğlen mi akşam mı yağmur yağacak?", .span(11, 23)),
+            ("Bu akşam ve gece yağmur var mı?", .span(18, 30)),
             ("Gece yağmur yağmış, bugün hava nasıl?", nil),
             ("Dün gece kar yağmış, bugün de yağar mı?", nil),
-            ("Yağmur sabah mı yağacak akşam mı?", nil),
+            ("Yağmur sabah mı yağacak akşam mı?", .span(6, 23)),
             ("Akşam hava nasıl olacak yarın?", .evening),
-            ("Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?", nil),
-            ("Saat 10'da çıkıp akşam döneceğim, yağmur var mı?", nil),
+            ("Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?", .span(8, 19)),
+            ("Saat 10'da çıkıp akşam döneceğim, yağmur var mı?", .span(10, 23)),
             ("Sabah 8'de çıkıyorum, akşam yağmur var mı?", .evening),
             ("Saat 8'de hava nasıl olacak akşam?", .hour(20)),
             ("Yarın akşam düğüne gidiyoruz, saat 7'de çıkacağız, yağmur var mı?", .hour(19)),
@@ -477,8 +478,8 @@ final class PastDayPartTests: XCTestCase {
                      "Sabah 8'de çıkacağım, akşam 6'da döneceğim, yağmur var mı?"] {
             XCTAssertEqual(ask(text, 21, evening).first, "Yarın saat 10.00 civarında yağmur bekleniyor, yaklaşık 7 saat sürebilir.", text)
         }
-        XCTAssertEqual(ask("Sabah 6'ya kadar yağmur yağar mı?", 21, rainy(21, day: 1, 2...3)).first, "Bu gece yağmur bekleniyor, yaklaşık 2 saat sürebilir.")
-        XCTAssertEqual(ask("Bu sabahtan beri yağıyor, akşama kadar yağmur var mı?", 21, evening).first, "Bugün yağış beklenmiyor.")
+        XCTAssertEqual(ask("Sabah 6'ya kadar yağmur yağar mı?", 21, rainy(21, day: 1, 2...3)).first, "Bu gece saat 02.00 civarında yağmur bekleniyor, yaklaşık 2 saat sürebilir.")
+        XCTAssertEqual(ask("Bu sabahtan beri yağıyor, akşama kadar yağmur var mı?", 21, evening).first, "Yarın saat 10.00 civarında yağmur bekleniyor, yaklaşık 7 saat sürebilir.")
         XCTAssertEqual(ask("Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?", 7, rainy(7, day: 0, 17...19)).first,
                        "Evet, şemsiye almanı öneririm.")
         var talk = ConversationManager()

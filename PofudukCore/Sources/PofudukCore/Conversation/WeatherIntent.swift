@@ -6,8 +6,25 @@ public enum DateReference: Equatable, Sendable {
     case weekend
     /// Calendar weekday (1 = Sunday … 7 = Saturday); the next occurrence, today included.
     case weekday(Int)
+    /// "Haftaya cuma", "bir sonraki cuma": the one of next week.
+    case weekdayNextWeek(Int)
     /// "26 Aralık", or "ayın 26'sı" (no month): the next such day, today included.
     case calendarDay(month: Int?, day: Int)
+    /// "Pazara kadar", "perşembeden sonra", "cumadan pazara kadar"; nil: from today, as far as the forecast goes.
+    indirect case days(from: DayBound?, to: DayBound?)
+    /// "Cuma mı cumartesi mi?", "bugün ve yarın": two days, told one after the other.
+    indirect case both(DateReference, DateReference)
+}
+
+/// Where the days asked about begin or end: "cumaya kadar" has the Friday in it, "cumadan önce" has not.
+public struct DayBound: Equatable, Sendable {
+    public var day: DateReference
+    public var isIncluded: Bool
+
+    public init(_ day: DateReference, isIncluded: Bool = true) {
+        self.day = day
+        self.isIncluded = isIncluded
+    }
 }
 
 public enum DayPart: Equatable, Sendable {
@@ -17,19 +34,44 @@ public enum DayPart: Equatable, Sendable {
     case hour(Int)
     /// "Gece saat 2'de": one of the `smallHours` of the night that begins on the day.
     case nightHour(Int)
+    /// "13 ile 16 arası", counted as in `span`. From 0 it is an "until" ("akşama kadar"), up to 24 or 30 an "after"
+    /// ("saat 14'ten sonra").
+    case span(Int, Int)
 
     /// After midnight, before morning.
     static let smallHours = 0...5
 
-    /// Local hours covered (inclusive).
-    public var hours: ClosedRange<Int> {
+    /// `span`, by the name of the part when it is the night.
+    static func hours(_ from: Int, _ to: Int) -> DayPart { from..<to == night.span ? .night : .span(from, to) }
+
+    /// An hour said without its half of the day, after a question about the evening or the night: "Peki 9'da?" is 21.00,
+    /// and after "bu gece" "peki 2'de?" is two at night. Nil when it does not fall into it.
+    func inTheEvening(of before: DayPart) -> DayPart? {
+        let earlier = before.span, own = span, night = DayPart.night.span
+        guard earlier.lowerBound >= LaterTime.eveningHour else { return nil }
+        let evening = earlier.upperBound <= 24 ? LaterTime.eveningHour..<25
+            : min(earlier.lowerBound, night.lowerBound)..<night.upperBound
+        // "9'a kadar"
+        if own.lowerBound == 0, own.count > 1 { return evening.contains(own.upperBound + 11) ? .span(0, own.upperBound + 12) : nil }
+        let from = own.lowerBound + 12
+        guard evening.contains(from) else { return nil }
+        if own.count == 1 { return from < 24 ? .hour(from) : .nightHour(from - 24) }
+        // "9'dan sonra" goes on to midnight, or through the night.
+        if own.upperBound == 24 { return .span(from, from < night.lowerBound ? 24 : night.upperBound) }
+        return .hours(from, own.upperBound + 12)
+    }
+
+    /// The local hours covered, counted from the day's midnight: those of the next day go on from 24.
+    public var span: Range<Int> {
         switch self {
-        case .morning: return 6...11
-        case .noon: return 11...14
-        case .afternoon: return 12...17
-        case .evening: return 18...22
-        case .night: return 21...23
-        case .hour(let h), .nightHour(let h): return h...h
+        case .morning: return 6..<12
+        case .noon: return 11..<15
+        case .afternoon: return 12..<18
+        case .evening: return 18..<23
+        case .night: return 21..<30
+        case .hour(let h): return h..<(h + 1)
+        case .nightHour(let h): return (h + 24)..<(h + 25)
+        case .span(let from, let to): return from..<to
         }
     }
 }
@@ -65,14 +107,23 @@ public enum WeatherTopic: String, Equatable, Sendable {
 
 /// What a time without a day stands for once it is over today; the engine knows the clock, the parser does not.
 public enum LaterTime: Equatable, Sendable {
-    /// "Bugün saat 8'de": the evening's eight.
-    case evening
-    /// "Saat 8'de": the evening's, and after that tomorrow morning's.
-    case eveningOrTomorrow
-    /// "Sabah", "sabah 9'dan akşam 6'ya kadar": tomorrow's when it is asked in the evening.
-    case tomorrow
-    /// "Sabah 6'ya kadar": the night when it is asked in the evening.
-    case tonight
+    /// "Bugün saat 8'de": the evening's eight. `minute`: "8 buçukta" is still to come at twenty past.
+    case evening(minute: Int = 0)
+    /// "Saat 8'de": the next time the clock shows it (12 hours on); "akşama kadar": until the next evening (24).
+    case next(every: Int, minute: Int = 0)
+    /// "Sabah": tomorrow's when it is asked at this hour or later.
+    case tomorrow(from: Int)
+    /// "3 saat sonra": whatever the hour then is.
+    case fromNow(minutes: Int)
+
+    /// From 18.00 on nobody asks about this morning.
+    static let eveningHour = 18
+}
+
+/// A time asked about since the day was last named.
+public struct EarlierTime: Equatable, Sendable {
+    public var part: DayPart
+    public var later: LaterTime?
 }
 
 /// Parsed from one utterance. `nil` fields mean "not mentioned" (may be inherited from context).
@@ -90,8 +141,6 @@ public struct WeatherIntent: Equatable, Sendable {
     public var placeMentionIsGuess: Bool
     /// The question says "ne zaman".
     public var asksWhen: Bool
-    /// The question says from when or until when ("akşama kadar"): the part of the day asked about before is not kept.
-    public var namesSpan: Bool
     /// What is meant instead when the time asked about is over.
     public var later: LaterTime?
     public var isFollowUp: Bool
@@ -100,8 +149,8 @@ public struct WeatherIntent: Equatable, Sendable {
 
     public init(topic: WeatherTopic, date: DateReference? = nil, dayPart: DayPart? = nil,
                 province: TurkishProvinces.Province? = nil, namedPlace: Place? = nil, placeMention: String? = nil,
-                placeMentionIsGuess: Bool = false, asksWhen: Bool = false, namesSpan: Bool = false,
-                later: LaterTime? = nil, isFollowUp: Bool = false, hasTopic: Bool = true) {
+                placeMentionIsGuess: Bool = false, asksWhen: Bool = false, later: LaterTime? = nil,
+                isFollowUp: Bool = false, hasTopic: Bool = true) {
         self.hasTopic = hasTopic
         self.topic = topic
         self.date = date
@@ -111,7 +160,6 @@ public struct WeatherIntent: Equatable, Sendable {
         self.placeMention = placeMention
         self.placeMentionIsGuess = placeMentionIsGuess
         self.asksWhen = asksWhen
-        self.namesSpan = namesSpan
         self.later = later
         self.isFollowUp = isFollowUp
     }
@@ -138,6 +186,8 @@ public struct ResolvedQuery: Equatable, Sendable {
     public var dayPartInherited: Bool = false
     /// As in `WeatherIntent`, for the time in effect.
     public var later: LaterTime?
+    /// "Sabah yağmur var mı?" → "Peki öğlen?" in the evening: both are tomorrow's.
+    public var earlier: [EarlierTime] = []
 
     /// No day and no hours were named ("Kar ne zaman yağacak?"): the answer looks at the coming days.
     public var looksAhead: Bool { !datePhrased && dayPart == nil }

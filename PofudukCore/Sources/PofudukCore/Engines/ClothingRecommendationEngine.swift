@@ -83,24 +83,39 @@ public struct ClothingRecommendationEngine: Sendable {
         return recommend(for: snapshot, day: day, now: now)
     }
 
+    /// Only some hours of the day are asked about, and what they are called ("Bu akşam").
+    struct Asked {
+        let hours: [HourlyForecast]
+        let label: String
+        /// They have begun, with what is falling now.
+        let isNow: Bool
+        let nextDay: UmbrellaAdvice.NextDay?
+    }
+
     /// `day`: any time on the wanted local day (default: today). Returns nil when the forecast lacks hourly data
     /// for that day — never guesses.
     public func recommend(for snapshot: WeatherSnapshot, day: Date? = nil, now: Date) -> ClothingRecommendation? {
+        recommend(for: snapshot, day: day, now: now, asked: nil)
+    }
+
+    func recommend(for snapshot: WeatherSnapshot, day: Date?, now: Date, asked: Asked?) -> ClothingRecommendation? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.place.timeZone
         let target = day ?? now
         let isToday = calendar.isDate(target, inSameDayAs: now)
         let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
 
-        let dayHours = snapshot.hourly.filter { calendar.isDate($0.time, inSameDayAs: target) && (!isToday || $0.time >= hourStart) }
-        var hours = dayHours.filter { rules.activeHours.contains(calendar.component(.hour, from: $0.time)) }
+        let dayHours = asked?.hours
+            ?? snapshot.hourly.filter { calendar.isDate($0.time, inSameDayAs: target) && (!isToday || $0.time >= hourStart) }
+        var hours = asked?.hours ?? dayHours.filter { rules.activeHours.contains(calendar.component(.hour, from: $0.time)) }
         if hours.isEmpty { hours = dayHours }   // late evening: use what's left
         guard !hours.isEmpty else { return nil }
 
         let feels = hours.map { $0.feelsLike ?? $0.temperature }
         let temps = hours.map(\.temperature)
         let coldFL = feels.min()!, warmFL = feels.max()!
-        let label = isToday ? "Bugün" : (calendar.isDate(target, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now)!) ? "Yarın" : "O gün")
+        // "Yarın saat 08.00 için ince bir mont …"
+        let label = asked?.label.replacingOccurrences(of: " civarında", with: " için") ?? (isToday ? "Bugün" : (calendar.isDate(target, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now)!) ? "Yarın" : "O gün"))
 
         var items: [ClothingItem] = []
         var reasons: [String] = []
@@ -146,7 +161,8 @@ public struct ClothingRecommendationEngine: Sendable {
         let precipitation = summary.precipitationOutlook(in: dayHours)
         let dayEnd = calendar.dateInterval(of: .day, for: target)?.end ?? target
         let umbrella = UmbrellaAdvisor(thresholds: thresholds)
-            .advice(hours: dayHours, current: isToday ? snapshot.current.condition : nil, periodEnd: dayEnd)
+            .advice(hours: dayHours, current: asked.map(\.isNow) ?? isToday ? snapshot.current.condition : nil,
+                    periodEnd: asked == nil ? dayEnd : .distantFuture)
         if umbrella.isNeeded { items += umbrella.isLikely ? [.umbrella, .waterproofShoes] : [.umbrella] }
         if let p = precipitation {
             let start = TurkishFormatting.clockTime(p.start, timeZone: snapshot.place.timeZone)
@@ -173,11 +189,16 @@ public struct ClothingRecommendationEngine: Sendable {
         // Spoken summary.
         var sentences: [String] = []
         let tempText = TurkishFormatting.temperature(temps.max()!)
-        if chillNotable {
+        if chillNotable, let asked {
+            sentences.append("\(asked.label) hava \(tempText) ama rüzgâr nedeniyle daha serin, \(TurkishFormatting.temperature(coldFL)) gibi hissedilebilir.")
+        } else if chillNotable {
             sentences.append("\(label) hava \(tempText) civarında ama rüzgâr nedeniyle daha serin, \(TurkishFormatting.temperature(coldFL)) gibi hissedilebilir.")
         } else if layers {
             let warmest = feels.firstIndex(of: warmFL)!
-            if warmFL - feels.prefix(warmest + 1).min()! >= rules.layeringSpread {
+            if asked != nil {
+                let warmsUp = feels.firstIndex(of: coldFL)! < warmest
+                sentences.append("\(label) hava belirgin şekilde \(warmsUp ? "ısınacak" : "serinleyecek").")
+            } else if warmFL - feels.prefix(warmest + 1).min()! >= rules.layeringSpread {
                 sentences.append("\(label) sabahla gün ortası arasında belirgin bir sıcaklık farkı var.")
             } else {
                 // It gets colder from the warmest hour on (asked in the afternoon, or a cold front): said by when it does.
@@ -195,7 +216,8 @@ public struct ClothingRecommendationEngine: Sendable {
         }
         sentences.append(mainAdvice(coldFL: coldFL, warmFL: warmFL, layers: layers, label: label, hasLeadIn: !sentences.isEmpty))
         if precipitation?.kind == .snow { sentences.append("Kar beklendiği için su geçirmez bir bot iyi olur.") }
-        sentences += umbrella.sentences(timeZone: snapshot.place.timeZone, day: isToday ? nil : label)
+        sentences += umbrella.sentences(timeZone: snapshot.place.timeZone, day: isToday ? nil : asked == nil ? label : nil, phrasing: .standalone,
+                                        told: nil, period: asked?.label, nextDay: asked?.nextDay)
         if umbrella.isLikely { sentences.append("Su geçirmeyen ayakkabı da iyi olur.") }
         if uv >= thresholds.highUVIndex { sentences.append("UV değeri yüksek; güneşten korunmayı da unutma.") }
 

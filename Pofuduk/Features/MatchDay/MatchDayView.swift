@@ -226,7 +226,7 @@ private struct MatchDayReportView: View {
                 if !isDemo {
                     if report.facts.past != nil {
                         Link(destination: URL(string: "https://open-meteo.com/")!) {
-                            Text("Son günler: Open-Meteo.com (CC BY 4.0)").underline()
+                            Text("Son günler (hava modelinin hesabı): Open-Meteo.com (CC BY 4.0)").underline()
                         }
                     }
                     Text(MatchDayTexts.fixturesUpdated(report.facts.fixturesUpdatedAt, timeZone: .current))

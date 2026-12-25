@@ -183,8 +183,8 @@ final class WiderAnswersTests: XCTestCase {
 
     func testFog() {
         var foggy = snapshot()
-        for index in 30...32 { foggy.hourly[index].condition = .fog }   // tomorrow 06.00-08.00
-        XCTAssertEqual(ask("Yarın sis var mı?", foggy), ["Yarın saat 06.00 ile 08.00 arasında sis bekleniyor."])
+        for index in 30...32 { foggy.hourly[index].condition = .fog }   // tomorrow 06.00-09.00
+        XCTAssertEqual(ask("Yarın sis var mı?", foggy), ["Yarın saat 06.00 ile 09.00 arasında sis bekleniyor."])
         XCTAssertEqual(ask("Yarın sis var mı?", snapshot()), ["Yarın sis beklenmiyor."])
         var single = snapshot()
         single.hourly[30].condition = .fog

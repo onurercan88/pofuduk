@@ -29,7 +29,8 @@ public struct WeatherAnswerEngine: Sendable {
         let query = settled(query, snapshot: snapshot, now: now)
         guard query.looksAhead else { return false }
         switch query.topic {
-        case .snow, .sunny: return true
+        case .snow: return snapshot.current.condition != .snow
+        case .sunny: return true
         case .rainTiming:
             guard let day = dates.days(for: query.date, now: now, timeZone: snapshot.place.timeZone).first else { return false }
             return rainLooksAhead(DayContext(day: day, snapshot: snapshot, now: now, dayPart: nil, multiDay: false))
@@ -37,47 +38,93 @@ public struct WeatherAnswerEngine: Sendable {
         }
     }
 
-    /// From 18.00 on "sabah" is tomorrow's.
-    private func isEvening(_ now: Date, _ place: Place) -> Bool {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = place.timeZone
-        return calendar.component(.hour, from: now) >= 18
+    /// What the asked hours stand for at this time of today. In the afternoon "saat 8'de" is 20.00, in the evening "saat
+    /// 2'de" is the coming night's and "sabah" tomorrow's. `isDated`: today was named, so tomorrow is not meant.
+    private func upcoming(_ part: DayPart, _ later: LaterTime?, isDated: Bool, now: Date, calendar: Calendar) -> (part: DayPart, isTomorrow: Bool) {
+        let hour = calendar.component(.hour, from: now), minute = calendar.component(.minute, from: now)
+        let asked = part.span
+        var shifts = [0, 12], said = 0
+        switch later {
+        case nil: return (part, false)
+        case .fromNow(let minutes)?:
+            let then = hour + (minute + minutes) / 60
+            if then < 24 { return (.hour(then), false) }
+            return then < DayPart.night.span.upperBound ? (.nightHour(then - 24), false) : (.hour(min(then - 24, 23)), true)
+        case .tomorrow(let from)?: return (part, !isDated && hour >= from)
+        case .evening(let minute)?: said = minute
+        case .next(let every, let minute)?:
+            said = minute
+            // Half past midnight "saat 2'de" is two in the morning.
+            if !isDated { shifts = every == 12 ? (DayPart.smallHours.contains(hour) ? [-12, 0, 12, 24] : [0, 12, 24]) : [0, 24] }
+        }
+        // "Akşama kadar", said at half past six, is this evening; later it is tomorrow's. "6'ya kadar" is the morning's six.
+        if part == .span(0, LaterTime.eveningHour), shifts != [0, 12, 24], (LaterTime.eveningHour..<DayPart.night.span.lowerBound).contains(hour) { return (.evening, false) }
+        let isHour = asked.count == 1, isUntil = asked.lowerBound == 0 && !isHour
+        let isAfter = !isUntil && (asked.upperBound == 24 || asked.upperBound == DayPart.night.span.upperBound) && !isHour
+        for shift in shifts {
+            let from = isUntil ? 0 : asked.lowerBound + shift
+            let to = isAfter ? (from < DayPart.night.span.lowerBound ? 24 : DayPart.night.span.upperBound) : asked.upperBound + shift
+            guard from >= 0 else { continue }
+            if isDated, to > 24, shift > 0 { break }
+            // "9'dan 5'e kadar çalışıyorum", said in the evening: tomorrow's working day, not the night.
+            if shift == 12, !isHour, !isUntil, !isAfter, asked.count >= 7 { continue }
+            // "Saat 8'de" said at ten past eight is the next one; "beşten sonra" may have begun a while ago.
+            let isAhead = isHour ? from > hour || (from == hour && minute < said + 10) : isAfter ? from >= hour - 3 : to > hour
+            // Before the evening nobody means two at night by "saat 2'de".
+            guard isAhead, isUntil || !(25..<30).contains(from) || hour >= 21 else { continue }
+            if isHour {
+                if from >= DayPart.night.span.upperBound { return (.hour(from - 24), true) }
+                if from >= 24 { return (.nightHour(from - 24), false) }
+                return (shift < 0 ? .nightHour(from) : .hour(from), false)
+            }
+            // "Öğlene kadar", asked in the evening, starts now.
+            if isUntil { return (.span(0, to), false) }
+            if from >= 28 { return (isAfter ? .span(from - 24, 24) : .span(from - 24, to - 24), true) }
+            return (isAfter ? .span(from, to) : .hours(from, to), false)
+        }
+        return (part, false)
     }
 
-    /// The day and the hours that are meant at this time. In the afternoon "saat 8'de" is 20.00, and in the evening
-    /// "sabah" is tomorrow's. "Öğlen yağmur var mı?" → "Yağmur ne zaman yağacak?" at three: noon was only carried over
-    /// from the question before. It is over, so this one is answered as if no part had been named; so is one that asks when
-    /// it rains after a part without rain. The sunscreen question is about the day's sun, even after one about the evening.
+    /// The day and the hours that are meant at this time. "Öğlen yağmur var mı?" → "Yağmur ne zaman yağacak?" at three:
+    /// noon was only carried over from the question before. It is over, so this one is answered as if no part had been
+    /// named; so is one that asks when it rains after a part without rain. The sunscreen question is about the day's sun,
+    /// even after one about the evening.
     private func settled(_ query: ResolvedQuery, snapshot: WeatherSnapshot, now: Date) -> ResolvedQuery {
-        guard let part = query.dayPart else {
-            guard let later = query.later, query.date == .today, isEvening(now, snapshot.place) else { return query }
-            var next = query
-            if later == .tonight { next.dayPart = .night } else { (next.date, next.datePhrased) = (.tomorrow, true) }
-            return next
-        }
+        guard query.dayPart != nil else { return query }
         var fresh = query
         fresh.dayPart = nil
         fresh.dayPartInherited = false
         if query.dayPartInherited, query.topic == .uv { return fresh }
-        let days = dates.days(for: query.date, now: now, timeZone: snapshot.place.timeZone)
-        guard days.count == 1 else { return query }
-        let asked = DayContext(day: days[0], snapshot: snapshot, now: now, dayPart: part, multiDay: false)
-        if asked.isOver {
-            var next = query
-            if query.later == .evening || query.later == .eveningOrTomorrow, case .hour(let morning) = part,
-               morning + 12 >= asked.calendar.component(.hour, from: now) {
-                next.dayPart = .hour(morning + 12)
-                return next
-            }
-            if query.later == .tomorrow || query.later == .eveningOrTomorrow, query.date == .today, isEvening(now, snapshot.place) {
-                next.date = .tomorrow
-                return next
-            }
-            return query.dayPartInherited ? fresh : query
+        var query = query
+        func context() -> DayContext? {
+            let days = dates.days(for: query.date, now: now, timeZone: snapshot.place.timeZone)
+            guard days.count == 1 else { return nil }
+            return DayContext(day: days[0], snapshot: snapshot, now: now, dayPart: query.dayPart, multiDay: false)
         }
-        guard query.dayPartInherited, query.topic == .rainTiming, asked.isToday else { return query }
-        let day = DayContext(day: days[0], snapshot: snapshot, now: now, dayPart: nil, multiDay: false)
+        guard var asked = context() else { return query }
+        if asked.isToday, let part = query.dayPart {
+            let isDated = query.date != .today
+            let next = upcoming(part, query.later, isDated: isDated, now: now, calendar: asked.calendar)
+            query.dayPart = next.part
+            // "Sabah yağmur var mı?" → "Peki öğlen?" in the evening: both are tomorrow's; "Peki gece?" is not.
+            let goesOn = !isDated && !next.isTomorrow && next.part.span.upperBound <= 24 && query.earlier.contains {
+                let earlier = upcoming($0.part, $0.later, isDated: false, now: now, calendar: asked.calendar)
+                // "Akşama kadar", asked at night, went on to tomorrow evening.
+                return earlier.isTomorrow || (earlier.part.span.lowerBound == 0 && earlier.part.span.upperBound > 36)
+            }
+            if next.isTomorrow || goesOn { query.date = .tomorrow }
+            guard let moved = context() else { return query }
+            asked = moved
+        }
+        if asked.isOver { return query.dayPartInherited ? fresh : query }
+        guard query.dayPartInherited, query.topic == .rainTiming else { return query }
+        let day = DayContext(day: asked.day, snapshot: snapshot, now: now, dayPart: nil, multiDay: false)
         return day.precipitatingNow || summary.precipitationOutlook(in: asked.hours) == nil ? fresh : query
+    }
+
+    /// Half past midnight, "Bu akşam yağmur var mı?" → "Peki gece?" is about the night to come.
+    private func isComingNight(_ query: ResolvedQuery, now: Date, calendar: Calendar) -> Bool {
+        query.earlier.contains { $0.part.span.upperBound <= 24 && $0.part.span.lowerBound >= calendar.component(.hour, from: now) }
     }
 
     /// Nothing is falling and nothing more is expected today: the rain answer goes on with the next rain.
@@ -112,18 +159,23 @@ public struct WeatherAnswerEngine: Sendable {
         let requested = dates.days(for: query.date, now: now, timeZone: tz)
         let covered = dates.covered(requested, in: snapshot)
         let theme = WeatherSummaryEngine().analyze(snapshot, now: now).theme
+        if requested.isEmpty {
+            return Briefing(sentences: ["Bu günler geride kaldı.", "Bugünü ve sonrasını sorabilirsin."], restingMood: .thinking, theme: theme)
+        }
         var asksADate = false
         if case .calendarDay = query.date { asksADate = true }
 
         // "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?": no day named, so the coming days are looked at.
-        if query.looksAhead, let kind = Self.outlookKind(of: query.topic) {
+        // Not while it is snowing: "Kar ne kadar sürecek?" is about that snow.
+        let isSnowingNow = query.topic == .snow && snapshot.current.condition == .snow
+        if query.looksAhead, !isSnowingNow, let kind = Self.outlookKind(of: query.topic) {
             let outlook = outlooks.outlook(kind, snapshot: snapshot, longRange: longRange, now: now)
             return outlookBriefing(outlook, query: query, snapshot: snapshot, now: now, theme: theme)
         }
 
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = tz
         if asksADate, let day = requested.first {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = tz
             if day < calendar.startOfDay(for: now) {
                 return Briefing(sentences: ["\(TurkishFormatting.dayMonth(day, timeZone: tz)) geride kaldı.",
                                             "Bugünü ve sonrasını sorabilirsin."], restingMood: .thinking, theme: theme)
@@ -145,7 +197,17 @@ public struct WeatherAnswerEngine: Sendable {
             return Briefing(sentences: reply, restingMood: .sad, theme: theme)
         }
 
+        if case .days(_, let last) = query.date {
+            var sentences = days(query.topic, covered.map {
+                DayContext(day: $0, snapshot: snapshot, now: now, dayPart: nil, multiDay: covered.count > 1)
+            })
+            if last != nil, covered.count < requested.count { sentences.append("Sonraki günler için tahmin henüz yayımlanmadı.") }
+            if snapshot.isStale(at: now) { sentences.append("Bu bilgiler güncel olmayabilir.") }
+            return Briefing(sentences: sentences, restingMood: mood(for: query.topic, theme: theme), theme: theme)
+        }
+
         var sentences: [String] = []
+        var summarized: [DayContext] = []
         var rainOutlook: WeatherOutlook?
         var stormFound = false
         var hailFound = false
@@ -154,7 +216,8 @@ public struct WeatherAnswerEngine: Sendable {
             // Sunrise and sunset belong to the day, whatever part of it was named.
             let part = query.topic == .sun ? nil : query.dayPart
             var ctx = DayContext(day: day, snapshot: snapshot, now: now, dayPart: part, multiDay: covered.count > 1,
-                                 dated: asksADate, namesDay: query.date != .today)
+                                 dated: asksADate,
+                                 namesDay: query.date != .today || isComingNight(query, now: now, calendar: calendar))
             // "Öğlen yağmur var mı?" at four: said to be over. The rest of today is told instead, unless other days were
             // asked too.
             if ctx.isOver {
@@ -163,7 +226,12 @@ public struct WeatherAnswerEngine: Sendable {
                 if ctx.multiDay { continue }
                 ctx = rest
             }
-            if query.topic == .hail || query.topic == .thunder {
+            // One umbrella for both days; clothes for each, where its hours are known.
+            if ctx.multiDay, query.topic == .umbrella || (query.topic == .clothing && covered.contains { day in
+                !snapshot.hourly.contains { calendar.isDate($0.time, inSameDayAs: day) }
+            }) {
+                summarized.append(ctx)
+            } else if query.topic == .hail || query.topic == .thunder {
                 let result = storm(ctx, hail: query.topic == .hail)
                 sentences.append(contentsOf: result.sentences)
                 stormFound = stormFound || result.found
@@ -178,6 +246,7 @@ public struct WeatherAnswerEngine: Sendable {
                 rainOutlook = next
             }
         }
+        if !summarized.isEmpty { sentences.append(contentsOf: days(query.topic, summarized)) }
         // Said once, however many days were asked. Hail the forecast shows ends with that it is very local. Without any,
         // a thunderstorm found stands in for it: the answer says so first and ends with what that does not tell.
         if query.topic == .hail {
@@ -212,6 +281,8 @@ public struct WeatherAnswerEngine: Sendable {
         case .evening?: part = "akşam saatleri"
         case .night?: part = "gece saatleri"
         case .hour(let h)?: part = "saat " + Self.clock(h)
+        case .span(let from, let to)?:
+            part = from == 0 ? "saat " + Self.clock(to) : "saat \(Self.clock(from)) ile \(Self.clock(to)) arası"
         case .nightHour?, nil: part = "" // never over
         }
         if c.multiDay { return "Bugün \(part) geride kaldı." }
@@ -287,10 +358,7 @@ public struct WeatherAnswerEngine: Sendable {
         /// named.
         var dayName: String {
             var whole = self
-            switch dayPart {
-            case .night?, .nightHour?: whole.dayPart = .night
-            default: whole.dayPart = nil
-            }
+            whole.dayPart = window.map { $0.lowerBound >= LaterTime.eveningHour && $0.upperBound > 24 } == true || isInSmallHours ? .night : nil
             return whole.label
         }
         /// One clock hour was asked about: the label already says it.
@@ -302,7 +370,7 @@ public struct WeatherAnswerEngine: Sendable {
         }
         /// The day's summary. Never for an hour after midnight without hourly data: that hour is the next day's.
         var daily: DailyForecast? {
-            if case .nightHour? = dayPart, hours.isEmpty { return nil }
+            if let window, window.lowerBound >= 24, hours.isEmpty { return nil }
             return snapshot.daily.first { calendar.isDate($0.date, inSameDayAs: day) }
         }
 
@@ -312,37 +380,54 @@ public struct WeatherAnswerEngine: Sendable {
         /// one named by its day: "Cumartesi gecesi", asked half an hour into that Saturday, has not begun.
         private var isNightGoingOn: Bool { isAfterMidnight && !namesDay }
 
-        /// The asked hour after midnight belongs to the next day.
-        private func isNextDays(_ hour: Int) -> Bool { !isNightGoingOn || hour < calendar.component(.hour, from: now) }
+        /// The asked hours, counted from the day's midnight; those of the next day go on from 24. While a night is going
+        /// on, its hours are today's.
+        var window: Range<Int>? {
+            guard let asked = dayPart?.span else { return nil }
+            // Not "akşam 10'dan sonra": that evening is still to come.
+            let isOfTheNight = asked.lowerBound == 0 || asked.lowerBound >= 24
+                || [.night, .span(23, 26), .span(21, 33)].contains(dayPart)
+            guard isNightGoingOn, isOfTheNight, asked.upperBound - 24 > calendar.component(.hour, from: now) else { return asked }
+            return max(0, asked.lowerBound - 24)..<(asked.upperBound - 24)
+        }
+
+        /// Hours of the night that is going on.
+        private var isInSmallHours: Bool {
+            guard let window, let asked = dayPart?.span else { return false }
+            return asked.lowerBound >= DayPart.night.span.lowerBound && window != asked
+        }
 
         /// Hourly entries for this day/day part; for today only from the current hour on.
         var hours: [HourlyForecast] {
             let calendar = calendar
             let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
             let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) ?? day
-            let isToday = isToday, isNightGoingOn = isNightGoingOn
+            let isToday = isToday, window = window ?? 0..<24
             return snapshot.hourly.filter { h in
                 if isToday && h.time < hourStart { return false }
                 let hour = calendar.component(.hour, from: h.time)
-                let isSmall = DayPart.smallHours.contains(hour)
-                let onDay = calendar.isDate(h.time, inSameDayAs: day)
-                switch dayPart {
-                case .night?:
-                    if isNightGoingOn { return onDay && isSmall }
-                    return (onDay && DayPart.night.hours.contains(hour)) || (isSmall && calendar.isDate(h.time, inSameDayAs: nextDay))
-                case .nightHour(let asked)?:
-                    return hour == asked && (isNextDays(asked) ? calendar.isDate(h.time, inSameDayAs: nextDay) : onDay)
-                case nil: return onDay
-                case let part?: return onDay && part.hours.contains(hour)
-                }
+                if calendar.isDate(h.time, inSameDayAs: day) { return window.contains(hour) }
+                return window.upperBound > 24 && window.contains(hour + 24) && calendar.isDate(h.time, inSameDayAs: nextDay)
             }
+        }
+
+        /// The hourly data ends before the asked hours do.
+        var isCutShort: Bool {
+            guard let window, window.upperBound > 24, let last = hours.last else { return false }
+            return calendar.isDate(last.time, inSameDayAs: day)
+        }
+
+        /// The day after this one, when the asked hours go on into it: from its morning on it has to be named.
+        var nextDay: UmbrellaAdvice.NextDay? {
+            guard let window, window.upperBound > DayPart.night.span.upperBound,
+                  let start = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) else { return nil }
+            return .init(morning: start.addingTimeInterval(6 * 3600), name: name(ofDay: dayOffset + 1))
         }
 
         /// The asked part of today is over: no hour of it is left, and the day's values are not that part's.
         var isOver: Bool {
-            guard isToday, let dayPart else { return false }
-            if case .nightHour = dayPart { return false }
-            return dayPart.hours.upperBound < calendar.component(.hour, from: now)
+            guard isToday, let window else { return false }
+            return window.upperBound <= calendar.component(.hour, from: now)
         }
 
         /// The asked hours start with the current hour and it is precipitating right now.
@@ -351,16 +436,70 @@ public struct WeatherAnswerEngine: Sendable {
             return calendar.isDate(first.time, equalTo: now, toGranularity: .hour)
         }
 
+        private var dayOffset: Int { calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: day).day ?? 0 }
+
+        /// "Bugün", "Yarın", "Cumartesi": the day so many days from now.
+        private func name(ofDay offset: Int) -> String {
+            switch offset {
+            case 0: return "Bugün"
+            // Past midnight "yarın" may be either day: its name tells which one is meant.
+            case 1 where !DayPart.smallHours.contains(calendar.component(.hour, from: now)): return "Yarın"
+            default:
+                let name = TurkishFormatting.weekdayNames[(calendar.component(.weekday, from: now) - 1 + offset) % 7]
+                return offset >= 7 ? "Haftaya " + name : name
+            }
+        }
+
+        /// "Bu gece", "Yarın gece"
+        private func name(ofNight offset: Int) -> String { offset == 0 ? "Bu gece" : name(ofDay: offset) + " gece" }
+
+        /// The day of an hour of the answer: an hour after midnight is the night's before it.
+        func dayName(of time: Date) -> String {
+            let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: time).day ?? 0
+            guard DayPart.smallHours.contains(calendar.component(.hour, from: time)) else { return name(ofDay: offset) }
+            // Half past midnight the next small hours are not this night's.
+            if offset > 0, DayPart.smallHours.contains(calendar.component(.hour, from: now)) { return name(ofDay: offset) }
+            return offset == 0 ? "Bu gece" : name(ofNight: offset - 1)
+        }
+
+        /// "Bugün akşama kadar", "Yarın saat 14.00 sonrasında", "Bu gece saat 22.00 ile 06.00 arasında"
+        private func label(of window: Range<Int>, base: String) -> String {
+            let from = window.lowerBound, to = window.upperBound, offset = dayOffset
+            func clock(_ hour: Int) -> String { WeatherAnswerEngine.clock(hour % 24) }
+            if from == 0 {
+                let end = to > 24 ? to - 24 : to, name = to > 24 ? name(ofDay: offset + 1) : base
+                switch end {
+                case DayPart.morning.span.lowerBound: return offset == 0 ? "Sabaha kadar" : name + " sabaha kadar"
+                case DayPart.afternoon.span.lowerBound: return name + " öğlene kadar"
+                case DayPart.evening.span.lowerBound: return name + " akşama kadar"
+                case 24: return name + " gece yarısına kadar"
+                default:
+                    let day = DayPart.smallHours.contains(end) ? self.name(ofNight: to > 24 ? offset : max(0, offset - 1)) : name
+                    return day + " saat " + TurkishGrammar.dative(ofHour: end) + " kadar"
+                }
+            }
+            if from == LaterTime.eveningHour, to == DayPart.night.span.upperBound { return (offset == 0 ? "Bu" : base) + " akşam ve gece" }
+            // Hours of the night: those before midnight only when it goes on after it.
+            let isNight = from >= LaterTime.eveningHour && to > 24 || window != dayPart?.span
+            let night = isNight ? (offset == 0 ? "Bu gece" : base + " gece") : base
+            if to > DayPart.night.span.upperBound {
+                return (from < 24 ? base : night) + " saat " + clock(from) + " ile " + name(ofDay: offset + 1).lowercasedDay + " saat " + clock(to) + " arasında"
+            }
+            if from == 24 && to == DayPart.night.span.upperBound { return night + " yarısından sonra" }
+            if to == 24 { return night + " saat " + clock(from) + " sonrasında" }
+            return night + " saat " + clock(from) + " ile " + (to > 24 && !isNight ? "gece " : "") + clock(to) + " arasında"
+        }
+
+        /// Before a time of its own: hours that were asked about are not said again.
+        func label(at time: Date) -> String {
+            if case .span? = dayPart { return dayName(of: time) }
+            return label
+        }
+
         /// "Yarın akşam", "Bugün saat 17.00 civarında", "Cumartesi"
         var label: String {
-            let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: day).day ?? 0
-            var base: String
-            switch offset {
-            case 0: base = "Bugün"
-            case 1: base = "Yarın"
-            default: base = TurkishFormatting.weekdayNames[calendar.component(.weekday, from: day) - 1]
-            }
-            if multiDay, offset > 1 { base = TurkishFormatting.weekdayNames[calendar.component(.weekday, from: day) - 1] }
+            let offset = dayOffset
+            var base = name(ofDay: offset)
             if dated, offset > 1 { base = TurkishFormatting.longDate(day, timeZone: calendar.timeZone) }
             let tonight = isAfterMidnight && namesDay
                 ? TurkishFormatting.weekdayNames[calendar.component(.weekday, from: day) - 1] + " gecesi" : "Bu gece"
@@ -381,8 +520,9 @@ public struct WeatherAnswerEngine: Sendable {
             case .night?: return base + " gece"
             case .hour(let h)?: return base + " saat " + WeatherAnswerEngine.clock(h) + " civarında"
             case .nightHour(let h)?:
-                let night = offset != 0 ? base + " gece" : isNightGoingOn && isNextDays(h) ? "Yarın" : tonight
+                let night = offset != 0 ? base + " gece" : isNightGoingOn && !isInSmallHours ? "Yarın" : tonight
                 return night + " saat " + WeatherAnswerEngine.clock(h) + " civarında"
+            case .span?: return label(of: window ?? 0..<24, base: base)
             case nil: return base
             }
         }
@@ -391,7 +531,7 @@ public struct WeatherAnswerEngine: Sendable {
 
     // MARK: - Topics
 
-    private func answer(_ topic: WeatherTopic, _ c: DayContext) -> [String] {
+    func answer(_ topic: WeatherTopic, _ c: DayContext) -> [String] {
         switch topic {
         // `.longRange` is answered from the long-range report by the app; here it only falls back to the day.
         // Small talk never gets here: `answer(_:snapshot:now:)` replies to it first.
@@ -415,7 +555,8 @@ public struct WeatherAnswerEngine: Sendable {
 
     private func noData(_ c: DayContext) -> String {
         let time = c.dayPart == .noon ? "\(c.dayName) öğle saatleri" : c.label.replacingOccurrences(of: " civarında", with: "")
-        return "\(time) için bu bilgiye ait tahmin verisi yok."
+        let isStretch = ["kadar", "arasında", "sonrasında"].contains { time.hasSuffix($0) }
+        return "\(time)\(isStretch ? "" : " için") bu bilgiye ait tahmin verisi yok."
     }
 
     private func overview(_ c: DayContext) -> [String] {
@@ -423,6 +564,7 @@ public struct WeatherAnswerEngine: Sendable {
         if let t = temperature(c) { out.append(t) }
         out.append(contentsOf: rain(c, timing: false, repeatLabel: out.isEmpty))
         if isWindy(c), let w = wind(c) { out.append(w) }
+        if let fog = fogToo(c) { out.append(fog) }
         return out.isEmpty ? [noData(c)] : out
     }
 
@@ -434,11 +576,15 @@ public struct WeatherAnswerEngine: Sendable {
         // An early summer sunrise does not make the night a day.
         let byDay = c.dayPart == .night ? [] : hours.filter { outlooks.isDaylight($0.time, snapshot: c.snapshot, calendar: calendar) }
         let told = byDay.isEmpty ? hours : byDay
-        let isWet = told.filter(\.condition.isPrecipitation).count * 2 >= told.count
+        // Half of them are most when they come first.
+        func isMost(_ count: Int) -> Bool { count * 2 > told.count || (count * 2 == told.count && summary.isLikelyWet(told[0])) }
+        let isWet = isMost(told.filter(\.condition.isPrecipitation).count)
         let sky = isWet ? .cloudy : dominantSky(told)
-        let words = told.filter(summary.isLikelyWet).count * 2 >= told.count ? "çoğunlukla yağışlı"
+        let words = isMost(told.filter(summary.isLikelyWet).count) ? "çoğunlukla yağışlı"
             : TurkishFormatting.conditionName(sky, isDay: !byDay.isEmpty)
-        var out = ["\(c.label) hava \(words) görünüyor."]
+        // Never "güneşli" right before "şu an yağmur var".
+        let isBetweenRain = !sky.isPrecipitation && words != "çoğunlukla yağışlı" && (c.precipitatingNow || told.contains(where: summary.isLikelyWet))
+        var out = [isBetweenRain ? "\(c.label) yağışlı saatler dışında hava \(words) görünüyor." : "\(c.label) hava \(words) görünüyor."]
         let isSunnyNow = c.isToday && c.snapshot.current.isDay && outlooks.isSunnySky(c.snapshot.current.condition)
         if !outlooks.isSunnySky(sky), let first = byDay.first, !outlooks.isSunnySky(first.condition), !(isSunnyNow && first.time <= c.now),
            let hour = outlooks.clearing(in: byDay, after: c.now, snapshot: c.snapshot, calendar: calendar) {
@@ -529,11 +675,13 @@ public struct WeatherAnswerEngine: Sendable {
                     let when = c.dayPart == nil ? "sonraki saatlerde" : c.label.prefix(1).lowercased() + c.label.dropFirst()
                     return ["Şu an yağış var ama \(when) başka yağış beklenmiyor."]
                 }
-                return [noPrecipitation(c, repeatLabel: repeatLabel)]
+                return [noPrecipitation(c, repeatLabel: repeatLabel)] + (c.isCutShort ? ["Gece yarısından sonrası için saatlik tahmin henüz yok."] : [])
             }
             let noun = p.kind == .snow ? "kar"
                 : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : (p.kind == .hail ? "dolu" : "yağmur"))
             let start = TurkishFormatting.clockTime(p.start, timeZone: tz)
+            // The rain after the first one: "ne zaman yağacak?" is not answered by the first alone.
+            let later = p.isLikely && !c.asksHour ? laterRain(c, after: p) : []
             // Precipitating now while the forecast's period starts later: don't announce a "start".
             if c.precipitatingNow, let first = hours.first,
                let relation = summary.laterPrecipitationRelation(current: c.snapshot.current, outlook: p,
@@ -547,17 +695,17 @@ public struct WeatherAnswerEngine: Sendable {
                 }
                 switch (relation, change) {
                 case (.resumes, .same):
-                    return ["Şu an \(nowNoun) var; ara verip saat \(start) civarında yeniden başlaması bekleniyor."]
+                    return ["Şu an \(nowNoun) var; ara verip saat \(start) civarında yeniden başlaması bekleniyor."] + later
                 case (.resumes, _):
-                    return ["Şu an \(nowNoun) var, ara verebilir; saat \(start) civarında \(PrecipitationWords.noun(p.kind)) bekleniyor."]
+                    return ["Şu an \(nowNoun) var, ara verebilir; saat \(start) civarında \(PrecipitationWords.noun(p.kind)) bekleniyor."] + later
                 case (_, .other):
-                    return ["Şu an \(nowNoun) var; saat \(start) civarında \(PrecipitationWords.turning(into: p.kind)) bekleniyor."]
+                    return ["Şu an \(nowNoun) var; saat \(start) civarında \(PrecipitationWords.turning(into: p.kind)) bekleniyor."] + later
                 case (.intensifies, _):
-                    return ["Şu an \(nowNoun) var; saat \(start) civarında kuvvetlenmesi bekleniyor."]
+                    return ["Şu an \(nowNoun) var; saat \(start) civarında kuvvetlenmesi bekleniyor."] + later
                 case (.continues, .milder):
-                    return ["Şu an \(nowNoun) var; yağışın sonraki saatlerde de sürmesi bekleniyor."]
+                    return ["Şu an \(nowNoun) var; yağışın sonraki saatlerde de sürmesi bekleniyor."] + later
                 case (.continues, .same):
-                    return ["Şu an \(nowNoun) var ve sonraki saatlerde de sürmesi bekleniyor."]
+                    return ["Şu an \(nowNoun) var ve sonraki saatlerde de sürmesi bekleniyor."] + later
                 }
             }
             // The wet period includes the current hour and it is falling: say so, no "start" time.
@@ -583,15 +731,28 @@ public struct WeatherAnswerEngine: Sendable {
                 s = PrecipitationWords.goingOn("Şu an \(fallingNow) var", change, p.kind,
                                                lasting: hoursLeft >= 2 ? "yaklaşık \(hoursLeft) saat daha sürebilir" : nil)
                     .joined(separator: " ")
+                if timing, hoursLeft < 2 { s += " Yağışın saat \(TurkishFormatting.clockTime(end, timeZone: tz)) civarında dinmesi bekleniyor." }
             } else {
-                let showStart = (timing || c.dayPart == nil) && !c.asksHour
+                var isSpan = false
+                if case .span? = c.dayPart { isSpan = true }
+                let showStart = (timing || c.dayPart == nil || isSpan) && !c.asksHour
+                // "Akşam yağmur kaçta başlar?" and it has been raining since five by then.
+                let begin = showStart && c.dayPart != nil ? beginning(of: p, c) : p.start
+                if begin <= c.now, change == .same, let nowNoun = CharacterPersonalityEngine.precipitationNoun(c.snapshot.current.condition) {
+                    // Asked about seven o'clock while it rains until eight.
+                    return ["Şu an \(nowNoun) var ve saat \(TurkishFormatting.clockTime(end, timeZone: tz)) civarına kadar sürebilir."] + later
+                }
+                let start = TurkishFormatting.clockTime(begin, timeZone: tz)
+                let day = isSpan || begin < p.start ? c.dayName(of: begin) : c.label
                 switch (repeatLabel, showStart) {
-                case (true, true): s = "\(c.label) saat \(start) civarında \(noun) bekleniyor."
+                case (true, true): s = "\(day) saat \(start) civarında \(noun) bekleniyor."
                 case (true, false): s = "\(c.label) \(noun) bekleniyor."
+                // "Yarın öğlene kadar sıcaklık …": it may still be today's.
+                case (false, true) where c.nextDay != nil: s = "\(day) saat \(start) civarında \(noun) bekleniyor."
                 case (false, true): s = "Saat \(start) civarında \(noun) bekleniyor."
                 case (false, false): s = "O saatlerde \(noun) bekleniyor."
                 }
-                let duration = Int((end.timeIntervalSince(p.start) / 3600).rounded())
+                let duration = Int((end.timeIntervalSince(begin) / 3600).rounded())
                 if duration >= 2 && !c.asksHour { s.removeLast(); s += ", yaklaşık \(duration) saat sürebilir." }
             }
             var out = [s]
@@ -603,6 +764,7 @@ public struct WeatherAnswerEngine: Sendable {
             case .light: out.append("Hafif bir yağış görünüyor.")
             case .unknown: break
             }
+            out += later
             if c.isToday, c.dayPart == nil, !c.multiDay, p.kind != .snow,
                let total = WeatherSummaryEngine.totalSentence(summary.wetTotalMm(hours)) {
                 out.append(total)
@@ -614,6 +776,56 @@ public struct WeatherAnswerEngine: Sendable {
             return ["\(c.label) yağış ihtimali yüzde \(prob). Saatlik ayrıntı henüz yok."]
         }
         return [noData(c)]
+    }
+
+    /// When the first likely period of the asked hours really began: the hours before them may be as wet. The current
+    /// hour counts only while it is raining.
+    private func beginning(of p: PrecipitationOutlook, _ c: DayContext) -> Date {
+        guard let first = c.hours.first, p.start == first.time else { return p.start }
+        var start = p.start
+        let day = c.calendar.startOfDay(for: start)
+        let earliest = c.snapshot.current.condition.isPrecipitation ? c.now.addingTimeInterval(-3600) : c.now
+        while let before = c.snapshot.hourly.last(where: { $0.time < start && $0.time >= start.addingTimeInterval(-3600) }),
+              before.time >= day, before.time > earliest, summary.isLikelyWet(before) { start = before.time }
+        return start
+    }
+
+    /// "Saat 17.00 ile 20.00 arasında yine yağmur bekleniyor.": the likely rain of the asked hours after the first one.
+    private func laterRain(_ c: DayContext, after first: PrecipitationOutlook) -> [String] {
+        let hours = c.hours, tz = c.snapshot.place.timeZone
+        var periods: [PrecipitationOutlook] = [], end = summary.endOfLikelyRain(first, hourly: c.snapshot.hourly)
+        while let next = summary.precipitationOutlook(in: hours.filter({ $0.time >= end })), next.isLikely {
+            periods.append(next)
+            end = summary.endOfLikelyRain(next, hourly: c.snapshot.hourly)
+        }
+        guard let last = periods.last else { return [] }
+        if periods.count > 2 {
+            // What is no ordinary rain is named.
+            var kinds: [PrecipitationKind] = []
+            for kind in periods.map(\.kind) where kind != .rain && kind != first.kind && !kinds.contains(kind) { kinds.append(kind) }
+            let named = kinds.map(PrecipitationWords.noun).joined(separator: " ve ")
+            return ["Sonrasında da aralıklı yağış bekleniyor\(named.isEmpty ? "" : "; \(named) da olabilir")."]
+        }
+        func clock(_ date: Date) -> String { TurkishFormatting.clockTime(date, timeZone: tz) }
+        func isInSmallHours(_ date: Date) -> Bool { DayPart.smallHours.contains(c.calendar.component(.hour, from: date)) }
+        func times(_ p: PrecipitationOutlook, after before: PrecipitationOutlook) -> String {
+            let isNight = isInSmallHours(p.start), day = c.dayName(of: p.start)
+            // "Bu gece saat 02.00 civarında …" and what comes the day after it.
+            let isNextDay = c.window != nil && !isNight && day != c.dayName(of: before.start)
+            let isAfterMidnight = isNight && !c.calendar.isDate(p.start, inSameDayAs: hours[0].time)
+            let when = (isNextDay ? day.lowercasedDay + " saat " : isAfterMidnight ? "gece saat " : "saat ") + clock(p.start)
+            // It may go on after the asked hours.
+            let end = summary.endOfLikelyRain(p, hourly: c.snapshot.hourly)
+            return end.timeIntervalSince(p.start) > 3600 ? when + " ile \(clock(end)) arasında" : when + " civarında"
+        }
+        if periods.count == 2, periods[0].kind == last.kind {
+            return [MatchDayCommentary.capitalized("\(times(periods[0], after: first)) ve \(times(last, after: periods[0])) \(last.kind == first.kind ? "yine " : "")\(PrecipitationWords.noun(last.kind)) bekleniyor.")]
+        }
+        var before = first
+        return periods.map { p in
+            defer { before = p }
+            return MatchDayCommentary.capitalized("\(times(p, after: before)) \(p.kind == before.kind ? "yine " : "")\(PrecipitationWords.noun(p.kind)) bekleniyor.")
+        }
     }
 
     /// A snow question about a named day: the snow when it is coming, otherwise that none is and what falls instead.
@@ -632,7 +844,7 @@ public struct WeatherAnswerEngine: Sendable {
                    let noun = CharacterPersonalityEngine.precipitationNoun(current.condition) {
                     out.append("Şu an \(noun) var.")
                 }
-                out.append(outlooks.snowSentence(first, day: c.label, timeZone: c.snapshot.place.timeZone, timed: !c.asksHour))
+                out.append(outlooks.snowSentence(first, day: c.label(at: first.time), timeZone: c.snapshot.place.timeZone, timed: !c.asksHour))
                 return out
             }
             // The day's own forecast says snow, the hours do not: do not say "none" over a doubtful forecast. Not for
@@ -677,7 +889,7 @@ public struct WeatherAnswerEngine: Sendable {
             if asksHail {
                 if c.precipitatingNow, current.condition == .hail { return (["Şu an dolu yağıyor."], false, true) }
                 if let first = outlooks.firstHailHour(in: hours) {
-                    let sentence = outlooks.hailSentence(first, day: c.label, timeZone: c.snapshot.place.timeZone, timed: !c.asksHour)
+                    let sentence = outlooks.hailSentence(first, day: c.label(at: first.time), timeZone: c.snapshot.place.timeZone, timed: !c.asksHour)
                     return ([sentence], false, true)
                 }
                 // The day's own forecast says hail, the hours do not: do not say "none" over a doubtful forecast. Not for
@@ -692,7 +904,7 @@ public struct WeatherAnswerEngine: Sendable {
                 return (["Şu an gök gürültülü sağanak var."], true, false)
             }
             if let first = outlooks.firstStormHour(in: hours) {
-                let sentence = outlooks.stormSentence(first, day: c.label, timeZone: c.snapshot.place.timeZone, timed: !c.asksHour)
+                let sentence = outlooks.stormSentence(first, day: c.label(at: first.time), timeZone: c.snapshot.place.timeZone, timed: !c.asksHour)
                 return ([sentence], true, false)
             }
             if !c.isToday, c.dayPart == nil, let day = c.daily, day.condition == .thunderstorm,
@@ -739,7 +951,7 @@ public struct WeatherAnswerEngine: Sendable {
             hours: c.hours, current: c.precipitatingNow ? c.snapshot.current.condition : nil, periodEnd: periodEnd)
         guard advice.isNeeded else { return ["Şemsiyeye gerek yok gibi görünüyor."] + rainInfo }
         let words = advice.sentences(timeZone: c.snapshot.place.timeZone, day: c.isToday ? nil : c.dayName,
-                                     period: c.dayPart == nil ? nil : c.label)
+                                     period: c.dayPart == nil ? nil : c.label, nextDay: c.nextDay)
         // While it is falling, the first sentence already is the answer.
         if advice.fallingNow { return words }
         return [advice.isLikely ? "Evet, şemsiye almanı öneririm." : "Belki lazım olur."] + words
@@ -826,22 +1038,32 @@ public struct WeatherAnswerEngine: Sendable {
         }
     }
 
-    private func fog(_ c: DayContext) -> String {
+    /// Fog among the asked hours belongs to the weather in general; for one hour the sky already says it.
+    private func fogToo(_ c: DayContext) -> String? {
+        guard !c.asksHour, c.hours.contains(where: { $0.condition == .fog }) else { return nil }
+        return fog(c, repeatLabel: false)
+    }
+
+    private func fog(_ c: DayContext, repeatLabel: Bool = true) -> String {
         let tz = c.snapshot.place.timeZone
         let foggy = c.hours.filter { $0.condition == .fog }
         if !foggy.isEmpty, c.asksHour { return "\(c.label) sis bekleniyor." }
         if let first = foggy.first, let last = foggy.last {
             let start = TurkishFormatting.clockTime(first.time, timeZone: tz)
-            let end = TurkishFormatting.clockTime(last.time, timeZone: tz)
-            return first.time == last.time ? "\(c.label) saat \(start) civarında sis bekleniyor."
-                : "\(c.label) saat \(start) ile \(end) arasında sis bekleniyor."
+            let end = TurkishFormatting.clockTime(last.time.addingTimeInterval(3600), timeZone: tz)
+            let when = repeatLabel ? "\(c.label(at: first.time)) saat" : "Saat"
+            return first.time == last.time ? "\(when) \(start) civarında sis bekleniyor."
+                : "\(when) \(start) ile \(end) arasında sis bekleniyor."
         }
         if !c.hours.isEmpty { return "\(c.label) sis beklenmiyor." }
         return c.daily?.condition == .fog ? "\(c.label) sisli bir hava bekleniyor." : noData(c)
     }
 
     private func clothing(_ c: DayContext) -> [String] {
-        guard let rec = ClothingRecommendationEngine(thresholds: thresholds).recommend(for: c.snapshot, day: c.day, now: c.now) else {
+        // "Akşam ne giysem?" is about the evening, not about the warmth of midday.
+        let asked = c.dayPart == nil || c.hours.isEmpty ? nil : ClothingRecommendationEngine.Asked(
+            hours: c.hours, label: c.label, isNow: c.precipitatingNow, nextDay: c.nextDay)
+        guard let rec = ClothingRecommendationEngine(thresholds: thresholds).recommend(for: c.snapshot, day: c.day, now: c.now, asked: asked) else {
             return [noData(c)]
         }
         return rec.sentences
@@ -852,6 +1074,7 @@ public struct WeatherAnswerEngine: Sendable {
         if let t = temperature(c) { out.append(t) }
         out.append(contentsOf: rain(c, timing: false, repeatLabel: out.isEmpty))
         if isWindy(c), let w = wind(c) { out.append(w) }
+        if let fog = fogToo(c) { out.append(fog) }
         return out
     }
 

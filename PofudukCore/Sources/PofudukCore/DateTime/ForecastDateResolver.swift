@@ -4,12 +4,13 @@ import Foundation
 public struct ForecastDateResolver: Sendable {
     public init() {}
 
-    /// Start-of-day dates for the reference, in `timeZone`.
+    /// Start-of-day dates for the reference, in `timeZone`; none when all the days asked about are over.
     public func days(for reference: DateReference, now: Date, timeZone: TimeZone) -> [Date] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let today = calendar.startOfDay(for: now)
         func plus(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: today) ?? today }
+        func offset(_ date: Date?) -> Int { date.flatMap { calendar.dateComponents([.day], from: today, to: $0).day } ?? 0 }
 
         switch reference {
         case .today: return [today]
@@ -18,6 +19,10 @@ public struct ForecastDateResolver: Sendable {
         case .weekday(let target):
             let current = calendar.component(.weekday, from: today)
             return [plus((target - current + 7) % 7)]
+        case .weekdayNextWeek(let target):
+            // The week begins on Monday.
+            let current = (calendar.component(.weekday, from: today) + 5) % 7
+            return [plus(7 - current + (target + 5) % 7)]
         case .weekend:
             switch calendar.component(.weekday, from: today) {
             case 7: return [today, plus(1)]        // Saturday
@@ -26,8 +31,35 @@ public struct ForecastDateResolver: Sendable {
             }
         case .calendarDay(let month, let day):
             return [next(month: month, day: day, today: today, justPassed: plus(-Self.justPassedDays), calendar: calendar)]
+        case .both(let one, let other):
+            let first = days(for: one, now: now, timeZone: timeZone).map(offset)
+            var second = days(for: other, now: now, timeZone: timeZone).map(offset)
+            // "Cumartesi ve pazar" said on a Sunday: the Sunday after that Saturday.
+            if case .weekday = other, (first.last ?? 0) - (second.first ?? 0) > 3 { second = second.map { $0 + 7 } }
+            return Set(first + second).sorted().map(plus)
+        case .days(let from, let to):
+            var first = 0
+            if let from {
+                let days = days(for: from.day, now: now, timeZone: timeZone)
+                first = from.isIncluded ? offset(days.first) : offset(days.last) + 1
+            }
+            var last = first + Self.furthestDay
+            if let to {
+                let days = days(for: to.day, now: now, timeZone: timeZone)
+                last = to.isIncluded ? offset(days.last) : offset(days.first) - 1
+                // "Cumaya kadar" said on a Friday, "cumadan salıya kadar": the one after it.
+                if case .weekday = to.day, last < first || (from == nil && to.isIncluded && last == 0) { last += 7 }
+                if case .calendarDay = to.day, last < 0 { return [] }
+                // "Ayın 13'ünden 15'ine kadar" said on the 14th.
+                if case .calendarDay? = from?.day, last < first { first = 0 }
+            }
+            first = max(0, first)
+            return (first...min(max(first, last), first + Self.furthestDay)).map(plus)
         }
     }
+
+    /// No forecast goes further.
+    private static let furthestDay = 15
 
     /// A date named with its month that went by this recently means the one just gone, not next year's.
     private static let justPassedDays = 14

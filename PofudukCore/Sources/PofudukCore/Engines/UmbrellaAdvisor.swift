@@ -33,6 +33,12 @@ public struct UmbrellaAdvice: Equatable, Sendable {
         var relation: LaterPrecipitationRelation?
     }
 
+    /// Hours asked about may go on into the day after: from its `morning` on it is named with its times.
+    struct NextDay {
+        var morning: Date
+        var name: String
+    }
+
     /// Rain or sleet is falling right now. Snow never asks for an umbrella here.
     public var fallingNow: Bool
     /// While it is falling: when the wet run under way ends; nil when the forecast shows this hour dry.
@@ -79,28 +85,36 @@ public struct UmbrellaAdvice: Equatable, Sendable {
         sentences(timeZone: timeZone, day: day, phrasing: phrasing, told: nil, period: period)
     }
 
+    func sentences(timeZone: TimeZone, day: String?, period: String?, nextDay: NextDay?) -> [String] {
+        sentences(timeZone: timeZone, day: day, phrasing: .standalone, told: nil, period: period, nextDay: nextDay)
+    }
+
     /// `told`: the period the forecast has just told; only with `.afterForecast`.
-    func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing, told: Told?, period: String? = nil) -> [String] {
+    func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing, told: Told?, period: String? = nil,
+                   nextDay: NextDay? = nil) -> [String] {
         guard isNeeded else { return [] }
         var result: [String] = []
         /// What is said about dry hours: always last, after the warnings about the wet ones.
         var dry: String?
         let canCallDry = isComplete && !hasSnow
         func clock(_ date: Date) -> String { TurkishFormatting.clockTime(date, timeZone: timeZone) }
-        let lead = day.map { "\($0) saat" } ?? "Saat"
+        func isNextDay(_ date: Date) -> Bool { nextDay.map { date >= $0.morning } ?? false }
+        func lead(_ start: Date) -> String { isNextDay(start) ? nextDay!.name + " saat" : day.map { "\($0) saat" } ?? "Saat" }
         func isOpen(_ window: Window) -> Bool { window.end >= periodEnd }
         /// "Saat 08.00 ile 09.00 arasında", "Saat 14.00 sonrasında", and two of them.
         func times(_ windows: [Window]) -> String {
             let first = windows[0]
+            let lead = lead(first.start)
             guard windows.count > 1 else { return span(first.start, first.end, lead: lead, timeZone: timeZone) }
             let second = windows[1]
+            let then = isNextDay(second.start) && !isNextDay(first.start) ? nextDay!.name.lowercasedDay + " saat" : "saat"
             if isOpen(second) {
-                return "\(lead) \(clock(first.start)) ile \(clock(first.end)) arasında ve saat \(clock(second.start)) sonrasında"
+                return "\(lead) \(clock(first.start)) ile \(clock(first.end)) arasında ve \(then) \(clock(second.start)) sonrasında"
             }
-            return "\(lead) \(clock(first.start)) ile \(clock(first.end)) ve saat \(clock(second.start)) ile \(clock(second.end)) arasında"
+            return "\(lead) \(clock(first.start)) ile \(clock(first.end)) ve \(then) \(clock(second.start)) ile \(clock(second.end)) arasında"
         }
 
-        let warning = self.warning(phrasing, told, timeZone: timeZone)
+        let warning = self.warning(phrasing, told, timeZone: timeZone, nextDay: nextDay)
         var strength: [String] = []
         if let warning {
             if !warning.isAboutNow { strength = [warning.text] }
@@ -207,7 +221,7 @@ public struct UmbrellaAdvice: Equatable, Sendable {
 
     /// A thunderstorm or hail, with its hours unless it is there in all the wet ones: "o sırada" must not point to
     /// another shower. After the forecast only what that has not told: it names one wet period of the day.
-    private func warning(_ phrasing: Phrasing, _ told: Told?, timeZone: TimeZone) -> (text: String, isAboutNow: Bool)? {
+    private func warning(_ phrasing: Phrasing, _ told: Told?, timeZone: TimeZone, nextDay: NextDay?) -> (text: String, isAboutNow: Bool)? {
         func untold(_ hours: [Date], _ kind: PrecipitationKind, now: WeatherCondition) -> [Date] {
             guard phrasing == .afterForecast else { return hours }
             guard let told, told.kind != kind else { return [] }
@@ -229,7 +243,8 @@ public struct UmbrellaAdvice: Equatable, Sendable {
             if isSolid, first == runningFrom ?? later.first?.start, end == later.last?.end ?? runningUntil {
                 return (text.prefix(1).uppercased() + text.dropFirst(), false)
             }
-            return ("\(span(first, end, lead: "Saat", timeZone: timeZone)) \(isSolid ? "" : "zaman zaman ")\(text)", false)
+            let lead = nextDay.flatMap { first >= $0.morning ? $0.name + " saat" : nil } ?? "Saat"
+            return ("\(span(first, end, lead: lead, timeZone: timeZone)) \(isSolid ? "" : "zaman zaman ")\(text)", false)
         }
         return words(untold(thunderHours, .thunderstorm, now: .thunderstorm), "gök gürültülü sağanak", now: .thunderstorm,
                      "", "açık alanda kalma")

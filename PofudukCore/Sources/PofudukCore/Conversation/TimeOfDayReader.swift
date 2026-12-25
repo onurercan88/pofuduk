@@ -1,127 +1,203 @@
 import Foundation
 
-/// The time of day in a question. `fromTonight`: "yarın sabaha kadar" starts tonight, so the day asked about is today.
-/// `isSpan`: it said from when or until when ("akşama kadar"), so the part asked about before does not go on.
+/// The time of day in a question. `fromNow`: "yarın sabaha kadar" starts now, so the day asked about is today.
 struct AskedTime {
     var part: DayPart?
-    var fromTonight = false
-    var isSpan = false
-    /// What is meant instead once it is over; nil when it is tied to today ("bu sabah") or asks about the past.
+    var fromNow = false
+    /// What is meant once it is over; nil when it is tied to today ("bu sabah") or asks about the past.
     var later: LaterTime?
 }
 
-/// Reads the part of the day or the clock hour a question asks about, from its normalized words. A part word moves the
-/// hour it belongs to ("akşam saat 8de" is 20.00, "saat 6da sabah koşusu" 06.00) and no other one ("bu akşam yola
-/// çıkıyorum, yarın saat 9da"). Greetings and since when it has been raining name no time asked about; a range that is
-/// more than one part is answered from the whole day, which tells the hours, or from the night when it runs into it.
+/// Reads the part of the day, the clock hour or the hours a question asks about, from its normalized words. A part word
+/// moves the hour it belongs to ("akşam saat 8de" is 20.00, "saat 6da sabah koşusu" 06.00) and no other one ("bu akşam
+/// yola çıkıyorum, yarın saat 9da"). Greetings and since when it has been raining name no time asked about. From when,
+/// until when and between when are hours of their own ("saat 14ten sonra"), and so is a trip: "sabah 8de çıkacağım,
+/// akşam 6da döneceğim" asks about everything in between.
 struct TimeOfDayReader {
     private enum Part {
-        case morning, noon, afternoon, evening, night, dawn
+        case morning, noon, afternoon, midAfternoon, lateAfternoon, evening, night, dawn
 
         var isLate: Bool { self == .evening || self == .night }
+
+        var dayPart: DayPart {
+            switch self {
+            case .morning: return .morning
+            case .noon: return .noon
+            case .afternoon, .midAfternoon: return .afternoon
+            case .lateAfternoon: return .span(16, 19)
+            case .evening: return .evening
+            case .night, .dawn: return .night
+            }
+        }
+
+        /// "ikindiden sonra", "akşam çıkıp …": it begins where that part does.
+        var from: Int { self == .midAfternoon ? 16 : dayPart.span.lowerBound }
+
+        /// "akşama kadar": it ends where that part begins. Small hours count on from 24.
+        var until: Int {
+            switch self {
+            case .morning: return 6
+            case .noon, .afternoon: return 12
+            case .midAfternoon: return 16
+            case .lateAfternoon: return 17
+            case .evening: return 18
+            case .night: return 24
+            case .dawn: return 27
+            }
+        }
     }
 
-    private let tokens: [String]
+    /// One time that was said: a part of the day, an hour, or both ("akşam saat 8den").
+    private struct Moment {
+        var words: ClosedRange<Int>
+        /// Its own part, said right before the hour.
+        var part: Part?
+        /// The word with the hour.
+        var hour: Int?
+        /// "7.30", "7 buçuk"
+        var isHalfPast = false
+        /// "gece yarısı"
+        var isMidnight = false
+    }
+
+    /// From when ("saat 14ten sonra"), until when ("akşama kadar"), or both ("13 ile 16 arası").
+    private struct Window {
+        var start: Moment?
+        var end: Moment?
+        var words: ClosedRange<Int>
+        /// "Akşam 8den yarın sabaha kadar": it starts the day before.
+        var startsTheDayBefore = false
+        var isIgnored = false
+    }
+
+    private let words: QuestionWords
+    private var tokens: [String] { words.tokens }
     private let date: DateReference?
     private let isDateWord: (String) -> Bool
     /// Words that name no time asked about.
     private var ignored: [Bool]
     /// "8'i 10 geçe" without "saat": the 8 is an hour.
     private var hoursPast: Set<Int> = []
-    /// "sabaha kadar", "sabaha karşı".
+    private var windows: [Window] = []
+    /// "sabaha karşı"
     private var towardsMorning = false
-    /// The evening or the night of the named day was said with it: "yarın gece sabaha kadar".
+    /// The evening or the night of the named day was said with it: "yarın gece sabaha karşı".
     private var nightOfTheDay = false
-    private var isSpan = false
-    /// Where "akşama kadar" or "saat 5ten sonra" is said: the hour of an earlier clause is not asked about.
-    private var spanEnd: Int?
     /// The word of the time that was chosen.
     private var chosen: Int?
+    /// Neither a part of the day nor the way it is written tells which of the two eights it is.
     private var isBareHour = false
-    /// "Sabah 6ya kadar".
-    private var endsInMorning = false
 
-    init(tokens: [String], date: DateReference?, isDateWord: @escaping (String) -> Bool) {
-        self.tokens = tokens
+    init(words: QuestionWords, date: DateReference?, isDateWord: @escaping (String) -> Bool) {
+        self.words = words.withEndingsJoined()
         self.date = date
         self.isDateWord = isDateWord
-        ignored = Array(repeating: false, count: tokens.count)
+        ignored = Array(repeating: false, count: self.words.tokens.count)
     }
 
     mutating func read() -> AskedTime {
-        var time = find()
-        time.isSpan = isSpan
-        time.later = later(than: time)
-        return time
-    }
-
-    private func later(than time: AskedTime) -> LaterTime? {
-        // "Sabah yağmur yağdı mı?", "Yağmur yağdı mı sabah?", but not "Dün yağdı, sabah da yağar mı?".
-        let asksAboutPast = tokens.indices.contains { i in
-            isPastVerb(tokens[i]) && (chosen.map { i > $0 || $0 == tokens.count - 1 } ?? true || isQuestion(i + 1))
-        }
-        guard !asksAboutPast else { return nil }
-        let isTiedToToday = tokens.contains { $0.hasPrefix("bugun") } || zip(tokens, tokens.dropFirst()).contains { $0 == "bu" && $1.hasPrefix("sabah") }
-        if isBareHour { return isTiedToToday ? .evening : .eveningOrTomorrow }
-        guard !isTiedToToday else { return nil }
-        if let part = time.part { return part.hours.upperBound < 12 ? .tomorrow : nil }
-        // "Sabah 9dan akşam 6ya kadar", "Sabah çıkıp akşam döneceğim".
-        guard isSpan, let first = tokens.indices.first(where: { Self.isPartWord(tokens[$0]) }), tokens[first].hasPrefix("sabah"), tokens[first] != "sabaha",
-              !Self.greetingWords.contains(token(first - 1) ?? ""), !tokens.contains("beri"), !tokens.contains("beridir") else { return nil }
-        return endsInMorning ? .tonight : .tomorrow
-    }
-
-    private mutating func find() -> AskedTime {
         greetings()
         minutesPast()
-        spans()
-        let between = tokens.indices.dropFirst().first { i in
-            (tokens[i] == "arasi" || tokens[i].hasPrefix("arasin"))
-                && (startsWithDigit(tokens[i - 1]) || Self.isPartWord(tokens[i - 1]) || tokens[i - 1].hasPrefix("saat"))
-        }
-        if let between {
-            isSpan = true
-            endBeforeMidnight(between - 1)
-        }
-        earlierClauses()
-        if between == nil, let i = tokens.indices.first(where: { isClockHour($0) }) {
-            // "Sabah 8de çıkacağım, akşam 6da döneceğim": the whole day, as for two parts of it.
-            if let last = tokens.indices.last(where: { part($0) != nil || isClockHour($0) }), last > i, (i..<last).contains(where: endsClause) {
-                isSpan = true
-                return AskedTime(part: nil)
-            }
-            chosen = i
-            return AskedTime(part: clockHour(i))
+        readWindows()
+        let leaving = earlierClauses()
+        if let window = windows.last(where: { !$0.isIgnored }) { return hours(of: window, leaving: leaving) }
+        let moments = self.moments
+        if let first = moments.first, let last = moments.last, moments.count > 1, let time = hours(from: first, to: last, of: moments) { return time }
+        if let hour = moments.lazy.compactMap(\.hour).first {
+            chosen = hour
+            let part = clockHour(hour)
+            if isWayBack(moments) { return untilTheWayBack(part) }
+            return AskedTime(part: part, later: later(part))
         }
         if towardsMorning {
             if nightOfTheDay || date == nil || date == .today { return AskedTime(part: .night) }
-            return date == .tomorrow ? AskedTime(part: .night, fromTonight: true) : AskedTime(part: nil)
+            return date == .tomorrow ? AskedTime(part: .night, fromNow: true) : AskedTime(part: nil)
         }
-        let places = tokens.indices.filter { part($0) != nil }
-        chosen = places.last
-        let named = places.compactMap { part($0) }
-        let parts = Set(named)
-        if isSpan, parts.count > 1, let first = named.first, let last = named.last {
-            // "akşam 10 ile gece 2 arası", "gece 12 ile sabah 6 arası": the night; anything else is most of the day.
-            return AskedTime(part: first.isLate && (last.isLate || last == .morning) ? .night : nil)
+        guard let last = moments.last, let part = last.part else {
+            // The hour then is the engine's to tell: it knows the clock.
+            guard date == nil || date == .today, let minutes = minutesFromNow else { return AskedTime(part: nil) }
+            return AskedTime(part: .hour(0), fromNow: true, later: .fromNow(minutes: minutes))
         }
-        // "Sabah ve akşam yağmur var mı?", "Sabah çıkıp akşam döneceğim, yağmur var mı?": the whole day tells both.
-        if parts.count > 1 {
-            let areInTwoClauses = (places[0]..<places[places.count - 1]).contains(where: endsClause)
-            if areInTwoClauses || !parts.allSatisfy(\.isLate) {
-                isSpan = true
-                return AskedTime(part: areInTwoClauses && named[0].isLate && named[named.count - 1] == .morning ? .night : nil)
-            }
-        }
-        if parts.contains(.afternoon) { return AskedTime(part: .afternoon) }
-        if parts.contains(.noon) { return AskedTime(part: .noon) }
-        if parts.contains(.morning) { return AskedTime(part: .morning) }
-        if parts.contains(.evening) { return AskedTime(part: .evening) }
-        if parts.contains(.night) { return AskedTime(part: .night) }
-        return AskedTime(part: nil)
+        chosen = last.words.upperBound
+        if last.isMidnight { return AskedTime(part: .span(23, 26)) }
+        if isWayBack(moments) { return untilTheWayBack(part.dayPart) }
+        return AskedTime(part: part.dayPart, later: later(part.dayPart))
     }
 
-    private func token(_ i: Int) -> String? { tokens.indices.contains(i) ? tokens[i] : nil }
+    private func token(_ i: Int) -> String? { words.token(i) }
+
+    /// "Şimdi çıkıyorum, 13te dönerim": one sets out now, and only when one is back is said.
+    private func isWayBack(_ moments: [Moment]) -> Bool {
+        guard moments.count == 1, date == nil || date == .today else { return false }
+        let time = moments[0].words
+        guard (0..<time.lowerBound).contains(where: { words.endsClause($0) && words.isFirstPerson($0) }),
+              let verb = tokens.indices.first(where: { $0 > time.upperBound && words.isFirstPerson($0) }) else { return false }
+        return tokens[(time.upperBound + 1)...verb].contains { $0 == "evde" || $0.hasPrefix("don") || $0.hasPrefix("gel") }
+    }
+
+    private func untilTheWayBack(_ part: DayPart) -> AskedTime {
+        let until = DayPart.span(0, part.span.upperBound)
+        return AskedTime(part: until, later: later(until, isUntil: true))
+    }
+
+    /// "3 saat sonra", "yarım saat sonra", "bir buçuk saat sonra", "20 dakika sonra"
+    private var minutesFromNow: Int? {
+        var found: [Int] = []
+        for i in tokens.indices.dropFirst() where token(i + 1)?.hasPrefix("sonra") == true {
+            let isHalfMore = tokens[i - 1].hasPrefix("bucuk")
+            if tokens[i] == "saat", tokens[i - 1] == "yarim" { found.append(30) }
+            guard let count = QuestionWords.count(tokens, endingAt: isHalfMore ? i - 2 : i - 1) else { continue }
+            if tokens[i] == "saat", (1...24).contains(count) { found.append(count * 60 + (isHalfMore ? 30 : 0)) }
+            guard ["dakika", "dk"].contains(tokens[i]), (1...180).contains(count) else { continue }
+            // "1 saat 15 dakika sonra"
+            let hours = token(i - 2) == "saat" ? QuestionWords.count(tokens, endingAt: i - 3) ?? 0 : 0
+            found.append(hours * 60 + count)
+        }
+        // "Bir saat sonra çıkıp üç saat sonra döneceğim": what is left of the day.
+        return found.count == 1 ? found[0] : nil
+    }
+
+    // MARK: - Once it is over
+
+    /// `over`: from this hour on a trip that would have begun is tomorrow's.
+    private func later(_ part: DayPart, isUntil: Bool = false, over: Int? = nil) -> LaterTime? {
+        // "Sabah yağmur yağdı mı?", "Yağmur yağdı mı sabah?", but not "Dün yağdı, sabah da yağar mı?" or "Sabah yağar mı,
+        // dün çok ıslandım".
+        let asksAboutPast = tokens.indices.contains { i in
+            guard words.isPast(i) else { return false }
+            guard !words.isQuestion(i + 1), let chosen, chosen < tokens.count - 1 else { return true }
+            return i > chosen && !(chosen..<i).contains { words.isQuestion($0) || tokens[$0] == "dun" || isToldAfterTheQuestion(today: $0) }
+        }
+        guard !asksAboutPast else { return nil }
+        // "Bugün çok ıslandık, sabah yağmur var mı?" is not about today.
+        let isTiedToToday = tokens.indices.contains { i in
+            if tokens[i].hasPrefix("bugun") { return !(i..<max(i, chosen ?? i)).contains(where: words.isPast) && !isToldAfterTheQuestion(today: i) }
+            return i > 0 && tokens[i - 1] == "bu" && self.part(i) != nil
+        }
+        if isBareHour {
+            let next = chosen.flatMap { token($0 + 1) } ?? ""
+            let minute = next.hasPrefix("bucu") ? 30 : isMinutes(next) ? Int(next.prefix(2))! : 0
+            return isTiedToToday ? .evening(minute: minute) : .next(every: 12, minute: minute)
+        }
+        guard !isTiedToToday else { return nil }
+        if isUntil { return .next(every: 24) }
+        if let over { return .tomorrow(from: over) }
+        // "Sabah 5te yola çıkacağım" and "sabaha kar yağar mı?" at three in the afternoon are about tomorrow.
+        let isAhead = chosen.map { tokens[$0] == "sabaha" } ?? false || tokens.indices.contains(where: words.isAhead)
+        let hours = part.span
+        if hours.upperBound > 24 { return nil }
+        if hours.lowerBound < LaterTime.eveningHour {
+            let end = part == Part.lateAfternoon.dayPart ? hours.upperBound : LaterTime.eveningHour
+            return .tomorrow(from: isAhead ? min(hours.upperBound, end) : end)
+        }
+        return isAhead && hours.upperBound < 24 ? .tomorrow(from: hours.upperBound) : nil
+    }
+
+    /// "Sabah ne giyeyim, bugün çok üşüdüm": the day of the remark, not of the question.
+    private func isToldAfterTheQuestion(today: Int) -> Bool {
+        guard let chosen, chosen < today, tokens[today].hasPrefix("bugun") else { return false }
+        return (chosen..<today).contains(where: words.asksAt) && (today..<tokens.count).contains { words.isPast($0) && !words.isQuestion($0 + 1) }
+    }
 
     // MARK: - What is not asked about
 
@@ -143,82 +219,338 @@ struct TimeOfDayReader {
         }
     }
 
-    /// Since when ("sabahtan beri"), until when ("akşama kadar") and from when ("saat 5'ten sonra").
-    private mutating func spans() {
+    /// The time of an earlier clause is not asked about: "Sabah 8de yağmur yağdı, akşam da yağar mı?" and "Saat 8de maç
+    /// var, akşam yağmur yağar mı?" ask about the evening, "Bu akşam yola çıkıyorum, yarın hava nasıl?" about all of
+    /// tomorrow. "Sabah 9da çıkıyorum, akşama kadar yağmur yağar mı?" asks about the hours in between: when one leaves is
+    /// returned.
+    private mutating func earlierClauses() -> Moment? {
+        var leaving: Moment?
+        let moments = self.moments
+        // Each time by its first word; hours without a part of their own may still belong to the part said before them.
+        var said = moments.map { (words: $0.words, hasPart: $0.part != nil, window: Int?.none) }
+        for (n, window) in windows.enumerated() {
+            said.append((window.words, window.start?.part != nil || window.end?.part != nil || window.end?.isMidnight == true, n))
+        }
+        said.sort { $0.words.lowerBound < $1.words.lowerBound }
+        func ignore(_ time: (words: ClosedRange<Int>, hasPart: Bool, window: Int?), keepsPart: Bool = false) {
+            if let window = time.window { windows[window].isIgnored = true }
+            for i in time.words where !(keepsPart && part(i) != nil) { ignored[i] = true }
+        }
+        for n in said.indices.dropFirst() {
+            let next = said[n], between = Self.gap(after: said[n - 1].words, before: next.words)
+            let end = said[(n + 1)...].first(where: \.hasPart)?.words.lowerBound ?? tokens.count
+            // "… akşam döneceğim": a plan too, not the question.
+            let isPlan = next.window == nil && (next.words.upperBound + 1..<max(end, next.words.upperBound + 1)).contains { words.endsClause($0) || words.isDuty($0) }
+            let asksInNext = between.contains(where: words.endsClause) && !isPlan
+            // "Yarın akşam değil, sabah yağmur var mı?"
+            let isPast = between.contains(where: words.isPast) || token(said[n - 1].words.upperBound + 1) == "degil"
+            if !isPast, asksInNext, let window = next.window, windows[window].start == nil, between.contains(where: words.isFirstPerson) {
+                leaving = moments.last { $0.words.upperBound < next.words.lowerBound }
+            }
+            if isPast || (next.hasPart && asksInNext) {
+                for m in 0..<n { ignore(said[m]) }
+            } else if asksInNext {
+                // An hour without its own part may still belong to the one before: "Akşam maç var, saat 8de …".
+                for m in 0..<n { ignore(said[m], keepsPart: true) }
+            }
+        }
+        if said.count > 1, let last = said.last, let asked = Self.gap(after: said[said.count - 2].words, before: last.words).first(where: words.asksAt) {
+            let rest = last.words.upperBound + 1..<tokens.count
+            // "Akşam ne giyeyim, sabah çok üşüdüm": told after the question.
+            let isTold = rest.contains { words.isPast($0) && !words.isQuestion($0 + 1) }
+            // "Bu akşam yağmur var mı, yarın sabah uçağım var": a plan of another day than the question's.
+            let isAnotherDays = !rest.contains(where: words.asksAt) && (asked..<last.words.lowerBound).contains { isDateWord(tokens[$0]) }
+                && (0..<asked).contains { isDateWord(tokens[$0]) || (tokens[$0] == "bu" && part($0 + 1) != nil) }
+            if isTold || isAnotherDays { ignore(last) }
+        }
+        for time in said where !time.words.allSatisfy({ ignored[$0] }) {
+            let first = time.words.lowerBound
+            guard let day = tokens.indices.first(where: { $0 > time.words.upperBound && (isDateWord(tokens[$0]) || Self.otherDayWords.contains(tokens[$0])) }) else { continue }
+            let between = (time.words.upperBound + 1)..<day
+            // "Akşam 7de maçım var yarın, yağmur yağar mı?": the day is said last in the same clause.
+            let isSaidLast = words.endsClause(day - 1) && !words.isPast(day - 1) && !words.pauses.contains(day) && token(first - 1) != "bu"
+                && token(first - 1).map(isDateWord) != true
+                && !between.dropLast().contains(where: words.endsClause)
+            // "Bu akşam 8de çıkıyorum, yarın sabah 6da döneceğim": a trip through the night.
+            let isTrip = date == .tomorrow && said.contains { next in
+                next.words.lowerBound > day && next.window == nil && (next.words.upperBound + 1..<tokens.count).contains(where: words.endsClause)
+            }
+            if between.contains(where: words.isPast) || (between.contains(where: words.endsClause) && !isSaidLast && !isTrip) { ignore(time) }
+        }
+        return leaving
+    }
+
+    /// The words between two times; none when they share some.
+    private static func gap(after first: ClosedRange<Int>, before second: ClosedRange<Int>) -> Range<Int> {
+        (first.upperBound + 1)..<max(second.lowerBound, first.upperBound + 1)
+    }
+
+    // MARK: - Moments
+
+    /// The times left that are no window, in their order.
+    private var moments: [Moment] {
+        var result: [Moment] = []
+        for i in tokens.indices where !windows.contains(where: { $0.words.contains(i) }) {
+            if isClockHour(i) {
+                let place = token(i - 1) == "saat" ? i - 2 : i - 1
+                let own = partEnding(at: place)
+                // The part said with it was the last moment found.
+                if own != nil, let last = result.last, last.hour == nil, last.words.upperBound == place { result.removeLast() }
+                result.append(Moment(words: (own == nil ? i : start(ofPartEndingAt: place))...i, part: own, hour: i))
+            } else if part(i) != nil, isMidnight(i) || (token(i + 1) != nil && part(i + 1) == nil && isMidnight(i + 1)) {
+                // "Bu akşam gece yarısı"
+                let isSaidBefore = result.last.map { $0.hour == nil && !$0.isMidnight && $0.words.upperBound == i - 1 && $0.part!.isLate } ?? false
+                let start = isSaidBefore ? result.removeLast().words.lowerBound : i
+                result.append(Moment(words: start...(isMidnight(i) ? i : i + 1), part: .night, isMidnight: true))
+            } else if part(i) != nil {
+                let isTwoWords = part(i + 1) == nil && partEnding(at: i + 1) != nil
+                result.append(Moment(words: i...(isTwoWords ? i + 1 : i), part: part(i)))
+            }
+        }
+        return result
+    }
+
+    /// The time whose last word is at `end`: "akşam saat 8den", "gece yarısına", "7 buçuğa".
+    private func moment(endingAt end: Int) -> Moment? {
+        guard tokens.indices.contains(end), !ignored[end] else { return nil }
+        if isMidnight(end) { return Moment(words: (tokens[end].hasPrefix("yarisi") ? end - 1 : end)...end, isMidnight: true) }
+        var i = tokens[end].hasPrefix("saatler") ? end - 1 : end
+        var isHalfPast = false
+        guard i >= 0 else { return nil }
+        if tokens[i].hasPrefix("bucu"), startsWithDigit(token(i - 1)) {
+            (i, isHalfPast) = (i - 1, true)
+        } else if isMinutes(tokens[i]), let hour = number(token(i - 1)), hour.ending.isEmpty, hour.value <= 24 {
+            (i, isHalfPast) = (i - 1, !tokens[i].hasPrefix("00"))
+        }
+        if let hour = number(tokens[i]) {
+            // "15'inden 18'ine kadar": days of the month.
+            guard hour.value <= 24, !QuestionWords.possessiveEndings.contains(hour.ending) || isHourOfPart(i) else { return nil }
+            var first = token(i - 1) == "saat" ? i - 1 : i
+            let part = partEnding(at: first - 1)
+            if part != nil { first = start(ofPartEndingAt: first - 1) }
+            return Moment(words: first...end, part: part, hour: i, isHalfPast: isHalfPast)
+        }
+        return partEnding(at: i).map { Moment(words: start(ofPartEndingAt: i)...end, part: $0) }
+    }
+
+    /// "gece yarısına", "geceyarısından"
+    private func isMidnight(_ i: Int) -> Bool {
+        tokens[i].hasPrefix("geceyarisi") || (tokens[i].hasPrefix("yarisi") && token(i - 1).map(Self.isNightWord) == true)
+    }
+
+    // MARK: - From when, until when
+
+    private mutating func readWindows() {
         for i in tokens.indices.dropFirst() {
-            let token = tokens[i]
-            let before = tokens[i - 1]
+            let token = tokens[i], before = tokens[i - 1]
             if token == "beri" || token == "beridir" {
                 ignoreTime(endingAt: i - 1)
             } else if token == "yana" && before == "bu" {
                 ignoreTime(endingAt: i - 2)
             } else if (token == "karsi" || token == "dogru") && before == "sabaha" {
                 towardsMorning = true
-                if isNightNamed(before: i - 1) { nightOfTheDay = true }
+                nightOfTheDay = nightOfTheDay || isNightNamed(before: i - 1)
                 ignored[i - 1] = true
             } else if token == "kadar", startsWithDigit(before), isTemperatureVerb(self.token(i + 1)) {
                 // "Sıcaklık gece 5e kadar düşer mi?": the 5 is no hour.
                 ignored[i - 1] = true
             } else if token == "kadar" || token == "dek" {
-                // "sabaha kadar", "akşam 10dan sabah 7ye kadar".
-                let isHourOfMorning = startsWithDigit(before) && self.token(i - 2) == "sabah" && Self.isLateWord(tokens[startOfTime(endingAt: i - 1)])
-                if before == "sabaha" || isHourOfMorning {
-                    towardsMorning = true
-                    if isNightNamed(before: isHourOfMorning ? i - 2 : i - 1) { nightOfTheDay = true }
-                }
-                if startsWithDigit(before), self.token(i - 2) == "sabah" { endsInMorning = true }
-                if isMidnight(i - 1) {
-                    endAtMidnight(i - 1)
-                } else {
-                    endSpan(at: i - 1, keepsLateParts: goesOnInTheNight(until: i - 1))
-                    endBeforeMidnight(i - 1)
-                }
-            } else if token.hasPrefix("once"), isMidnight(i - 1) {
-                endAtMidnight(i - 1)
-            } else if token.hasPrefix("sonra") || token.hasPrefix("once") || token == "itibaren",
-                      isAblative(before), !before.hasPrefix("ogle") {
-                endSpan(at: i - 1, keepsLateParts: !token.hasPrefix("once"))
+                addWindow(until: ["olana", "oluncaya"].contains(before) ? i - 2 : i - 1, at: i)
+            } else if token == "olmadan", Self.isPartWord(before) {
+                addWindow(until: i - 1, at: i)
+            } else if token.hasPrefix("once"), isAblative(before), !before.hasPrefix("ogle") {
+                addWindow(until: i - 1, at: i)
+            } else if (token.hasPrefix("sonra") && !before.hasPrefix("ogle")) || token == "itibaren", isAblative(before) {
+                guard let start = moment(endingAt: i - 1) else { continue }
+                windows.append(Window(start: start, words: start.words.lowerBound...i))
+            } else if token == "arasi" || token.hasPrefix("arasin") {
+                addWindow(between: before.hasPrefix("saat") ? i - 2 : i - 1, at: i)
+            } else if let end = number(token), Self.dativeEndings.contains(end.ending), startsWithDigit(before), isAblative(before),
+                      !(self.token(i + 1).map { ["kadar", "dek", "olana", "oluncaya"].contains($0) || $0.hasPrefix("aras") } ?? false), !isAboutDegrees, !isTemperatureVerb(self.token(i + 1)) {
+                // "9dan 5e çalışıyorum"
+                addWindow(until: i, at: i)
             }
         }
     }
 
-    /// "gece yarısına kadar", "gece yarısından önce": the word at `i` is "yarısına".
-    private func isMidnight(_ i: Int) -> Bool {
-        guard tokens[i].hasPrefix("yarisi"), let before = token(i - 1) else { return false }
-        return Self.isNightWord(before)
+    /// "akşama kadar", "akşam 8den gece 2ye kadar"
+    private mutating func addWindow(until last: Int, at keyword: Int) {
+        guard let end = moment(endingAt: last) else { return }
+        let first = end.words.lowerBound
+        var window = Window(end: end, words: first...keyword)
+        // "Yarın gece sabaha kadar", "sabahtan akşama kadar", "akşam 8den yarın sabaha kadar", "… öbür gün sabaha kadar".
+        for dayWords in 0...2 {
+            let isDayBetween = dayWords > 0, before = first - 1 - dayWords
+            guard !isDayBetween || isDay(at: before + 1, words: dayWords), let start = moment(endingAt: before),
+                  isAblative(tokens[before]) || (!isDayBetween && start.hour == nil) else { continue }
+            window = Window(start: start, end: end, words: start.words.lowerBound...keyword, startsTheDayBefore: isDayBetween)
+            break
+        }
+        windows.append(window)
     }
 
-    private mutating func endAtMidnight(_ i: Int) {
-        ignoreTime(endingAt: i - 1, keepsLateParts: true)
-        ignored[i - 1] = true
-        isSpan = true
+    /// "yarın", "cuma günü", "öbür gün"
+    private func isDay(at i: Int, words count: Int) -> Bool {
+        guard let first = token(i) else { return false }
+        if count == 1 { return isDateWord(first) }
+        return token(i + 1)?.hasPrefix("gun") == true && (isDateWord(first) || Self.nextDayWords.contains(first))
     }
 
-    private mutating func endSpan(at end: Int, keepsLateParts: Bool) {
-        guard ignoreTime(endingAt: end, keepsLateParts: keepsLateParts) else { return }
-        isSpan = true
-        spanEnd = end
+    /// "saat 13 ile 16 arası", "9-18 arasında"
+    private mutating func addWindow(between last: Int, at keyword: Int) {
+        guard var end = moment(endingAt: last), !(end.hour != nil && isAboutDegrees) else { return }
+        // "9-15 arası": two hours, not a quarter past nine.
+        if end.isHalfPast || (end.hour ?? last) < last, tokens[last].allSatisfy(\.isNumber), !startsWithDigit(token((end.hour ?? 0) - 1)),
+           !["ile", "ve"].contains(token(end.words.lowerBound - 1) ?? "") {
+            end = Moment(words: last...last, hour: last)
+        }
+        let isJoined = ["ile", "ve", "la", "le"].contains(token(end.words.lowerBound - 1) ?? "")
+        guard let start = moment(endingAt: end.words.lowerBound - (isJoined ? 2 : 1)) else { return }
+        windows.append(Window(start: start, end: end, words: start.words.lowerBound...keyword))
     }
 
-    /// "akşam 7den gece 12ye", "akşam 8 ile gece 11": the evening, not the night that begins there. `i`: the last hour.
-    private mutating func endBeforeMidnight(_ i: Int) {
-        guard let hour = number(tokens[i])?.value, (9...12).contains(hour), let word = token(i - 1), Self.isNightWord(word),
-              let evening = tokens[..<(i - 1)].lastIndex(where: { $0.hasPrefix("aksam") }) else { return }
-        let start = tokens[(evening + 1)..<(i - 1)].compactMap { number($0)?.value }.first ?? 0
-        if !(9...12).contains(start) { ignored[i - 1] = true }
+    /// `leaving`: when somebody sets out, for a window that only has an end.
+    private mutating func hours(of window: Window, leaving: Moment?) -> AskedTime {
+        chosen = window.words.upperBound
+        guard let end = window.end else {
+            let from = hour(of: window.start!)
+            let part = DayPart.span(from, from >= DayPart.night.span.lowerBound ? DayPart.night.span.upperBound : 24)
+            return AskedTime(part: part, later: later(part))
+        }
+        if let start = window.start ?? leaving {
+            var part = hours(from: start, to: end, endsAfterIt: false)
+            // "Cuma sabah 9dan cumartesi akşam 6ya kadar"
+            if window.startsTheDayBefore, part.span.upperBound <= 24 { part = .span(part.span.lowerBound, part.span.upperBound + 24) }
+            // "Bu akşam yola çıkıyorum, yarın sabaha kadar …", not "yarın akşam yola çıkıyorum, sabaha kadar …".
+            let isTheDayBefore = (window.startsTheDayBefore || (window.start == nil && isMorning(end))) && isTomorrowSaid(between: start, end)
+            let over = window.start != nil ? nil : start.hour == nil ? start.part!.dayPart.span.upperBound : part.span.lowerBound + 1
+            return AskedTime(part: part, fromNow: isTheDayBefore, later: isTheDayBefore ? nil : later(part, over: isBareHour ? nil : over))
+        }
+        var to = end.hour == nil ? (end.isMidnight ? 24 : end.part!.until) : hour(of: end)
+        if end.isHalfPast { to += 1 }
+        // "Yarın 00.00'a kadar": when it ends.
+        if to == 0 { to = 24 }
+        if isMorning(end), let date, date != .today {
+            // "Yarın gece kar yağar mı, sabaha kadar sürer mi?"
+            if isNightNamed(before: end.words.lowerBound) { return AskedTime(part: .hours(DayPart.night.span.lowerBound, to + 24)) }
+            // "Yarın sabaha kadar" starts now; the morning of a later day is not enough to go by.
+            return date == .tomorrow ? AskedTime(part: .span(0, to + 24), fromNow: true) : AskedTime(part: nil)
+        }
+        // "Yarın akşama kadar yağar mı?" starts now too; who is out until then asks about that day.
+        if end.hour == nil, !end.isMidnight, date == .tomorrow, token(end.words.lowerBound - 1)?.hasPrefix("yarin") == true,
+           !tokens.indices.contains(where: { $0 > window.words.upperBound && words.isAway($0) }) {
+            return AskedTime(part: .span(0, to + 24), fromNow: true)
+        }
+        return AskedTime(part: .span(0, to), later: later(.span(0, to), isUntil: true))
     }
 
-    /// "akşam 8den 11e kadar" is in the evening and "gece 2ye kadar" in the night; "akşam 8e kadar" ends there.
-    private func goesOnInTheNight(until end: Int) -> Bool {
-        let start = startOfTime(endingAt: end)
-        guard Self.isLateWord(tokens[start]) else { return false }
-        if Self.isNightWord(tokens[start]), let hour = number(tokens[end])?.value, (1...5).contains(hour) { return true }
-        return tokens[start..<end].contains { startsWithDigit($0) && isAblative($0) }
+    private func isMorning(_ moment: Moment) -> Bool { moment.part == .morning }
+
+    /// The first of two times is today's: "bu akşam ya da yarın sabah".
+    private func isTomorrowSaid(between first: Moment, _ last: Moment) -> Bool {
+        date == .tomorrow && Self.gap(after: first.words, before: last.words).contains { tokens[$0].hasPrefix("yarin") }
     }
 
-    /// Between the day and "sabaha": "yarın gece sabaha kadar", "yarın 22den sabaha kadar".
+    /// Two times of one question: a trip ("sabah 8de çıkacağım, akşam 6da döneceğim"), or both asked about ("sabah ve
+    /// akşam"). Nil when the second one only tells more about the first.
+    private mutating func hours(from first: Moment, to last: Moment, of moments: [Moment]) -> AskedTime? {
+        let between = Self.gap(after: first.words, before: last.words)
+        // "Yarın akşam 8de mi, cuma akşam 8de mi?": a time of each day.
+        if case .both? = date, between.contains(where: { isDateWord(tokens[$0]) }) { return nil }
+        let isTrip = between.contains(where: words.endsClause)
+        let startsToday = (first.part?.isLate ?? false) && isTomorrowSaid(between: first, last)
+        chosen = last.words.upperBound
+        let partsEnd = first.hour == nil ? first.part!.dayPart.span.upperBound : nil
+        // "Akşam çıkıp gece yarısı döneceğim"
+        if first.isMidnight || last.isMidnight, isTrip || (last.words.upperBound + 1..<tokens.count).contains(where: words.isFirstPerson) {
+            let part = hours(from: first, to: last, endsAfterIt: true)
+            return AskedTime(part: part, later: later(part, over: isBareHour ? nil : partsEnd ?? part.span.lowerBound + 1))
+        }
+        if first.hour == nil, last.hour == nil, moments.allSatisfy({ $0.hour == nil }) {
+            guard Set(moments.compactMap(\.part)).count > 1 else { return nil }
+            // "Bu akşam ve yarın öğlen", "yarın akşam ve cuma sabah"
+            let goesOn = startsToday || between.contains { isDateWord(tokens[$0]) || Self.nextDayWords.contains(tokens[$0]) }
+            // "Bu gece çok soğuk, yarın sabah ne giyeyim?": what is said about the first is not asked.
+            if goesOn, !isTrip, !(startsToday && between.contains(where: words.asksAt)), !between.allSatisfy({ isDateWord(tokens[$0]) || Self.wordsBetweenDays.contains(tokens[$0]) }) { return nil }
+            let part = hours(ofParts: moments.compactMap(\.part), goesOn: goesOn)
+            if startsToday { return AskedTime(part: part, fromNow: true) }
+            return AskedTime(part: part, later: later(part, over: isTrip ? partsEnd : nil))
+        }
+        // "Sabah okula gidiyor, saat 3te çıkıyor" asks about three o'clock.
+        let isBothAsked = isTrip ? last.part != nil || first.hour != nil
+            : first.hour != nil && last.hour != nil && (first.part != nil && last.part != nil || between.allSatisfy { Self.joiningWords.contains(tokens[$0]) || isMinutes(tokens[$0]) })
+        guard isBothAsked else { return nil }
+        let part = (isTrip ? leaving(for: first, at: last, between: between) : nil) ?? hours(from: first, to: last, endsAfterIt: true)
+        if startsToday { return AskedTime(part: part, fromNow: true) }
+        let over = partsEnd ?? part.span.lowerBound + 1
+        return AskedTime(part: part, later: later(part, over: isTrip && !isBareHour ? over : nil))
+    }
+
+    /// "Sabah 9da toplantım var, 7de çıkacağım": the second hour is when one sets out for the first.
+    private mutating func leaving(for appointment: Moment, at time: Moment, between: Range<Int>) -> DayPart? {
+        guard let hour = time.hour, appointment.hour != nil else { return nil }
+        func isLeaving(_ i: Int) -> Bool {
+            ["cik", "yola", "ayril", "hareket", "hazir"].contains { tokens[i].hasPrefix($0) } || (words.isSomewhere(i) && !tokens[i].hasPrefix("evde"))
+        }
+        let after = time.words.upperBound + 1..<tokens.count
+        let end = after.first { words.endsClause($0) || words.isDuty($0) }.map { $0 + 1 } ?? tokens.count
+        guard (after.lowerBound..<end).contains(where: isLeaving), !between.contains(where: isLeaving) else { return nil }
+        var time = time
+        if time.part == nil, !isWrittenOn24Hours(hour) { time.part = appointment.part }
+        var from = self.hour(of: time)
+        let to = self.hour(of: appointment)
+        // "Sabah 6da uçağım var, gece 3te evden çıkacağım", "akşam 7de düğün var, 3te kuafördeyim"
+        if from >= 24, from - 24 < to { from -= from - 12 < to ? 12 : 24 }
+        // "Sabah 9da işe başlıyorum, 5te çıkıyorum" and "akşam 10da vardiyam var, 6da çıkıyorum" are no way there.
+        let isShift = tokens.contains { word in ["vardiya", "nobet", "mesai"].contains { word.hasPrefix($0) } }
+        let isFar = (to >= 15 && !isShift) || tokens.contains { $0 == "evden" || $0.hasPrefix("ucag") || $0.hasPrefix("ucus") }
+        return (1...(isFar ? 5 : 2)).contains(to - from) ? .hours(from, to + 1) : nil
+    }
+
+    /// "Sabah ve akşam", "bu akşam ve gece", "akşam çıkıp sabah döneceğim". `goesOn`: the last one is the next day's.
+    private func hours(ofParts parts: [Part], goesOn: Bool) -> DayPart {
+        let first = parts[0].dayPart.span, last = parts[parts.count - 1].dayPart.span
+        if goesOn, parts[0].isLate, parts[parts.count - 1] != .morning, last.upperBound <= 24 { return .hours(first.lowerBound, last.upperBound + 24) }
+        if parts[0].isLate, last.upperBound <= first.lowerBound, goesOn || date == nil || date == .today {
+            return .hours(first.lowerBound, DayPart.night.span.upperBound + 3)
+        }
+        return .hours(parts.map { $0.dayPart.span.lowerBound }.min()!, parts.map { $0.dayPart.span.upperBound }.max()!)
+    }
+
+    /// `endsAfterIt`: the hour, or the part, of the end belongs to it ("akşam 6da döneceğim"), not so "akşam 6ya kadar".
+    private mutating func hours(from start: Moment, to end: Moment, endsAfterIt: Bool) -> DayPart {
+        var from = hour(of: start)
+        let isBareStart = isBareHour
+        var to: Int
+        var isExact = true
+        if end.isMidnight {
+            to = 24
+        } else if let word = end.hour {
+            isExact = end.part != nil || isWrittenOn24Hours(word)
+            // "akşam 8 ile 11 arası": the first eleven after it.
+            to = isExact ? hour(of: end) : number(tokens[word])!.value
+        } else {
+            to = endsAfterIt ? end.part!.dayPart.span.upperBound : end.part!.until
+        }
+        while to <= from { to += isExact ? 24 : 12 }
+        // "Saat 10dan gece 2ye kadar" starts at ten in the evening.
+        if isBareStart, isExact, end.hour != nil || end.part == .morning, to - from > 12 { from += 12 }
+        isBareHour = isBareStart && !isExact
+        if end.hour != nil, endsAfterIt || end.isHalfPast { to += 1 }
+        return .hours(from, to)
+    }
+
+    /// Small hours of the coming night count on from 24.
+    private mutating func hour(of moment: Moment) -> Int {
+        isBareHour = false
+        guard let i = moment.hour else { return moment.isMidnight ? 24 : moment.part!.from }
+        return clockHour(i, own: moment.part, looksAfter: false).span.lowerBound
+    }
+
+    // MARK: - What is not asked about
+
+    /// Between the day and "sabaha": "yarın gece sabaha karşı".
     private func isNightNamed(before morning: Int) -> Bool {
-        if let last = token(morning - 1), startsWithDigit(last), isAblative(last) { return true }
         for k in stride(from: morning - 1, through: 0, by: -1) {
             if Self.isLateWord(tokens[k]), !ignored[k] { return true }
             if isDateWord(tokens[k]) { return false }
@@ -226,60 +558,32 @@ struct TimeOfDayReader {
         return false
     }
 
+    private var isAboutDegrees: Bool {
+        !tokens.contains("saat") && (tokens.contains { $0.hasPrefix("sicakl") || $0.hasPrefix("derece") } || asksHowWarm)
+    }
+
+    /// "Yarın hava 5 ile 10 arasında mı?", not "Hava 8 gibi mi açacak?".
+    private var asksHowWarm: Bool {
+        tokens.contains("hava") && tokens.indices.contains { i in
+            ["arasi", "arasinda", "civari", "civarinda", "gibi"].contains(tokens[i]) && words.isQuestion(i + 1) && token(i + 2)?.hasPrefix("ol") != false
+        }
+    }
+
     private func isTemperatureVerb(_ token: String?) -> Bool {
         guard let token else { return false }
+        // "Yarın hava 10a kadar çıkar mı?"
         return Self.temperatureVerbs.contains { token.hasPrefix($0) }
-            || (token.hasPrefix("cik") && tokens.contains { $0.hasPrefix("sicakl") || $0.hasPrefix("derece") })
+            || (token.hasPrefix("cik") && (isAboutDegrees || (tokens.contains("hava") && !words.isFirstPersonVerb(token))))
     }
 
-    /// The time of an earlier clause is not asked about: "Sabah 8de yağmur yağdı, akşam da yağar mı?" and "Saat 8de maç
-    /// var, akşam yağmur yağar mı?" ask about the evening, "Bu akşam yola çıkıyorum, yarın hava nasıl?" about all of
-    /// tomorrow, and "Sabah 9da çıkıyorum, akşama kadar yağmur yağar mı?" about the hours until then.
-    private mutating func earlierClauses() {
-        if let spanEnd {
-            let start = startOfTime(endingAt: spanEnd)
-            let isOnePart = partEnding(at: start - 1) != nil // "öğleden sonra 3ten sonra"
-            let earlier = (0..<start).filter { isClockHour($0) || (!isOnePart && part($0).map { !$0.isLate } == true) }
-            for i in earlier { ignored[i] = true }
-        }
-        let named = tokens.indices.filter { part($0) != nil || isClockHour($0) }
-        for (first, next) in zip(named, named.dropFirst()) {
-            let between = (first + 1)..<next
-            let asksInNext = between.contains(where: endsClause) && !isPlan(next, named)
-            if tokens[between].contains(where: isPastVerb) || (part(next) != nil && asksInNext) {
-                for i in named where i <= first { ignored[i] = true }
-            } else if asksInNext {
-                // An hour without its own part may still belong to the one before: "Akşam maç var, saat 8de …".
-                for i in named where i <= first && isClockHour(i) { ignored[i] = true }
-            }
-        }
-        for i in named where !ignored[i] {
-            guard let day = tokens.indices.first(where: { $0 > i && (isDateWord(tokens[$0]) || Self.otherDayWords.contains(tokens[$0])) }) else { continue }
-            if ((i + 1)..<day).contains(where: { isPastVerb(tokens[$0]) || endsClause($0) }) { ignored[i] = true }
-        }
-    }
-
-    /// "… akşam döneceğim, …": the part at `i` is in a clause that says what happens then, not in the question.
-    private func isPlan(_ i: Int, _ named: [Int]) -> Bool {
-        let end = named.first { $0 > i && !isClockHour($0) } ?? tokens.count
-        return ((i + 1)..<end).contains(where: endsClause)
-    }
-
-    /// The time that ends at `end`, with what belongs to it: "akşam saat 8den". `keepsLateParts`: the evening and the
-    /// night are not over with that hour ("akşam 8den sonra"). False when there is no time.
-    @discardableResult
-    private mutating func ignoreTime(endingAt end: Int, keepsLateParts: Bool = false) -> Bool {
-        guard let last = token(end), Self.isPartWord(last) || startsWithDigit(last) else { return false }
-        for i in startOfTime(endingAt: end)...end where !(keepsLateParts && Self.isLateWord(tokens[i])) { ignored[i] = true }
-        return true
-    }
-
-    private func startOfTime(endingAt end: Int) -> Int {
+    /// The time that ends at `end`, with what belongs to it: "sabah saat 8den" beri.
+    private mutating func ignoreTime(endingAt end: Int) {
+        guard let last = token(end), Self.isPartWord(last) || startsWithDigit(last) else { return }
         var start = end
         while start > 0, tokens[start - 1] == "saat" || Self.isPartWord(tokens[start - 1]) || startsWithDigit(tokens[start - 1]) {
             start -= 1
         }
-        return start
+        for i in start...end { ignored[i] = true }
     }
 
     // MARK: - Parts of the day
@@ -293,46 +597,82 @@ struct TimeOfDayReader {
             return .noon
         }
         if token.hasPrefix("sabah") { return .morning }
-        if token.hasPrefix("aksam") { return .evening }
+        if token.hasPrefix("ikindi") { return .midAfternoon }
+        if token.hasPrefix("aksam") {
+            let isEarly = ["aksamustu", "aksamuzeri"].contains { token.hasPrefix($0) } || next.hasPrefix("ustu") || next.hasPrefix("uzeri")
+            return isEarly ? .lateAfternoon : .evening
+        }
         return Self.isNightWord(token) ? .night : nil
     }
 
-    /// The part word that ends at `i`: one word, or two ("öğleden sonra").
+    /// The part word that ends at `i`: one word, or two ("öğleden sonra", "akşam üstü").
     private func partEnding(at i: Int) -> Part? {
         if let part = part(i) { return part }
         guard let token = token(i), let before = self.token(i - 1) else { return nil }
         if token == "karsi" || token == "dogru" { return before == "sabaha" ? .dawn : nil }
         if token.hasPrefix("sonra") || token.hasPrefix("once") { return before.hasPrefix("ogle") ? part(i - 1) : nil }
+        if token.hasPrefix("ustu") || token.hasPrefix("uzeri") { return part(i - 1) }
         return nil
     }
+
+    private func start(ofPartEndingAt i: Int) -> Int { part(i) == nil ? i - 1 : i }
 
     // MARK: - Clock hours
 
     private func isClockHour(_ i: Int) -> Bool {
-        guard let (value, ending) = number(tokens[i]), !ignored[i], (0...24).contains(value) else { return false }
+        guard let (value, ending) = number(tokens[i]), !ignored[i], value <= 24, !isMeasure(i) else { return false }
         if hoursPast.contains(i) || token(i - 1) == "saat" { return true }
+        // The minutes of "8.15te".
+        if isMinutes(tokens[i]), let hour = number(token(i - 1)), hour.ending.isEmpty, hour.value <= 24 { return false }
         let next = token(i + 1) ?? ""
-        if isMinutes(next) { return true }
-        // "gece 2de", "akşam 8 gibi": the part of the day says that the number is an hour.
-        return partEnding(at: i - 1) != nil
-            && (Self.hourEndings.contains(ending) || (ending.isEmpty && Self.hourFollowers.contains(next)))
+        if isMinutes(next) { return !asksHowWarm }
+        // "7 veya 8 gibi", "7 ya da 8de", "7-8 gibi"
+        if ending.isEmpty {
+            let other = next == "veya" ? i + 2 : next == "ya" && token(i + 2) == "da" ? i + 3 : number(next)?.value == value + 1 ? i + 1 : nil
+            if let other, token(other) != nil, isClockHour(other) { return true }
+        }
+        if isHourOfPart(i), Self.accusativeEndings.union(QuestionWords.possessiveEndings).union(["si"]).contains(ending) { return true }
+        // "3te", "8 gibi"; "ayın 3te", "sıcaklık 10 gibi" are no hours.
+        if Self.hourEndings.contains(ending) || (["a", "e", "ya", "ye"].contains(ending) && next == "dogru") { return token(i - 1) != "ayin" }
+        return ending.isEmpty && Self.hourFollowers.contains(next) && !isAboutDegrees
     }
+
+    /// "sabahın 3'ünde", "gecenin 2'si"
+    private func isHourOfPart(_ i: Int) -> Bool { token(i - 1).map(Self.genitiveParts.contains) ?? false }
+
+    /// "10-15 dakikaya", "10-15 derece", "3 gün sonra", "2 saat sonra", "2 buçuk yaşında"
+    private func isMeasure(_ i: Int) -> Bool {
+        if token(i + 1) == "bucuk", token(i - 1) != "saat", let unit = token(i + 2) { return Self.isUnit(unit) }
+        var last = i
+        if let next = token(i + 1), next.allSatisfy(\.isNumber) { last += 1 }
+        guard tokens[last].allSatisfy(\.isNumber), let unit = token(last + 1) else { return false }
+        return Self.isUnit(unit)
+    }
+
+    private static func isUnit(_ word: String) -> Bool { word == "saat" || word == "ay" || units.contains { word.hasPrefix($0) } }
 
     private func isMinutes(_ token: String) -> Bool {
         guard let minutes = number(token) else { return false }
         return Self.minutes.contains(token.prefix(2)) && Self.minuteEndings.contains(minutes.ending)
     }
 
-    private mutating func clockHour(_ i: Int) -> DayPart {
+    /// "14", "09.30" and "10.00"
+    private func isWrittenOn24Hours(_ i: Int) -> Bool {
         let value = number(tokens[i])!.value
+        return value > 12 || value == 0 || tokens[i].hasPrefix("0") || (value > 9 && isMinutes(token(i + 1) ?? ""))
+    }
+
+    private mutating func clockHour(_ i: Int, own: Part? = nil, looksAfter: Bool = true) -> DayPart {
+        let value = number(tokens[i])!.value
+        isBareHour = false
         if value == 24 { return .nightHour(0) }
         if value > 12 { return .hour(value) }
-        let part = partOfHour(i, value: value)
-        // "10.00" and "09.00" are written on a 24-hour clock.
-        isBareHour = part == nil && (7...11).contains(value) && !tokens[i].hasPrefix("0") && !(value > 9 && isMinutes(token(i + 1) ?? ""))
+        let part = own ?? partOfHour(i, value: value, looksAfter: looksAfter)
+        isBareHour = part == nil && !isWrittenOn24Hours(i)
         switch part {
         case .morning?: return .hour(value)
-        case .noon?, .afternoon?: return .hour((1...6).contains(value) ? value + 12 : value)
+        case .noon?, .afternoon?, .midAfternoon?: return .hour((1...6).contains(value) ? value + 12 : value)
+        case .lateAfternoon?: return .hour(value < 12 ? value + 12 : value)
         case .evening?: return value % 12 <= 3 ? .nightHour(value % 12) : .hour(value + 12)
         case .night?:
             if DayPart.smallHours.contains(value % 12) { return .nightHour(value % 12) }
@@ -353,34 +693,49 @@ struct TimeOfDayReader {
     /// The part word right before the hour, or an earlier one no other day, hour or finished event separates from it;
     /// otherwise the one right after it. "Bu akşam maç var, saat 10da çarşıya çıkacağım": what the speaker does is
     /// another matter, only a night goes on into it.
-    private func partOfHour(_ i: Int, value: Int) -> Part? {
-        let after = partAfterHour(i)
-        var isOtherClause = false
+    private func partOfHour(_ i: Int, value: Int, looksAfter: Bool) -> Part? {
+        let after = looksAfter ? partAfterHour(i) : nil
+        var isOtherClause = false, isAfterQuestion = false
         for k in stride(from: i - 1, through: 0, by: -1) {
             if let part = partEnding(at: k) {
                 let isRightBefore = k == i - 1 || (k == i - 2 && tokens[i - 1] == "saat")
+                // "Sabah yağmur yağar mı, 3te döneceğim"
+                if isAfterQuestion, part == .morning, (1...5).contains(value) { return after }
                 if isOtherClause {
                     if after != nil { return after }
                     // "Sabah okula gidiyor, saat 3te çıkıyor"; but who has a match in the evening leaves for it at 19.00.
                     if part == .morning, (1...5).contains(value) { return nil }
                     let isEveningHour = part == .evening && (7...9).contains(value)
-                    if part != .night, !isEveningHour, tokens[(i + 1)...].contains(where: { Self.firstPersonVerb.matches($0) }) { return nil }
+                    if part != .night, !isEveningHour, tokens.indices[(i + 1)...].contains(where: words.isFirstPerson) { return nil }
                 }
                 // Nobody calls these the evening, unless they are said together.
                 if part == .evening, (1...3).contains(value), !isRightBefore { return after }
                 return part
             }
-            if startsWithDigit(tokens[k]) || isDateWord(tokens[k]) || Self.otherDayWords.contains(tokens[k]) || isPastVerb(tokens[k]) { break }
-            if endsClause(k) { isOtherClause = true }
+            if startsWithDigit(tokens[k]) {
+                if isMinutes(tokens[k]), startsWithDigit(token(k - 1)) { continue }
+                return after ?? part(goingOnFrom: k, until: value) ?? laterPart(i, value: value, looksAfter: looksAfter)
+            }
+            if isDateWord(tokens[k]) || Self.otherDayWords.contains(tokens[k]) || words.isPast(k) { break }
+            if words.endsClause(k) { isOtherClause = true }
+            if words.asksAt(k) { isAfterQuestion = true }
         }
         if after == .evening, (1...3).contains(value) { return nil }
-        return after ?? laterPart(i, value: value)
+        return after ?? laterPart(i, value: value, looksAfter: looksAfter)
+    }
+
+    /// "Akşam 7de maç var, saat 9da yağmur yağar mı?": still the evening, and one o'clock is the night after it.
+    private func part(goingOnFrom earlier: Int, until value: Int) -> Part? {
+        let place = token(earlier - 1) == "saat" ? earlier - 2 : earlier - 1
+        guard let hour = number(tokens[earlier])?.value, (1...12).contains(hour), let word = token(place), Self.isLateWord(word) else { return nil }
+        if (7...12).contains(value), hour < value { return Self.isNightWord(word) ? .night : .evening }
+        return (Self.isNightWord(word) ? 1...5 : 1...3).contains(value) && hour >= 7 ? .night : nil
     }
 
     /// "Saat 8de yağmur var mı akşam?"; not "saat 10da çıkıp akşam döneceğim".
-    private func laterPart(_ i: Int, value: Int) -> Part? {
-        guard let k = tokens.indices.first(where: { $0 > i + 1 && part($0) != nil }), let part = part(k),
-              !["da", "de", "mi", "mu"].contains(token(k + 1) ?? ""), !(i..<tokens.count).contains(where: endsClause) else { return nil }
+    private func laterPart(_ i: Int, value: Int, looksAfter: Bool) -> Part? {
+        guard looksAfter, let k = tokens.indices.first(where: { $0 > i + 1 && part($0) != nil }), let part = part(k),
+              !["da", "de", "mi", "mu"].contains(token(k + 1) ?? ""), !(i..<tokens.count).contains(where: words.endsClause) else { return nil }
         switch part {
         case .morning: return (4...11).contains(value) ? part : nil
         case .evening: return (4...11).contains(value) ? part : nil
@@ -397,71 +752,51 @@ struct TimeOfDayReader {
         return part(k) ?? (token(k) == "sabaha" ? partEnding(at: k + 1) : nil)
     }
 
-    /// "Bu akşam maç var, …", "çıkıyorum, …", "çıkıp …"; not "var mı".
-    private func endsClause(_ i: Int) -> Bool {
-        guard Self.clauseEnd.matches(tokens[i]), !isQuestion(i + 1) else { return false }
-        // The verb of the question itself: "Akşam hava nasıl olacak yarın?", "Sabah mı yağacak akşam mı?".
-        for k in stride(from: i - 1, through: 0, by: -1) {
-            if isQuestion(k) || Self.askingWords.contains(tokens[k]) { return false }
-            if Self.clauseEnd.matches(tokens[k]) || isPastVerb(tokens[k]) { break }
-        }
-        return true
-    }
-
-    private func isQuestion(_ i: Int) -> Bool { token(i).map { Self.questionWord.matches($0) } ?? false }
-
-    private func number(_ token: String) -> (value: Int, ending: String)? {
+    private func number(_ token: String?) -> (value: Int, ending: String)? {
+        guard let token else { return nil }
         let digits = token.prefix { $0.isNumber }
         guard (1...2).contains(digits.count), let value = Int(digits) else { return nil }
         return (value, String(token.dropFirst(digits.count)))
     }
 
-    private func startsWithDigit(_ token: String) -> Bool { token.first?.isNumber == true }
+    private func startsWithDigit(_ token: String?) -> Bool { token?.first?.isNumber == true }
 
     private func isAblative(_ token: String) -> Bool { ["dan", "den", "tan", "ten"].contains { token.hasSuffix($0) } }
-
-    private func isPastVerb(_ token: String) -> Bool { token != "alti" && Self.pastVerb.matches(token) }
 
     // MARK: - Words
 
     /// Starts like a part of the day, whatever the word is ("geçecek" too): never a name of a place.
-    static func isPartWord(_ token: String) -> Bool { ["ogle", "sabah", "aksam", "gece"].contains { token.hasPrefix($0) } }
+    static func isPartWord(_ token: String) -> Bool { stem(ofPart: token) != nil }
+
+    /// Which part of the day a word starts like: the same one for "akşam" and "akşamı".
+    static func stem(ofPart token: String) -> String? { ["ogle", "sabah", "ikindi", "aksam", "gece"].first { token.hasPrefix($0) } }
 
     /// "gece" in any form; not "geçer", "geçecek", "geçen", "geçemez".
     private static func isNightWord(_ token: String) -> Bool {
         token.hasPrefix("gece") && (token == "gecenin" || !passingStems.contains { token.hasPrefix($0) })
     }
 
-    private static func isLateWord(_ token: String) -> Bool { token.hasPrefix("aksam") || isNightWord(token) }
+    static func isLateWord(_ token: String) -> Bool { token.hasPrefix("aksam") || isNightWord(token) }
 
     private static let passingStems = ["gecer", "gecec", "gecen", "geceb", "gecemez", "gecemiyor", "gecemey"]
     private static let greetingWords: Set<String> = ["iyi", "hayirli"]
     private static let minuteWords: Set<String> = ["bes", "on", "yirmi", "yirmibes", "ceyrek"]
     private static let accusativeEndings: Set<String> = ["i", "u", "yi", "yu"]
+    private static let dativeEndings: Set<String> = ["a", "e", "ya", "ye"]
     private static let minutes: Set<Substring> = ["00", "15", "30", "45"]
     private static let minuteEndings: Set<String> = ["", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "a", "e", "ya", "ye",
                                                      "daki", "deki", "taki", "teki"]
     private static let hourEndings: Set<String> = ["da", "de", "ta", "te", "daki", "deki", "taki", "teki"]
+    private static let genitiveParts: Set<String> = ["sabahin", "oglenin", "ogleninin", "ikindinin", "aksamin", "gecenin"]
     private static let hourFollowers: Set<String> = [
         "gibi", "civari", "civarinda", "civarlari", "civarlarinda", "sulari", "sularinda", "bucuk", "bucukta", "de", "da", "te", "ta"]
+    /// "saat 8 ve 10da"
+    private static let joiningWords: Set<String> = ["ve", "veya", "ya", "da", "de", "ile", "saat", "mi", "mu"]
+    private static let units = ["dakika", "dk", "derece", "gun", "hafta", "saniye", "kilo", "km", "metre", "mm", "mili", "cm", "santi", "kisi", "yas", "saatlik", "saate", "saatte"]
+    /// What may stand between the times of two days that are one stretch: "bu akşam ve yarın sabah".
+    private static let wordsBetweenDays: Set<String> = joiningWords.union(nextDayWords).union(["yada", "bu", "gun", "gunu"])
+    /// "öbür gün", "ertesi gün"
+    private static let nextDayWords: Set<String> = ["obur", "ertesi"]
     private static let otherDayWords: Set<String> = ["hafta", "haftaya", "haftasonu", "ertesi", "obur"]
     private static let temperatureVerbs = ["dus", "gerile", "yuksel", "ulas", "iner", "inec", "inebil", "inmez"]
-
-    /// A whole word of a pattern.
-    private struct WordPattern {
-        let pattern: String
-        init(_ pattern: String) { self.pattern = "^(?:\(pattern))$" }
-        func matches(_ word: String) -> Bool { word.range(of: pattern, options: .regularExpression) != nil }
-    }
-
-    /// What people say they do or what the weather did, by its first letters: too many nouns end like a verb ("nöbeti",
-    /// "feribotu").
-    private static let verbs = "yag|ol|git|gid|gel|cik|basla|dur|din|kesil|bit|in|dus|es|gec|kal|don|gor|kalk|uyan|islan|yuru|kos|art|azal|acil|sur|gurle|cak|bastir|al|ayril|unut|giy|usu|var"
-    private static let pastVerb = WordPattern("((\(verbs)|yok)[aeiu]?|(\(verbs))[aeiu]?m[ae])[dt][iu](m|n|k|niz|nuz|lar|ler)?"
-        + "|(\(verbs))[aeiu]?(m[ae])?m[iu]s(lar|ler)?|.+([iu]yordu|misti|mustu|acakti|ecekti).*"
-        + "|(nasil|kac|ney|m[iu]y|soguk|sicak|ilik|serin|guzel|acik|.{3,}y)[dt][iu]")
-    private static let firstPersonVerb = WordPattern(".+(acagi|ecegi|[iu]yoru)[mz]|(\(verbs))[aeiu]?r[iu][mz]")
-    private static let clauseEnd = WordPattern("var|yok|.+(acak|ecek|acag|eceg|iyor|uyor).*|(\(verbs))y?[iu]p|(\(verbs))[aeiu]?r[iu][mz]")
-    private static let askingWords: Set<String> = ["nasil", "kac", "kacta", "ne"]
-    private static let questionWord = WordPattern("m[iu](y[iu]m|y[iu]z|s[iu]n|s[iu]n[iu]z|d[iu]r)?")
 }
