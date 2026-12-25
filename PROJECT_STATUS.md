@@ -373,10 +373,12 @@ _Last updated: 2026-12-24_
 ## "Pofuduk'tan Video Gönder" — a video to share (owner: "Evet, ekle", 2026-12-24; ARCHITECTURE.md "Videos to share")
 - [x] Core on both platforms (`Clip/`, 17 tests each): what he says about tomorrow, whom he greets, when what is heard and seen.
 - [x] Android: tried on the emulator with a live forecast (13 s of video made in 34 s; share sheet, stopping, leaving the app, no network).
-- [x] iOS app layer written (`Features/Clip`, `ClipTests`, CI pictures `check-clip-*`). Compiles and runs in CI only.
+- [x] iOS app layer (`Features/Clip`, `ClipTests`, CI pictures `check-clip-*`). Compiles and runs in CI only: green on `39e12c0` (run 51665857618, 2026-12-25; 213 app tests; an 8 s clip in 25-70 s on the simulator).
+- [x] Found by that CI, fixed: pictures were drawn faster than encoded and piled up until the writer gave up (now at most 16 wait, the sound goes in on its own); a stopped video could leave the writer's own file behind. `ios-quick.yml` runs chosen app tests in about 10 minutes.
 - [x] Independent review of both apps: 12 findings fixed (rain after midnight told as "yarın", a possible storm told as certain, a screen left open past midnight, "Bulunduğun konum" as a city …). A device fix abroad is now named after the city, as in the search.
 - [ ] On a real phone, both platforms: how long it takes, heat, sharing to WhatsApp, "Videoyu Kaydet".
-- [ ] Public privacy page: a sentence about the videos (owner's OK needed); Android version code 24.
+- [x] Android: with the closed testers since 2026-12-24 23:35 (1.0.23, code 24).
+- [ ] Public privacy page: a sentence about the videos (owner's OK needed).
 
 ## He introduces himself once (owner, 2026-12-24; both platforms)
 - [x] "Ben Pofuduk" only in the first thing he is heard saying after installing (forecast, morning greeting or the location text); afterwards "Merhaba! Senin için hava durumunu inceledim." and straight to the weather. `IntroductionStore` (a stored place = updated from an older version = known), `Briefing.onceKnown`; "Verilerimi sil" starts afresh. The videos and the voice sample in Settings keep the introduction.
