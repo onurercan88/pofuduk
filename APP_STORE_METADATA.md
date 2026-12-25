@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.24 (build 83) submitted 2026-12-24, "Waiting for Review" (releases automatically after approval). 1.0.23 (build 77) is live ("Ready for Distribution") |
+| Version | 1.0.25 (build 87) submitted 2026-12-25, "Waiting for Review" (releases automatically after approval); it replaced 1.0.24, which never went public. 1.0.23 (build 77) is live ("Ready for Distribution") |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,19 +37,22 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.25 (texts prepared 2026-12-25; not submitted yet)
-The owner tried build 86 (`cf07ac9`) on a phone and said "App Review'a gönder" in chat, then asked for another ending of the videos: a newer build goes to review, after they have tried it. 1.0.24 (83) was still "Waiting for Review" on 2026-12-25 15:44 and has to be approved or removed first. App Privacy: no change (the video is made on the device; its forecast sends the same ~1 km coordinates to Open-Meteo as before; the photo permission is only for "Save Video" in the share sheet, nothing is read).
+## 1.0.25 (submitted 2026-12-25 at 18:01 local; "Waiting for Review")
+Build 87 (`5dbddb5`, TestFlight run 51801235015; build 86 still had the giggle at the end of the videos). The owner tried it on a phone and said "Denedim, gönder" in chat. 1.0.24 (83) was still "Waiting for Review" and Apple takes one version at a time: on the owner's "Geri çek, gönder" it was removed from review and the same version page became 1.0.25. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged (the video is made on the device; its forecast sends the same ~1 km coordinates to Open-Meteo as before; the photo permission is only for "Save Video" in the share sheet, nothing is read).
 
-What's New (Turkish; if 1.0.24 never went public, add its four points below these):
+What's New (Turkish; the points of 1.0.24 and 1.0.25 together):
+• Yeni: Pofuduk'un artık kendi sesi var! Ana ekranda daha doğal bir sesle konuşuyor, dokununca aynı sesle gülüyor. Bu ses bir insana ait değil, yapay zekâ ile üretildi; telefonunda çalışır, Pofuduk'un söyledikleri hiçbir yere gönderilmez. İstersen Ayarlar'da "Gerçekçi ses" düğmesinden kapatabilirsin.
 • Yeni: "Pofuduk'tan Video Gönder". Pofuduk yarının havasını annene, babana ya da arkadaşına kendi sesiyle anlatan kısa bir video hazırlar; sen de istediğin uygulamadan paylaşırsın. Video telefonunda hazırlanır; Pofuduk'un kendi sesinin çalıştığı telefonlarda var.
+• Yeni: Maç Günü! Takımını seç; Pofuduk sıradaki maçını, maça yaklaşık 10 gün kala da stadın havasını söylesin. Lig arasında ya da listede olmayan kupalarda maç görünmeyebilir.
 • Pofuduk şemsiyeyi artık daha anlaşılır anlatıyor: "Yağış saat 14.00 sonrasında ara verebilir, ama saat 19.00 ile 20.00 arasında şemsiye yine lazım olabilir."
-• Dolu ve gök gürültülü sağanak uyarısı artık hangi saatlerde beklendiğini de söylüyor.
+• Yağmur saatleri artık daha doğru söyleniyor. Dolu ve gök gürültülü sağanak uyarısı hangi saatlerde beklendiğini de söylüyor.
 • Pofuduk her açılışta kendini yeniden tanıtmıyor, doğrudan havaya geçiyor. "Yarın yolculuğa çıkıyorum" gibi soruları da daha iyi anlıyor.
+• Koyu görünümde düğme yazıları daha okunaklı; Ayarlar'a gizlilik politikası bağlantısı eklendi.
 
-App Review note (one line added to the ones of 1.0.24):
-`"Pofuduk'tan Video Gönder" (new in 1.0.25) is a card on the home screen: choose whom the character greets and tap "Videoyu hazırla" to make a short video (about 15 seconds) of tomorrow's forecast, which ends with the character inviting the viewer to install the app. The video is made on the device and leaves it only through the system share sheet. The forecast in it comes from Open-Meteo (CC BY 4.0, credited in the picture). The card appears only on devices where the character's own voice works. Photo library access is add-only and is asked for only if the user chooses "Save Video".`
+App Review note (one line added to the ones of 1.0.24; the whole note is now 3965 bytes and the field takes 4000, so shorten older lines before adding another):
+`"Pofuduk'tan Video Gönder" (new in 1.0.25) is a card on the home screen: choose whom the character greets and tap "Videoyu hazırla" to make a video of about 15 seconds with tomorrow's forecast; it ends with the character inviting the viewer to install the app. It is made on the device and leaves it only through the system share sheet. Its forecast comes from Open-Meteo (CC BY 4.0, credited in the picture). The card appears only where the character's own voice works. Photo access is add-only, asked for only on "Save Video".`
 
-## 1.0.24 (submitted 2026-12-24 about 18:40 local; "Waiting for Review")
+## 1.0.24 (submitted 2026-12-24 about 18:40 local; removed from review 2026-12-25 for 1.0.25, never public)
 Build 83 (`63e8d05`, TestFlight run 51609000752). The owner tried it on a phone and said "App Review'a gönder" in chat; the What's New text was shown before they signed in to App Store Connect. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged. App Store Connect warned of a high volume over the holidays: reviews may take longer.
 
 What's New (Turkish, replaced the 1.0.23 text):
