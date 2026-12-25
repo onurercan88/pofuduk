@@ -241,7 +241,7 @@ public struct CharacterPersonalityEngine: Sendable {
                 return ["Şu sıralar \(nowNoun) var. Saat \(start) sonrasında\(also) \(noun) ihtimali\(probabilityText)."]
             }
             if startsNow, let nowNoun, change == .other {
-                return ["Şu sıralar \(nowNoun) var. Önümüzdeki saatlerde \(noun) ihtimali\(probabilityText)."]
+                return [PrecipitationWords.alsoPossible("Şu sıralar \(nowNoun) var", p)]
             }
             if startsNow, let nowNoun {
                 let chance = probabilityText.isEmpty ? "" : ", yağış ihtimali\(probabilityText)"

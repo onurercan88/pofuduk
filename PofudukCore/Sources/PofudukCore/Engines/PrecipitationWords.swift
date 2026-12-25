@@ -30,6 +30,13 @@ enum PrecipitationWords {
         }
     }
 
+    /// Something else is only possible in a period under way, which may be just the current hour.
+    static func alsoPossible(_ start: String, _ p: PrecipitationOutlook) -> String {
+        let chance = p.maxProbability.map { "yüzde \($0) civarında" } ?? "var"
+        return p.durationHours <= 1 ? "\(start); \(noun(p.kind)) ihtimali de \(chance)."
+            : "\(start). Önümüzdeki saatlerde \(noun(p.kind)) ihtimali \(chance)."
+    }
+
     /// "Hafif bir yağış bekleniyor" right after "dolu var" or "kuvvetli yağmur var", told as going on, sounds wrong.
     static func contradicts(_ intensity: PrecipitationIntensity, now: WeatherCondition) -> Bool {
         (intensity == .light || intensity == .moderate) && WeatherSummaryEngine.strength(of: now) >= 3

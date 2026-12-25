@@ -341,18 +341,51 @@ final class UmbrellaAdvisorTests: XCTestCase {
 
     /// The forecast names one period: hail or a thunderstorm in another one was only "take an umbrella again".
     func testHailAfterTheToldPeriodIsWarnedAbout() {
-        let hail = "Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."
+        let hail = "Saat 18.00 ile 20.00 arasında dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."
         let (s, now) = kinds([11: .rain, 12: .rain, 18: .hail, 19: .hail], current: .rain)
         for said in [main(s, now).joined(separator: " "), morning(s, now)] {
             XCTAssertTrue(said.contains("şemsiye yine lazım olacak gibi görünüyor. \(hail) Diğer saatlerde"), said)
         }
         let (dry, _) = kinds([11: .rain, 18: .thunderstorm], current: .partlyCloudy)
-        XCTAssertTrue(main(dry, now).contains("Gök gürültülü sağanak olabilir; o sırada açık alanda kalma."))
+        XCTAssertTrue(main(dry, now)
+            .contains("Saat 18.00 ile 19.00 arasında gök gürültülü sağanak olabilir; o sırada açık alanda kalma."))
         // Told by the forecast, or falling now: not once more.
         let (told, _) = kinds([14: .hail, 15: .hail], current: .rain)
-        XCTAssertFalse(main(told, now).contains(hail))
+        XCTAssertFalse(main(told, now).contains { $0.contains("yetmez") })
         let (falling, _) = kinds([11: .hail, 15: .rain, 16: .rain], current: .hail)
-        XCTAssertFalse(main(falling, now).contains(hail))
+        XCTAssertFalse(main(falling, now).contains { $0.contains("yetmez") })
+    }
+
+    /// "O sırada" pointed to the last hours named, not to the storm's own.
+    func testTheStormIsToldWithItsOwnHours() {
+        // It may hail now; the rain at six in the evening is only rain.
+        var (s, now) = kinds([11: .hail, 18: .rain, 19: .rain], current: .rain)
+        s.hourly[11].precipitationProbability = 40
+        for said in [main(s, now).joined(separator: " "), morning(s, now)] {
+            XCTAssertTrue(said.contains("Şimdi çıkacaksan şemsiye al. Şu sıralar dolu da olabilir; şemsiye yetmez, kapalı bir yerde kal. "
+                + "Saat 18.00 ile 20.00 arasında da lazım olacak gibi görünüyor. Diğer saatlerde"), said)
+        }
+        // The low chance at five is told last, the storm is at nine.
+        (s, now) = kinds([14: .rain, 15: .rain, 17: .rain, 21: .thunderstorm], current: .partlyCloudy)
+        s.hourly[17].precipitationProbability = 40
+        let answer = WeatherAnswerEngine().answer(
+            ResolvedQuery(topic: .umbrella, date: .today, dayPart: nil, province: nil), snapshot: s, now: now).fullText
+        for said in [main(s, now).joined(separator: " "), morning(s, now), answer] {
+            XCTAssertTrue(said.contains("Saat 17.00 ile 18.00 arasında da düşük bir ihtimal var. "
+                + "Saat 21.00 ile 22.00 arasında gök gürültülü sağanak olabilir; o sırada açık alanda kalma."), said)
+        }
+        // Twice, and to the end of the day.
+        (s, now) = kinds([12: .rain, 15: .thunderstorm, 16: .rain, 23: .thunderstorm], current: .partlyCloudy)
+        XCTAssertTrue(main(s, now)
+            .contains("Saat 15.00 sonrasında zaman zaman gök gürültülü sağanak olabilir; o sırada açık alanda kalma."))
+    }
+
+    /// "It may stop" has no time: the possible hours until then are not dry.
+    func testTheHoursBeforeTheBreakAreNotCalledDry() {
+        let (s, now) = snapshot([15: 40, 16: 40, 17: 40, 20: 80], now: 15, current: .rain)
+        XCTAssertEqual(main(s, now).last, "Saat 20.00 ile 21.00 arasında da lazım olacak gibi görünüyor.")
+        let (short, _) = snapshot([15: 40, 20: 80], now: 15, current: .rain)
+        XCTAssertEqual(main(short, now).last, "Diğer saatlerde yağış beklenmiyor.")
     }
 
     /// The snow at noon is the next precipitation, not the rain after it.
@@ -379,6 +412,7 @@ final class UmbrellaAdvisorTests: XCTestCase {
         XCTAssertTrue(rain([20: .rain, 21: .rain]).contains("Şu an yağmur var. Saat 20.00 sonrasında da yağmur ihtimali yüzde 40"))
         XCTAssertTrue(rain([11: .hail, 12: .hail])
             .contains("Şu an yağmur var. Önümüzdeki saatlerde dolu ihtimali yüzde 40 civarında."))
+        XCTAssertTrue(rain([11: .hail]).contains("Şu an yağmur var; dolu ihtimali de yüzde 40 civarında."))
         let noon = rain([16: .rain, 17: .rain], chance: 80, part: .noon)
         XCTAssertTrue(noon.contains("Şu an yağış var ama bugün öğle saatlerinde başka yağış beklenmiyor."), noon)
         XCTAssertFalse(rain([16: .rain], chance: 80, part: .hour(11)).contains("beklenmiyor"))
@@ -387,7 +421,7 @@ final class UmbrellaAdvisorTests: XCTestCase {
     func testWarningsComeBeforeTheDryHours() {
         XCTAssertEqual(words([11: 90], now: 11, current: .thunderstorm, condition: .thunderstorm), [
             "Şu an yağış var, şimdi çıkacaksan şemsiye al.",
-            "Gök gürültülü sağanak olabilir; o sırada açık alanda kalma.", "Saat 12.00 sonrasında yağış beklenmiyor.",
+            "Şu sıralar gök gürültülü sağanak var; açık alanda kalma.", "Saat 12.00 sonrasında yağış beklenmiyor.",
         ])
     }
 

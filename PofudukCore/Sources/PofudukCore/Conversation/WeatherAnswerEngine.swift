@@ -406,8 +406,7 @@ public struct WeatherAnswerEngine: Sendable {
             let change = PrecipitationWords.change(from: c.snapshot.current.condition, to: p, underWay: true)
             if !p.isLikely {
                 if let fallingNow, change == .other {
-                    let prob = p.maxProbability.map { " yüzde \($0) civarında" } ?? ""
-                    return ["Şu an \(fallingNow) var. Önümüzdeki saatlerde \(PrecipitationWords.noun(p.kind)) ihtimali\(prob)."]
+                    return [PrecipitationWords.alsoPossible("Şu an \(fallingNow) var", p)]
                 }
                 if let fallingNow {
                     let prob = p.maxProbability.map { ", yağış ihtimali yüzde \($0) civarında" } ?? ""
