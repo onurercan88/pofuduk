@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.25 (build 87) submitted 2026-12-25, "Waiting for Review" (releases automatically after approval); it replaced 1.0.24, which never went public. 1.0.23 (build 77) is live ("Ready for Distribution") |
+| Version | 1.0.25 (build 87) is live since 2026-12-25 23:21 ("Ready for Distribution", store page looked at); before it 1.0.23 (77), 1.0.24 never went public. 1.0.26 is being prepared |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -38,7 +38,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
 ## 1.0.26 (being prepared; owner's "Evet, hazırla" of 2026-12-25)
-Waits for Apple's approval of 1.0.25: only then the version in `project.yml` goes up (a rejected 1.0.25 would need another 1.0.25 build). App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy and the App Review note stay as they are.
+1.0.25 was approved on 2026-12-25, so `project.yml` says 1.0.26 since that evening. App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy and the App Review note stay as they are.
 
 What's New (Turkish):
 • Maç Günü artık ileriye bakıyor: Stadın çevresinde geçmiş günlerin yerine bugünün ve önümüzdeki günlerin havasını görürsün.
@@ -48,7 +48,7 @@ What's New (Turkish):
 • "Bu gece" dediğinde gece yarısından sonrasını da anlatır. "Bugün hava güneşli mi?" diye sorduğunda havanın güneşli mi bulutlu mu olacağını da söyler.
 • Günaydın bildirimi düzeldi: Açtıysan artık her sabah seçtiğin saatte gelir, bir önceki sabah uygulamayı açmış olman yeter. Bildirim ayarlarından açabilirsin.
 
-## 1.0.25 (submitted 2026-12-25 at 18:01 local; "Waiting for Review")
+## 1.0.25 (submitted 2026-12-25 at 18:01 local; public since 23:21 the same day)
 Build 87 (`5dbddb5`, TestFlight run 51801235015; build 86 still had the giggle at the end of the videos). The owner tried it on a phone and said "Denedim, gönder" in chat. 1.0.24 (83) was still "Waiting for Review" and Apple takes one version at a time: on the owner's "Geri çek, gönder" it was removed from review and the same version page became 1.0.25. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged (the video is made on the device; its forecast sends the same ~1 km coordinates to Open-Meteo as before; the photo permission is only for "Save Video" in the share sheet, nothing is read).
 
 What's New (Turkish; the points of 1.0.24 and 1.0.25 together):
