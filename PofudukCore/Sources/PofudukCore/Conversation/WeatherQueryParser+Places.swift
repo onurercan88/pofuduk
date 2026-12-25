@@ -88,7 +88,7 @@ extension WeatherQueryParser {
         let joined = " \(token) "
         func has(_ phrases: String...) -> Bool { phrases.contains { joined.contains(" \($0)") } }
         if resolveTopic(tokens: [token], date: nil, has: has).0 != .unknown { return true }
-        return parseDate(tokens: [token], has: has) != nil || parseDayPart(tokens: [token], has: has) != nil
+        return isDayWord(token)
     }
 
     /// A word that belongs to asking about the weather or to everyday speech: not a name.
@@ -157,9 +157,6 @@ extension WeatherQueryParser {
 
     /// A day, a month or a word like "hava": never a name, apostrophe or not ("Cumartesi'ye", "Kasım'da").
     private func isCalendarOrFiller(_ token: String) -> Bool {
-        let joined = " \(token) "
-        func has(_ phrases: String...) -> Bool { phrases.contains { joined.contains(" \($0)") } }
-        return isStructural(token) || Self.weatherWords.contains(token)
-            || parseDate(tokens: [token], has: has) != nil || parseDayPart(tokens: [token], has: has) != nil
+        isStructural(token) || Self.weatherWords.contains(token) || isDayWord(token)
     }
 }

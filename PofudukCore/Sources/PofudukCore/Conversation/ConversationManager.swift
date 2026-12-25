@@ -12,7 +12,8 @@ public struct WeatherIntentResolver: Sendable {
         // "Yarın hava nasıl?" → "Kar ne zaman yağacak?": asking when is not asking about tomorrow.
         let keepsDay = inherit && !(intent.asksWhen && topic.looksAheadWhenUndated)
         let date = intent.date ?? (keepsDay ? context!.date : .today)
-        let dayPart = intent.dayPart ?? (keepsDay && intent.date == nil ? context!.dayPart : nil)
+        let inheritsTime = keepsDay && intent.date == nil && intent.dayPart == nil && !intent.namesSpan
+        let dayPart = inheritsTime ? context!.dayPart : intent.dayPart
         // A place named in the question replaces the one of the conversation. A name that is only a guess does not:
         // until the app finds it, the conversation's place stays.
         let namesPlace = intent.province != nil || intent.namedPlace != nil
@@ -22,7 +23,8 @@ public struct WeatherIntentResolver: Sendable {
         let datePhrased = intent.date != nil || (keepsDay && context!.datePhrased)
         return ResolvedQuery(topic: topic, date: date, dayPart: dayPart, province: province, namedPlace: namedPlace,
                              placeMention: intent.placeMention, placeMentionIsGuess: intent.placeMentionIsGuess,
-                             datePhrased: datePhrased)
+                             datePhrased: datePhrased, dayPartInherited: inheritsTime && dayPart != nil,
+                             later: inheritsTime ? context!.later : intent.later)
     }
 }
 

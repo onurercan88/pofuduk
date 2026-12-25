@@ -72,13 +72,15 @@ public struct UmbrellaAdvice: Equatable, Sendable {
 
     // MARK: - Words
 
-    /// Empty when no umbrella is needed. `day` ("Yarın", "Cumartesi") goes before the times of another day.
-    public func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing = .standalone) -> [String] {
-        sentences(timeZone: timeZone, day: day, phrasing: phrasing, told: nil)
+    /// Empty when no umbrella is needed. `day` ("Yarın", "Cumartesi") goes before the times of another day; `period`
+    /// ("Bu gece") is what the hours are called when they are only a part of the day.
+    public func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing = .standalone,
+                          period: String? = nil) -> [String] {
+        sentences(timeZone: timeZone, day: day, phrasing: phrasing, told: nil, period: period)
     }
 
     /// `told`: the period the forecast has just told; only with `.afterForecast`.
-    func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing, told: Told?) -> [String] {
+    func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing, told: Told?, period: String? = nil) -> [String] {
         guard isNeeded else { return [] }
         var result: [String] = []
         /// What is said about dry hours: always last, after the warnings about the wet ones.
@@ -146,7 +148,7 @@ public struct UmbrellaAdvice: Equatable, Sendable {
         if isMostlyWet, !likely.isEmpty, !(fallingNow && breaksFirst) {
             // "Take it with you" has been said already while it is falling.
             result.append(fallingNow ? "Önümüzdeki saatlerde de hava çoğunlukla yağışlı görünüyor."
-                : "\(day ?? "Önümüzdeki saatlerde") hava çoğunlukla yağışlı görünüyor; şemsiyeni al.")
+                : "\(period ?? day ?? "Önümüzdeki saatlerde") hava çoğunlukla yağışlı görünüyor; şemsiyeni al.")
             return result + strength
         }
 

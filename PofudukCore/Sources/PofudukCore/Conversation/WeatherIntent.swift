@@ -11,8 +11,15 @@ public enum DateReference: Equatable, Sendable {
 }
 
 public enum DayPart: Equatable, Sendable {
-    case morning, noon, afternoon, evening, night
+    case morning, noon, afternoon, evening
+    /// Goes on after midnight, until the `smallHours` of the next day are over.
+    case night
     case hour(Int)
+    /// "Gece saat 2'de": one of the `smallHours` of the night that begins on the day.
+    case nightHour(Int)
+
+    /// After midnight, before morning.
+    static let smallHours = 0...5
 
     /// Local hours covered (inclusive).
     public var hours: ClosedRange<Int> {
@@ -22,7 +29,7 @@ public enum DayPart: Equatable, Sendable {
         case .afternoon: return 12...17
         case .evening: return 18...22
         case .night: return 21...23
-        case .hour(let h): return h...h
+        case .hour(let h), .nightHour(let h): return h...h
         }
     }
 }
@@ -56,6 +63,18 @@ public enum WeatherTopic: String, Equatable, Sendable {
     var looksAheadWhenUndated: Bool { self == .snow || self == .sunny || self == .hail || self == .thunder }
 }
 
+/// What a time without a day stands for once it is over today; the engine knows the clock, the parser does not.
+public enum LaterTime: Equatable, Sendable {
+    /// "Bugün saat 8'de": the evening's eight.
+    case evening
+    /// "Saat 8'de": the evening's, and after that tomorrow morning's.
+    case eveningOrTomorrow
+    /// "Sabah", "sabah 9'dan akşam 6'ya kadar": tomorrow's when it is asked in the evening.
+    case tomorrow
+    /// "Sabah 6'ya kadar": the night when it is asked in the evening.
+    case tonight
+}
+
 /// Parsed from one utterance. `nil` fields mean "not mentioned" (may be inherited from context).
 public struct WeatherIntent: Equatable, Sendable {
     public var topic: WeatherTopic
@@ -71,14 +90,18 @@ public struct WeatherIntent: Equatable, Sendable {
     public var placeMentionIsGuess: Bool
     /// The question says "ne zaman".
     public var asksWhen: Bool
+    /// The question says from when or until when ("akşama kadar"): the part of the day asked about before is not kept.
+    public var namesSpan: Bool
+    /// What is meant instead when the time asked about is over.
+    public var later: LaterTime?
     public var isFollowUp: Bool
     /// False for a bare "Peki akşam?" / "Peki Ankara?": no topic word, so a follow-up keeps the previous topic.
     public var hasTopic: Bool
 
     public init(topic: WeatherTopic, date: DateReference? = nil, dayPart: DayPart? = nil,
                 province: TurkishProvinces.Province? = nil, namedPlace: Place? = nil, placeMention: String? = nil,
-                placeMentionIsGuess: Bool = false, asksWhen: Bool = false, isFollowUp: Bool = false,
-                hasTopic: Bool = true) {
+                placeMentionIsGuess: Bool = false, asksWhen: Bool = false, namesSpan: Bool = false,
+                later: LaterTime? = nil, isFollowUp: Bool = false, hasTopic: Bool = true) {
         self.hasTopic = hasTopic
         self.topic = topic
         self.date = date
@@ -88,6 +111,8 @@ public struct WeatherIntent: Equatable, Sendable {
         self.placeMention = placeMention
         self.placeMentionIsGuess = placeMentionIsGuess
         self.asksWhen = asksWhen
+        self.namesSpan = namesSpan
+        self.later = later
         self.isFollowUp = isFollowUp
     }
 }
@@ -109,6 +134,10 @@ public struct ResolvedQuery: Equatable, Sendable {
     /// The question (or the one it follows up) named a day ("yarın", "bugün", "26 Aralık"). False: `date` is only
     /// the default, today.
     public var datePhrased: Bool = false
+    /// `dayPart` comes from the question before, not from this one.
+    public var dayPartInherited: Bool = false
+    /// As in `WeatherIntent`, for the time in effect.
+    public var later: LaterTime?
 
     /// No day and no hours were named ("Kar ne zaman yağacak?"): the answer looks at the coming days.
     public var looksAhead: Bool { !datePhrased && dayPart == nil }

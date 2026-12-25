@@ -13,8 +13,10 @@ public struct WeatherQueryParser: Sendable {
         let joined = " " + tokens.joined(separator: " ") + " "
         func has(_ phrases: String...) -> Bool { phrases.contains { joined.contains(" \($0)") } }
 
-        let date = parseDate(tokens: tokens, has: has)
-        let dayPart = parseDayPart(tokens: tokens, has: has)
+        let namedDate = parseDate(tokens: tokens, has: has)
+        var reader = TimeOfDayReader(tokens: tokens, date: namedDate, isDateWord: isDateWord)
+        let time = reader.read()
+        let date = time.fromTonight ? .today : namedDate
         let (province, city, cityPositions) = parseLocation(tokens: tokens)
         // "Yıldırım" and "Şimşek" named as a place, not as lightning ("Bursa Yıldırım hava durumu").
         let stormNames = stormWordNames(tokens: tokens)
@@ -31,9 +33,10 @@ public struct WeatherQueryParser: Sendable {
         // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
         let namesPlace = province != nil || city != nil || (mention != nil && mention?.isGuess == false)
         let isFollowUp = followUpMarker || (date == nil && !namesPlace)
-        return WeatherIntent(topic: topic, date: date, dayPart: dayPart, province: province, namedPlace: city?.place,
+        return WeatherIntent(topic: topic, date: date, dayPart: time.part, province: province, namedPlace: city?.place,
                              placeMention: mention?.name, placeMentionIsGuess: mention?.isGuess ?? false,
-                             asksWhen: has("ne zaman", "ne vakit"), isFollowUp: isFollowUp, hasTopic: hasTopic)
+                             asksWhen: has("ne zaman", "ne vakit"), namesSpan: time.isSpan, later: time.later,
+                             isFollowUp: isFollowUp, hasTopic: hasTopic)
     }
 
     // MARK: - Recognition
@@ -89,11 +92,15 @@ public struct WeatherQueryParser: Sendable {
     private static let fillerBeforeFollower: Set<String> = ["icin", "bu", "su", "an"]
     private static let bareProvinceNames = Set(TurkishProvinces.all.map { TurkishProvinces.normalize($0.name) })
 
-    private func isDayWord(_ token: String) -> Bool {
+    /// A day on its own: "yarın", "cumartesi".
+    private func isDateWord(_ token: String) -> Bool {
         let joined = " \(token) "
         func has(_ phrases: String...) -> Bool { phrases.contains { joined.contains(" \($0)") } }
-        return parseDate(tokens: [token], has: has) != nil || parseDayPart(tokens: [token], has: has) != nil
+        return parseDate(tokens: [token], has: has) != nil
     }
+
+    /// A day or a part of it.
+    func isDayWord(_ token: String) -> Bool { isDateWord(token) || TimeOfDayReader.isPartWord(token) }
 
     /// "Yıldırım" and "Şimşek" are lightning, but also a district of Bursa and a surname. The word after the name
     /// (past a day, "için" or a province) decides: lightning asked about ("var mı", "düşer mi", "riski") keeps it a
@@ -208,32 +215,6 @@ public struct WeatherQueryParser: Sendable {
                number.day <= Self.monthLengths[month.number - 1] {
                 return .calendarDay(month: month.number, day: number.day)
             }
-        }
-        return nil
-    }
-
-    // MARK: - Time of day
-
-    func parseDayPart(tokens: [String], has: (String...) -> Bool) -> DayPart? {
-        if let hour = parseHour(tokens: tokens, morning: has("sabah"), night: has("gece")) { return .hour(hour) }
-        if has("ogleden sonra") { return .afternoon }
-        if has("ogle", "oglen") { return .noon }
-        if has("sabah") { return .morning }
-        if has("aksam") { return .evening }
-        if has("gece") { return .night }
-        return nil
-    }
-
-    /// "saat 17", "17.00", "17:30", "saat 5te" (1–6 without "sabah"/"gece" means afternoon).
-    private func parseHour(tokens: [String], morning: Bool, night: Bool) -> Int? {
-        for (i, token) in tokens.enumerated() {
-            let digits = token.prefix { $0.isNumber }
-            guard !digits.isEmpty, let value = Int(digits), (0...24).contains(value) else { continue }
-            let afterSaat = i > 0 && tokens[i - 1] == "saat"
-            let clockStyle = i + 1 < tokens.count && ["00", "30", "15", "45"].contains(tokens[i + 1])
-            guard afterSaat || clockStyle else { continue }
-            if (1...6).contains(value) && !morning && !night { return value + 12 }
-            return value % 24
         }
         return nil
     }

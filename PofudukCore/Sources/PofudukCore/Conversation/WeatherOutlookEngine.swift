@@ -322,11 +322,7 @@ public struct WeatherOutlookEngine: Sendable {
             }
             // Not sunny now, but it may clear while there is still daylight.
             if !(current.isDay && isSunnySky(current.condition)),
-               let hour = hoursLeft.first(where: {
-                   $0.time > now && isSunnySky($0.condition)
-                       && ($0.precipitationProbability ?? 0) < thresholds.possiblePrecipitationProbability
-                       && isDaylight($0.time, snapshot: snapshot, calendar: calendar)
-               }) {
+               let hour = clearing(in: hoursLeft, after: now, snapshot: snapshot, calendar: calendar) {
                 let time = TurkishFormatting.clockTime(hour.time, timeZone: snapshot.place.timeZone)
                 lead.append("Bugün saat \(time) civarında hava açılacak gibi görünüyor.")
             }
@@ -334,10 +330,18 @@ public struct WeatherOutlookEngine: Sendable {
         }
     }
 
-    private func isSunnySky(_ condition: WeatherCondition) -> Bool { condition == .clear || condition == .partlyCloudy }
+    func isSunnySky(_ condition: WeatherCondition) -> Bool { condition == .clear || condition == .partlyCloudy }
+
+    /// The first hour by daylight, after this moment, with a sunny sky and hardly a chance of rain.
+    func clearing(in hours: [HourlyForecast], after now: Date, snapshot: WeatherSnapshot, calendar: Calendar) -> HourlyForecast? {
+        hours.first {
+            $0.time > now && isSunnySky($0.condition) && ($0.precipitationProbability ?? 0) < thresholds.possiblePrecipitationProbability
+                && isDaylight($0.time, snapshot: snapshot, calendar: calendar)
+        }
+    }
 
     /// Between that day's sunrise and sunset; 07:00–18:00 when the forecast has none.
-    private func isDaylight(_ time: Date, snapshot: WeatherSnapshot, calendar: Calendar) -> Bool {
+    func isDaylight(_ time: Date, snapshot: WeatherSnapshot, calendar: Calendar) -> Bool {
         if let day = snapshot.daily.first(where: { calendar.isDate($0.date, inSameDayAs: time) }),
            let sunrise = day.sunrise, let sunset = day.sunset {
             return time >= sunrise && time < sunset

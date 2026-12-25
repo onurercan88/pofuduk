@@ -65,6 +65,9 @@ public struct ClothingRecommendationEngine: Sendable {
     public var rules: ClothingRules
     public var thresholds: WeatherThresholds
     private let summary: WeatherSummaryEngine
+    /// A drop before this hour is said to come during the day, from it on towards the evening.
+    private static let lateAfternoonHour = 16
+    private static let eveningHour = 18
 
     public init(rules: ClothingRules = .default, thresholds: WeatherThresholds = .default) {
         self.rules = rules
@@ -173,7 +176,22 @@ public struct ClothingRecommendationEngine: Sendable {
         if chillNotable {
             sentences.append("\(label) hava \(tempText) civarında ama rüzgâr nedeniyle daha serin, \(TurkishFormatting.temperature(coldFL)) gibi hissedilebilir.")
         } else if layers {
-            sentences.append("\(label) sabahla gün ortası arasında belirgin bir sıcaklık farkı var.")
+            let warmest = feels.firstIndex(of: warmFL)!
+            if warmFL - feels.prefix(warmest + 1).min()! >= rules.layeringSpread {
+                sentences.append("\(label) sabahla gün ortası arasında belirgin bir sıcaklık farkı var.")
+            } else {
+                // It gets colder from the warmest hour on (asked in the afternoon, or a cold front): said by when it does.
+                let colder = feels.indices.first { $0 > warmest && warmFL - feels[$0] >= rules.layeringSpread }!
+                let time: String
+                if isToday, calendar.component(.hour, from: now) >= Self.eveningHour {
+                    time = "ilerleyen saatlerde"
+                } else if calendar.component(.hour, from: hours[colder].time) < Self.lateAfternoonHour {
+                    time = "gün içinde"
+                } else {
+                    time = "akşama doğru"
+                }
+                sentences.append("\(label) \(time) hava belirgin şekilde serinleyecek.")
+            }
         }
         sentences.append(mainAdvice(coldFL: coldFL, warmFL: warmFL, layers: layers, label: label, hasLeadIn: !sentences.isEmpty))
         if precipitation?.kind == .snow { sentences.append("Kar beklendiği için su geçirmez bir bot iyi olur.") }

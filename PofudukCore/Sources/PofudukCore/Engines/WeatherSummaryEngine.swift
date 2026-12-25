@@ -274,6 +274,13 @@ public struct WeatherSummaryEngine: Sendable {
         return run
     }
 
+    /// When a likely period told for some hours of the day really ends: it may go on after the last of them.
+    func endOfLikelyRain(_ p: PrecipitationOutlook, hourly: [HourlyForecast]) -> Date {
+        var end = p.end
+        for hour in hourly where hour.time == end && isLikelyWet(hour) { end = end.addingTimeInterval(3600) }
+        return end
+    }
+
     /// Prefers the first *likely* period; only if none exists reports a *possible* period.
     /// Possible hours are never merged into a likely period (that would overstate duration).
     func precipitationOutlook(in hours: [HourlyForecast], dayEnd: Date? = nil) -> PrecipitationOutlook? {
