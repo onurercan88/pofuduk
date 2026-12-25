@@ -179,12 +179,15 @@ final class HailConditionTests: XCTestCase {
     }
 
     func testRainTurningToHailIsToldAsHail() {
-        // It rains now; hail is forecast later today.
-        let forecast = snapshot(current: .rain, days: dryDays, hourly: forecastHours([(15...16, .hail)]))
-        let rain = text("Yağmur ne zaman yağacak?", forecast)
-        XCTAssertTrue(rain.contains("doluya dönmesi bekleniyor"), rain)
-        let said = CharacterPersonalityEngine().precipitationSentences(WeatherSummaryEngine().analyze(forecast, now: now)).joined(separator: " ")
-        XCTAssertTrue(said.contains("doluya dönmesi bekleniyor"), said)
+        // It rains now; hail is forecast next, or after dry hours.
+        for (hours, words) in [(10...11, "saat 10.00 civarında doluya dönmesi bekleniyor"),
+                               (15...16, "ara verebilir; saat 15.00 civarında dolu bekleniyor")] {
+            let forecast = snapshot(current: .rain, days: dryDays, hourly: forecastHours([(hours, .hail)]))
+            let rain = text("Yağmur ne zaman yağacak?", forecast)
+            XCTAssertTrue(rain.contains(words), rain)
+            let said = CharacterPersonalityEngine().precipitationSentences(WeatherSummaryEngine().analyze(forecast, now: now)).joined(separator: " ")
+            XCTAssertTrue(said.contains(words), said)
+        }
     }
 
     // MARK: - Thunder questions do not take hail for a storm

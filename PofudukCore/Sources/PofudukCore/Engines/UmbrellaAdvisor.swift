@@ -23,6 +23,16 @@ public struct UmbrellaAdvice: Equatable, Sendable {
         case afterForecast
     }
 
+    /// The wet period the forecast has just told.
+    struct Told {
+        var start: Date
+        /// Exclusive.
+        var end: Date
+        var kind: PrecipitationKind
+        /// How it was tied to the rain falling now; nil when nothing was said about a break or about going on.
+        var relation: LaterPrecipitationRelation?
+    }
+
     /// Rain or sleet is falling right now. Snow never asks for an umbrella here.
     public var fallingNow: Bool
     /// While it is falling: when the wet run under way ends; nil when the forecast shows this hour dry.
@@ -34,12 +44,21 @@ public struct UmbrellaAdvice: Equatable, Sendable {
     public var periodEnd: Date
     /// Hourly data reaches the end of the period, so "dry the rest of the time" can be said.
     public var isComplete: Bool
-    public var hasThunder: Bool
-    /// Some wet hour has hail in the forecast: an umbrella is not enough against it.
-    public var hasHail: Bool = false
+    /// What is falling right now, snow included.
+    var current: WeatherCondition?
+    /// The wet hours with a thunderstorm in the forecast.
+    var thunderHours: [Date] = []
+    /// The wet hours with hail in the forecast: an umbrella is not enough against it.
+    var hailHours: [Date] = []
     /// Some hour is heavy by its amount, or by the provider's condition when there is none.
     public var hasHeavyRain: Bool
+    /// Snow asks for no umbrella, but with it now or in one of the hours "dry the rest of the time" is not true.
+    var hasSnow: Bool = false
+    /// While it is falling: at least two dry hours come before the next wet one, which is a real break
+    /// (`LaterPrecipitationRelation` does not trust a single dry hour either).
+    var breaksFirst: Bool = false
     var hourCount: Int
+    /// The current hour counts as wet while it is falling, whatever the forecast says about it.
     var wetHourCount: Int
     var likelyHourCount: Int
 
@@ -53,8 +72,16 @@ public struct UmbrellaAdvice: Equatable, Sendable {
 
     /// Empty when no umbrella is needed. `day` ("Yarın", "Cumartesi") goes before the times of another day.
     public func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing = .standalone) -> [String] {
+        sentences(timeZone: timeZone, day: day, phrasing: phrasing, told: nil)
+    }
+
+    /// `told`: the period the forecast has just told; only with `.afterForecast`.
+    func sentences(timeZone: TimeZone, day: String? = nil, phrasing: Phrasing, told: Told?) -> [String] {
         guard isNeeded else { return [] }
         var result: [String] = []
+        /// What is said about dry hours: always last, after the warnings about the wet ones.
+        var dry: String?
+        let canCallDry = isComplete && !hasSnow
         func clock(_ date: Date) -> String { TurkishFormatting.clockTime(date, timeZone: timeZone) }
         let lead = day.map { "\($0) saat" } ?? "Saat"
         func isOpen(_ window: Window) -> Bool { window.end >= periodEnd }
@@ -76,35 +103,57 @@ public struct UmbrellaAdvice: Equatable, Sendable {
             result.append(phrasing == .standalone ? "Şu an yağış var, şimdi çıkacaksan şemsiye al."
                                                   : "Şimdi çıkacaksan şemsiye al.")
             if runningToEnd {
-                if phrasing == .standalone {
+                if phrasing == .standalone || told.map({ tellsLaterEnd(than: $0.end) }) ?? false {
                     result.append(isComplete ? "Yağış gün sonuna kadar sürebilir." : "Yağış bir süre daha sürebilir.")
                 }
             } else if let end = runningUntil {
-                if later.isEmpty, isComplete {
-                    result.append("Saat \(clock(end)) sonrasında yağış beklenmiyor.")
-                } else if phrasing == .standalone {
-                    result.append("Yağışın saat \(clock(end)) civarında dinmesi bekleniyor.")
+                if later.isEmpty, canCallDry {
+                    dry = "Saat \(clock(end)) sonrasında yağış beklenmiyor."
+                } else if later.isEmpty, !hasSnow, phrasing == .standalone {
+                    dry = "Yağışın saat \(clock(end)) civarında dinmesi bekleniyor."
                 }
-            } else if later.isEmpty, isComplete, phrasing == .standalone {
-                result.append("Sonraki saatlerde yağış beklenmiyor.")
+            } else if later.isEmpty, canCallDry, phrasing == .standalone {
+                dry = "Sonraki saatlerde yağış beklenmiyor."
             }
+        }
+
+        // Falling now and again later: "take one now" and "you may need one at seven" are one thought, so the later
+        // hours are tied to now, with the break between them unless the forecast has just told it, has just told that
+        // there is none (`goesOn`: a period still ahead was told as the rain falling now), or it may be snow.
+        let goesOn: Bool
+        if fallingNow, !breaksFirst, let told, told.relation == .continues || told.relation == .intensifies {
+            goesOn = runningUntil.map { told.start >= $0 } ?? true
+        } else {
+            goesOn = false
+        }
+        let pause = fallingNow && told?.relation != .resumes && !goesOn && !hasSnow ? runningUntil : nil
+        func need(_ when: String, _ words: String) -> String {
+            guard fallingNow else { return "\(when) şemsiye \(words)" }
+            guard let pause else { return "\(when) da \(words)" }
+            return "Yağış saat \(clock(pause)) sonrasında ara verebilir, ama \(when.lowercasedFirst) şemsiye yine \(words)"
         }
 
         let likely = later.filter(\.isLikely)
         let possible = later.filter { !$0.isLikely }
-        if isMostlyWet, !likely.isEmpty {
-            let when = day ?? "Önümüzdeki saatlerde"
+        // Not with a break first: "mostly wet in the coming hours" is not true then.
+        if isMostlyWet, !likely.isEmpty, !(fallingNow && breaksFirst) {
             // "Take it with you" has been said already while it is falling.
-            let take = fallingNow ? "." : "; şemsiyeni al."
-            result.append("\(when) hava çoğunlukla yağışlı görünüyor\(take)")
-            return result + strength(phrasing)
+            result.append(fallingNow ? "Önümüzdeki saatlerde de hava çoğunlukla yağışlı görünüyor."
+                : "\(day ?? "Önümüzdeki saatlerde") hava çoğunlukla yağışlı görünüyor; şemsiyeni al.")
+            return result + strength(phrasing, told)
         }
 
         if !likely.isEmpty {
-            if likely.count > 2 {
+            if likely.count > 2, fallingNow {
+                result.append("Yağış aralıklı olarak sürecek gibi görünüyor, şemsiyen yanında kalsın.")
+                // The snow may come first.
+                if likely[0].start != told?.start, !hasSnow {
+                    result.append("Sonraki yağış \(times([likely[0]]).lowercasedFirst) bekleniyor.")
+                }
+            } else if likely.count > 2 {
                 result.append("Şemsiyen yanında olsun: aralıklı yağış var, ilki \(times([likely[0]]).lowercasedFirst).")
             } else {
-                result.append("\(times(likely)) şemsiye lazım olacak gibi görünüyor.")
+                result.append(need(times(likely), "lazım olacak gibi görünüyor") + ".")
             }
             if possible.count == 1 {
                 result.append("\(times(possible)) da düşük bir ihtimal var.")
@@ -117,25 +166,49 @@ public struct UmbrellaAdvice: Equatable, Sendable {
             let chance = probability.map { oneHour ? "yüzde \($0)" : "en fazla yüzde \($0)" }
             let doubt = phrasing == .standalone ? chance.map { "; ihtimal \($0), kesin değil" } ?? "; kesin değil" : ""
             if possible.count > 2 {
-                result.append("Zaman zaman şemsiye gerekebilir\(doubt).")
+                result.append(fallingNow && pause == nil ? "Sonra da zaman zaman gerekebilir\(doubt)."
+                    : need("Zaman zaman", "gerekebilir") + "\(doubt).")
             } else {
-                result.append("\(times(possible)) şemsiye lazım olabilir\(doubt).")
+                result.append(need(times(possible), "lazım olabilir") + "\(doubt).")
             }
         }
         // Only when every wet window has been named: after "the first one is at …" the other hours are not all dry.
-        if !later.isEmpty, isComplete, hasDryHours, likely.isEmpty || possible.isEmpty,
+        if let last = later.last, canCallDry, hasDryHours, likely.isEmpty || possible.isEmpty,
            likely.count <= 2, possible.count <= 2 {
-            result.append("Diğer saatlerde yağış beklenmiyor.")
+            if goesOn {
+                // Told as going on until then: only what comes after is dry.
+                dry = isOpen(last) ? nil : "Sonrasında yağış beklenmiyor."
+            } else if isOpen(last), later.count == 1, pause != nil || told?.relation == .resumes {
+                // The break and the rest of the day have both been told: no other hours are left.
+            } else {
+                dry = "Diğer saatlerde yağış beklenmiyor."
+            }
         }
-        return result + strength(phrasing)
+        return result + strength(phrasing, told) + (dry.map { [$0] } ?? [])
     }
 
-    /// The forecast has already warned about these when it was told first.
-    private func strength(_ phrasing: Phrasing) -> [String] {
-        guard phrasing == .standalone else { return [] }
-        if hasThunder { return ["Gök gürültülü sağanak olabilir; o sırada açık alanda kalma."] }
-        if hasHail { return ["Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."] }
-        return hasHeavyRain ? ["Yer yer kuvvetli yağış olabilir."] : []
+    /// The run under way goes on past `end`, and `sentences` tells until when: no other length of it fits then.
+    func tellsLaterEnd(than end: Date) -> Bool {
+        guard let runningUntil, !hasSnow, isComplete || !later.isEmpty else { return false }
+        return runningUntil > end
+    }
+
+    /// After the forecast only the hail or the thunderstorm it has not told: it names one wet period of the day.
+    private func strength(_ phrasing: Phrasing, _ told: Told?) -> [String] {
+        func isNews(_ hours: [Date], _ kind: PrecipitationKind, now: WeatherCondition) -> Bool {
+            guard phrasing == .afterForecast else { return !hours.isEmpty }
+            guard let told, told.kind != kind else { return false }
+            return hours.contains { hour in
+                let isTold = hour >= told.start && hour < told.end
+                let isTheOneNow = current == now && runningUntil.map { hour < $0 } ?? false
+                return !isTold && !isTheOneNow
+            }
+        }
+        if isNews(thunderHours, .thunderstorm, now: .thunderstorm) {
+            return ["Gök gürültülü sağanak olabilir; o sırada açık alanda kalma."]
+        }
+        if isNews(hailHours, .hail, now: .hail) { return ["Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."] }
+        return phrasing == .standalone && hasHeavyRain ? ["Yer yer kuvvetli yağış olabilir."] : []
     }
 
     /// A short line for the advice list on the home screen; nil when no umbrella is needed.
@@ -181,6 +254,8 @@ public struct UmbrellaAdvisor: Sendable {
             }
         }
 
+        // The current hour is wet while it is falling, whatever the forecast says about it.
+        let dryAhead = fallingNow ? hours.dropFirst(max(running.count, 1)).prefix { !summary.isWetCandidate($0) }.count : 0
         let toEnd = !running.isEmpty && running.count == hours.count
         let isComplete = hours.last.map { $0.time >= periodEnd.addingTimeInterval(-3600) } ?? false
         return UmbrellaAdvice(
@@ -190,14 +265,17 @@ public struct UmbrellaAdvisor: Sendable {
             later: windows,
             periodEnd: periodEnd,
             isComplete: isComplete,
-            hasThunder: hours.contains { isWet($0) && $0.condition == .thunderstorm },
-            hasHail: hours.contains { isWet($0) && $0.condition == .hail },
+            current: current,
+            thunderHours: hours.filter { isWet($0) && $0.condition == .thunderstorm }.map(\.time),
+            hailHours: hours.filter { isWet($0) && $0.condition == .hail }.map(\.time),
             hasHeavyRain: hours.contains { hour in
                 guard isWet(hour) else { return false }
                 return hour.precipitationMm.map { $0 >= thresholds.heavyRainMmPerHour } ?? (hour.condition == .heavyRain)
             },
+            hasSnow: current == .snow || hours.contains { $0.condition == .snow && summary.isWetCandidate($0) },
+            breaksFirst: !windows.isEmpty && dryAhead >= 2,
             hourCount: hours.count,
-            wetHourCount: hours.filter(isWet).count,
+            wetHourCount: hours.filter(isWet).count + (fallingNow && running.isEmpty && !hours.isEmpty ? 1 : 0),
             likelyHourCount: hours.filter(isLikely).count
         )
     }

@@ -31,7 +31,7 @@ public struct PrecipitationOutlook: Equatable, Sendable {
 public enum LaterPrecipitationRelation: Equatable, Sendable {
     /// No real break is forecast: it is the same precipitation going on.
     case continues
-    /// It gets heavier (or turns into a thunderstorm) from the period's start.
+    /// It gets heavier (or turns into a thunderstorm, hail …, with no real break before) from the period's start.
     case intensifies
     /// At least two dry hours are forecast first: it may stop and start again.
     case resumes
@@ -116,6 +116,14 @@ public struct WeatherAnalysis: Equatable, Sendable {
     public var theme: WeatherTheme
     /// The rest of today (precipitation at any later hour counts). Drives wording, not the look.
     public var outlookTheme: WeatherTheme
+
+    /// What the forecast told just before means for the umbrella.
+    var umbrellaSentences: [String] {
+        umbrella.sentences(timeZone: place.timeZone, phrasing: .afterForecast, told: precipitation.map {
+            // Rain that is only possible later is told without a word about a break or about going on.
+            .init(start: $0.start, end: $0.end, kind: $0.kind, relation: $0.isLikely ? laterPrecipitation : nil)
+        })
+    }
 }
 
 /// Turns a snapshot into facts. Produces no wording; that is the personality engine's job.
@@ -314,7 +322,9 @@ public struct WeatherSummaryEngine: Sendable {
     public func laterPrecipitationRelation(current: CurrentWeather, outlook: PrecipitationOutlook?,
                                            hours: [HourlyForecast], hourStart: Date) -> LaterPrecipitationRelation? {
         guard current.condition.isPrecipitation, let outlook, outlook.start > hourStart else { return nil }
-        if Self.strength(of: outlook) > Self.strength(of: current.condition) { return .intensifies }
+        let isStronger = Self.strength(of: outlook) > Self.strength(of: current.condition)
+        let change = PrecipitationWords.change(from: current.condition, to: outlook, underWay: false)
+        if isStronger, change != .other { return .intensifies }
         let hourBefore = hourStart.addingTimeInterval(-3600)
         let hasEnded = hours.contains { $0.time >= hourBefore && $0.time < hourStart && isWetCandidate($0) }
         func isDry(_ hour: HourlyForecast) -> Bool {
@@ -328,7 +338,8 @@ public struct WeatherSummaryEngine: Sendable {
             dryRun = isWetCandidate(hour) ? 0 : dryRun + 1
             longestDryRun = max(longestDryRun, dryRun)
         }
-        return longestDryRun >= 2 ? .resumes : .continues
+        // Rain does not "turn into" a thunderstorm that comes after dry hours.
+        return longestDryRun >= 2 ? .resumes : (isStronger ? .intensifies : .continues)
     }
 
     /// drizzle 1 · rain/snow/sleet 2 · heavy 3 · thunderstorm 4

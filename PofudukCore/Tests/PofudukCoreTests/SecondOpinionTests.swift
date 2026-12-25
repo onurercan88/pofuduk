@@ -99,7 +99,7 @@ final class SecondOpinionTests: XCTestCase {
         let analysis = WeatherSummaryEngine().analyze(merged, now: now)
         XCTAssertEqual(analysis.precipitation?.kind, .snow)
         let said = CharacterPersonalityEngine().precipitationSentences(analysis).joined(separator: " ")
-        XCTAssertTrue(said.contains("kar ihtimali yüzde 49"), said)
+        XCTAssertTrue(said.contains("Şu sıralar kar var") && said.contains("ihtimali yüzde 49"), said)
         XCTAssertFalse(said.contains("yağmur"), said)
     }
 

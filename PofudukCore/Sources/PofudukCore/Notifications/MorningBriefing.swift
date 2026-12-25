@@ -112,14 +112,9 @@ public struct MorningBriefingEngine: Sendable {
 
         // Rain. Precipitating now: never "başlıyor"/"beklenmiyor" as if it were dry (see LaterPrecipitationRelation).
         let nowNoun = CharacterPersonalityEngine.precipitationNoun(analysis.current.condition)
-        if let p, p.isLikely, let relation = analysis.laterPrecipitation, let nowNoun {
-            let part = Self.dayPartPhrase(calendar.component(.hour, from: p.start))
-            switch relation {
-            case .continues: s.append("Şu sıralar \(nowNoun) var ve bir süre daha sürmesi bekleniyor.")
-            case .intensifies: s.append("Şu sıralar \(nowNoun) var; \(part) kuvvetlenmesi bekleniyor.")
-            case .resumes: s.append("Şu anki \(nowNoun) ara verebilir; \(part) yeniden başlaması bekleniyor.")
-            }
-            if p.intensity == .heavy { s.append("Yağışın yer yer kuvvetli olması bekleniyor.") }
+        if let p, let nowNoun {
+            s.append(Self.rainNow(nowNoun, analysis, p, calendar: calendar, now: now))
+            if p.isLikely, p.intensity == .heavy { s.append("Yağışın yer yer kuvvetli olması bekleniyor.") }
         } else if p == nil, analysis.hasHourlyCoverage, let nowNoun {
             s.append("Şu sıralar \(nowNoun) var; ardından gün boyu başka yağış beklenmiyor.")
         } else if let p {
@@ -134,7 +129,7 @@ public struct MorningBriefingEngine: Sendable {
         } else if analysis.hasHourlyCoverage {
             s.append("Gün boyu yağış beklenmiyor.")
         }
-        s.append(contentsOf: analysis.umbrella.sentences(timeZone: tz, phrasing: .afterForecast))
+        s.append(contentsOf: analysis.umbrellaSentences)
 
         if let wind = analysis.wind, wind.isStrong {
             s.append(CharacterPersonalityEngine().windSentence(wind))
@@ -154,6 +149,34 @@ public struct MorningBriefingEngine: Sendable {
 
         let mood: CharacterMood = serious ? .warning : .happy
         return Briefing(sentences: s, restingMood: mood, theme: analysis.theme, greetingOnceKnown: introducing ? greeting : nil)
+    }
+
+    /// It is falling now and the rest of the day has a wet period `p`, under way or still ahead.
+    private static func rainNow(_ nowNoun: String, _ a: WeatherAnalysis, _ p: PrecipitationOutlook,
+                                calendar: Calendar, now: Date) -> String {
+        let part = dayPartPhrase(calendar.component(.hour, from: p.start))
+        let change = PrecipitationWords.change(from: a.current.condition, to: p, underWay: a.laterPrecipitation == nil)
+        let coming = PrecipitationWords.noun(p.kind)
+        let start = "Şu sıralar \(nowNoun) var"
+        let goingOn = change == .milder ? "; yağışın bir süre daha sürmesi bekleniyor" : " ve bir süre daha sürmesi bekleniyor"
+        if p.isLikely, let relation = a.laterPrecipitation {
+            if relation == .resumes {
+                return "Şu anki \(nowNoun) ara verebilir; \(part) \(change == .same ? "yeniden başlaması" : coming) bekleniyor."
+            }
+            if change == .other { return "\(start); \(part) \(PrecipitationWords.turning(into: p.kind)) bekleniyor." }
+            return relation == .intensifies ? "\(start); \(part) kuvvetlenmesi bekleniyor." : "\(start)\(goingOn)."
+        }
+        // Still ahead and only possible. In the morning itself "sabah saatlerinde de" would say nothing.
+        if a.laterPrecipitation != nil, part != dayPartPhrase(calendar.component(.hour, from: now)) {
+            return change == .other ? "\(start); \(part) \(coming) da olabilir, ama kesin değil."
+                : "\(start); \(part) \(part.hasSuffix("e") ? "de" : "da") \(coming) olabilir, ama kesin değil."
+        }
+        if change == .other { return "\(start); \(coming) da \(p.isLikely ? "bekleniyor" : "olabilir, ama kesin değil")." }
+        if !p.isLikely { return "\(start); sürüp sürmeyeceği kesin değil." }
+        if p.lastsUntilEndOfDay {
+            return "\(start)\(change == .milder ? "; yağış" : " ve") gün sonuna kadar sürebilir."
+        }
+        return "\(start)\(p.end.timeIntervalSince(now) > 3600 ? goingOn : "")."
     }
 
     static func dayPartPhrase(_ hour: Int) -> String {

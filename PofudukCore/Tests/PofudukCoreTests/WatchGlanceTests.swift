@@ -55,6 +55,23 @@ final class WatchGlanceTests: XCTestCase {
         XCTAssertFalse(g.summary.contains("Kesin değil"), g.summary)
     }
 
+    func testPossibleRainWhileItIsFallingStartsWithTheRainNow() {
+        let current = CurrentWeather(time: now, temperature: 11, feelsLike: 11, condition: .drizzle, humidity: 90, windSpeedKmh: 8)
+        let hour = Calendar(identifier: .gregorian).dateComponents(in: TestClock.istanbul, from: now).hour!
+        let g = glance(hourly: rainy(probability: 40, from: hour, to: hour + 1), current: current)
+        XCTAssertTrue(g.summary.hasSuffix("Şu sıralar çisenti var; sürüp sürmeyeceği kesin değil, yağış ihtimali yüzde 40 civarında."), g.summary)
+    }
+
+    /// The watch has no umbrella sentence that would tell the end of the possible hours.
+    func testRainNowIsToldWithItsLength() {
+        let current = CurrentWeather(time: now, temperature: 11, feelsLike: 11, condition: .rain, humidity: 90, windSpeedKmh: 8)
+        let hour = Calendar(identifier: .gregorian).dateComponents(in: TestClock.istanbul, from: now).hour!
+        var hours = rainy(probability: 80, from: hour, to: hour + 4)
+        for i in (hour + 2)...(hour + 4) { hours[i].precipitationProbability = 40 }
+        let g = glance(hourly: hours, current: current)
+        XCTAssertTrue(g.summary.hasSuffix("Şu sıralar yağmur var ve yaklaşık 2 saat sürebilir."), g.summary)
+    }
+
     func testRainingNowAndDryAfterwardsIsNotCalledDry() {
         let current = CurrentWeather(time: now, temperature: 11, feelsLike: 11, condition: .rain, humidity: 90, windSpeedKmh: 8)
         let g = glance(current: current)

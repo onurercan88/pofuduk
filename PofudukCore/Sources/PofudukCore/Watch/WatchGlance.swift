@@ -232,7 +232,9 @@ public enum WatchGlanceBuilder {
 
     private static func precipitationSentence(_ a: WeatherAnalysis, personality: CharacterPersonalityEngine) -> String? {
         // "Possible" precipitation: the briefing adds a second sentence ("Kesin değil…"); the watch keeps the first part.
-        if let p = a.precipitation, !p.isLikely, a.laterPrecipitation == nil {
+        // While something is falling the briefing says that first, and so does the watch.
+        if let p = a.precipitation, !p.isLikely,
+           CharacterPersonalityEngine.precipitationNoun(a.current.condition) == nil {
             let noun: String
             switch p.kind {
             case .rain: noun = "yağmur"
@@ -247,6 +249,6 @@ public enum WatchGlanceBuilder {
                 : "Saat \(TurkishFormatting.clockTime(p.start, timeZone: a.place.timeZone)) sonrasında"
             return "\(when) \(noun) ihtimali\(probability)."
         }
-        return personality.precipitationSentences(a).first
+        return personality.precipitationSentences(a, umbrellaFollows: false).first
     }
 }

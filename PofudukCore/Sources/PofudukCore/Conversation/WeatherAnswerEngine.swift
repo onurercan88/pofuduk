@@ -364,7 +364,10 @@ public struct WeatherAnswerEngine: Sendable {
         if !hours.isEmpty {
             guard let p = summary.precipitationOutlook(in: hours) else {
                 if c.precipitatingNow {
-                    return ["Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."]
+                    // Only the asked hours are known to be dry: "bu sabah" says nothing about the afternoon.
+                    if case .hour? = c.dayPart { return ["Şu an yağış var."] }
+                    let when = c.dayPart == nil ? "sonraki saatlerde" : c.label.prefix(1).lowercased() + c.label.dropFirst()
+                    return ["Şu an yağış var ama \(when) başka yağış beklenmiyor."]
                 }
                 return [noPrecipitation(c, repeatLabel: repeatLabel)]
             }
@@ -376,26 +379,36 @@ public struct WeatherAnswerEngine: Sendable {
                let relation = summary.laterPrecipitationRelation(current: c.snapshot.current, outlook: p,
                                                                  hours: c.snapshot.hourly, hourStart: first.time),
                let nowNoun = CharacterPersonalityEngine.precipitationNoun(c.snapshot.current.condition) {
+                let change = PrecipitationWords.change(from: c.snapshot.current.condition, to: p, underWay: false)
                 guard p.isLikely else {
                     let prob = p.maxProbability.map { " yüzde \($0) civarında" } ?? ""
-                    return ["Şu an \(nowNoun) var. Saat \(start) sonrasında da \(noun) ihtimali\(prob)."]
+                    let also = change == .same ? " da" : ""
+                    return ["Şu an \(nowNoun) var. Saat \(start) sonrasında\(also) \(PrecipitationWords.noun(p.kind)) ihtimali\(prob)."]
                 }
-                switch relation {
-                case .continues:
-                    return ["Şu an \(nowNoun) var ve sonraki saatlerde de sürmesi bekleniyor."]
-                case .intensifies:
-                    let now = c.snapshot.current.condition
-                    let change = p.kind == .thunderstorm && now != .thunderstorm ? "gök gürültülü sağanağa dönmesi"
-                        : (p.kind == .hail && now != .hail ? "doluya dönmesi" : "kuvvetlenmesi")
-                    return ["Şu an \(nowNoun) var; saat \(start) civarında \(change) bekleniyor."]
-                case .resumes:
+                switch (relation, change) {
+                case (.resumes, .same):
                     return ["Şu an \(nowNoun) var; ara verip saat \(start) civarında yeniden başlaması bekleniyor."]
+                case (.resumes, _):
+                    return ["Şu an \(nowNoun) var, ara verebilir; saat \(start) civarında \(PrecipitationWords.noun(p.kind)) bekleniyor."]
+                case (_, .other):
+                    return ["Şu an \(nowNoun) var; saat \(start) civarında \(PrecipitationWords.turning(into: p.kind)) bekleniyor."]
+                case (.intensifies, _):
+                    return ["Şu an \(nowNoun) var; saat \(start) civarında kuvvetlenmesi bekleniyor."]
+                case (.continues, .milder):
+                    return ["Şu an \(nowNoun) var; yağışın sonraki saatlerde de sürmesi bekleniyor."]
+                case (.continues, .same):
+                    return ["Şu an \(nowNoun) var ve sonraki saatlerde de sürmesi bekleniyor."]
                 }
             }
             // The wet period includes the current hour and it is falling: say so, no "start" time.
             let fallingNow = c.precipitatingNow && (hours.first.map { p.start <= $0.time } ?? false)
                 ? CharacterPersonalityEngine.precipitationNoun(c.snapshot.current.condition) : nil
+            let change = PrecipitationWords.change(from: c.snapshot.current.condition, to: p, underWay: true)
             if !p.isLikely {
+                if let fallingNow, change == .other {
+                    let prob = p.maxProbability.map { " yüzde \($0) civarında" } ?? ""
+                    return ["Şu an \(fallingNow) var. Önümüzdeki saatlerde \(PrecipitationWords.noun(p.kind)) ihtimali\(prob)."]
+                }
                 if let fallingNow {
                     let prob = p.maxProbability.map { ", yağış ihtimali yüzde \($0) civarında" } ?? ""
                     return ["Şu an \(fallingNow) var; sürüp sürmeyeceği kesin değil\(prob)."]
@@ -406,7 +419,9 @@ public struct WeatherAnswerEngine: Sendable {
             var s: String
             if let fallingNow {
                 let hoursLeft = max(1, Int((p.end.timeIntervalSince(c.now) / 3600).rounded()))
-                s = "Şu an \(fallingNow) var" + (hoursLeft >= 2 ? " ve yaklaşık \(hoursLeft) saat daha sürebilir." : ".")
+                s = PrecipitationWords.goingOn("Şu an \(fallingNow) var", change, p.kind,
+                                               lasting: hoursLeft >= 2 ? "yaklaşık \(hoursLeft) saat daha sürebilir" : nil)
+                    .joined(separator: " ")
             } else {
                 var isHour = false
                 if case .hour? = c.dayPart { isHour = true }
@@ -422,6 +437,8 @@ public struct WeatherAnswerEngine: Sendable {
             var out = [s]
             switch p.intensity {
             case .heavy: out.append("Yer yer kuvvetli olabilir.")
+            case let intensity where fallingNow != nil
+                && PrecipitationWords.contradicts(intensity, now: c.snapshot.current.condition): break
             case .moderate: out.append("Orta şiddette bir yağış görünüyor.")
             case .light: out.append("Hafif bir yağış görünüyor.")
             case .unknown: break

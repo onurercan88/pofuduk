@@ -50,7 +50,7 @@ public struct CharacterPersonalityEngine: Sendable {
         }
         s.append(contentsOf: precipitationSentences(analysis))
         // Right after the rain it is about: when the umbrella is needed, and that the other hours are dry.
-        s.append(contentsOf: analysis.umbrella.sentences(timeZone: tz, phrasing: .afterForecast))
+        s.append(contentsOf: analysis.umbrellaSentences)
         if analysis.briefingTime.looksAhead, let tomorrow = tomorrowSentence(analysis) {
             s.append(tomorrow)
         }
@@ -197,7 +197,8 @@ public struct CharacterPersonalityEngine: Sendable {
         return sentence
     }
 
-    func precipitationSentences(_ a: WeatherAnalysis) -> [String] {
+    /// `umbrellaFollows`: the umbrella sentences come next and may tell when the rain under way ends.
+    func precipitationSentences(_ a: WeatherAnalysis, umbrellaFollows: Bool = true) -> [String] {
         let tz = a.place.timeZone
         guard let p = a.precipitation else {
             guard a.hasHourlyCoverage else { return [] }
@@ -231,38 +232,48 @@ public struct CharacterPersonalityEngine: Sendable {
 
         // Precipitating now while the forecast's period starts later (the forecast missed this shower).
         let nowNoun = Self.precipitationNoun(a.current.condition)
+        let change = PrecipitationWords.change(from: a.current.condition, to: p, underWay: startsNow)
 
         guard p.isLikely else {
             let probabilityText = p.maxProbability.map { " yüzde \($0) civarında" } ?? ""
             if a.laterPrecipitation != nil, let nowNoun {
-                return ["Şu sıralar \(nowNoun) var. Saat \(start) sonrasında da \(noun) ihtimali\(probabilityText)."]
+                let also = change == .same ? " da" : ""
+                return ["Şu sıralar \(nowNoun) var. Saat \(start) sonrasında\(also) \(noun) ihtimali\(probabilityText)."]
+            }
+            if startsNow, let nowNoun, change == .other {
+                return ["Şu sıralar \(nowNoun) var. Önümüzdeki saatlerde \(noun) ihtimali\(probabilityText)."]
+            }
+            if startsNow, let nowNoun {
+                let chance = probabilityText.isEmpty ? "" : ", yağış ihtimali\(probabilityText)"
+                return ["Şu sıralar \(nowNoun) var; sürüp sürmeyeceği kesin değil\(chance)."]
             }
             let when = startsNow ? "Önümüzdeki saatlerde" : "Saat \(start) sonrasında"
             return ["\(when) \(noun) ihtimali\(probabilityText). Kesin değil ama hazırlıklı olmakta fayda var."]
         }
 
         var result: [String] = []
-        let duration = p.durationHours
-        let durationText: String
-        if p.lastsUntilEndOfDay {
-            durationText = " ve gün sonuna kadar sürebilir"
-        } else {
-            durationText = duration >= 2 ? " ve yaklaşık \(duration) saat sürebilir" : ""
+        // The umbrella sentence tells how long the possible hours after the likely ones go on: one end, not two.
+        let endIsToldLater = umbrellaFollows && a.umbrella.tellsLaterEnd(than: p.end)
+        func lasting(_ hours: Int, _ words: String) -> String? {
+            if endIsToldLater { return nil }
+            return p.lastsUntilEndOfDay ? "gün sonuna kadar sürebilir" : (hours >= 2 ? "yaklaşık \(hours) \(words)" : nil)
         }
+        let duration = lasting(p.durationHours, "saat sürebilir")
+        let durationText = duration.map { " ve \($0)" } ?? ""
         switch (a.laterPrecipitation, nowNoun) {
-        case (.continues?, let nowNoun?):
+        case (.continues?, let nowNoun?) where change != .other:
             // Same precipitation going on: no new "start" time, just how long it may last.
             let hoursLeft = max(1, Int((p.end.timeIntervalSince(a.analyzedAt) / 3600).rounded()))
-            let lasting = p.lastsUntilEndOfDay ? " ve gün sonuna kadar sürebilir"
-                : (hoursLeft >= 2 ? " ve yaklaşık \(hoursLeft) saat daha sürebilir" : "")
-            result.append("Şu sıralar \(nowNoun) var\(lasting).")
-        case (.intensifies?, let nowNoun?):
-            let now = a.current.condition
-            let change = p.kind == .thunderstorm && now != .thunderstorm ? "gök gürültülü sağanağa dönmesi"
-                : (p.kind == .hail && now != .hail ? "doluya dönmesi" : "kuvvetlenmesi")
-            result.append("Şu sıralar \(nowNoun) var; saat \(start) civarında \(change) bekleniyor\(durationText).")
+            result += PrecipitationWords.goingOn("Şu sıralar \(nowNoun) var", change, p.kind,
+                                                 lasting: lasting(hoursLeft, "saat daha sürebilir"))
+        case (.continues?, let nowNoun?), (.intensifies?, let nowNoun?):
+            let becoming = change == .other ? PrecipitationWords.turning(into: p.kind) : "kuvvetlenmesi"
+            result.append("Şu sıralar \(nowNoun) var; saat \(start) civarında \(becoming) bekleniyor\(durationText).")
         case (.resumes?, let nowNoun?):
-            result.append("Şu anki \(nowNoun) ara verebilir; saat \(start) civarında yeniden başlaması bekleniyor\(durationText).")
+            let next = change == .same ? "yeniden başlaması" : PrecipitationWords.noun(p.kind)
+            result.append("Şu anki \(nowNoun) ara verebilir; saat \(start) civarında \(next) bekleniyor\(durationText).")
+        case (nil, let nowNoun?) where startsNow:
+            result += PrecipitationWords.goingOn("Şu sıralar \(nowNoun) var", change, p.kind, lasting: duration)
         default:
             if startsNow {
                 result.append("Şu sıralar \(noun) var\(durationText).")
@@ -271,10 +282,12 @@ public struct CharacterPersonalityEngine: Sendable {
             }
         }
 
+        let isToldAsNow = startsNow || a.laterPrecipitation == .continues
         switch (p.kind, p.intensity) {
         case (.thunderstorm, _): result.append("Gök gürültüsü sırasında açık alanlarda bulunmamaya özen göster.")
         case (.hail, _): result.append("Dolu sırasında açık alanlarda bulunmamaya özen göster.")
         case (_, .heavy): result.append("Yağışın yer yer kuvvetli olması bekleniyor.")
+        case (_, let intensity) where isToldAsNow && PrecipitationWords.contradicts(intensity, now: a.current.condition): break
         case (_, .moderate): result.append("Orta şiddette bir yağış bekleniyor.")
         case (_, .light): result.append("Hafif bir yağış bekleniyor.")
         case (_, .unknown): break
