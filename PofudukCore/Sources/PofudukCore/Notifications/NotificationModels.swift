@@ -77,6 +77,15 @@ public struct PlannedNotification: Equatable, Sendable, Identifiable {
     public var body: String
     /// Official warnings may break through quiet hours / focus (time-sensitive).
     public var isTimeSensitive: Bool
+
+    public init(id: String, category: NotificationCategory, fireDate: Date, title: String, body: String, isTimeSensitive: Bool) {
+        self.id = id
+        self.category = category
+        self.fireDate = fireDate
+        self.title = title
+        self.body = body
+        self.isTimeSensitive = isTimeSensitive
+    }
 }
 
 /// Remembers which notifications were scheduled and when they fire, so a delivered one is never re-sent.

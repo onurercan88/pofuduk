@@ -37,6 +37,17 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
+## 1.0.26 (being prepared; owner's "Evet, hazırla" of 2026-12-25)
+Waits for Apple's approval of 1.0.25: only then the version in `project.yml` goes up (a rejected 1.0.25 would need another 1.0.25 build). App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy and the App Review note stay as they are.
+
+What's New (Turkish):
+• Maç Günü artık ileriye bakıyor: Stadın çevresinde geçmiş günlerin yerine bugünün ve önümüzdeki günlerin havasını görürsün.
+• Pofuduk sorduğun saati daha iyi anlıyor. "Akşam saat 8'de" dediğinde saat 20.00'ye, akşam "Sabah yağmur var mı?" dediğinde yarın sabaha bakar. Saat 16.00'da "Öğlen yağmur var mı?" dersen öğlenin geride kaldığını söyleyip günün kalanını anlatır.
+• "Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?" diye sorarsan bu saatlerin hepsine bakıp cevap verir. "Akşam ne giyeyim?" sorusunda da akşamın havasına göre önerir.
+• Birkaç günü birden sorabilirsin: "Cumaya kadar yağmur var mı?", "Cuma gidip pazar döneceğim, hava nasıl?", "Haftaya cuma hava nasıl?"
+• "Bu gece" dediğinde gece yarısından sonrasını da anlatır. "Bugün hava güneşli mi?" diye sorduğunda havanın güneşli mi bulutlu mu olacağını da söyler.
+• Günaydın bildirimi düzeldi: Açtıysan artık her sabah seçtiğin saatte gelir, bir önceki sabah uygulamayı açmış olman yeter. Bildirim ayarlarından açabilirsin.
+
 ## 1.0.25 (submitted 2026-12-25 at 18:01 local; "Waiting for Review")
 Build 87 (`5dbddb5`, TestFlight run 51801235015; build 86 still had the giggle at the end of the videos). The owner tried it on a phone and said "Denedim, gönder" in chat. 1.0.24 (83) was still "Waiting for Review" and Apple takes one version at a time: on the owner's "Geri çek, gönder" it was removed from review and the same version page became 1.0.25. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged (the video is made on the device; its forecast sends the same ~1 km coordinates to Open-Meteo as before; the photo permission is only for "Save Video" in the share sheet, nothing is read).
 

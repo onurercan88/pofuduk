@@ -37,8 +37,6 @@ public struct MorningBriefingEngine: Sendable {
     public var thresholds: WeatherThresholds
     /// Morning greeting window ends at this local hour.
     public var morningEndsHour = 12
-    /// A briefing notification is only scheduled if the forecast is at most this old at delivery time.
-    public var maxForecastAgeAtDelivery: TimeInterval = 18 * 3600
 
     public init(thresholds: WeatherThresholds = .default) {
         self.thresholds = thresholds
@@ -191,25 +189,44 @@ public struct MorningBriefingEngine: Sendable {
 
     // MARK: - Notification
 
-    /// Next morning-briefing notification (today if the time hasn't passed, else tomorrow), from daily data.
-    public func notification(snapshot: WeatherSnapshot, settings: MorningBriefingSettings, now: Date) -> PlannedNotification? {
-        guard settings.isEnabled, settings.sendsNotification else { return nil }
-        let tz = snapshot.place.timeZone
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = tz
-        let todayStart = calendar.startOfDay(for: now)
-        guard var fire = calendar.date(byAdding: .minute, value: settings.minuteOfDay, to: todayStart) else { return nil }
-        if fire <= now { fire = calendar.date(byAdding: .day, value: 1, to: fire) ?? fire }
-        // Too old by delivery time → don't promise anything.
-        guard fire.timeIntervalSince(snapshot.retrievedAt) <= maxForecastAgeAtDelivery,
-              let day = snapshot.daily.first(where: { calendar.isDate($0.date, inSameDayAs: fire) }) else { return nil }
+    /// How many mornings are scheduled ahead. Nothing guarantees that the app gets to run in between, so the next
+    /// morning may not wait for a fresh forecast; after a week without the app the notifications end.
+    public static let morningsAhead = 7
 
+    /// The coming mornings at the chosen time of the phone's clock (`timeZone`). A morning whose forecast is from that day
+    /// or the day before tells it, with the time it was made; the others only say good morning and claim nothing.
+    public func notifications(snapshot: WeatherSnapshot?, settings: MorningBriefingSettings, now: Date,
+                              timeZone: TimeZone) -> [PlannedNotification] {
+        guard settings.isEnabled, settings.sendsNotification else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let mornings = (0...Self.morningsAhead).compactMap { offset -> PlannedNotification? in
+            // By the clock, also on the day the clocks change.
+            guard let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)),
+                  let fire = calendar.date(bySettingHour: settings.minuteOfDay / 60, minute: settings.minuteOfDay % 60, second: 0, of: day),
+                  fire > now else { return nil }
+            // The minute is part of the id: a time changed after today's notification is a new one.
+            return PlannedNotification(id: "\(NotificationCategory.morningBriefing.rawValue)-\(Self.dayKey(fire, timeZone: timeZone))-\(settings.minuteOfDay)",
+                                       category: .morningBriefing, fireDate: fire, title: "Günaydın! ☀️",
+                                       body: forecastText(snapshot, on: fire, calendar: calendar) ?? Self.reminder, isTimeSensitive: false)
+        }
+        return Array(mornings.prefix(Self.morningsAhead))
+    }
+
+    static let reminder = "Bugün hava nasıl olacak? Pofuduk'u aç, sana anlatsın."
+
+    /// Nil when the forecast is older than the day before, or does not reach that day.
+    private func forecastText(_ snapshot: WeatherSnapshot?, on fire: Date, calendar: Calendar) -> String? {
+        guard let snapshot, snapshot.source != .demo, let dayBefore = calendar.date(byAdding: .day, value: -1, to: fire) else { return nil }
+        let date = Self.dayKey(fire, timeZone: calendar.timeZone)
+        let made = Self.dayKey(snapshot.retrievedAt, timeZone: calendar.timeZone)
+        // The day of the phone's calendar, looked up in the place's.
+        guard made == date || made == Self.dayKey(dayBefore, timeZone: calendar.timeZone), let day = snapshot.daily.first(where: { Self.dayKey($0.date, timeZone: snapshot.place.timeZone) == date }) else { return nil }
         var body = "Bugün \(TurkishFormatting.temperature(day.minTemperature).replacingOccurrences(of: " derece", with: "")) ile \(TurkishFormatting.temperature(day.maxTemperature)) arası, \(TurkishFormatting.conditionName(day.condition))."
         if let prob = day.precipitationProbability, prob >= thresholds.possiblePrecipitationProbability {
             body += " Yağış ihtimali %\(prob)."
         }
-        body += " Ayrıntılar için Pofuduk'u aç. Kaynak: \(snapshot.source.attribution) tahmini, \(TurkishFormatting.clockTime(snapshot.retrievedAt, timeZone: tz)) itibarıyla."
-        return PlannedNotification(id: "morningBriefing-\(Self.dayKey(fire, timeZone: tz))", category: .morningBriefing,
-                                   fireDate: fire, title: "Günaydın! ☀️", body: body, isTimeSensitive: false)
+        let time = (made == date ? "" : "dün ") + TurkishFormatting.clockTime(snapshot.retrievedAt, timeZone: calendar.timeZone)
+        return body + " Ayrıntılar için Pofuduk'u aç. Kaynak: \(snapshot.source.attribution) tahmini, \(time) itibarıyla."
     }
 }

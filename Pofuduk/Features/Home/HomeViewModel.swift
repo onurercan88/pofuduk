@@ -873,6 +873,7 @@ final class HomeViewModel {
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
         if hasAppeared { Task { await matchDay.load() } }   // silent; "Yarın" may have become "Bugün"
+        Task { await container.notifications.refreshPermission() }
         clips?.renewIfOld()
         // Nothing starts talking over a quiz, the mini game or a video.
         guard !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen else { return }

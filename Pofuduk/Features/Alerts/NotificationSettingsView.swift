@@ -20,8 +20,7 @@ struct NotificationSettingsView: View {
                         HStack {
                             Label("Pofuduk Günaydın", systemImage: "sun.horizon.fill")
                             Spacer()
-                            Text(coordinator.morning.isEnabled ? MorningBriefingSettingsView.format(coordinator.morning.minuteOfDay) : "Kapalı")
-                                .foregroundStyle(.secondary)
+                            Text(morningStatus).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -90,13 +89,20 @@ struct NotificationSettingsView: View {
                 }
 
                 Section("Nasıl çalışır?") {
-                    Text("Bildirimler cihazındaki en son hava tahminine göre planlanır. iOS, uygulamanın arka planda ne zaman güncelleneceğine kendisi karar verir; bu yüzden bildirim zamanı garanti değildir. Tahmin eskiyse bildirim gönderilmez.")
+                    Text("Bildirimler cihazındaki en son hava tahminine göre planlanır. iOS, uygulamanın arka planda ne zaman güncelleneceğine kendisi karar verir; bu yüzden hava bildirimlerinin zamanı garanti değildir. Tahmin eskiyse hava bildirimi gönderilmez. Günaydın bildirimi ise seçtiğin saatte gelir.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Bildirimler")
             .navigationBarTitleDisplayMode(.inline)
             .task { await coordinator.refreshPermission() }
+    }
+
+    /// The greeting in the app and its notification are two switches: a time alone would promise a notification.
+    private var morningStatus: String {
+        guard coordinator.morning.isEnabled else { return "Kapalı" }
+        let time = MorningBriefingSettingsView.format(coordinator.morning.minuteOfDay)
+        return coordinator.sendsMorningNotification ? time : "\(time), bildirimsiz"
     }
 
     /// Binds a minute-of-day preference to a DatePicker (today's date, local time).

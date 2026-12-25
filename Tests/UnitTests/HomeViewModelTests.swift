@@ -1,4 +1,5 @@
 import XCTest
+import UserNotifications
 import PofudukCore
 @testable import Pofuduk
 
@@ -147,6 +148,9 @@ final class HomeViewModelTests: XCTestCase {
         var grantOnRequest: Bool
         private(set) var requests = 0
         private(set) var scheduled: [PlannedNotification] = []
+        var isSlow = false
+        private(set) var overlapped = false
+        private var isReplacing = false
         init(status: NotificationPermission, grantOnRequest: Bool = true) {
             self.status = status
             self.grantOnRequest = grantOnRequest
@@ -157,7 +161,13 @@ final class HomeViewModelTests: XCTestCase {
             status = grantOnRequest ? .authorized : .denied
             return grantOnRequest
         }
-        func replacePending(with planned: [PlannedNotification], now: Date) async { scheduled = planned }
+        func replacePending(with planned: [PlannedNotification], morningsOnly: Bool, now: Date) async {
+            overlapped = overlapped || isReplacing
+            isReplacing = true
+            if isSlow { try? await Task.sleep(nanoseconds: 2_000_000) }
+            isReplacing = false
+            scheduled = (morningsOnly ? scheduled.filter { $0.category != .morningBriefing } : []) + planned
+        }
     }
 
     struct FixedScenarioRepository: WeatherRepository {
@@ -187,7 +197,7 @@ final class HomeViewModelTests: XCTestCase {
         calendar.timeZone = TimeZone(identifier: "Europe/Istanbul")!
         let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 14, hour: hour))!
         let coordinator = NotificationCoordinator(scheduler: scheduler, store: store, morningStore: morningStore,
-                                                  log: InMemoryNotificationLog(), now: { now })
+                                                  log: InMemoryNotificationLog(), now: { now }, timeZone: { calendar.timeZone })
         let container = DependencyContainer(speech: speech ?? PreviewSpeechService(), speechRecognizer: StubRecognizer(),
                                             location: StubLocationService(.resolved(MockWeatherData.istanbul)),
                                             notifications: coordinator,
@@ -240,6 +250,75 @@ final class HomeViewModelTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Istanbul")!
         XCTAssertEqual(calendar.dateComponents([.day, .hour, .minute], from: n.fireDate), DateComponents(day: 15, hour: 7, minute: 30))
+    }
+
+    /// The time of the morning has nothing to do with the forecast: the mornings are planned, the rain planned earlier is not lost.
+    func testMorningsArePlannedWithoutAForecast() async throws {
+        let (coordinator, scheduler) = try makeCoordinator()
+        await coordinator.setEnabled(true)
+        await scheduler.replacePending(with: [PlannedNotification(id: "rain", category: .rainSoon, fireDate: Self.noon.addingTimeInterval(3600),
+                                                                  title: "", body: "", isTimeSensitive: false)], morningsOnly: false, now: Self.noon)
+        await coordinator.setMorningNotification(true)
+        XCTAssertTrue(coordinator.sendsMorningNotification)
+        XCTAssertEqual(scheduler.scheduled.map(\.category), [.rainSoon] + Array(repeating: .morningBriefing, count: 7))
+        XCTAssertEqual(coordinator.lastPlanned.count, 1, "Of the mornings only the next one is listed")
+        await coordinator.update { $0.enabledCategories = [] }
+        XCTAssertEqual(Set(scheduler.scheduled.map(\.category)), [.morningBriefing], "A type switched off does not come")
+        await coordinator.setEnabled(false)
+        XCTAssertFalse(coordinator.sendsMorningNotification, "The switch shows what really happens")
+        XCTAssertTrue(scheduler.scheduled.isEmpty)
+    }
+
+    /// Allowed again in the iOS settings: the app notices when it comes back.
+    func testPermissionChangedInTheSystemSettings() async throws {
+        let (coordinator, scheduler) = try makeCoordinator()
+        await coordinator.setMorningNotification(true)
+        scheduler.status = .denied
+        await coordinator.refreshPermission()
+        XCTAssertFalse(coordinator.sendsMorningNotification)
+        XCTAssertTrue(scheduler.scheduled.isEmpty)
+        scheduler.status = .authorized
+        await coordinator.refreshPermission()
+        XCTAssertTrue(coordinator.sendsMorningNotification)
+        XCTAssertEqual(scheduler.scheduled.count, 7)
+    }
+
+    /// The wheel of the time picker changes the time many times a second: only the last one counts.
+    func testQuickChangesLeaveOnlyTheLastTime() async throws {
+        let (coordinator, scheduler) = try makeCoordinator()
+        await coordinator.setMorningNotification(true)
+        scheduler.isSlow = true
+        let changes = (0..<20).map { minute in Task { await coordinator.updateMorning { $0.minuteOfDay = 8 * 60 + minute } } }
+        for change in changes { await change.value }
+        XCTAssertFalse(scheduler.overlapped)
+        XCTAssertEqual(scheduler.scheduled.count, 7)
+        XCTAssertTrue(scheduler.scheduled.allSatisfy { $0.id.hasSuffix("-\(coordinator.morning.minuteOfDay)") })
+    }
+
+    func testTheMorningFollowsTheClockOfThePhone() throws {
+        let now = Date()
+        func trigger(_ category: NotificationCategory, after seconds: TimeInterval) -> UNNotificationTrigger {
+            UserNotificationService.trigger(for: PlannedNotification(id: "x", category: category, fireDate: now.addingTimeInterval(seconds),
+                                                                     title: "", body: "", isTimeSensitive: false), now: now)
+        }
+        let morning = try XCTUnwrap(trigger(.morningBriefing, after: 7200) as? UNCalendarNotificationTrigger)
+        let next = try XCTUnwrap(morning.nextTriggerDate())
+        XCTAssertEqual(next.timeIntervalSince(now), 7200, accuracy: 61)
+        XCTAssertTrue(trigger(.morningBriefing, after: 2) is UNTimeIntervalNotificationTrigger, "Its minute has already begun")
+        XCTAssertTrue(trigger(.rainSoon, after: 7200) is UNTimeIntervalNotificationTrigger)
+    }
+
+    private static let noon = Date(timeIntervalSince1970: 1_794_646_800) // 14 November 2026, 12:00 in Istanbul
+
+    private func makeCoordinator() throws -> (NotificationCoordinator, StubScheduler) {
+        let suite = "HomeViewModelTests.coordinator"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        let scheduler = StubScheduler(status: .notDetermined)
+        let zone = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
+        return (NotificationCoordinator(scheduler: scheduler, store: NotificationPreferenceStore(defaults: defaults),
+                                        morningStore: MorningBriefingStore(defaults: defaults), log: InMemoryNotificationLog(),
+                                        now: { Self.noon }, timeZone: { zone }), scheduler)
     }
 
     func testLiveForecastSchedulesRainNotification() async throws {

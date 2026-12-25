@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PofudukCore
 
 /// "Pofuduk Günaydın" settings.
@@ -7,7 +8,11 @@ struct MorningBriefingSettingsView: View {
     let placeName: String?
     let onChangeLocation: () -> Void
 
+    /// "Özel" was chosen: the clock stays, also while its wheel passes one of the ready times.
+    @State private var isCustom = false
+
     private var settings: MorningBriefingSettings { coordinator.morning }
+    private var showsClock: Bool { isCustom || !MorningBriefingSettings.presets.contains(settings.minuteOfDay) }
 
     var body: some View {
         Form {
@@ -23,7 +28,7 @@ struct MorningBriefingSettingsView: View {
                         ForEach(MorningBriefingSettings.presets, id: \.self) { Text(Self.format($0)).tag(Optional($0)) }
                         Text("Özel").tag(Optional<Int>.none)
                     }
-                    if !MorningBriefingSettings.presets.contains(settings.minuteOfDay) {
+                    if showsClock {
                         DatePicker("Özel saat", selection: timeBinding, displayedComponents: .hourAndMinute)
                     }
                 }
@@ -31,15 +36,20 @@ struct MorningBriefingSettingsView: View {
                 Section {
                     Toggle("Otomatik konuşsun", isOn: binding(\.speaksAutomatically))
                     Toggle("Bildirim olarak da gönder", isOn: Binding(
-                        get: { settings.sendsNotification },
+                        get: { coordinator.sendsMorningNotification },
                         set: { on in Task { await coordinator.setMorningNotification(on) } }))
                     if coordinator.permission == .denied {
-                        Text("Bildirim izni kapalı; bildirim gönderilemez.").font(.footnote).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Bildirim izni kapalı; bildirim gönderilemez.").font(.footnote).foregroundStyle(.secondary)
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                Link("Ayarları aç", destination: url).font(.footnote.weight(.semibold))
+                            }
+                        }
                     }
                 } header: {
                     Text("Nasıl anlatsın?")
                 } footer: {
-                    Text("Otomatik konuşma kapalıysa ya da ses kapalıysa günaydın mesajı yazı olarak gösterilir. Bildirim, seçtiğin saatte gelir ve sessiz saatlerden etkilenmez; o anki en son tahmine göre hazırlanır.")
+                    Text("Otomatik konuşma kapalıysa ya da ses kapalıysa günaydın mesajı yazı olarak gösterilir. Bildirim, seçtiğin saatte gelir ve sessiz saatlerden etkilenmez. Telefonundaki son tahmine göre hazırlanır; tahmin eskiyse yalnızca günaydın der. Uygulamayı uzun süre açmazsan bildirimler durabilir.")
                 }
 
                 Section("Konum") {
@@ -53,6 +63,7 @@ struct MorningBriefingSettingsView: View {
         }
         .navigationTitle("Pofuduk Günaydın")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await coordinator.refreshPermission() }
     }
 
     private func binding(_ keyPath: WritableKeyPath<MorningBriefingSettings, Bool>) -> Binding<Bool> {
@@ -63,10 +74,10 @@ struct MorningBriefingSettingsView: View {
     /// nil = custom time.
     private var presetBinding: Binding<Int?> {
         Binding(
-            get: { MorningBriefingSettings.presets.contains(settings.minuteOfDay) ? settings.minuteOfDay : nil },
-            set: { v in
-                // Choosing "Özel" keeps the time but nudges it off the presets so the picker appears.
-                let minute = v ?? (settings.minuteOfDay + 5)
+            get: { showsClock ? nil : settings.minuteOfDay },
+            set: { minute in
+                isCustom = minute == nil
+                guard let minute else { return }
                 Task { await coordinator.updateMorning { $0.minuteOfDay = minute } }
             })
     }
