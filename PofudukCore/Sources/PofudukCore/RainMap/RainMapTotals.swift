@@ -3,8 +3,8 @@ import Foundation
 /// "Toplam yağış" under the rain map: the rain (millimetres) and snow (centimetres) that the hourly forecast of one
 /// place adds up to over a window of hours. Same rules and wording as the Android app (`RainMapTotals.kt`).
 ///
-/// It is the place's own forecast (Apple Weather / Open-Meteo), not a reading of the map's picture: the map's images
-/// carry colours only, no amounts, so the two can differ a little.
+/// It is the place's own forecast (Apple Weather / Open-Meteo), not a reading of the map, which comes from another model:
+/// the two can differ a little.
 public enum RainMapTotals {
     /// Open-Meteo's own ratio: 7 cm of fresh snow hold 10 mm of water. Real snow varies a lot, so the text says "yaklaşık".
     public static let snowCmPerMm = 0.7
@@ -40,12 +40,19 @@ public enum RainMapTotals {
         return Amount(rainMm: rain, snowCm: snowMm * snowCmPerMm)
     }
 
-    /// The hours the totals add up, from the running hour (the first image) to the end of the shown one: "up to the
-    /// hour on the slider" (`wholeMap` false) or all the hours of the map. Nil without images.
+    /// The hours the totals add up, from the running hour (the first frame) to the end of the shown one: "up to the
+    /// hour on the slider" (`wholeMap` false) or all the hours of the map. Nil without frames.
     public static func window(frameStarts: [Date], shownIndex: Int, wholeMap: Bool) -> (from: Date, until: Date)? {
         guard let first = frameStarts.first else { return nil }
         let last = wholeMap ? frameStarts.count - 1 : min(max(shownIndex, 0), frameStarts.count - 1)
         return (first, frameStarts[last].addingTimeInterval(3600))
+    }
+
+    /// What is left of a period: a place's forecast has no hours before the running one. Nil when it is over (the
+    /// screen stayed open): "no rain expected" would be wrong.
+    public static func window(of period: RainMapFrame, now: Date) -> (from: Date, until: Date)? {
+        let running = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
+        return running < period.end ? (max(period.start, running), period.end) : nil
     }
 
     /// One line per kind of precipitation, rain first: "Yaklaşık 4 mm yağmur", "Yaklaşık 3 cm kar"; one line when dry.

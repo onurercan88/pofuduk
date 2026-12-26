@@ -123,4 +123,13 @@ final class RainMapTotalsTests: XCTestCase {
         XCTAssertEqual(RainMapTotals.window(frameStarts: starts, shownIndex: -5, wholeMap: false)?.until, at(1))
         XCTAssertNil(RainMapTotals.window(frameStarts: [], shownIndex: 0, wholeMap: false))
     }
+
+    func testAPeriodCountsFromTheRunningHour() throws {
+        let running = try XCTUnwrap(RainMapTotals.window(of: RainMapFrame(start: at(-2), hours: 6), now: at(1).addingTimeInterval(1500)))
+        XCTAssertEqual([running.from, running.until], [at(1), at(4)])
+        let later = try XCTUnwrap(RainMapTotals.window(of: RainMapFrame(start: at(4), hours: 6), now: at(1).addingTimeInterval(1500)))
+        XCTAssertEqual([later.from, later.until], [at(4), at(10)])
+        XCTAssertNotNil(RainMapTotals.window(of: RainMapFrame(start: at(-2), hours: 6), now: at(4).addingTimeInterval(-1)))
+        XCTAssertNil(RainMapTotals.window(of: RainMapFrame(start: at(-2), hours: 6), now: at(4)), "it is over")
+    }
 }

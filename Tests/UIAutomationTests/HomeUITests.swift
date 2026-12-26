@@ -121,13 +121,31 @@ final class HomeUITests: XCTestCase {
     func testRainMapOpensWithSampleData() {
         let app = launchDemo()
         openSheet("Yağış Haritası", barTitle: "Yağış Haritası", in: app)
-        XCTAssertTrue(app.sliders["Saat"].waitForExistence(timeout: 8))
-        // "Toplam yağış" of the sample place, with its switch between "up to the shown hour" and all the hours.
+        // It opens with the six-hour periods and all of them together.
+        let total = app.buttons["24 saatin toplamı"]
+        XCTAssertTrue(total.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Oynat"].exists)
         XCTAssertTrue(app.staticTexts["Toplam yağış"].exists)
+        saveMap(app, "periods")
+        total.tap()
+        XCTAssertTrue(total.isSelected)
+        saveMap(app, "total")
+        // Hour by hour: a slider, and "Toplam yağış" with its switch between "up to the shown hour" and all the hours.
+        app.buttons["Saat saat"].tap()
+        XCTAssertTrue(app.sliders["Saat"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Seçili saate kadar"].exists)
         // The sample hours play by themselves (unless the simulator reduces motion).
         XCTAssertTrue(app.buttons["Durdur"].exists || app.buttons["Oynat"].exists)
+        saveMap(app, "hours")
         XCTAssertTrue(app.buttons["Kapat"].exists)
+    }
+
+    /// The map as it looks, for the CI artifact (its drawing can only be seen there).
+    private func saveMap(_ app: XCUIApplication, _ name: String) {
+        guard let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] else { return }
+        // Time for the map's own tiles.
+        Thread.sleep(forTimeInterval: 3)
+        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(artifacts)/rain-map-\(name).png"))
     }
 
     /// The buttons over the long-range charts.

@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.png binary
+*.webp binary
 *.tflite binary
 *.bin binary
 *.m4a binary

@@ -26,12 +26,15 @@ targets:
     platform: iOS
     sources:
       - path: Pofuduk
-        excludes: [Resources/Voice, Resources/Licenses]
-      # Folders of their own in the app: the voice model, and the licences shown in Settings.
+        excludes: [Resources/Voice, Resources/Licenses, Resources/Map]
+      # Folders of their own in the app: the voice model, the licences shown in Settings, and the rain map's relief and shore.
       - path: Pofuduk/Resources/Voice
         type: folder
         buildPhase: resources
       - path: Pofuduk/Resources/Licenses
+        type: folder
+        buildPhase: resources
+      - path: Pofuduk/Resources/Map
         type: folder
         buildPhase: resources
       # Apple Weather + device location, shared with the watch app (same forecast stack, same place rules).

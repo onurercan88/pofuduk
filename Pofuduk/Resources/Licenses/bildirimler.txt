@@ -14,4 +14,13 @@ LiteRT: modeli telefonda çalıştıran kütüphane.
 Google, github.com/google-ai-edge/LiteRT
 Apache Lisansı 2.0
 
+Yağış haritası
+
+Kıyı çizgisi: OpenStreetMap verisinden türetildi (osmdata.openstreetmap.de, sadeleştirilmiş kara poligonları).
+© OpenStreetMap katkıda bulunanlar, openstreetmap.org/copyright
+Open Database License (ODbL) 1.0, opendatacommons.org/licenses/odbl/1-0
+
+Kabartma: ETOPO 2022, NOAA National Centers for Environmental Information, doi.org/10.25921/fd45-gt74
+Kamu malı.
+
 Lisansın ve LiteRT'nin içindeki başka yazılımların bildirimleri aşağıda, özgün dilleriyle.
