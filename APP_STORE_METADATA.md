@@ -41,6 +41,7 @@ hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,ta
 1.0.25 was approved on 2026-12-25, so `project.yml` says 1.0.26 since that evening. App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy stay as they are; in the App Review note the voice now speaks "on the home screen, in the quiz and in the games".
 
 What's New (Turkish):
+• Yağış Haritası yenilendi: Bulunduğun yerin 150 km çevresini 6 saatlik dilimlerle ya da saat saat izle. Yağmur mavi, karla karışık yeşil, kar mor. Altında yağışın ne zaman yayılacağı ve en çok nereye düşeceği yazıyor.
 • Maç Günü artık ileriye bakıyor: Stadın çevresinde geçmiş günlerin yerine bugünün ve önümüzdeki günlerin havasını görürsün.
 • Pofuduk sorduğun saati daha iyi anlıyor. "Akşam saat 8'de" dediğinde saat 20.00'ye, akşam "Sabah yağmur var mı?" dediğinde yarın sabaha bakar. Saat 16.00'da "Öğlen yağmur var mı?" dersen öğlenin geride kaldığını söyleyip günün kalanını anlatır.
 • "Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?" diye sorarsan bu saatlerin hepsine bakıp cevap verir. "Akşam ne giyeyim?" sorusunda da akşamın havasına göre önerir.
