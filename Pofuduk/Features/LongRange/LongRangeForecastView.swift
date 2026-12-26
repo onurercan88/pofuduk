@@ -671,6 +671,7 @@ private struct EnsembleDetailsCard: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)   // the menu keeps one line's height: a second one is cut
                     term("AVG ve SPR", "AVG senaryoların ortalaması. SPR, senaryoların ortalama çevresindeki yayılımı; küçük olması tahminin doğru çıkacağını garanti etmez.")
                     table
                     term("Model karşılaştırması", comparisonText)

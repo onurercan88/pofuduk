@@ -139,14 +139,14 @@ public struct ClothingRecommendationEngine: Sendable {
         case rules.cool...: items += [.longSleeve]
         default: items += [.sweater]
         }
-        reasons.append("\(label) hissedilen sıcaklık \(Int(coldFL.rounded())) ile \(Int(warmFL.rounded())) derece arasında.")
+        reasons.append("\(label) hissedilen sıcaklık \(TurkishFormatting.temperatureRange(coldFL, warmFL)).")
 
         let layers = warmFL - coldFL >= rules.layeringSpread
         if layers {
             let coldHour = hours[feels.firstIndex(of: coldFL)!].time
             let warmHour = hours[feels.firstIndex(of: warmFL)!].time
             let tz = snapshot.place.timeZone
-            reasons.append("Saat \(TurkishFormatting.clockTime(coldHour, timeZone: tz)) civarında \(Int(coldFL.rounded())), saat \(TurkishFormatting.clockTime(warmHour, timeZone: tz)) civarında \(Int(warmFL.rounded())) derece hissedilecek; gün içinde fark büyük.")
+            reasons.append("Saat \(TurkishFormatting.clockTime(coldHour, timeZone: tz)) civarında \(TurkishFormatting.temperature(coldFL)), saat \(TurkishFormatting.clockTime(warmHour, timeZone: tz)) civarında \(TurkishFormatting.temperature(warmFL)) hissedilecek; gün içinde fark büyük.")
         }
 
         // Wind chill: actual vs felt at the coldest-felt hour.

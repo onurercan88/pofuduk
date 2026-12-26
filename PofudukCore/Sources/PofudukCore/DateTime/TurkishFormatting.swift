@@ -16,6 +16,13 @@ public enum TurkishFormatting {
         return rounded < 0 ? "eksi \(-rounded) derece" : "\(rounded) derece"
     }
 
+    /// "4 ile 9 derece arasında", "eksi 2 ile 3 derece arasında", "5 derece civarında".
+    public static func temperatureRange(_ low: Double, _ high: Double) -> String {
+        let from = Int(low.rounded())
+        if from == Int(high.rounded()) { return "\(temperature(low)) civarında" }
+        return "\(from < 0 ? "eksi \(-from)" : "\(from)") ile \(temperature(high)) arasında"
+    }
+
     /// Compact temperature for UI, e.g. "24°".
     public static func shortTemperature(_ value: Double) -> String {
         "\(Int(value.rounded()))°"

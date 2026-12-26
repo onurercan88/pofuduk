@@ -30,6 +30,22 @@ final class ClothingRecommendationEngineTests: XCTestCase {
         XCTAssertTrue(r.summary.contains("eksi 3 derece"), r.summary)
     }
 
+    /// Late in the day one felt temperature may be all that is left; below zero the words are those he says.
+    func testFeltTemperatureIsToldInWords() throws {
+        func reasons(_ cold: Double, _ warm: Double) throws -> [String] {
+            let s = snap { i, t in
+                let felt = i % 24 < 12 ? cold : warm
+                return HourlyForecast(time: t, temperature: felt, feelsLike: felt, condition: .cloudy,
+                                      precipitationProbability: 0, precipitationMm: 0, windSpeedKmh: 5)
+            }
+            return try XCTUnwrap(engine.recommend(for: s, now: now)).reasons
+        }
+        XCTAssertEqual(try reasons(13, 13.4).first, "Bugün hissedilen sıcaklık 13 derece civarında.")
+        XCTAssertEqual(try reasons(-3, 2).first, "Bugün hissedilen sıcaklık eksi 3 ile 2 derece arasında.")
+        XCTAssertEqual(try reasons(-6, 8)[1],
+                       "Saat 08.00 civarında eksi 6 derece, saat 12.00 civarında 8 derece hissedilecek; gün içinde fark büyük.")
+    }
+
     func testWindyWeatherExplainsChill() throws {
         let s = snap { _, t in HourlyForecast(time: t, temperature: 18, feelsLike: 14, condition: .partlyCloudy,
                                                precipitationProbability: 0, precipitationMm: 0, windSpeedKmh: 45, windGustKmh: 65) }

@@ -250,7 +250,7 @@ public struct MatchDayCommentary: Sendable {
         }
         let falling = falling(on: day), isDay = !Self.isEvening(of: forecast, zone: zone, now: now)
         let sky = day.condition.isPrecipitation ? "" : "hava \(TurkishFormatting.conditionName(day.condition, isDay: isDay)), "
-        var s = ["\(lead) \(sky)sıcaklık \(Self.range(day.minTemperature, day.maxTemperature))."]
+        var s = ["\(lead) \(sky)sıcaklık \(TurkishFormatting.temperatureRange(day.minTemperature, day.maxTemperature))."]
         s.append(Self.capitalized(falling.map { chance(of: $0) } ?? Self.slightChance([day.condition]) ?? "yağış beklenmiyor."))
 
         let wind = Wind(speed: day.maxWindKmh, gust: nil, thresholds)
@@ -453,7 +453,7 @@ public struct MatchDayCommentary: Sendable {
                 ? "\(Self.capitalized(names(likely))) yağış bekleniyor, \(others) \(others.hasSuffix("yarın") ? "da" : "de") yağış ihtimali var."
                 : "\(Self.capitalized(names(possible))) yağış ihtimali var, \(others) yağış bekleniyor."
         }
-        return ["Stadın çevresinde önümüzdeki \(days.count) günde gündüz en yüksek sıcaklık \(Self.range(low, high)).", rain]
+        return ["Stadın çevresinde önümüzdeki \(days.count) günde gündüz en yüksek sıcaklık \(TurkishFormatting.temperatureRange(low, high)).", rain]
     }
 
     /// The last days say something about the pitch, so only a match that is near has them.
@@ -467,7 +467,7 @@ public struct MatchDayCommentary: Sendable {
     private func pastSentence(_ past: PastWeather?) -> String? {
         guard let days = past?.days, days.count == OpenMeteoPastWeather.dayCount,
               let low = days.map(\.maxTemperature).min(), let high = days.map(\.maxTemperature).max() else { return nil }
-        let warmth = "gündüz en yüksek sıcaklık \(Self.range(low, high))ydı."
+        let warmth = "gündüz en yüksek sıcaklık \(TurkishFormatting.temperatureRange(low, high))ydı."
         let amounts = days.compactMap(\.precipitationSumMm)
         guard amounts.count == days.count else { return "Stadın çevresinde son \(days.count) günde \(warmth)" }
         let total = amounts.reduce(0, +)
@@ -479,13 +479,6 @@ public struct MatchDayCommentary: Sendable {
     }
 
     // MARK: - Words
-
-    /// "4 ile 9 derece arasında", "eksi 2 ile 3 derece arasında", "5 derece civarında".
-    private static func range(_ low: Double, _ high: Double) -> String {
-        let from = Int(low.rounded()), to = Int(high.rounded())
-        if from == to { return "\(TurkishFormatting.temperature(low)) civarında" }
-        return "\(from < 0 ? "eksi \(-from)" : "\(from)") ile \(TurkishFormatting.temperature(high)) arasında"
-    }
 
     /// Every hour until `until` is there, without a gap.
     private static func isComplete(_ hours: [HourlyForecast], until: Date) -> Bool {

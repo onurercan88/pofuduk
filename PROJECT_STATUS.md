@@ -403,4 +403,5 @@ _Last updated: 2026-12-26_
 - [x] Travel search also finds places abroad by their Turkish names and by country (`WorldCities`); half-hour time differences are told ("2 buçuk saat"); endings after foreign names ("Nancy'de"). A trip's rainy day is no longer followed by "Yağış beklenmiyor." when no single hour reaches the limit.
 - [x] Apple's geocoder gets the coordinate rounded to about 1 km; at sea the points around it are asked.
 - [x] Settings: no switch for MGM warnings (none is ever sent), videos named in "Verilerimi sil". Quiz question ve-034 cites a page that exists.
+- [x] After build 93 (2026-12-27, seen in its CI pictures): "Ne Giysem?" said "13 ile 13 derece arasında" late in the day and "-3" below zero; now "13 derece civarında" and "eksi 3" (`TurkishFormatting.temperatureRange`). At the largest text size the scenario picker of the long range cut its label.
 - [ ] On a phone: a real call and Bluetooth headphones while he speaks; the watch app asks for its place name with the new code.
