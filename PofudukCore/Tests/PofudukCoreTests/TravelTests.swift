@@ -157,6 +157,31 @@ final class TravelWeatherTests: XCTestCase {
                        ["yarım saat", "1 saat", "2 saat 45 dakika", "45 dakika"])
     }
 
+    /// "Hava çisentili. Yağış beklenmiyor." was told of a day with 59 % (Delhi): no single hour reached the limit.
+    func testARainyDayWithoutARainyHourIsNotCalledDry() {
+        func told(_ day: Int, at now: Date, _ condition: WeatherCondition, _ probability: Int?) -> String {
+            var forecast = MockWeatherData.snapshot(.cloudy, now: now, place: bursa)
+            for i in forecast.hourly.indices {
+                forecast.hourly[i].condition = .cloudy
+                forecast.hourly[i].precipitationProbability = 10
+                forecast.hourly[i].precipitationMm = 0
+            }
+            for i in forecast.daily.indices {
+                forecast.daily[i].condition = condition
+                forecast.daily[i].precipitationProbability = probability
+            }
+            let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 9, day: day), returnDate: nil,
+                                                             timeZone: bursa.timeZone)
+            return engine.summarize(destination: forecast, origin: nil, days: days, now: now).briefing.fullText
+        }
+        let evening = TestClock.date(hour: 20, day: 14)
+        XCTAssertTrue(told(15, at: evening, .drizzle, 59).contains("Yağış ihtimali yüzde 59."))
+        XCTAssertTrue(told(15, at: evening, .drizzle, 20).contains("Yağış ihtimali düşük."))
+        XCTAssertTrue(told(15, at: evening, .cloudy, 10).contains("Yağış beklenmiyor."))
+        XCTAssertTrue(told(14, at: evening, .drizzle, 59).contains("Günün kalanında yağış beklenmiyor."))
+        XCTAssertTrue(told(14, at: TestClock.date(hour: 1, day: 14), .drizzle, 59).contains("Yağış ihtimali yüzde 59."))
+    }
+
     func testAblative() {
         XCTAssertEqual(TurkishGrammar.ablative("İstanbul"), "İstanbul'dan")
         XCTAssertEqual(TurkishGrammar.ablative("İzmir"), "İzmir'den")

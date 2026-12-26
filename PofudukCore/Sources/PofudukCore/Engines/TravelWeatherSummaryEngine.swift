@@ -123,10 +123,13 @@ public struct TravelWeatherSummaryEngine: Sendable {
             let partCap = part.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + part.dropFirst()
             let noun = p.kind == .snow ? "kar" : (p.kind == .thunderstorm ? "gök gürültülü sağanak" : (p.kind == .hail ? "dolu" : "yağış"))
             s.append(p.isLikely ? "\(partCap) \(noun) bekleniyor." : "\(partCap) \(noun) ihtimali var.")
-        } else if !firstHours.isEmpty {
-            s.append("Yağış beklenmiyor.")
+        } else if !firstHours.isEmpty, calendar.isDate(first.date, inSameDayAs: now), calendar.component(.hour, from: now) >= 6 {
+            // The day's rain may have fallen already, and its hours may each stay below what is worth naming.
+            s.append(first.condition.isPrecipitation ? "Günün kalanında yağış beklenmiyor." : "Yağış beklenmiyor.")
         } else if let prob = first.precipitationProbability, prob >= thresholds.possiblePrecipitationProbability {
             s.append("Yağış ihtimali yüzde \(prob).")
+        } else if !firstHours.isEmpty {
+            s.append(first.condition.isPrecipitation ? "Yağış ihtimali düşük." : "Yağış beklenmiyor.")
         }
         if let wind = firstHours.compactMap(\.windSpeedKmh).max(), wind >= thresholds.strongWindKmh {
             s.append("Rüzgâr saatte \(Int(wind.rounded())) kilometreye kadar çıkabilir.")

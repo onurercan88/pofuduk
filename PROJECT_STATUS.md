@@ -400,7 +400,7 @@ _Last updated: 2026-12-26_
 ## Open items closed (2026-12-26, for 1.0.27; also on Android)
 - [x] A call, headphones pulled out or another player also stops the phone's own voice; "Devam et" goes on. The unit tests and the app layer are built only in CI.
 - [x] "Hava durumu alınamadı" loads again by itself: when the app is opened again and when the connection is back (`HomeViewModel.retryIfFailed`, `NWPathMonitor` in `HomeView`). A failed retry says nothing and an answer being told is not cut off.
-- [x] Travel search also finds places abroad by their Turkish names and by country (`WorldCities`); half-hour time differences are told ("2 buçuk saat"); endings after foreign names ("Nancy'de").
+- [x] Travel search also finds places abroad by their Turkish names and by country (`WorldCities`); half-hour time differences are told ("2 buçuk saat"); endings after foreign names ("Nancy'de"). A trip's rainy day is no longer followed by "Yağış beklenmiyor." when no single hour reaches the limit.
 - [x] Apple's geocoder gets the coordinate rounded to about 1 km; at sea the points around it are asked.
 - [x] Settings: no switch for MGM warnings (none is ever sent), videos named in "Verilerimi sil". Quiz question ve-034 cites a page that exists.
 - [ ] On a phone: a real call and Bluetooth headphones while he speaks; the watch app asks for its place name with the new code.
