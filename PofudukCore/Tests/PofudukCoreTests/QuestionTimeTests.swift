@@ -303,6 +303,41 @@ final class QuestionTimeTests: XCTestCase {
         }
     }
 
+    /// An hour the night going on has passed is the next day's, and so is the same hour a day later.
+    func testPastMidnightTheHoursOfTheNextNight() {
+        let answers: [(Int, String, String)] = [
+            (1, "Gece 12'de yağmur var mı?", "Pazar saat 00.00 civarında yağış beklenmiyor."),
+            (3, "Bu gece saat 2'de yağmur var mı?", "Pazar saat 02.00 civarında yağış beklenmiyor."),
+            (1, "Gece 2'de yağmur var mı?", "Bu gece saat 02.00 civarında yağış beklenmiyor."),
+            (3, "24 saat sonra yağmur var mı?", "Pazar saat 03.00 civarında yağmur bekleniyor."),
+            (5, "20 saat sonra yağmur var mı?", "Pazar saat 01.00 civarında yağış beklenmiyor."),
+            (3, "20 saat sonra yağmur var mı?", "Bugün saat 23.00 civarında yağış beklenmiyor."),
+            (22, "4 saat sonra yağmur var mı?", "Bu gece saat 02.00 civarında yağış beklenmiyor."),
+            (15, "24 saat sonra yağmur var mı?", "Yarın saat 15.00 civarında yağış beklenmiyor."),
+        ]
+        for (hour, text, answer) in answers {
+            XCTAssertEqual(ask(text, at: hour, minute: 10, with(.rain, 27...27, in: snapshot(hour))).first, answer, "\(hour) \(text)")
+        }
+    }
+
+    /// Rain of the next day says so, also after rain in the small hours that was called "gece" only.
+    func testRainOfTheNextDayIsNotTakenForTodays() {
+        for (hour, day) in [(1, "Pazar"), (8, "yarın")] {
+            let s = with(.rain, 19...20, 26...27, 37...40, in: snapshot(hour))
+            let text = ask("Bu akşam 6'dan yarın akşam 6'ya kadar yağmur var mı?", at: hour, minute: 10, s).joined(separator: " ")
+            XCTAssertTrue(text.contains("Gece saat 02.00 ile 04.00 arasında ve \(day) saat 13.00 ile 17.00 arasında yine yağmur bekleniyor."), text)
+        }
+    }
+
+    /// Clothes for two days: each is called by its name, not "o gün".
+    func testTheClothesOfTwoDaysNameBoth() {
+        for (hour, first) in [(1, "Pazar "), (15, "Yarın ")] {
+            let text = ask("Yarın ve pazartesi ne giysem?", at: hour, minute: 10, snapshot(hour)).joined(separator: " ")
+            XCTAssertTrue(text.hasPrefix(first) && text.contains(". Pazartesi "), "\(hour) \(text)")
+            XCTAssertFalse(text.contains("O gün"), "\(hour) \(text)")
+        }
+    }
+
     /// "Peki öğlen?" after a question about tomorrow morning is about the same day.
     func testAFollowUpStaysOnTheDay() {
         let s = snapshot(20)

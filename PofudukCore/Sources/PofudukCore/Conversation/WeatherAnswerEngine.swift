@@ -49,7 +49,9 @@ public struct WeatherAnswerEngine: Sendable {
         case .fromNow(let minutes)?:
             let then = hour + (minute + minutes) / 60
             if then < 24 { return (.hour(then), false) }
-            return then < DayPart.night.span.upperBound ? (.nightHour(then - 24), false) : (.hour(min(then - 24, 23)), true)
+            // Past midnight the same hour of the next day is no longer this night's.
+            let isThisNight = then < DayPart.night.span.upperBound && !DayPart.smallHours.contains(hour)
+            return isThisNight ? (.nightHour(then - 24), false) : (.hour(min(then - 24, 23)), true)
         case .tomorrow(let from)?: return (part, !isDated && hour >= from)
         case .evening(let minute)?: said = minute
         case .next(let every, let minute)?:
@@ -449,8 +451,10 @@ public struct WeatherAnswerEngine: Sendable {
             }
         }
 
-        /// "Yarın", or its name past midnight.
-        var tomorrow: String { name(ofDay: 1) }
+        /// "Yarın", "Cumartesi", "18 Kasım Çarşamba": the day without any part of it.
+        var wholeDay: String {
+            dated && dayOffset > 1 ? TurkishFormatting.longDate(day, timeZone: calendar.timeZone) : name(ofDay: dayOffset)
+        }
 
         /// "Bu gece", "Yarın gece"
         private func name(ofNight offset: Int) -> String { offset == 0 ? "Bu gece" : name(ofDay: offset) + " gece" }
@@ -500,9 +504,7 @@ public struct WeatherAnswerEngine: Sendable {
 
         /// "Yarın akşam", "Bugün saat 17.00 civarında", "Cumartesi"
         var label: String {
-            let offset = dayOffset
-            var base = name(ofDay: offset)
-            if dated, offset > 1 { base = TurkishFormatting.longDate(day, timeZone: calendar.timeZone) }
+            let offset = dayOffset, base = wholeDay
             let tonight = isAfterMidnight && namesDay
                 ? TurkishFormatting.weekdayNames[calendar.component(.weekday, from: day) - 1] + " gecesi" : "Bu gece"
             if offset == 0 {
@@ -522,7 +524,7 @@ public struct WeatherAnswerEngine: Sendable {
             case .night?: return base + " gece"
             case .hour(let h)?: return base + " saat " + WeatherAnswerEngine.clock(h) + " civarında"
             case .nightHour(let h)?:
-                let night = offset != 0 ? base + " gece" : isNightGoingOn && !isInSmallHours ? "Yarın" : tonight
+                let night = offset != 0 ? base + " gece" : isNightGoingOn && !isInSmallHours ? name(ofDay: 1) : tonight
                 return night + " saat " + WeatherAnswerEngine.clock(h) + " civarında"
             case .span?: return label(of: window ?? 0..<24, base: base)
             case nil: return base
@@ -812,8 +814,9 @@ public struct WeatherAnswerEngine: Sendable {
         func isInSmallHours(_ date: Date) -> Bool { DayPart.smallHours.contains(c.calendar.component(.hour, from: date)) }
         func times(_ p: PrecipitationOutlook, after before: PrecipitationOutlook) -> String {
             let isNight = isInSmallHours(p.start), day = c.dayName(of: p.start)
-            // "Bu gece saat 02.00 civarında …" and what comes the day after it.
-            let isNextDay = c.window != nil && !isNight && day != c.dayName(of: before.start)
+            // "Bu gece saat 02.00 civarında …" and what comes the day after it. "Gece saat 02.00" did not say which day.
+            let isUnnamed = before.start != first.start && isInSmallHours(before.start)
+            let isNextDay = c.window != nil && !isNight && (isUnnamed || day != c.dayName(of: before.start))
             let isAfterMidnight = isNight && !c.calendar.isDate(p.start, inSameDayAs: hours[0].time)
             let when = (isNextDay ? day.lowercasedDay + " saat " : isAfterMidnight ? "gece saat " : "saat ") + clock(p.start)
             // It may go on after the asked hours.
@@ -1066,7 +1069,7 @@ public struct WeatherAnswerEngine: Sendable {
         let asked = c.dayPart == nil || c.hours.isEmpty ? nil : ClothingRecommendationEngine.Asked(
             hours: c.hours, label: c.label, isNow: c.precipitatingNow, nextDay: c.nextDay)
         guard let rec = ClothingRecommendationEngine(thresholds: thresholds).recommend(for: c.snapshot, day: c.day, now: c.now, asked: asked,
-                                                                                             tomorrow: c.tomorrow) else {
+                                                                                             dayName: c.wholeDay) else {
             return [noData(c)]
         }
         return rec.sentences

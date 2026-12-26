@@ -62,6 +62,14 @@ final class TravelWeatherTests: XCTestCase {
         }
     }
 
+    /// A Saturday a week ahead is not today's name.
+    func testADayOfNextWeekIsCalledSo() {
+        let days = [21, 22].map { DateComponents(year: 2026, month: 11, day: $0) }
+        let sentences = engine.summarize(destination: snapshot(bursa, scenario: .sunny), origin: nil, days: days, now: now).briefing.sentences
+        XCTAssertTrue(sentences[0].hasPrefix("Haftaya Cumartesi Bursa'da hava"), sentences[0])
+        XCTAssertTrue(sentences.contains { $0.hasPrefix("Haftaya Pazar ") }, "\(sentences)")
+    }
+
     func testMissingFutureForecast() {
         let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 9, day: 25), returnDate: nil, timeZone: TestClock.istanbul)
         let summary = engine.summarize(destination: snapshot(bursa, scenario: .sunny), origin: nil, days: days, now: now)

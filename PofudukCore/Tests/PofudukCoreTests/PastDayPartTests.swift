@@ -277,7 +277,7 @@ final class PastDayPartTests: XCTestCase {
                        "Yarın saat 05.00 civarında yağmur bekleniyor.")
         // At three in the morning "bu gece" is the night still going on; two o'clock is the next one's.
         XCTAssertEqual(first("Bu gece yağmur var mı?", 3, rainy(3, day: 0, 21...23)), "Bu gece yağış beklenmiyor.")
-        XCTAssertEqual(first("Gece saat 2'de yağmur var mı?", 3, rainy(3, day: 1, 2...2)), "Yarın saat 02.00 civarında yağmur bekleniyor.")
+        XCTAssertEqual(first("Gece saat 2'de yağmur var mı?", 3, rainy(3, day: 1, 2...2)), "Pazar saat 02.00 civarında yağmur bekleniyor.")
         // The rain before the evening is told.
         XCTAssertEqual(first("Akşama kadar yağmur yağacak mı?", 10, rainy(10, day: 0, 14...16)),
                        "Bugün saat 14.00 civarında yağmur bekleniyor, yaklaşık 3 saat sürebilir.")
