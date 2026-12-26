@@ -9,11 +9,15 @@ final class ClipMaker {
 
     private let voice: RealisticVoicing
     private let folder: URL
+    private let patience: Duration
 
-    /// - Parameter folder: for the videos; a folder of its own.
-    init(voice: RealisticVoicing, folder: URL) {
+    /// - Parameters:
+    ///   - folder: for the videos; a folder of its own.
+    ///   - patience: a busy phone may take no picture for a while, and the writer does not say whether it still works.
+    init(voice: RealisticVoicing, folder: URL, patience: Duration = .seconds(60)) {
         self.voice = voice
         self.folder = folder
+        self.patience = patience
     }
 
     /// Stops soon after its task is cancelled, and then leaves nothing behind.
@@ -34,7 +38,7 @@ final class ClipMaker {
         defer { try? FileManager.default.removeItem(at: room) }
         let name = "pofuduk-\(Int(Date().timeIntervalSince1970)).mp4"
         let unfinished = room.appendingPathComponent(name)
-        let file = try ClipFile(unfinished, samples: timeline.samples)
+        let file = try ClipFile(unfinished, samples: timeline.samples, patience: patience)
         do {
             try await draw(timeline, into: file) { onProgress(Self.voiceShare + (1 - Self.voiceShare) * $0) }
             try await file.finish()

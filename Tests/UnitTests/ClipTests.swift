@@ -68,7 +68,8 @@ final class ClipTests: XCTestCase {
         try XCTUnwrap(data).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
     }
 
-    private func maker() -> ClipMaker { ClipMaker(voice: Voice(), folder: folder) }
+    /// A Mac that has just started took no picture for more than 20 seconds.
+    private func maker() -> ClipMaker { ClipMaker(voice: Voice(), folder: folder, patience: .seconds(240)) }
 
     private func files() -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] }
 
@@ -79,16 +80,19 @@ final class ClipTests: XCTestCase {
         var steps: [Double] = []
         let started = ContinuousClock.now
         let memory = Self.memory()
-        var most = memory, drawn = started
+        var most = memory, drawn = started, longest = Duration.zero
         let file = try await maker().make(clip) {
             steps.append($0)
             most = max(most, Self.memory())
+            longest = max(longest, ContinuousClock.now - drawn)
             drawn = ContinuousClock.now
         }
         let seconds: Double = (ContinuousClock.now - started) / .seconds(1)
         let finishing: Double = (ContinuousClock.now - drawn) / .seconds(1)
+        let slowest: Double = longest / .seconds(1)
 
-        print(String(format: "AUDIT: a clip takes %d MB (%d MB before), %.1f s after the last picture", most - memory, memory, finishing))
+        print(String(format: "AUDIT: a clip takes %d MB (%d MB before), %.1f s after the last picture, at most %.1f s for one",
+                     most - memory, memory, finishing, slowest))
         XCTAssertLessThan(most - memory, 500, "the pictures pile up")
         XCTAssertLessThan(finishing, 15, "the pictures pile up in the encoder")
         XCTAssertEqual(steps, steps.sorted())

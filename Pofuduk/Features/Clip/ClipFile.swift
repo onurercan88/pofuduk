@@ -12,8 +12,6 @@ actor ClipFile {
     private static let samplesPerFrame = ClipTimeline.rate / framesPerSecond
     /// Drawing can be faster than encoding, and a picture is 8 MB: only this many may wait for the encoder.
     private static let mostPictures = 16
-    /// So long without any progress means that nothing will come any more.
-    private static let patience = Duration.seconds(20)
 
     private let writer: AVAssetWriter
     private let video: AVAssetWriterInput
@@ -21,13 +19,17 @@ actor ClipFile {
     private let pictures: AVAssetWriterInputPixelBufferAdaptor
     private let sound: CMAudioFormatDescription
     private let samples: [Int16]
+    private let patience: Duration
     /// How many of `samples` are in the file.
     private var written = 0
     private var drawn = 0
 
-    /// - Parameter samples: mono at `ClipTimeline.rate`.
-    init(_ url: URL, samples: [Int16]) throws {
+    /// - Parameters:
+    ///   - samples: mono at `ClipTimeline.rate`.
+    ///   - patience: this long without room for a picture or a sound means that nothing will come any more.
+    init(_ url: URL, samples: [Int16], patience: Duration) throws {
         self.samples = samples
+        self.patience = patience
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
         video = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -111,7 +113,7 @@ actor ClipFile {
                 lastStep = ContinuousClock.now
                 continue
             }
-            guard ContinuousClock.now - lastStep < Self.patience else { throw ClipError.stuck(state) }
+            guard ContinuousClock.now - lastStep < patience else { throw ClipError.stuck(state) }
             try await Task.sleep(for: .milliseconds(4))
         }
     }
