@@ -5,8 +5,13 @@ import Foundation
 public struct WeatherQueryParser: Sendable {
     /// Today's (1 = Sunday … 7 = Saturday), for "yarın akşam ve pazar sabah" and "önümüzdeki cuma"; nil: not known.
     private let weekday: Int?
+    /// The hour it is, for the day "önümüzdeki 36 saat" end on; nil: not known.
+    private let hour: Int?
 
-    public init(weekday: Int? = nil) { self.weekday = weekday }
+    public init(weekday: Int? = nil, hour: Int? = nil) {
+        self.weekday = weekday
+        self.hour = hour
+    }
 
     public func parse(_ text: String) -> WeatherIntent {
         let normalized = Self.withDatesAndTimesRead(Self.withDaysReadAsOne(TurkishProvinces.normalize(text)
@@ -37,19 +42,23 @@ public struct WeatherQueryParser: Sendable {
         let wording = " " + words.joined(separator: " ") + " "
         func asks(_ phrases: String...) -> Bool { phrases.contains { wording.contains(" \($0)") } }
         let (topic, hasTopic) = resolveTopic(tokens: words, date: date, namesCity: city != nil, has: asks)
-        if date == nil, time.part == nil, topic != .longRange, !topic.isSmallTalk { date = parsePeriod(tokens, topic: topic) }
+        if date == nil, time.part == nil, topic != .longRange, !topic.isSmallTalk {
+            date = parsePeriod(question, topic: topic) ?? daysToCome(question)
+        }
         // A name no offline list knows, but that is written like a place ("Kadıköy'de hava nasıl?").
         let mention = province == nil && city == nil
             ? placeMention(in: text, topic: topic, stormNames: Set(stormNames.map { tokens[$0] })) : nil
         let followUpMarker = tokens.first.map { ["peki", "ya", "o", "bir", "ayrica"].contains($0) } ?? false
         // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
         let namesPlace = province != nil || city != nil || (mention != nil && mention?.isGuess == false)
+        // Hours counted from now name no day: "Ankara'da yağmur var mı?" → "3 saat içinde yağar mı?" is about Ankara.
+        let namesNoDay = date == nil || (namedDate == nil && (time.fromNow || date == daysToCome(question)))
         // "Yarın yağmur var mı?" → "Ankara'da?": the same question about another place.
-        let isFollowUp = followUpMarker || (date == nil && (!namesPlace || !hasTopic))
+        let isFollowUp = followUpMarker || (namesNoDay && (!namesPlace || !hasTopic))
         return WeatherIntent(topic: topic, date: date, dayPart: time.part, province: province, namedPlace: city?.place,
                              placeMention: mention?.name, placeMentionIsGuess: mention?.isGuess ?? false,
                              asksWhen: has("ne zaman", "ne vakit", "hangi gun"), later: time.later,
-                             isFollowUp: isFollowUp, hasTopic: hasTopic)
+                             isLength: time.isLength, isFollowUp: isFollowUp, hasTopic: hasTopic)
     }
 
     // MARK: - Recognition
@@ -58,9 +67,10 @@ public struct WeatherQueryParser: Sendable {
     private static let structureWords: Set<String> = [
         "peki", "ya", "ayrica", "bir", "o", "bu", "su", "an", "ve", "ne", "nasil", "olacak", "olur", "mi", "mu", "var", "yok",
         "kac", "icin", "de", "da", "te", "ta", "saat", "yarin", "yarindan", "bugun", "simdi", "aksam", "sabah", "gece", "ogle",
-        "oglen", "ogleden", "sonra", "obur", "gun", "gunu", "gunler", "ertesi", "hafta", "sonu", "sonunda", "haftasonu",
+        "oglen", "ogleden", "aksama", "sabaha", "ogleye", "oglene", "geceye", "sonra", "obur", "gun", "gunu", "gunler", "ertesi", "hafta", "sonu", "sonunda", "haftasonu",
         "haftasonunda", "ayin", "aksami", "sabahi", "gecesi", "haftaya", "gelecek", "onumuzdeki", "kacta", "zaman", "vakit", "hangi", "kadar", "dek",
-        "once", "itibaren", "arasi", "arasinda", "baslar", "baslayacak", "biter", "bitecek"]
+        "once", "itibaren", "arasi", "arasinda", "baslar", "baslayacak", "biter", "bitecek",
+        "saatte", "saatlik", "dakika", "dakikada", "dk", "icinde", "icerisinde", "boyunca"]
     /// "hava" in any case form: a question about "hava" is a weather question. Exact words, so "havale" is not one.
     static let weatherWords: Set<String> = ["hava", "havalar", "havasi", "havanin", "havada", "havayi", "havaya",
                                                     "havalarin", "havadan"]
@@ -84,7 +94,7 @@ public struct WeatherQueryParser: Sendable {
     }
 
     func isStructural(_ token: String) -> Bool {
-        if Self.structureWords.contains(token) || token.first?.isNumber == true || month(of: token) != nil { return true }
+        if Self.structureWords.contains(token) || token.first?.isNumber == true || QuestionWords.isNumber(token) || month(of: token) != nil { return true }
         if Self.weekdayNames.contains(where: { token.hasPrefix($0) }) { return true }
         return isProvinceToken(token)
     }
@@ -391,8 +401,20 @@ public struct WeatherQueryParser: Sendable {
         }
     }
 
+    /// "Önümüzdeki 48 saat"; up to a day it is told by the hour.
+    private func daysToCome(_ words: QuestionWords) -> DateReference? {
+        let tokens = words.tokens
+        guard !tokens.indices.contains(where: words.isPast) else { return nil }
+        for i in tokens.indices where words.isToCome(i, "saat") {
+            guard let count = QuestionWords.count(tokens, endingAt: i - 1), (25...1000).contains(count) else { continue }
+            return .days(from: nil, to: DayBound(.inDays(hour.map { ($0 + count) / 24 } ?? (count + 23) / 24)))
+        }
+        return nil
+    }
+
     /// "Bu hafta", "gelecek hafta", "önümüzdeki 3 gün": the days of a question that is not the long-range report's.
-    private func parsePeriod(_ tokens: [String], topic: WeatherTopic) -> DateReference? {
+    private func parsePeriod(_ words: QuestionWords, topic: WeatherTopic) -> DateReference? {
+        let tokens = words.tokens
         for (i, token) in tokens.enumerated() {
             let before = i > 0 ? tokens[i - 1] : "", next = i + 1 < tokens.count ? tokens[i + 1] : ""
             let isToCome = ["gelecek", "onumuzdeki"].contains(before)

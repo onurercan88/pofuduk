@@ -10,7 +10,7 @@ public struct ForecastDateResolver: Sendable {
         calendar.timeZone = timeZone
         let today = calendar.startOfDay(for: now)
         func plus(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: today) ?? today }
-        func offset(_ date: Date?) -> Int { date.flatMap { calendar.dateComponents([.day], from: today, to: $0).day } ?? 0 }
+        func offset(_ date: Date?) -> Int { date.map { calendar.days(from: today, to: $0) } ?? 0 }
 
         switch reference {
         case .today: return [today]
@@ -94,5 +94,13 @@ public struct ForecastDateResolver: Sendable {
             snapshot.daily.contains { calendar.isDate($0.date, inSameDayAs: day) }
                 || snapshot.hourly.contains { calendar.isDate($0.time, inSameDayAs: day) }
         }
+    }
+}
+
+extension Calendar {
+    /// How many dates `other` is after `date`. Where the clocks change at midnight (Cairo, Beirut) a day begins at one, and
+    /// the 23 hours to the next midnight are no whole day to `dateComponents`.
+    func days(from date: Date, to other: Date) -> Int {
+        Int((startOfDay(for: other).timeIntervalSince(startOfDay(for: date)) / 86_400).rounded())
     }
 }

@@ -87,6 +87,8 @@ public struct ClothingRecommendationEngine: Sendable {
     struct Asked {
         let hours: [HourlyForecast]
         let label: String
+        /// What the clothes themselves are for, when it is another word: "Önümüzdeki 3 saat için bir mont".
+        var clothesLabel: String?
         /// They have begun, with what is falling now.
         let isNow: Bool
         let nextDay: UmbrellaAdvice.NextDay?
@@ -216,7 +218,7 @@ public struct ClothingRecommendationEngine: Sendable {
                 sentences.append("\(label) \(time) hava belirgin şekilde serinleyecek.")
             }
         }
-        sentences.append(mainAdvice(coldFL: coldFL, warmFL: warmFL, layers: layers, label: label, hasLeadIn: !sentences.isEmpty))
+        sentences.append(mainAdvice(coldFL: coldFL, warmFL: warmFL, layers: layers, label: asked?.clothesLabel ?? label, hasLeadIn: !sentences.isEmpty))
         if precipitation?.kind == .snow { sentences.append("Kar beklendiği için su geçirmez bir bot iyi olur.") }
         sentences += umbrella.sentences(timeZone: snapshot.place.timeZone, day: isToday ? nil : asked == nil ? label : nil, phrasing: .standalone,
                                         told: nil, period: asked?.label, nextDay: asked?.nextDay)

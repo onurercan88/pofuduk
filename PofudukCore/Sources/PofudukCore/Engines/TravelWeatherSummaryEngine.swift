@@ -49,6 +49,19 @@ public struct TravelWeatherSummaryEngine: Sendable {
         return days
     }
 
+    /// The days picked on a calendar in the zone `pickedIn`: the same dates at the destination, whatever its clock says. Days
+    /// that are over there already are left out; a trip of only such days is about today there.
+    public static func travelDays(picked departure: Date, returnDate: Date?, pickedIn: TimeZone, now: Date, timeZone: TimeZone) -> [DateComponents] {
+        let days = travelDays(departure: departure, returnDate: returnDate, timeZone: pickedIn)
+        let today = travelDays(departure: now, returnDate: nil, timeZone: timeZone)
+        func isOver(_ d: DateComponents) -> Bool {
+            guard let t = today.first else { return false }
+            return (d.year ?? 0, d.month ?? 0, d.day ?? 0) < (t.year ?? 0, t.month ?? 0, t.day ?? 0)
+        }
+        let left = days.filter { !isOver($0) }
+        return left.isEmpty ? today : left
+    }
+
     public func summarize(destination: WeatherSnapshot, origin: WeatherSnapshot?, days: [DateComponents], now: Date) -> TravelSummary {
         let dest = destination.place
         let tz = dest.timeZone
@@ -143,7 +156,7 @@ public struct TravelWeatherSummaryEngine: Sendable {
         if !missing.isEmpty {
             s.append("\(missing.count) gün için tahmin henüz yayımlanmadı.")
         }
-        let maxOffset = rows.map { calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: $0.date).day ?? 0 }.max() ?? 0
+        let maxOffset = rows.map { calendar.days(from: now, to: $0.date) }.max() ?? 0
         if maxOffset >= uncertainFromDayOffset {
             s.append("Birkaç gün sonrası için tahminler daha belirsiz; yola çıkmadan önce tekrar bakmanı öneririm.")
         }
@@ -176,13 +189,6 @@ public struct TravelWeatherSummaryEngine: Sendable {
     }
 
     private func dayLabel(_ date: Date, now: Date, calendar: Calendar) -> String {
-        let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: date).day ?? 0
-        switch offset {
-        case 0: return "Bugün"
-        case 1 where !DayPart.namesTomorrow(at: now, calendar: calendar): return "Yarın"
-        default:
-            let name = TurkishFormatting.weekdayNames[calendar.component(.weekday, from: date) - 1]
-            return offset >= 7 ? "Haftaya " + name : name
-        }
+        DayPart.nameOfDay(calendar.days(from: now, to: date), from: now, calendar: calendar)
     }
 }

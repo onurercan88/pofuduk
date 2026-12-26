@@ -135,8 +135,7 @@ public enum RainMap {
         if start <= now, now < start.addingTimeInterval(3600) { return "Şimdi" }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
-                                           to: calendar.startOfDay(for: start)).day ?? 0
+        let days = calendar.days(from: now, to: start)
         let day: String
         switch days {
         case 0: day = "Bugün"

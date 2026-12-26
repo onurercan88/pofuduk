@@ -75,7 +75,7 @@ public struct WeatherOutlookEngine: Sendable {
         let zone = snapshot.place.timeZone
         let today = calendar.startOfDay(for: now)
         func offset(_ date: Date) -> Int {
-            calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
+            calendar.days(from: today, to: date)
         }
 
         // The regular forecast first; the long-range report only for the days after its last day.

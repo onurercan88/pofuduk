@@ -70,6 +70,50 @@ final class TravelWeatherTests: XCTestCase {
         XCTAssertTrue(sentences.contains { $0.hasPrefix("Haftaya Pazar ") }, "\(sentences)")
     }
 
+    /// The week begins on Monday: said on a weekend, "haftaya pazartesi" is the Monday right after it, not the one in nine days.
+    func testADayAfterNextWeekIsCalledByItsDate() {
+        for (today, day, label) in [(14, 23, "23 Kasım Pazartesi"), (15, 23, "23 Kasım Pazartesi"), (15, 22, "Haftaya Pazar"), (16, 23, "Haftaya Pazartesi")] {
+            let now = TestClock.date(hour: 12, day: today)
+            let forecast = MockWeatherData.snapshot(.sunny, now: now, place: bursa)
+            let text = engine.summarize(destination: forecast, origin: nil, days: [DateComponents(year: 2026, month: 11, day: day)], now: now).briefing.fullText
+            XCTAssertTrue(text.hasPrefix("\(label) Bursa'da hava"), "\(today) \(text)")
+        }
+    }
+
+    /// Midnight may pass while the forecast is fetched: the day before is called by its name too.
+    func testADayThatHasJustPassedHasAName() {
+        let sunday = TestClock.date(hour: 0, day: 15)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TestClock.istanbul
+        XCTAssertEqual(DayPart.nameOfDay(-1, from: sunday, calendar: calendar), "Cumartesi")
+    }
+
+    /// Cairo's clocks go from midnight to one (30 April 2027): the 23 hours of that day are still a day.
+    func testADayThatBeginsAtOneIsADay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Africa/Cairo"))
+        let friday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 4, day: 30, hour: 15)))
+        let saturday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 5, day: 1)))
+        XCTAssertEqual(calendar.days(from: friday, to: saturday), 1)
+        XCTAssertEqual(calendar.days(from: saturday, to: friday), -1)
+        XCTAssertEqual(calendar.days(from: friday, to: friday.addingTimeInterval(3600)), 0)
+    }
+
+    /// The form's dates are days of the calendar on the phone, wherever the destination is.
+    func testThePickedDayIsTheDayThere() {
+        let istanbul = TestClock.istanbul
+        func days(_ picked: Date, _ back: Date?, now: Date, in zone: String) -> [Int?] {
+            TravelWeatherSummaryEngine.travelDays(picked: picked, returnDate: back, pickedIn: istanbul, now: now, timeZone: TimeZone(identifier: zone)!).map(\.day)
+        }
+        let morning = TestClock.date(hour: 7, minute: 30), evening = TestClock.date(hour: 20)
+        XCTAssertEqual(days(TestClock.date(hour: 7, minute: 30, day: 15), nil, now: morning, in: "America/New_York"), [15])
+        XCTAssertEqual(days(TestClock.date(hour: 20, day: 15), TestClock.date(hour: 20, day: 16), now: evening, in: "Asia/Tokyo"), [15, 16])
+        XCTAssertEqual(days(TestClock.date(hour: 20, day: 15), nil, now: evening, in: "Europe/Istanbul"), [15])
+        // Today is over in Tokyo already: what is left of the trip, or the day it is there.
+        XCTAssertEqual(days(evening, nil, now: evening, in: "Asia/Tokyo"), [15])
+        XCTAssertEqual(days(evening, TestClock.date(hour: 20, day: 16), now: evening, in: "Asia/Tokyo"), [15, 16])
+    }
+
     func testMissingFutureForecast() {
         let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 9, day: 25), returnDate: nil, timeZone: TestClock.istanbul)
         let summary = engine.summarize(destination: snapshot(bursa, scenario: .sunny), origin: nil, days: days, now: now)

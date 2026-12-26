@@ -109,6 +109,6 @@ extension WeatherAnswerEngine {
 extension String {
     /// "Bugün", "Bu akşam" and "Yarın" in the middle of a sentence; the name of a weekday keeps its capital.
     var lowercasedDay: String {
-        hasPrefix("Bugün") || hasPrefix("Bu ") || hasPrefix("Yarın") || hasPrefix("Haftaya") ? prefix(1).lowercased() + dropFirst() : self
+        hasPrefix("Bugün") || hasPrefix("Bu ") || hasPrefix("Yarın") || hasPrefix("Haftaya") || hasPrefix("Önümüzdeki") ? prefix(1).lowercased() + dropFirst() : self
     }
 }

@@ -46,6 +46,18 @@ public enum DayPart: Equatable, Sendable {
         smallHours.contains(calendar.component(.hour, from: now))
     }
 
+    /// "Bugün", "Yarın", "Cumartesi", "Haftaya Pazar": what an answer calls the day so many days from now.
+    static func nameOfDay(_ offset: Int, from now: Date, calendar: Calendar) -> String {
+        if offset == 0 { return "Bugün" }
+        if offset == 1, !namesTomorrow(at: now, calendar: calendar) { return "Yarın" }
+        let today = calendar.component(.weekday, from: now)
+        let name = TurkishFormatting.weekdayNames[((today - 1 + offset) % 7 + 7) % 7]
+        guard offset >= 7, let day = calendar.date(byAdding: .day, value: offset, to: now) else { return name }
+        // The week begins on Monday: on a Sunday "haftaya pazartesi" is the next day, not the Monday after.
+        let endOfNextWeek = 13 - (today + 5) % 7
+        return offset <= endOfNextWeek ? "Haftaya " + name : TurkishFormatting.longDate(day, timeZone: calendar.timeZone)
+    }
+
     /// `span`, by the name of the part when it is the night.
     static func hours(_ from: Int, _ to: Int) -> DayPart { from..<to == night.span ? .night : .span(from, to) }
 
@@ -129,6 +141,12 @@ public enum LaterTime: Equatable, Sendable {
 public struct EarlierTime: Equatable, Sendable {
     public var part: DayPart
     public var later: LaterTime?
+
+    /// "3 saat sonra"; nil for "3 saat içinde" and for times that are not counted from now.
+    var minutesToTheHour: Int? {
+        guard part.span.count == 1, case .fromNow(let minutes)? = later else { return nil }
+        return minutes
+    }
 }
 
 /// Parsed from one utterance. `nil` fields mean "not mentioned" (may be inherited from context).
@@ -148,6 +166,8 @@ public struct WeatherIntent: Equatable, Sendable {
     public var asksWhen: Bool
     /// What is meant instead when the time asked about is over.
     public var later: LaterTime?
+    /// "3 saat boyunca dışarıdayız": how long it takes; the hours from now on only when no other time is talked about.
+    public var isLength: Bool
     public var isFollowUp: Bool
     /// False for a bare "Peki akşam?" / "Peki Ankara?": no topic word, so a follow-up keeps the previous topic.
     public var hasTopic: Bool
@@ -155,7 +175,7 @@ public struct WeatherIntent: Equatable, Sendable {
     public init(topic: WeatherTopic, date: DateReference? = nil, dayPart: DayPart? = nil,
                 province: TurkishProvinces.Province? = nil, namedPlace: Place? = nil, placeMention: String? = nil,
                 placeMentionIsGuess: Bool = false, asksWhen: Bool = false, later: LaterTime? = nil,
-                isFollowUp: Bool = false, hasTopic: Bool = true) {
+                isLength: Bool = false, isFollowUp: Bool = false, hasTopic: Bool = true) {
         self.hasTopic = hasTopic
         self.topic = topic
         self.date = date
@@ -166,6 +186,7 @@ public struct WeatherIntent: Equatable, Sendable {
         self.placeMentionIsGuess = placeMentionIsGuess
         self.asksWhen = asksWhen
         self.later = later
+        self.isLength = isLength
         self.isFollowUp = isFollowUp
     }
 }
@@ -193,6 +214,23 @@ public struct ResolvedQuery: Equatable, Sendable {
     public var later: LaterTime?
     /// "Sabah yağmur var mı?" → "Peki öğlen?" in the evening: both are tomorrow's.
     public var earlier: [EarlierTime] = []
+
+    /// The day of a trip: "48 saat sonra Ankara'ya gidiyorum" is the day after tomorrow's, and so is "Peki akşam?" after it.
+    public func tripDate(now: Date, timeZone: TimeZone) -> DateReference {
+        let times = earlier + (dayPart.map { [EarlierTime(part: $0, later: later)] } ?? [])
+        guard date == .today, let minutes = times.compactMap(\.minutesToTheHour).last else { return date }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let days = calendar.days(from: now, to: now.addingTimeInterval(Double(minutes) * 60))
+        return days == 0 ? .today : .inDays(days)
+    }
+
+    /// Another day than today, or a time of it that is not just "the next hours".
+    var namesOtherTime: Bool {
+        guard date == .today, let dayPart else { return date != .today }
+        if case .fromNow? = later { return dayPart.span.count == 1 }
+        return true
+    }
 
     /// No day and no hours were named ("Kar ne zaman yağacak?"): the answer looks at the coming days.
     public var looksAhead: Bool { !datePhrased && dayPart == nil }

@@ -89,7 +89,8 @@ final class WeatherQueryService {
                             restingMood: .thinking, theme: .cloudy)
         }
         let result = await TravelWeatherService(container: container)
-            .summary(destination: destination, reference: query.date, origin: currentPlace, demoScenario: demoScenario)
+            .summary(destination: destination, reference: query.tripDate(now: container.now(), timeZone: destination.timeZone),
+                     origin: currentPlace, demoScenario: demoScenario)
         switch result {
         case .success(let summary): return summary.briefing
         case .failure(let error): return container.personality.unavailableBriefing(reason: error.turkishExplanation)

@@ -6,6 +6,8 @@ struct AskedTime {
     var fromNow = false
     /// What is meant once it is over; nil when it is tied to today ("bu sabah") or asks about the past.
     var later: LaterTime?
+    /// "3 saat boyunca dışarıdayız": it says how long, not when.
+    var isLength = false
 }
 
 /// Reads the part of the day, the clock hour or the hours a question asks about, from its normalized words. A part word
@@ -115,7 +117,11 @@ struct TimeOfDayReader {
         }
         guard let last = moments.last, let part = last.part else {
             // The hour then is the engine's to tell: it knows the clock.
-            guard date == nil || date == .today, let minutes = minutesFromNow else { return AskedTime(part: nil) }
+            guard date == nil || date == .today else { return AskedTime(part: nil) }
+            if let (minutes, isLength) = minutesToCome {
+                return AskedTime(part: .span(0, 24), fromNow: true, later: .fromNow(minutes: minutes), isLength: isLength)
+            }
+            guard let minutes = minutesFromNow else { return AskedTime(part: nil) }
             return AskedTime(part: .hour(0), fromNow: true, later: .fromNow(minutes: minutes))
         }
         chosen = last.words.upperBound
@@ -140,21 +146,39 @@ struct TimeOfDayReader {
         return AskedTime(part: until, later: later(until, isUntil: true))
     }
 
-    /// "3 saat sonra", "yarım saat sonra", "bir buçuk saat sonra", "20 dakika sonra"
+    /// "3 saat sonra", "yarım saat sonra", "bir buçuk saat sonra", "20 dakika sonra", "48 saat sonra"
     private var minutesFromNow: Int? {
-        var found: [Int] = []
-        for i in tokens.indices.dropFirst() where token(i + 1)?.hasPrefix("sonra") == true {
-            let isHalfMore = tokens[i - 1].hasPrefix("bucuk")
-            if tokens[i] == "saat", tokens[i - 1] == "yarim" { found.append(30) }
-            guard let count = QuestionWords.count(tokens, endingAt: isHalfMore ? i - 2 : i - 1) else { continue }
-            if tokens[i] == "saat", (1...24).contains(count) { found.append(count * 60 + (isHalfMore ? 30 : 0)) }
-            guard ["dakika", "dk"].contains(tokens[i]), (1...180).contains(count) else { continue }
-            // "1 saat 15 dakika sonra"
-            let hours = token(i - 2) == "saat" ? QuestionWords.count(tokens, endingAt: i - 3) ?? 0 : 0
-            found.append(hours * 60 + count)
-        }
+        let found = tokens.indices.filter { token($0 + 1)?.hasPrefix("sonra") == true }.compactMap(minutes)
         // "Bir saat sonra çıkıp üç saat sonra döneceğim": what is left of the day.
         return found.count == 1 ? found[0] : nil
+    }
+
+    /// "3 saat içinde", "önümüzdeki 12 saatte", "yarım saat boyunca": up to a day; longer ones are told by their days.
+    private var minutesToCome: (minutes: Int, isLength: Bool)? {
+        let found = tokens.indices.filter { words.isToCome($0, "saat", "dakika", "dk") }
+        // "1 saat içinde çıkacağım": what comes after it is asked about. "24 saat içinde ne kadar yağdı?" is over.
+        guard found.count == 1, let i = found.first, !tokens.indices.contains(where: { words.isPast($0) }),
+              !words.isWithin(i) || !tokens.indices.contains(where: { words.isGoing($0) || words.isAppointment($0) }),
+              !["saatte", "dakikada"].contains(tokens[i]) || !tokens.indices.contains(where: words.isSettingOut),
+              !words.isLength(i) || !words.beginsLater,
+              // "3 saat sonra maç var, 2 saat boyunca yağar mı?": not the hours from now on.
+              minutesFromNow == nil,
+              let minutes = minutes(endingAt: i), minutes <= 24 * 60 else { return nil }
+        return (minutes, words.isLength(i))
+    }
+
+    /// "3 saat", "yarım saat", "bir buçuk saat", "20 dakika", "1 saat 15 dakika": the word at `i` ends it.
+    private func minutes(endingAt i: Int) -> Int? {
+        guard i > 0 else { return nil }
+        let isHalfMore = tokens[i - 1].hasPrefix("bucuk"), isHours = tokens[i].hasPrefix("saat")
+        if isHours, tokens[i - 1] == "yarim" { return 30 }
+        guard let count = QuestionWords.count(tokens, endingAt: isHalfMore ? i - 2 : i - 1) else { return nil }
+        if isHours { return (1...1000).contains(count) ? count * 60 + (isHalfMore ? 30 : 0) : nil }
+        guard ["dakika", "dk"].contains(where: tokens[i].hasPrefix), (1...1440).contains(count) else { return nil }
+        var first = i - 1
+        while first > 0, QuestionWords.isNumber(tokens[first - 1]) { first -= 1 }
+        let hours = token(first - 1) == "saat" ? QuestionWords.count(tokens, endingAt: first - 2) ?? 0 : 0
+        return (0...1000).contains(hours) ? hours * 60 + count : nil
     }
 
     // MARK: - Once it is over
@@ -644,7 +668,8 @@ struct TimeOfDayReader {
     private func isMeasure(_ i: Int) -> Bool {
         if token(i + 1) == "bucuk", token(i - 1) != "saat", let unit = token(i + 2) { return Self.isUnit(unit) }
         var last = i
-        if let next = token(i + 1), next.allSatisfy(\.isNumber) { last += 1 }
+        // Not "5'te 2 saat".
+        if tokens[i].allSatisfy(\.isNumber), let next = token(i + 1), next.allSatisfy(\.isNumber) { last += 1 }
         guard tokens[last].allSatisfy(\.isNumber), let unit = token(last + 1) else { return false }
         return Self.isUnit(unit)
     }

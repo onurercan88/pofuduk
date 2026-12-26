@@ -29,7 +29,8 @@ final class TravelWeatherService {
 
     func summary(destination: Place, departure: Date, returnDate: Date?, origin: Place?,
                  demoScenario: MockWeatherData.Scenario?) async -> Result<TravelSummary, WeatherError> {
-        let days = TravelWeatherSummaryEngine.travelDays(departure: departure, returnDate: returnDate, timeZone: destination.timeZone)
+        let days = TravelWeatherSummaryEngine.travelDays(picked: departure, returnDate: returnDate, pickedIn: .current,
+                                                         now: container.now(), timeZone: destination.timeZone)
         return await summary(destination: destination, days: days, origin: origin, demoScenario: demoScenario)
     }
 
