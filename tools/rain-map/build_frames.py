@@ -3,7 +3,7 @@
 
 Downloads the newest complete ICON-EU run from DWD open data (CC BY 4.0) and writes the areas of rain, sleet and snow
 over Turkey per hour and per six hours (`v2`, see rain_areas.py; `RainMapFile` in PofudukCore). Model output, not radar.
-For the versions of the apps before 1.0.27 it still writes `v1`: one transparent Web Mercator PNG per hour and a manifest.
+For 1.0.25 and older, and the first test builds of 1.0.26, it still writes `v1`: one transparent Web Mercator PNG per hour and a manifest.
 
     python build_frames.py --out OUT [--published URL] [--force]
     python build_frames.py --out OUT --data DIR --run 2026-12-10T15:00 --last 24      # files already downloaded
@@ -33,7 +33,7 @@ BOUNDS = {"west": 25.0, "south": 35.0, "east": 45.5, "north": 43.0}  # RainMap.c
 WIDTH = 768  # ~2.3 km per pixel for a 6.5 km model grid: more pixels add memory in the apps, not detail
 LAST_STEP = 36  # hours after the run: a day ahead, also when the run is half a day old
 VARIABLES = ("TOT_PREC", "SNOW_GSP", "SNOW_CON")
-ATTRIBUTION = "Veri: Deutscher Wetterdienst (ICON-EU), CC BY 4.0"
+ATTRIBUTION = "Veri: Deutscher Wetterdienst (ICON-EU), CC BY 4.0; Pofuduk tarafından işlenmiştir"
 # millimetres per hour -> colour and opacity; the legend in RainMapView and the Android legend use the same colours
 # (a new hue needs an app release), the opacity is free to change
 RAIN = [(0.1, (130, 185, 255), 0.55), (0.5, (80, 145, 245), 0.75), (2.0, (60, 90, 225), 0.86),

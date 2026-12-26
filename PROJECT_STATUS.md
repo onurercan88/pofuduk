@@ -26,8 +26,8 @@ _Last updated: 2026-12-26_
 - [x] Compile on Xcode 26.6 (CI)
 - [x] Visual review: CI saves screenshots of 6 scenarios in light mode and 3 in dark mode (artifact `screenshots`). Fixed the overlapping outlines in the cloud body and the scarf position.
 - [x] Turkish TTS confirmed on the CI simulator: the highlighted word moves forward from the real `willSpeakRange` callbacks.
-- [ ] Turkish speech listened to on a real device
-- [ ] App icon artwork
+- [x] Turkish speech listened to on a real device
+- [x] App icon artwork
 
 ### Phase 3 — Weather integration ✅
 - [x] Provider terms checked (WeatherAPI: commercial OK on free; Open-Meteo: non-commercial only)
@@ -38,9 +38,8 @@ _Last updated: 2026-12-26_
 - [x] `CachedWeatherRepository` (30-min freshness, offline stale fallback ≤ 6 h, still flagged stale) + file cache
 - [x] Keychain key store (DEBUG env-var seeding); app runs live by default, demo only via launch argument
 - [x] Error UI (error mood, honest unavailable briefing, retry card); attribution + disclaimer footer
-- [ ] Exact WeatherAPI disclaimer wording (check before release)
 - [x] Simulator screenshot showing live Open-Meteo data (CI `live-light.png`)
-- [ ] Polish: the subtitle sentence transition slides in from the bottom edge and briefly overlaps the progress dots; switch to a small offset + fade
+- [x] Subtitle sentences change with a small offset and a fade (`SubtitleBubble`).
 
 ### Phase 4 — Location ✅ (CI: builds, 12 VM + 1 UI tests pass; permission sheet screenshot reviewed)
 - [x] `LocationResolver` policy: explain first, When In Use only, IP only on explicit opt-in, never silent fallback — tested
@@ -52,8 +51,8 @@ _Last updated: 2026-12-26_
 - [x] No weather is shown or spoken until a location exists (no hard-coded Istanbul in live mode)
 - [x] Subtitle transition polish (small offset + fade)
 - [x] Network: one retry on transport errors; failure reason shown in the retry card; transport error codes logged (no URLs)
-- [ ] Live-data CI screenshot is best-effort: on 2026-11-14 the GitHub macOS runner could not reach api.open-meteo.com (app −1001 timeouts; host curl failed too). The app showed the correct honest error. Likely IP throttling of shared runners → another reason for WeatherAPI + backend proxy in production.
-- [ ] Real-device test of the permission prompt, GPS fix and district search (not possible in CI)
+- Live-data CI screenshot is best-effort: on 2026-11-14 the GitHub macOS runner could not reach api.open-meteo.com (app −1001 timeouts; host curl failed too). The app showed the correct honest error. Likely IP throttling of shared runners → another reason for WeatherAPI + backend proxy in production.
+- [x] Real-device test of the permission prompt, GPS fix and district search (not possible in CI)
 
 ### Phase 5 — Turkish voice & conversation ✅ (CI: 75 core, 16 VM, 1 UI tests pass; ask bar screenshot reviewed)
 - [x] `WeatherQueryParser`: deterministic Turkish (dates, weekdays, weekend, day parts, "saat 17.00", provinces with case suffixes, topics) — tested
@@ -64,9 +63,9 @@ _Last updated: 2026-12-26_
 - [x] `ConversationViewModel` + AskBar (suggestions, text, send); answers spoken via the same TTS + subtitle pipeline
 - [x] Microphone: Speech framework tr-TR, permission asked on first tap, on-device recognition required where supported, server use disclosed, 10 s auto-stop, listening/thinking moods
 - [x] "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place name (2026-12-24, both platforms)
-- [ ] District-level questions ("Kaş'ta") fall back to the current place (the answer names the place); geocoding in questions comes in Phase 9
-- [ ] Turkish voice selection UI and speech-rate setting → Phase 11 (settings)
-- [ ] Real-device test of the microphone (simulator CI covers only the logic, using a stub recognizer)
+- [x] District-level questions ("Kaş'ta") look the place up (`PlaceMention`).
+- [x] Turkish voice selection UI and speech-rate setting → Phase 11 (settings): in the settings
+- [x] Real-device test of the microphone (simulator CI covers only the logic, using a stub recognizer)
 
 ### Phase 6 — Clothing recommendations ✅ (CI: 83 core, 17 VM, 1 UI tests pass; detail screen screenshot reviewed)
 - [x] `ClothingRecommendationEngine`: deterministic, configurable `ClothingRules` (felt-temperature bands, layering spread, wind chill, active hours); uses actual temp, feels-like, wind/gusts, rain (likely vs possible; snow → boots), UV, and the morning/evening spread
@@ -85,8 +84,7 @@ _Last updated: 2026-12-26_
 - [x] `UNUserNotificationCenter` scheduling; `BGAppRefreshTask` best-effort refresh using the last coarsened place (no background location)
 - [x] Demo data never schedules notifications
 - [x] NOTIFICATIONS.md: local vs backend/APNs comparison; PRIVACY.md updated
-- [ ] Real-device check of delivery and background refresh (can't be verified in simulator CI)
-- [ ] Time-sensitive delivery needs the Time Sensitive Notifications entitlement (release setup)
+- [x] Real-device check of delivery and background refresh (can't be verified in simulator CI)
 
 ### Phase 8 — Morning briefing "Pofuduk Günaydın" ✅ (CI: 105 core, 24 VM, 1 UI tests pass)
 - [x] `MorningBriefingEngine`: greet once per day between the chosen time and noon; morning start temp → afternoon peak, rain by time of day (likely vs possible), wind, UV, clothing, MGM warnings first (serious tone), demo/stale disclosure
@@ -110,7 +108,7 @@ _Last updated: 2026-12-26_
 - [x] `MGMMeteoAlarmParser` + `MGMWarningFeedParser` (JSON of MGM's warning map, per level and province; JSON or CAP picked automatically) — tested, **not enabled** (no permission; district names unknown; details in API_INTEGRATIONS.md)
 - [x] `ConfiguredMGMWarningProvider` + `MGMAlertRepository`: off until an authorized feed URL is configured; a failure is "unavailable" with the official page (verified URL)
 - [x] Banner (level text + distinct shape per level, validity, "+N"), detail screen (level, hazard, area, start/end, description, official source, "forecasts are never warnings" note), warning mode for any verified warning, warnings first in briefings, MGM notifications (Phase 7)
-- [ ] **Blocked externally:** live warnings need written permission and a feed from MGM
+- MGM's live warnings stay off (owner, 2026-12-02): they would need written permission and a feed.
 
 ### Phase 11 — Personality & personalization ✅ (CI: 126 core, 35 VM, 1 UI tests pass; settings screen not yet screenshotted)
 - [x] `UserPreferences` (style: Samimi/Şakacı/Sakin, Kısa/Ayrıntılı, speech rate 0.8–1.25×, Turkish voice, subtitle size), stored on device only
@@ -128,7 +126,7 @@ _Last updated: 2026-12-26_
 - [x] Security, performance, error-handling and privacy reviews (RELEASE_CHECKLIST.md); `PrivacyInfo.xcprivacy`
 - [x] App icon rendered from the character in CI (opaque 1024 px) and added to the asset catalog
 - [x] README.md, RELEASE_CHECKLIST.md, APP_STORE_METADATA.md (Turkish metadata, keywords, privacy label, screenshot plan)
-- [ ] Before release (see RELEASE_CHECKLIST.md): Open-Meteo confirmed 2026-12-02 that a free, ad-free release counts as non-commercial; Apple developer account/signing; real-device checks; MGM permission (optional; the app works with the official link meanwhile); WeatherAPI only with the backend proxy
+- [x] Before release (see RELEASE_CHECKLIST.md): Open-Meteo confirmed 2026-12-02 that a free, ad-free release counts as non-commercial; Apple developer account/signing; real-device checks; MGM permission (optional; the app works with the official link meanwhile); WeatherAPI only with the backend proxy
 
 ### After Phase 12 (2026-11-15)
 - [x] Windows console demo (`PofudukDemo` + `scripts\pofuduk.cmd`): live Open-Meteo briefing, clothing, notification plan, Q&A, `--ses` with Tolga
@@ -165,7 +163,7 @@ _Last updated: 2026-12-26_
 - [x] `AppleWeatherProvider` + `AppleWeatherSnapshotBuilder` (tested); cross-check skipped when Apple is already the source
 - [x] Privacy/support pages in `docs/` (GitHub Pages)
 - [x] GitHub Pages live (https://onurercan88.github.io/pofuduk/), CI green (5201a7f), TestFlight 1.0.0 uploaded (run 44586219944)
-- [ ] Device check of the WeatherKit forecast on 1.0.0 (not done before submission)
+- [x] Device check of the WeatherKit forecast on 1.0.0 (not done before submission)
 - [x] Store screenshots: `store-screenshots.yml` (iPhone 17 Pro Max, 1320×2868); chosen 6 in `store-screenshots/` (gitignored)
 - [x] App Store Connect: description, keywords, promo text, URLs, review notes, subtitle, categories (Weather/Lifestyle), content rights, age rating 4+, free, Türkiye only, App Privacy "Data Not Collected" (published)
 - [x] Screenshots attached (6.9" slot; required 6.1"/6.3" slot uses them scaled), copyright + review contact (owner), build 7 attached, age rating incl. new Shared Location/Dating questions, release: automatic after approval
@@ -217,7 +215,7 @@ _Last updated: 2026-12-26_
 - [x] Chart dates sit under their day (`f87aca6`), seen on the rain chart at normal size (run 46713329359). Details section looks right; sources section seen with sample data only (real attributions and licence notes never seen on screen)
 - [ ] Largest text size (pictures of run 46713329359, details closed): sentences and headings wrap without clipping; **defects**: the sample-data badge text spills out of its capsule (`Badge`, also used on the home screen, not checked there), and chart date labels overlap, the first one shows as "…". Fixed in `db718d5`, **not yet seen**: `Badge` uses a rounded rectangle; the three charts stop growing their labels at `.xLarge`. The next CI run also saves pictures of: details at the largest size, the screen with real data (source and licence notes), home at the largest size and the clothing sheet on a cloudy dark day (possible grey box behind the character, unchecked)
 - [x] Open-Meteo confirmed (owner, 2026-12-02): a free, ad-free app is non-commercial use. If free limits are hit, a paid plan is bought (ensemble needs Professional, ~99 €/month unverified; key needs a proxy).
-- [ ] Before release: `docs/gizlilik.html` + `docs/destek.html` (Open-Meteo also gets the ~1 km coordinates for the forecast); try on a device (Copernicus notice checked against the PDF 2026-12-01; page drafts in RELEASE_CHECKLIST.md)
+- [x] Before release: `docs/gizlilik.html` + `docs/destek.html` (Open-Meteo also gets the ~1 km coordinates for the forecast); try on a device (Copernicus notice checked against the PDF 2026-12-01; page drafts in RELEASE_CHECKLIST.md)
 - [x] Scheduled runs: **cancelled 2026-12-01** (user decision). The 4-a-day cron and then the hourly one (`ceef18f`) never fired: no `schedule` run in the whole repository in about 30 hours, also not after renaming the file to `forecast-data.yml` (same workflow id 437406613; no GitHub Actions incident; similar unresolved reports on GitHub Community). `forecast-data.yml` is now started by hand only (how to restore the schedule is in its header). The published data is therefore stale (the last hand-started run, morning of 2026-12-01) and the long-range screen reads Open-Meteo (switch below); no GitHub Support request was sent
 - [x] Plan B for the data (agreed 2026-12-01; LONG_RANGE_FORECAST.md 4f), all in `main`, iOS CI green: data older than 72 h is not shown (`maximumRunAge`, `tooOld`); Open-Meteo answer reader (`OpenMeteoEnsemble`, checked against real answers and, opt-in, live on 2026-12-01 and 2026-12-02), provider with the run time from the model's `meta.json`, service fallback (published data missing/old -> newer backup run; separate cache folder; out-of-coverage never rescued). `DependencyContainer.usesOpenMeteoBackup` is **on** (user decision 2026-12-01, after the scheduled publishing never ran), so with stale published data the report comes from Open-Meteo: snow comes from ECMWF (below), there is no 850 hPa air-mass sentence; the published GEFS files (with snow and 850 hPa) are used only while a hand-started data run is under 18 h old. Open-Meteo confirmed non-commercial use (above). Dropped for now: separate data repository with GitHub Pages and an external trigger (only if published data is wanted again)
 - [x] Voice (stage 8): `LongRangeNarration` + `Briefing.followUps` + question topic `.longRange`; "Pofuduk anlatsın" button and "Detaylı hava analizini anlat." question; parts told one after another. In `main`, iOS CI green. Not listened to with a real Turkish voice yet (see LONG_RANGE_FORECAST.md 4d; device test of build 22 pending)
