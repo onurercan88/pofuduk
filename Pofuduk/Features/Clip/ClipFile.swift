@@ -2,8 +2,8 @@ import AVFoundation
 import PofudukCore
 
 enum ClipError: Error {
-    /// The phone took no more pictures or sound, or could not draw.
-    case refused, stuck, noPicture, noSound
+    /// The phone took no more pictures or sound, or could not draw. `stuck` says where, for the log of a test.
+    case refused, stuck(String), noPicture, noSound
 }
 
 /// Writes the MP4 of a clip, picture by picture: H.264 and AAC, which every messaging app takes.
@@ -23,6 +23,7 @@ actor ClipFile {
     private let samples: [Int16]
     /// How many of `samples` are in the file.
     private var written = 0
+    private var drawn = 0
 
     /// - Parameter samples: mono at `ClipTimeline.rate`.
     init(_ url: URL, samples: [Int16]) throws {
@@ -84,6 +85,7 @@ actor ClipFile {
         guard let room, draw(picture, into: room) else { throw ClipError.noPicture }
         guard pictures.append(room, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(Self.framesPerSecond)))
         else { throw writer.error ?? ClipError.refused }
+        drawn = n + 1
     }
 
     func finish() async throws {
@@ -109,9 +111,14 @@ actor ClipFile {
                 lastStep = ContinuousClock.now
                 continue
             }
-            guard ContinuousClock.now - lastStep < Self.patience else { throw ClipError.stuck }
+            guard ContinuousClock.now - lastStep < Self.patience else { throw ClipError.stuck(state) }
             try await Task.sleep(for: .milliseconds(4))
         }
+    }
+
+    /// If the writer takes pictures here and there was still no room for one, the encoder keeps all it was given.
+    private var state: String {
+        "\(drawn) pictures, \(written) of \(samples.count) samples in; the writer takes pictures: \(video.isReadyForMoreMediaData), sound: \(audio.isReadyForMoreMediaData)"
     }
 
     /// nil as long as `mostPictures` wait for the encoder.

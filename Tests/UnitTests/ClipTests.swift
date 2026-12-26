@@ -311,7 +311,7 @@ final class ClipTests: XCTestCase {
         let studio = studio(making)
         studio.open(home: home)
         await wait { studio.clip != nil }
-        making.result = .failure(ClipError.stuck)
+        making.result = .failure(ClipError.stuck("no room"))
         studio.makeVideo()
         await wait { studio.problem != nil }
         XCTAssertEqual(studio.problem, WeatherClipTexts.failed)
