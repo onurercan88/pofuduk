@@ -479,7 +479,8 @@ final class RealisticSpeechServiceTests: XCTestCase {
             game.tick(2.6)
             XCTAssertEqual(gameSystem.spokenHistory.count, i)
         }
-        XCTAssertEqual(voice.calls, [], "nothing about the phone, and no measuring next to a game")
+        game.prepare()
+        XCTAssertEqual(voice.calls, [], "nothing about the phone, and nothing loaded or measured for a voice this game gave up")
         let asked = voice.asked.count
         game.speak(sentences, rate: 0.6)
         XCTAssertEqual(gameSystem.spokenHistory.count, 3, "twice late: this game does not wait any more")

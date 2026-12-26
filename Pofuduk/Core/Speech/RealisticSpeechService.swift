@@ -153,7 +153,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     }
 
     func prepare() {
-        if isOn, !isAppInBackground() { voice.prepare() }
+        if mayTryVoice, !isAppInBackground() { voice.prepare() }
     }
 
     // MARK: - SpeechServicing
