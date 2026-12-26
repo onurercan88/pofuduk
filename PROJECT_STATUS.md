@@ -1,6 +1,6 @@
 # Pofuduk — Project Status
 
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-26_
 
 ## Environment
 - Dev machine: Windows 11, no Xcode. Swift 6.4.2 → `PofudukCore` builds and tests here (`scripts\swift-core.cmd test`); console demo with live data via `.\scripts\pofuduk.cmd Ankara --ses` (Turkish voice "Microsoft Tolga").
@@ -346,7 +346,7 @@ _Last updated: 2026-12-25_
 - [x] 2026-12-17 1.0.22 (73) uploaded to TestFlight on the owner's yes (run 50012835194, commit `64e44ef`, ~11 min).
 - [x] 2026-12-17 1.0.22 (75) uploaded to TestFlight with the Yıldırım fix (commit `3eb96b2`; run 50038141679, ~9 min; the first run 50034789758 got no macOS runner and uploaded nothing, so build 74 does not exist).
 - [x] 2026-12-17 ~17:55 local: owner said "yayına alabilirsin"; 1.0.22 (75) submitted to App Review ("Waiting for Review", up to 48 h; releases automatically, all users; texts in APP_STORE_METADATA.md). Owner signed in to App Store Connect themselves. Android 1.0.18 (code 19) sent to Play review the same day.
-- [x] 1.0.22 (75) and 1.0.23 (77) were both approved by App Review (each seen when a later upload was refused because the version was closed; 1.0.23 on 2026-12-22, store page not checked). `project.yml` said 1.0.24 from 2026-12-22 and says 1.0.25 since 2026-12-25 (owner: "Evet, 1.0.25 yap"): 1.0.24 (83) was taken out of review on 2026-12-25 on the owner's word and never went public; 1.0.25 (87) took its place, was approved the same day and is public since 23:21 (store page looked at); it brings the own voice, Maç Günü and the videos at once. `project.yml` says 1.0.26 since then (owner: "Evet, hazırla").
+- [x] 1.0.22 (75) and 1.0.23 (77) were both approved by App Review (each seen when a later upload was refused because the version was closed; 1.0.23 on 2026-12-22, store page not checked). `project.yml` said 1.0.24 from 2026-12-22 and says 1.0.25 since 2026-12-25 (owner: "Evet, 1.0.25 yap"): 1.0.24 (83) was taken out of review on 2026-12-25 on the owner's word and never went public; 1.0.25 (87) took its place, was approved the same day and is public since 23:21 (store page looked at); it brings the own voice, Maç Günü and the videos at once. `project.yml` says 1.0.26 since then (owner: "Evet, hazırla"). 1.0.26 (92) was sent to App Review on 2026-12-26 20:41 (owner: "Denedim, yayınla"; released automatically once approved); the same version went to Google for Production at 20:34 (code 30).
 - [x] 2026-12-17 "Bursa Yıldırım hava durumu" (no apostrophe) read as lightning: `yildirim`/`simsek` are place names when "hava", "ilçe"/"mahalle" or "hava durumu" stands by them, or when a bare province stands beside them and the rest asks about any topic; "var mı", "düşer", "riski" etc. after them keep it a lightning question. `stormWordNames` in `WeatherQueryParser`, ported to Android; 1016 (iOS) / 896 (Android) core tests green; a read-only probe of 87 phrasings found 3 left (`yıldırımlı`, "Yıldırım'da peki", "peki Bursa Yıldırım"), all left as they were. Committed as `3eb96b2` (Android `2e4bf88`).
 - [ ] Open: button, lookup flow, picker, "Dolu ne zaman yağacak?" and real Apple place lookup to be tried on a phone (1.0.22 (75) has the hail condition and the Yıldırım fix); long-range ensemble and MGM/traffic cards still cover Turkey only.
 
@@ -367,7 +367,7 @@ _Last updated: 2026-12-25_
 - [ ] Odds API and fixtur.es answers.
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
-- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, on by default (owner, 2026-12-23), home screen only at first; since 2026-12-26 the quiz and the games speak with it too (the owner noticed the other voice in Gökyüzü Meydanı). On TestFlight since 2026-12-26 19:16: 1.0.26 (92) = `2c95aad`, all checks green (run 51963507269); on Android in code 30. [ ] In the games not tried on a phone.
+- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, on by default (owner, 2026-12-23), home screen only at first; since 2026-12-26 the quiz and the games speak with it too (the owner noticed the other voice in Gökyüzü Meydanı). On TestFlight since 2026-12-26 19:16: 1.0.26 (92) = `2c95aad`, all checks green (run 51963507269); on Android in code 30. The owner tried 1.0.26 before the release ("Denedim, yayınla").
 - [x] Core on both platforms with shared goldens; Android written, reviewed and tried on the emulator.
 - [x] iOS app layer written (`Pofuduk/Core/Speech/Realistic*`, `LiteRTVoiceGraphs`, setting, "Açık kaynak bildirimleri", privacy manifest, CI checks). 27 tests of the parts without Apple frameworks pass on Windows.
 - [x] iOS CI green on `890348b` (run 51412363749; the voice runs on the simulator: 88 dB, 1.9 s to load, 440 MB while loaded). The first upload (run 51426190358) was refused: App Store Connect does not take LiteRT's arm64e slice. `testflight.yml` now removes it before signing.

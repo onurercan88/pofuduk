@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.25 (build 87) is live since 2026-12-25 23:21 ("Ready for Distribution", store page looked at); before it 1.0.23 (77), 1.0.24 never went public. 1.0.26 is being prepared |
+| Version | 1.0.25 (build 87) is live since 2026-12-25 23:21 ("Ready for Distribution", store page looked at); before it 1.0.23 (77), 1.0.24 never went public. 1.0.26 (build 92) waits for Apple's review since 2026-12-26 20:41 |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,8 +37,8 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.26 (being prepared; owner's "Evet, hazırla" of 2026-12-25)
-1.0.25 was approved on 2026-12-25, so `project.yml` says 1.0.26 since that evening. App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy stay as they are; in the App Review note the voice now speaks "on the home screen, in the quiz and in the games".
+## 1.0.26 (submitted 2026-12-26 at 20:41 local)
+Build 92 (`2c95aad`, TestFlight run 51972247471, all checks green in run 51963507269). The owner tried it on a phone and said "Denedim, yayınla". Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged. In the App Review note (3956 of 4000 bytes): the voice speaks "on the home screen, in the quiz and in the games", "Yağış Haritası" is "redesigned in 1.0.26 … within 150 km of the chosen place", and the line on "Hava Macerası" is shorter to make room.
 
 What's New (Turkish):
 • Yağış Haritası yenilendi: Bulunduğun yerin 150 km çevresini 6 saatlik dilimlerle ya da saat saat izle. Yağmur mavi, karla karışık yeşil, kar mor. Altında yağışın ne zaman yayılacağı ve en çok nereye düşeceği yazıyor.
