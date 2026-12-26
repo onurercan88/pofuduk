@@ -1,4 +1,5 @@
-"""Checks of the picture code in build_frames.py with made-up model data (no download, no GRIB files).
+"""Checks of the picture and area code (build_frames.py, rain_areas.py) with made-up model data (no download, no GRIB
+files).
 
     python tools/rain-map/test_build_frames.py
 """
@@ -16,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_frames as bf  # noqa: E402
+import rain_areas as ra  # noqa: E402
 
 
 def cells(spacing=0.06, west=24.0, east=46.5, south=34.0, north=44.0, seed=1):
@@ -42,6 +44,28 @@ def decode(data):
     raw = np.frombuffer(zlib.decompress(idat), np.uint8).reshape(height, 1 + width * 4)
     assert (raw[:, 0] == 2).all()
     return np.cumsum(raw[:, 1:].reshape(height, width, 4), axis=0, dtype=np.uint8)
+
+
+def points(ring):
+    """Longitudes and latitudes of a ring as the apps read it."""
+    return np.cumsum(np.array(ring).reshape(-1, 2), axis=0) / ra.SCALE
+
+
+def inside(shape, lon, lat):
+    """Whether a point lies in the outline of a shape and in none of its holes."""
+    crossings = 0
+    for ring in shape:
+        corners = points(ring)
+        for (x1, y1), (x2, y2) in zip(corners, np.roll(corners, -1, axis=0)):
+            if (y1 > lat) != (y2 > lat) and x1 + (lat - y1) / (y2 - y1) * (x2 - x1) > lon:
+                crossings += 1
+    return crossings % 2 == 1
+
+
+def reading(areas, lon, lat):
+    """Kind and deepest level painted at a point; None where nothing is."""
+    found = [(a["level"], a["kind"]) for a in areas if any(inside(shape, lon, lat) for shape in a["shapes"])]
+    return (max(found)[1], max(found)[0]) if found else None
 
 
 class GridTests(unittest.TestCase):
@@ -124,6 +148,90 @@ class PaintTests(unittest.TestCase):
         self.assertFalse(np.allclose(self.one(1.0)[:3], self.one(1.0, True)[:3]))
 
 
+class AreaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.grid = bf.Grid(*cells())
+        cls.lon = cls.grid.lon.reshape(cls.grid.height, cls.grid.width)
+        cls.lat = cls.grid.lat.reshape(cls.grid.height, cls.grid.width)
+
+    def hill(self, lon, lat, size=1.0):
+        return np.exp(-(((self.lon - lon) / size) ** 2 + ((self.lat - lat) / size) ** 2))
+
+    def test_the_level_at_a_point_is_the_amount_there(self):
+        water = 30 * self.hill(35, 39)
+        areas = ra.areas(water, np.zeros_like(water), ra.PERIOD_LEVELS, self.grid)
+        for away in (0.0, 0.5, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4):
+            millimetres = 30 * np.exp(-away ** 2)
+            level = np.searchsorted(ra.PERIOD_LEVELS, millimetres, side="right") - 1
+            self.assertEqual(reading(areas, 35 + away, 39), ("rain", level) if level >= 0 else None, f"{away} degrees away")
+
+    def test_rain_sleet_and_snow_by_the_share_of_snow(self):
+        water = np.full(self.lon.shape, 3.0)
+        share = np.clip((self.lon - 30) / 10, 0, 1)  # none at 30 E, all of it at 40 E
+        areas = ra.areas(water, water * share, ra.PERIOD_LEVELS, self.grid)
+        for lon, kind in ((28, "rain"), (31.5, "rain"), (32.5, "sleet"), (37.5, "sleet"), (38.5, "snow"), (44, "snow")):
+            self.assertEqual(reading(areas, lon, 39), (kind, 2), lon)
+        self.assertEqual([a["kind"] for a in areas], ["rain"] * 3 + ["sleet"] * 3 + ["snow"] * 3)
+        self.assertEqual([a["level"] for a in areas], [0, 1, 2] * 3)  # light to deep, as they are painted
+
+    def test_a_dry_middle_is_a_hole(self):
+        water = np.where(self.hill(35, 39) > 0.6, 0.0, 5 * self.hill(35, 39, 2.0))
+        areas = ra.areas(water, np.zeros_like(water), ra.PERIOD_LEVELS, self.grid)
+        self.assertEqual(len(areas[0]["shapes"][0]), 2)
+        self.assertIsNone(reading(areas, 35, 39))
+        self.assertIsNotNone(reading(areas, 36.5, 39))
+
+    def test_nothing_falls(self):
+        for millimetres in (0.0, 0.15):
+            water = np.full(self.lon.shape, millimetres)
+            self.assertEqual(ra.areas(water, np.zeros_like(water), ra.HOUR_LEVELS, self.grid), [])
+
+    def test_a_speck_is_left_out_and_a_shower_is_not(self):
+        water = np.zeros(self.lon.shape)
+        water[100, 100] = 3.0
+        self.assertEqual(ra.areas(water, water * 0, ra.HOUR_LEVELS, self.grid), [])
+        water[200:206, 300:306] = 3.0
+        self.assertIsNotNone(reading(ra.areas(water, water * 0, ra.HOUR_LEVELS, self.grid), self.lon[203, 303], self.lat[203, 303]))
+
+    def test_coordinates_stay_inside_the_bounds(self):
+        water = np.full(self.lon.shape, 8.0)  # rain up to every edge of the map
+        ring = points(ra.areas(water, water * 0, ra.HOUR_LEVELS, self.grid)[0]["shapes"][0][0])
+        self.assertGreaterEqual(len(ring), 4)
+        west, south, east, north = (bf.BOUNDS[k] for k in ("west", "south", "east", "north"))
+        self.assertTrue((ring[:, 0] >= west).all() and (ring[:, 0] <= east).all())
+        self.assertTrue((ring[:, 1] >= south).all() and (ring[:, 1] <= north).all())
+        self.assertFalse((ring[0] == ring[-1]).all())  # the apps close it
+
+    def test_a_simplified_outline_stays_close(self):
+        angle = np.linspace(0, 2 * np.pi, 721)
+        circle = np.column_stack([100 + 40 * np.cos(angle), 100 + 40 * np.sin(angle)])
+        ring = ra.simplified(circle, ra.TOLERANCE)
+        self.assertLess(len(ring), 80)
+        self.assertAlmostEqual(ra.area(ring), np.pi * 1600, delta=2 * np.pi * 40 * ra.TOLERANCE)
+
+
+class PeriodTests(unittest.TestCase):
+    def spans(self, run_hour, now_hour, last=36):
+        day = dt.datetime(2026, 12, 25, tzinfo=dt.timezone.utc)
+        return ra.periods(day + dt.timedelta(hours=run_hour), day + dt.timedelta(hours=now_hour), last)
+
+    def test_periods_begin_at_six_hour_marks_in_turkey(self):
+        # run at 06 UTC, 10.30 UTC is 13.30 in Turkey: 12-18 local time began at 09 UTC, three hours into the run
+        self.assertEqual(self.spans(6, 10.5), [(3, 9), (9, 15), (15, 21), (21, 27), (27, 33)])
+
+    def test_the_period_that_began_before_the_run_begins_with_it(self):
+        self.assertEqual(self.spans(12, 14.2)[:2], [(0, 3), (3, 9)])  # 15 h in Turkey, 12-18 is running
+
+    def test_a_period_the_run_does_not_reach_is_left_out(self):
+        self.assertEqual(self.spans(6, 10.5, last=14), [(3, 9)])
+        self.assertEqual(self.spans(6, 10.5, last=8), [])
+
+    def test_totals_are_four_periods_in_a_row(self):
+        self.assertEqual(ra.totals([(3, 9), (9, 15), (15, 21), (21, 27), (27, 33)]), [(3, 27), (9, 33)])
+        self.assertEqual(ra.totals([(3, 9), (9, 15), (15, 21)]), [])
+
+
 class ContractTests(unittest.TestCase):
     """What the installed apps hard-code: changing any of this needs an app release (or breaks the old apps)."""
 
@@ -141,6 +249,14 @@ class ContractTests(unittest.TestCase):
 
     def test_frames_stay_below_what_the_apps_accept(self):
         self.assertLess(bf.LARGEST_FRAME, 600_000)
+        self.assertLess(ra.LARGEST_FILE, 8_000_000)
+
+    def test_the_apps_have_six_colours_for_a_kind(self):
+        # RainMapPalette in both apps; they read the numbers of the legend from the file
+        self.assertEqual(ra.SCHEMA, 2)
+        for levels in (ra.HOUR_LEVELS, ra.PERIOD_LEVELS, ra.TOTAL_LEVELS):
+            self.assertEqual(len(levels), 6)
+            self.assertEqual(levels, sorted(levels))
 
 
 class QuantiseTests(unittest.TestCase):
@@ -239,6 +355,25 @@ class BuildTests(unittest.TestCase):
                         hourly = (2 * step - 1) * water[row, column]  # this hour only, not the total since the run
                         expected = bf.paint(np.array([[hourly]]), np.array([[in_the_west and step <= 3]]))[0, 0]
                         np.testing.assert_allclose(picture[row, column], expected, atol=3, err_msg=f"hour {step}, {longitude}E")
+
+                files = {}
+                for name in ("hours", "periods"):
+                    with open(os.path.join(out, "v2", f"{name}.json"), encoding="utf-8") as handle:
+                        files[name] = json.load(handle)
+                    self.assertEqual((files[name]["schema"], files[name]["run"]), (2, "2026-12-10T15:00:00Z"))
+                    self.assertEqual(files[name]["bounds"], bf.BOUNDS)
+                self.assertEqual([(f["start"], f["hours"]) for f in files["hours"]["frames"]],
+                                 [(f["start"], 1) for f in manifest["frames"]])
+                # 18-24 o'clock in Turkey is running; it began with the run
+                self.assertEqual([(f["start"], f["hours"]) for f in files["periods"]["frames"]], [("2026-12-10T15:00:00Z", 6)])
+                self.assertEqual(files["periods"]["totals"], [])
+                # in the middle: 5 mm in the third hour, 60 % of it snow in the west; 36 mm in six hours, 15 % of it snow
+                hours, period = files["hours"]["frames"], files["periods"]["frames"][0]["areas"]
+                self.assertEqual(reading(hours[0]["areas"], 34, 39)[0], "sleet")
+                self.assertEqual(reading(hours[0]["areas"], 36.5, 39)[0], "rain")
+                self.assertEqual(reading(hours[3]["areas"], 34, 39), ("rain", 4))  # 11 mm at 35 E, about 9.8 mm here
+                self.assertEqual(reading(period, 35, 39), ("rain", 5))
+                self.assertIsNone(reading(period, 26, 35.5))
         finally:
             bf.read = real
 

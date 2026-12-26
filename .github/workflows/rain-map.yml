@@ -1,6 +1,6 @@
 name: Rain map data
 
-# Draws the newest ICON-EU run over Turkey (tools/rain-map/build_frames.py) and publishes the images to the
+# Works out the rain of the newest ICON-EU run over Turkey (tools/rain-map/build_frames.py) and publishes it to the
 # `rain-map` data branch: a single commit, replaced every time, never merged. The app reads them from there.
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: 'Draw the newest run again even if it is already published (after a change to the look)'
+        description: 'Build the newest run again even if it is already published (after a change to the scripts)'
         type: boolean
         default: false
 
@@ -32,9 +32,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install the GRIB reader and the mesh interpolation
+      - name: Install the GRIB reader, the mesh interpolation and the contours
         run: pip install -r tools/rain-map/requirements.txt
-      - name: Check the picture code
+      - name: Check the picture and area code
         run: python tools/rain-map/test_build_frames.py
       - name: Build the newest run
         env:
@@ -49,7 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP/rain-map" 2>/dev/null || { echo "Nothing new to publish."; exit 0; }
-          test -f v1/manifest.json
+          test -f v1/manifest.json && test -f v2/hours.json && test -f v2/periods.json
           du -sh .
           git init -q -b rain-map
           git config user.name "github-actions[bot]"

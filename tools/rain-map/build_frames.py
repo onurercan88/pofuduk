@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Builds the precipitation forecast map the app shows (.github/workflows/rain-map.yml).
 
-Downloads the newest complete ICON-EU run from DWD open data (CC BY 4.0) and writes one transparent Web Mercator
-PNG per hour over Turkey, plus a manifest (`RainMapManifest` in PofudukCore). Model output, not radar.
+Downloads the newest complete ICON-EU run from DWD open data (CC BY 4.0) and writes the areas of rain, sleet and snow
+over Turkey per hour and per six hours (`v2`, see rain_areas.py; `RainMapFile` in PofudukCore). Model output, not radar.
+For the versions of the apps before 1.0.27 it still writes `v1`: one transparent Web Mercator PNG per hour and a manifest.
 
     python build_frames.py --out OUT [--published URL] [--force]
     python build_frames.py --out OUT --data DIR --run 2026-12-10T15:00 --last 24      # files already downloaded
@@ -23,6 +24,8 @@ import zlib
 import eccodes
 import numpy as np
 from scipy.spatial import Delaunay
+
+import rain_areas
 
 SOURCE = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p"
 SCHEMA = 1
@@ -73,12 +76,12 @@ def newest_complete_run(last):
 
 
 def published_run(url):
-    """The run already published, or None."""
+    """The run already published, or None. The last file the job writes speaks for the others."""
     try:
-        manifest = json.loads(fetch(url.rstrip("/") + "/v1/manifest.json", attempts=1))
-        if manifest.get("schema") != SCHEMA:
+        published = json.loads(fetch(url.rstrip("/") + "/v2/periods.json", attempts=1))
+        if published.get("schema") != rain_areas.SCHEMA:
             return None
-        return dt.datetime.fromisoformat(manifest["run"].replace("Z", "+00:00"))
+        return dt.datetime.fromisoformat(published["run"].replace("Z", "+00:00"))
     except (OSError, ValueError, KeyError):
         return None
 
@@ -112,6 +115,7 @@ class Grid:
         top, bottom = float(mercator(north)), float(mercator(south))
         self.width = width
         self.height = round(width * (top - bottom) / math.radians(east - west))
+        self.west, self.east, self.top, self.bottom = west, east, top, bottom
         columns = west + (np.arange(width) + 0.5) / width * (east - west)
         rows = np.degrees(2 * np.arctan(np.exp(top - (np.arange(self.height) + 0.5) / self.height * (top - bottom))) - np.pi / 2)
         self.lon, self.lat = (a.ravel() for a in np.meshgrid(columns, rows))
@@ -136,6 +140,12 @@ class Grid:
 
     def sample(self, field):
         return (field[self.sources] * self.weights).sum(axis=1).reshape(self.height, self.width)
+
+    def degrees(self, x, y):
+        """Longitude and latitude of points given in pixels (whole numbers are the middle of a pixel)."""
+        lon = self.west + (x + 0.5) / self.width * (self.east - self.west)
+        rows = self.top - (y + 0.5) / self.height * (self.top - self.bottom)
+        return lon, np.degrees(2 * np.arctan(np.exp(rows)) - np.pi / 2)
 
 
 def paint(water, snowing):
@@ -205,29 +215,62 @@ def build(data, run, now, last, out):
         return total, snow
 
     os.makedirs(os.path.join(out, "v1", "frames"), exist_ok=True)
-    frames = []
-    before = accumulated(first - 1)
-    for step in range(first, last + 1):
-        after = accumulated(step)
-        water = np.clip(grid.sample(after[0] - before[0]), 0, None)
-        frozen = np.clip(grid.sample(after[1] - before[1]), 0, None)
-        before = after
-        path = f"v1/frames/{run:%Y%m%d%H}_{step:02d}.png"
-        with open(os.path.join(out, path), "wb") as handle:
-            handle.write(encode(paint(water, frozen >= 0.5 * water)))
-        frames.append({"start": stamp(run + dt.timedelta(hours=step - 1)), "path": path})
+    os.makedirs(os.path.join(out, "v2"), exist_ok=True)
+    spans = rain_areas.periods(run, now, last)
+    sums = rain_areas.totals(spans)
+    if not spans:
+        raise SystemExit("the run holds no whole period from now on")
+    edges = {step for span in spans for step in span}  # the steps whose sums since the run the periods need
+    kept = {}
 
-    manifest = {"schema": SCHEMA, "run": stamp(run), "publishedAt": stamp(now), "bounds": BOUNDS,
-                "attribution": ATTRIBUTION, "frames": frames}
-    with open(os.path.join(out, "v1", "manifest.json"), "w", encoding="utf-8") as handle:
-        json.dump(manifest, handle, ensure_ascii=False)
+    def between(earlier, later):
+        """Water and snow that fall between two sums since the run, on the map's grid."""
+        return tuple(np.clip(grid.sample(b - a), 0, None) for a, b in zip(earlier, later))
+
+    def frame(first, last, fallen, levels):
+        return {"start": stamp(run + dt.timedelta(hours=first)), "hours": last - first,
+                "areas": rain_areas.areas(*fallen, levels, grid)}
+
+    frames, hours = [], []
+    before = None
+    for step in range(min(first - 1, spans[0][0]), last + 1):
+        after = accumulated(step)
+        if step in edges:
+            kept[step] = after
+        if before is not None and step >= first:
+            water, frozen = between(before, after)
+            path = f"v1/frames/{run:%Y%m%d%H}_{step:02d}.png"
+            with open(os.path.join(out, path), "wb") as handle:
+                handle.write(encode(paint(water, frozen >= 0.5 * water)))
+            frames.append({"start": stamp(run + dt.timedelta(hours=step - 1)), "path": path})
+            hours.append(frame(step - 1, step, (water, frozen), rain_areas.HOUR_LEVELS))
+        before = after
+
+    about = {"run": stamp(run), "publishedAt": stamp(now), "bounds": BOUNDS, "attribution": ATTRIBUTION}
+
+    def write(path, content):
+        data = json.dumps(content, ensure_ascii=False, separators=(",", ":")).encode()
+        if len(data) > rain_areas.LARGEST_FILE:
+            raise SystemExit(f"{path} is {len(data)} bytes")
+        with open(os.path.join(out, path), "wb") as handle:
+            handle.write(data)
+        return len(data)
+
+    def parts(spans, levels):
+        return [frame(a, z, between(kept[a], kept[z]), levels) for a, z in spans]
+
+    write("v1/manifest.json", {"schema": SCHEMA, **about, "frames": frames})
+    size = write("v2/hours.json", {"schema": rain_areas.SCHEMA, **about, "levels": rain_areas.HOUR_LEVELS, "frames": hours})
+    size += write("v2/periods.json", {"schema": rain_areas.SCHEMA, **about, "levels": rain_areas.PERIOD_LEVELS,
+                                      "frames": parts(spans, rain_areas.PERIOD_LEVELS),
+                                      "totalLevels": rain_areas.TOTAL_LEVELS, "totals": parts(sums, rain_areas.TOTAL_LEVELS)})
     with open(os.path.join(out, "README.md"), "w", encoding="utf-8") as handle:
         handle.write("# Rain map data\n\nGenerated automatically; replaced on every update. Hourly precipitation over "
-                     "Turkey from the ICON-EU model, drawn as transparent images. Not radar, not an official forecast "
+                     "Turkey from the ICON-EU model, as shapes (v2) and transparent images (v1). Not radar, not an official forecast "
                      f"or warning.\n\nData basis: Deutscher Wetterdienst, CC BY 4.0 (processed).\n{ATTRIBUTION}\n")
     sizes = [os.path.getsize(os.path.join(out, f["path"])) for f in frames]
     print(f"run {stamp(run)}: {len(frames)} frames {grid.width}x{grid.height}, "
-          f"{sum(sizes) // 1024} KB, largest {max(sizes) // 1024} KB")
+          f"{sum(sizes) // 1024} KB, largest {max(sizes) // 1024} KB; {len(spans)} periods, shapes {size // 1024} KB")
 
 
 def main():

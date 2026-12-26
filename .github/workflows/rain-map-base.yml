@@ -1,0 +1,28 @@
+name: Rain map relief and shore
+
+# Builds the parts of the rain map that never change (tools/rain-map/build_base.py). Run by hand after a change to that
+# script; the artifact goes into Pofuduk/Resources/Map here and app/src/main/assets/rainmap of the Android app.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/rain-map
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r tools/rain-map/requirements-base.txt
+      - run: python tools/rain-map/test_build_base.py
+      - run: python tools/rain-map/build_base.py --out "$RUNNER_TEMP/base" --downloads "$RUNNER_TEMP/sources"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rain-map-base
+          path: ${{ runner.temp }}/base

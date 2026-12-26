@@ -1,0 +1,6 @@
+# only for build_base.py, which runs by hand
+numpy==2.3.1
+pillow==12.0.0
+pyshp==2.3.1
+rasterio==1.4.3
+shapely==2.1.2
