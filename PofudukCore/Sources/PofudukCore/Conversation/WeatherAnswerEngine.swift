@@ -127,8 +127,8 @@ public struct WeatherAnswerEngine: Sendable {
                     query.dayPart = part.inTheEvening(of: before) ?? part
                 }
             }
-            let days = max(next.days, earlier)
-            if days > 0 { query.date = days == 1 ? .tomorrow : .inDays(days) }
+            let ahead = max(next.days, earlier)
+            if ahead > 0 { query.date = ahead == 1 ? .tomorrow : .inDays(ahead) }
             if isDaysSun { fresh.date = query.date }
             guard let moved = context() else { return isDaysSun ? fresh : query }
             asked = moved
