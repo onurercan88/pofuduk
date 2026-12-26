@@ -146,10 +146,11 @@ final class QuizViewModel {
     }
 
     /// A voice that falls silent without saying so (no events at all) must not hold the countdown for good. The
-    /// patience grows with the sentence, for voices that report no single words.
+    /// patience grows with the sentence, for voices that report no single words, and leaves room for the phone's voice when the
+    /// realistic one does not come.
     private func watchReading() {
         readingGuard?.cancel()
-        let patience = 5 + 0.15 * Double(track.currentSentence?.count ?? 0)
+        let patience = 5 + VoiceRun.startPatience + 0.15 * Double(track.currentSentence?.count ?? 0)
         readingGuard = Task { [weak self] in
             try? await Task.sleep(for: .seconds(patience))
             guard !Task.isCancelled else { return }

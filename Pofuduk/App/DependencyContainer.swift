@@ -20,8 +20,10 @@ final class DependencyContainer {
     let quizHistoryStore: QuizHistoryStore
     let adventureScoreStore: WeatherAdventureScoreStore
     let skyWorldProgressStore: SkyWorldProgressStoring
-    /// Tests and previews hand in their own speech: the quiz and the mini game then get a silent one too.
+    /// Tests and previews hand in their own speech: the quiz and the games then get a silent one too.
     private let usesInjectedSpeech: Bool
+    /// One of their own for the quiz and the games, so that the home screen's subtitles stay untouched; "Gerçekçi ses" speaks there too.
+    private let makeGameSpeech: @MainActor () -> SpeechServicing
     /// Non-nil = start in clearly labelled demo mode (previews, tests, CI screenshots).
     let initialDemoScenario: MockWeatherData.Scenario?
     /// Apple's geocoding for a place name in a question that no offline list knows; replaced in tests.
@@ -84,6 +86,12 @@ final class DependencyContainer {
         let ownVoice = speech == nil ? RealisticSpeechService.make() : nil
         self.realisticVoice = realisticVoice ?? ownVoice
         self.speech = speech ?? ownVoice ?? SpeechService()
+        let isInjected = speech != nil
+        makeGameSpeech = { () -> SpeechServicing in
+            if isInjected { return PreviewSpeechService() }
+            if let ownVoice { return ownVoice.forGame() }
+            return SpeechService()
+        }
         self.clips = clips ?? Self.makeClips(voice: ownVoice?.voice, http: http, now: now)
         self.speechRecognizer = speechRecognizer ?? SpeechRecognitionService()
         self.location = location ?? LocationService(ipProvider: Self.makeIPProvider(keychain: keychain, http: http))
@@ -210,9 +218,8 @@ final class DependencyContainer {
         UserDefaults.standard.removeObject(forKey: QuizViewModel.feedbackKey)
     }
 
-    /// The quiz speaks with a synthesizer of its own, so it never touches the home screen's subtitles.
     func makeQuizViewModel(defaults: UserDefaults = .standard) -> QuizViewModel {
-        let voice: SpeechServicing = usesInjectedSpeech ? PreviewSpeechService() : SpeechService()
+        let voice = makeGameSpeech()
         let preferences = preferencesStore.load()
         voice.setVoice(preferences.voiceIdentifier)
         voice.setPitch(preferences.voiceTone.pitchMultiplier)
@@ -249,16 +256,15 @@ final class DependencyContainer {
         seed = defaults.string(forKey: "pofuduk.skySeed").flatMap { UInt64($0) }
         #endif
         return SkyWorldCoordinator(store: skyWorldProgressStore,
-                                   makeSpeech: { () -> SpeechServicing in isInjected ? PreviewSpeechService() : SpeechService() },
+                                   makeSpeech: makeGameSpeech,
                                    voice: (preferences.voiceIdentifier, preferences.voiceTone.pitchMultiplier,
                                            SpeechService.defaultRate * Float(preferences.clampedSpeechRate)),
                                    wants3D: !isInjected, forcesFlat: forcesFlat, gameSeed: seed,
                                    homeSoundOn: { defaults.object(forKey: "pofuduk.soundOn") == nil || defaults.bool(forKey: "pofuduk.soundOn") })
     }
 
-    /// The mini game speaks with a synthesizer of its own, made only when it is opened.
+    /// The mini game's voice is made only when it is opened.
     func makeWeatherAdventureViewModel(defaults: UserDefaults = .standard) -> WeatherAdventureViewModel {
-        let isInjected = usesInjectedSpeech
         var configuration = WeatherAdventureConfiguration.standard
         var seed: UInt64?
         #if DEBUG
@@ -270,10 +276,7 @@ final class DependencyContainer {
         if defaults.bool(forKey: "pofuduk.gameForgiving") { configuration.invulnerability = 3600 }
         #endif
         return WeatherAdventureViewModel(configuration: configuration, scoreStore: adventureScoreStore,
-                                         makeSpeech: { () -> SpeechServicing in
-                                             isInjected ? PreviewSpeechService() : SpeechService()
-                                         },
-                                         seed: seed)
+                                         makeSpeech: makeGameSpeech, seed: seed)
     }
 
     /// The fixtures Worker's address from Info.plist (`MatchDayServiceURL`); empty until the owner has deployed it.

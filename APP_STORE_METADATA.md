@@ -38,7 +38,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
 ## 1.0.26 (being prepared; owner's "Evet, hazırla" of 2026-12-25)
-1.0.25 was approved on 2026-12-25, so `project.yml` says 1.0.26 since that evening. App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy and the App Review note stay as they are.
+1.0.25 was approved on 2026-12-25, so `project.yml` says 1.0.26 since that evening. App Review only after the owner has tried it and says so. Description, keywords, promo text, App Privacy stay as they are; in the App Review note the voice now speaks "on the home screen, in the quiz and in the games".
 
 What's New (Turkish):
 • Maç Günü artık ileriye bakıyor: Stadın çevresinde geçmiş günlerin yerine bugünün ve önümüzdeki günlerin havasını görürsün.
@@ -46,6 +46,7 @@ What's New (Turkish):
 • "Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?" diye sorarsan bu saatlerin hepsine bakıp cevap verir. "Akşam ne giyeyim?" sorusunda da akşamın havasına göre önerir.
 • Birkaç günü birden sorabilirsin: "Cumaya kadar yağmur var mı?", "Cuma gidip pazar döneceğim, hava nasıl?", "Haftaya cuma hava nasıl?"
 • "Bu gece" dediğinde gece yarısından sonrasını da anlatır. "Bugün hava güneşli mi?" diye sorduğunda havanın güneşli mi bulutlu mu olacağını da söyler.
+• Pofuduk artık bilgi yarışmasında ve Gökyüzü Meydanı'nda da ana ekrandaki sesiyle konuşuyor.
 • Günaydın bildirimi düzeldi: Açtıysan artık her sabah seçtiğin saatte gelir, bir önceki sabah uygulamayı açmış olman yeter. Bildirim ayarlarından açabilirsin.
 
 ## 1.0.25 (submitted 2026-12-25 at 18:01 local; public since 23:21 the same day)
@@ -73,7 +74,7 @@ What's New (Turkish, replaced the 1.0.23 text):
 • Koyu görünümde düğme yazıları daha okunaklı; Ayarlar'a gizlilik politikası bağlantısı eklendi.
 
 App Review note (two added lines; Apple wants new features named there):
-`"Gerçekçi ses (deneme)" (new in 1.0.24, on by default, can be turned off in Settings (Ayarlar) > Pofuduk): the character's own voice on the home screen. It is a computer-generated voice made on the device by a speech model inside the app; no text or audio is sent anywhere. If it is not ready in time, the system's Turkish voice speaks instead.`
+`"Gerçekçi ses (deneme)" (new in 1.0.24, on by default, can be turned off in Settings (Ayarlar) > Pofuduk): the character's own voice on the home screen, in the quiz and in the games. It is a computer-generated voice made on the device by a speech model inside the app; no text or audio is sent anywhere. If it is not ready in time, the system's Turkish voice speaks instead.`
 `"Maç Günü" (new in 1.0.24) is a card on the home screen: choose a football club to see its next match and the weather forecast at the stadium. No account, scores, betting or club logos. The chosen club is stored on the device; only its ID is sent to our server to look up the next match, and it is not stored there. During a league break some clubs have no upcoming match; the screen then says so.`
 
 ## 1.0.23 (submitted 2026-12-18 about 09:30 local; approved, "Ready for Distribution" seen 2026-12-24)

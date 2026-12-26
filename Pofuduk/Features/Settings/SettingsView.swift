@@ -143,7 +143,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var realisticVoice: some View {
         Toggle("Gerçekçi ses (deneme)", isOn: Binding(get: { prefs.realisticVoice }, set: { v in viewModel.updatePreferences { $0.realisticVoice = v } }))
-        Text("Bu ses bir insana ait değil, yapay zekâ ile üretildi. Telefonunda çalışır; Pofuduk'un söyledikleri hiçbir yere gönderilmez. Şimdilik ana ekranda konuşur, yarışmada ve oyunlarda telefonunun sesi kalır.")
+        Text("Bu ses bir insana ait değil, yapay zekâ ile üretildi. Telefonunda çalışır; Pofuduk'un söyledikleri hiçbir yere gönderilmez. Yarışmada ve oyunlarda da bu ses konuşur; yetişemediği yerde telefonunun sesi devam eder.")
             .font(.footnote).foregroundStyle(.secondary)
         if viewModel.realisticVoiceFailed {
             Text("Gerçekçi ses şu an açılamadı\(viewModel.availableVoices.isEmpty ? "" : ", Pofuduk telefonunun sesiyle konuşuyor"). Kapatıp açarak yeniden deneyebilirsin.")

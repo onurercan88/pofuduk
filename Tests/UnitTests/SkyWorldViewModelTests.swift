@@ -172,6 +172,28 @@ final class SkyWorldViewModelTests: XCTestCase {
         XCTAssertEqual(game.engine.phase, .action)
     }
 
+    /// The realistic voice needs a moment for its first word: the player must not pay for it.
+    func testTheQuestionsTimeWaitsForAVoiceThatIsAboutToSpeak() throws {
+        var progress = SkyWorldProgress()
+        progress.difficulty = .master
+        let model = makeModel(progress: progress)
+        model.begin()
+        model.select(.rainforest)
+        model.play()
+        guard case .water(let game)? = model.session else { return XCTFail("a water journey was made") }
+        voice.dropsUtterances = true   // asked, and nothing is heard yet
+        game.begin()
+        let limit = try XCTUnwrap(game.engine.timeLeft)
+        for _ in 0..<60 { game.step(by: 1.0 / 60) }
+        XCTAssertEqual(game.engine.timeLeft, limit)
+        voice.onEvent?(.started(sentence: 0))
+        for _ in 0..<60 { game.step(by: 1.0 / 60) }
+        XCTAssertEqual(game.engine.timeLeft, limit)
+        voice.onEvent?(.voiceUnavailable)
+        for _ in 0..<60 { game.step(by: 1.0 / 60) }
+        XCTAssertLessThan(try XCTUnwrap(game.engine.timeLeft), limit, "a voice that fell silent does not hold the time")
+    }
+
     func testAQuestionCutOffByAPauseIsAskedAgain() {
         let model = makeModel()
         model.begin()

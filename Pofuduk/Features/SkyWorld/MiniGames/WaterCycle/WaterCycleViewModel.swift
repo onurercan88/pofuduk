@@ -115,7 +115,7 @@ final class WaterCycleViewModel {
             undrawn = 0
         }
         // The question's clock waits while Pofuduk is still reading it out.
-        if gameTime > 0, audio.track.status != .speaking, engine.timeLeft != nil {
+        if gameTime > 0, !audio.isTalking, engine.timeLeft != nil {
             engine.tick(by: gameTime)
             react()
         }

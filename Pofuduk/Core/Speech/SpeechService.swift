@@ -38,6 +38,12 @@ protocol SpeechServicing: AnyObject {
     func stop()
     /// Short fun sound (a giggle) on a separate channel: no events, never touches subtitles.
     func playEffect(_ text: String)
+    /// There will be something to say soon. Only the realistic voice has something to get ready.
+    func prepare()
+}
+
+extension SpeechServicing {
+    func prepare() {}
 }
 
 /// AVSpeechSynthesizer adapter. One utterance per sentence → exact sentence sync via `didStart`,

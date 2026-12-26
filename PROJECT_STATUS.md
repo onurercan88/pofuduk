@@ -367,7 +367,7 @@ _Last updated: 2026-12-25_
 - [ ] Odds API and fixtur.es answers.
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
-- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, on by default (owner, 2026-12-23), home screen only.
+- [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, on by default (owner, 2026-12-23), home screen only at first; since 2026-12-26 the quiz and the games speak with it too (the owner noticed the other voice in Gökyüzü Meydanı).
 - [x] Core on both platforms with shared goldens; Android written, reviewed and tried on the emulator.
 - [x] iOS app layer written (`Pofuduk/Core/Speech/Realistic*`, `LiteRTVoiceGraphs`, setting, "Açık kaynak bildirimleri", privacy manifest, CI checks). 27 tests of the parts without Apple frameworks pass on Windows.
 - [x] iOS CI green on `890348b` (run 51412363749; the voice runs on the simulator: 88 dB, 1.9 s to load, 440 MB while loaded). The first upload (run 51426190358) was refused: App Store Connect does not take LiteRT's arm64e slice. `testflight.yml` now removes it before signing.

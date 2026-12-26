@@ -3,8 +3,8 @@ import Observation
 import UIKit
 import PofudukCore
 
-/// Everything the Sky World says and plays: Pofuduk's Turkish voice (the app's own `SpeechService`, one of its own so
-/// the home screen's subtitles stay untouched), the short effects and the haptics. Every sentence he says is also
+/// Everything the Sky World says and plays: Pofuduk's voice, the same as on the home screen (an object of its own, so that the
+/// home screen's subtitles stay untouched), the short effects and the haptics. Every sentence he says is also
 /// kept as the caption, so the world can be played with the sound off.
 @MainActor
 @Observable
@@ -22,6 +22,13 @@ final class GameAudioManager {
     /// The flying games say the way aloud then.
     var usesVoiceOver: Bool { isVoiceOverRunning() }
     @ObservationIgnored private var speech: SpeechServicing?
+    /// The voice was asked to speak and nothing is heard yet.
+    @ObservationIgnored private var askedAt: ContinuousClock.Instant?
+    /// He is talking or about to: the realistic voice may need a moment for its first word. The puzzles' clocks wait meanwhile, but
+    /// not for a voice that never comes.
+    var isTalking: Bool {
+        track.status == .speaking || askedAt.map { ContinuousClock.now - $0 < .seconds(5) } == true
+    }
     @ObservationIgnored private var voice: (identifier: String?, pitch: Float, rate: Float)
 
     init(makeSpeech: @escaping @MainActor () -> SpeechServicing,
@@ -50,12 +57,13 @@ final class GameAudioManager {
             speech = service
         }
         guard service.hasTurkishVoice else { return }
+        askedAt = ContinuousClock.now
         service.speak(lines, rate: voice.rate)
     }
 
     /// The caption alone, without the voice.
     func show(_ lines: [String]) {
-        speech?.stop()
+        stopSpeaking()
         captionLines = lines
         captionCount += 1
         track.load(lines)
@@ -66,16 +74,23 @@ final class GameAudioManager {
         track.load([])
     }
 
-    func stopSpeaking() { speech?.stop() }
+    func stopSpeaking() {
+        speech?.stop()
+        askedAt = nil
+    }
 
     /// The world closes: the voice is let go.
     func close() {
-        speech?.stop()
+        stopSpeaking()
         speech = nil
         feedback.close()
     }
 
-    func prepareEffects() { feedback.prepare() }
+    /// A round begins: the effects, and the voice for what is said at its end.
+    func prepareEffects() {
+        feedback.prepare()
+        if isSoundOn(), !isVoiceOverRunning() { speech?.prepare() }
+    }
 
     func play(_ sound: WeatherAdventureSound) {
         if isSoundOn() { feedback.play(sound) }
@@ -84,14 +99,14 @@ final class GameAudioManager {
     func haptic(_ haptic: WeatherAdventureHaptic) { feedback.haptic(haptic) }
 
     private func handle(_ event: SpeechEvent) {
+        askedAt = nil
         switch event {
         case .started(let i): track.didStart(sentenceAt: i)
         case .willSpeak(let range, let i): track.willSpeak(range, sentenceAt: i)
         case .finished(let i): track.didFinish(sentenceAt: i)
         case .paused: track.didPause()
         case .resumed: track.didResume()
-        case .cancelled: track.didStop()
-        case .voiceUnavailable: break
+        case .cancelled, .voiceUnavailable: track.didStop()
         }
     }
 }

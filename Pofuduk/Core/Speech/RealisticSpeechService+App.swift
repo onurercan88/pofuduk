@@ -45,11 +45,22 @@ extension RealisticSpeechService {
         return service
     }
 
+    /// Speaks only: memory and crashes are looked after by the object that made it.
+    func forGame() -> RealisticSpeechService {
+        let service = forGame(system: SpeechService(), player: VoicePlayer())
+        service.followSound()
+        return service
+    }
+
     private func followApp(_ voice: RealisticVoice) {
-        observe(UIApplication.didEnterBackgroundNotification) { service, _ in service.appEnteredBackground() }
+        followSound()
         observe(UIApplication.didReceiveMemoryWarningNotification) { service, _ in service.memoryIsLow() }
         observe(UIApplication.willResignActiveNotification) { [weak voice] _, _ in voice?.appIsActive(false) }
         observe(UIApplication.didBecomeActiveNotification) { [weak voice] _, _ in voice?.appIsActive(true) }
+    }
+
+    private func followSound() {
+        observe(UIApplication.didEnterBackgroundNotification) { service, _ in service.appEnteredBackground() }
         observe(AVAudioSession.interruptionNotification) { service, info in
             guard let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }

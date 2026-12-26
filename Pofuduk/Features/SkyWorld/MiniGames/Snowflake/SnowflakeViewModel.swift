@@ -126,7 +126,7 @@ final class SnowflakeViewModel {
             undrawn = 0
         }
         // Neither the look at the crystal nor the puzzle's time runs while Pofuduk is still talking.
-        if gameTime > 0, audio.track.status != .speaking, engine.timeLeft != nil || engine.lookLeft != nil {
+        if gameTime > 0, !audio.isTalking, engine.timeLeft != nil || engine.lookLeft != nil {
             engine.tick(by: gameTime)
             react()
         }

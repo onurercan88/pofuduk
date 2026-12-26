@@ -97,22 +97,39 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     private let session: SpokenSession
     private let isAppInBackground: @MainActor () -> Bool
     private let tickLength: Duration?
+    /// The quiz and the games keep the phone busy, so a voice that is late there says nothing about the phone: only this object
+    /// draws its conclusion (`health`).
+    private let isGame: Bool
+    private var health = VoiceHealth()
+    /// The last one made with `forGame`.
+    private weak var game: RealisticSpeechService?
     private var speaker = Speaker.none
     private var closing: Task<Void, Never>?
 
     /// - Parameter tickLength: nil in tests, which call `tick` themselves.
     init(system: SpeechServicing, voice: RealisticVoicing, player: VoicePlaying, session: SpokenSession,
-         isAppInBackground: @escaping @MainActor () -> Bool, tickLength: Duration? = .milliseconds(25)) {
+         isAppInBackground: @escaping @MainActor () -> Bool, tickLength: Duration? = .milliseconds(25), isGame: Bool = false) {
         self.system = system
         self.voice = voice
         self.player = player
         self.session = session
         self.isAppInBackground = isAppInBackground
         self.tickLength = tickLength
+        self.isGame = isGame
         system.onEvent = { [weak self] in self?.systemReported($0) }
     }
 
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    /// For the quiz and the games, which speak without touching the home screen's subtitles: the same voice, loaded once, and the
+    /// setting as it is now.
+    func forGame(system: SpeechServicing, player: VoicePlaying) -> RealisticSpeechService {
+        let service = RealisticSpeechService(system: system, voice: voice, player: player, session: session,
+                                             isAppInBackground: isAppInBackground, tickLength: tickLength, isGame: true)
+        service.isOn = isOn
+        game = service
+        return service
+    }
 
     // MARK: - The setting
 
@@ -126,6 +143,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     func turn(_ on: Bool) {
         stop()   // what is being said belongs to the other voice
         isOn = on
+        game?.isOn = on
         if on {
             voice.retry()
             prepare()
@@ -140,7 +158,8 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
 
     // MARK: - SpeechServicing
 
-    var hasTurkishVoice: Bool { system.hasTurkishVoice || (isOn && voice.isUsable) }
+    private var mayTryVoice: Bool { isOn && voice.isUsable && health.isUsable }
+    var hasTurkishVoice: Bool { system.hasTurkishVoice || mayTryVoice }
     var activeVoice: VoiceOption? { system.activeVoice }
     func turkishVoices() -> [VoiceOption] { system.turkishVoices() }
     func setVoice(_ identifier: String?) { system.setVoice(identifier) }
@@ -160,7 +179,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     func speak(_ sentences: [String], rate: Float) {
         stop()
         guard !sentences.isEmpty else { return }
-        guard isOn, voice.isUsable, !isAppInBackground() else { return speakWithSystem(sentences, rate: rate) }
+        guard mayTryVoice, !isAppInBackground() else { return speakWithSystem(sentences, rate: rate) }
         let texts = sentences.map(SpokenWords.spoken)
         guard texts.allSatisfy({ Self.knowsLetters(of: $0, rate: Self.factor(rate)) }) else {
             return speakWithSystem(sentences, rate: rate)
@@ -189,7 +208,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         case .voice(let run):
             guard run.hasStarted, !run.isPaused else { return }   // before the first sound there is nothing to pause
             run.isPaused = true
-            voice.onTime()   // it kept up so far, and the app may not come back
+            keptUp()   // so far, and the app may not come back
             run.isFair = false
             player.pause()
             onEvent?(.paused)
@@ -217,13 +236,13 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         }
         silence(run)
         speaker = .none
-        if run.hasStarted { voice.onTime() }   // it kept up for as long as anyone listened
+        if run.hasStarted { keptUp() }   // for as long as anyone listened
         system.stop()
-        // Not at once: the next answer usually follows right away.
-        closing = Task { [weak self] in
+        // Not at once: the next answer usually follows right away. This object stays until then, also when its game is over.
+        closing = Task {
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled, let self else { return }
-            self.session.close(for: self)
+            guard !Task.isCancelled else { return }
+            session.close(for: self)
         }
         onEvent?(.cancelled)
     }
@@ -242,8 +261,13 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     }
 
     func memoryIsLow() {
-        if case .voice = speaker { return }
+        if isUsingVoice || game?.isUsingVoice == true { return }
         voice.release()
+    }
+
+    private var isUsingVoice: Bool {
+        if case .voice = speaker { return true }
+        return false
     }
 
     // MARK: - One tick
@@ -314,7 +338,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         run.end()
         speaker = .none
         voice.proven()
-        voice.onTime()
+        keptUp()
         session.close(for: self)
     }
 
@@ -329,9 +353,16 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     /// The phone's voice says the rest, a sentence that broke off from its beginning.
     private func fallBack(_ run: Run, after trouble: Trouble) {
         silence(run)
-        if trouble != .error, run.isFair { voice.late(isTooSlow: trouble == .slowness) }
+        if trouble != .error, run.isFair {
+            if isGame { health.late() } else { voice.late(isTooSlow: trouble == .slowness) }
+        }
         speakWithSystem(run.sentences, from: run.current, rate: run.rate)
-        if trouble == .slowness { prepare() }   // the next one comes sooner, or it turns out that this phone is too slow
+        if trouble == .slowness, !isGame { prepare() }   // the next one comes sooner, or it turns out that this phone is too slow
+    }
+
+    private func keptUp() {
+        health.onTime()
+        voice.onTime()
     }
 
     // MARK: - Pieces

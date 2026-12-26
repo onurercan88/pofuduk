@@ -56,6 +56,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         func claim(for owner: AnyObject) { self.owner = owner; calls.append("claim") }
         func open() async { calls.append("open") }
         func close(for owner: AnyObject) { if self.owner === owner { calls.append("close") } }
+        func forget() { calls = [] }
     }
 
     private let system = PreviewSpeechService()
@@ -425,6 +426,84 @@ final class RealisticSpeechServiceTests: XCTestCase {
         voice.isUsable = true
         service.isOn = false
         XCTAssertNil(service.recording(of: TapReaction.laughs[0]))
+    }
+
+    // MARK: - The quiz and the games
+
+    private let gameSystem = PreviewSpeechService()
+
+    private func makeGame(of home: RealisticSpeechService) -> RealisticSpeechService {
+        let game = home.forGame(system: gameSystem, player: player)
+        game.onEvent = { [unowned self] in self.events.append($0) }
+        return game
+    }
+
+    func testAGameHasTheSameVoiceAndSubtitlesOfItsOwn() async {
+        let home = makeService()
+        var heardAtHome: [SpeechEvent] = []
+        home.onEvent = { heardAtHome.append($0) }
+        let game = makeGame(of: home)
+        render(sentences)
+        game.speak(sentences, rate: 0.6)
+        await start(0, game)
+        home.memoryIsLow()
+        XCTAssertEqual(voice.calls, [], "the game needs the model")
+        game.stop()
+        XCTAssertEqual(events, [.started(sentence: 0), .cancelled])
+        XCTAssertEqual(heardAtHome, [])
+        XCTAssertEqual(gameSystem.spokenHistory, [])
+        home.memoryIsLow()
+        XCTAssertEqual(voice.calls, ["onTime", "release"])
+    }
+
+    func testAGameFollowsTheSetting() {
+        let home = makeService(isOn: false)
+        let game = makeGame(of: home)
+        game.speak(sentences, rate: 0.6)
+        XCTAssertEqual(gameSystem.spokenHistory, [sentences])
+        home.turn(true)
+        XCTAssertTrue(game.isOn)
+        home.turn(false)
+        XCTAssertFalse(game.isOn)
+        XCTAssertEqual(voice.asked, [])
+    }
+
+    /// The 3D world keeps the phone busy: the voice must not be switched off everywhere for that.
+    func testBeingLateInAGameCountsForThatGameOnly() async {
+        let home = makeService()
+        let game = makeGame(of: home)
+        for i in 1...2 {
+            session.forget()
+            game.speak(sentences, rate: 0.6)
+            await wait(for: { self.session.calls.contains("open") }, "session open")
+            game.tick(2.6)
+            XCTAssertEqual(gameSystem.spokenHistory.count, i)
+        }
+        XCTAssertEqual(voice.calls, [], "nothing about the phone, and no measuring next to a game")
+        let asked = voice.asked.count
+        game.speak(sentences, rate: 0.6)
+        XCTAssertEqual(gameSystem.spokenHistory.count, 3, "twice late: this game does not wait any more")
+        XCTAssertEqual(voice.asked.count, asked)
+        render(sentences)
+        events = []
+        home.speak(sentences, rate: 0.6)
+        await start(0, home)
+        XCTAssertEqual(system.spokenHistory, [])
+        let next = makeGame(of: home)
+        XCTAssertTrue(next.isOn)
+        next.speak(sentences, rate: 0.6)
+        XCTAssertEqual(gameSystem.spokenHistory.count, 3, "the next game tries again")
+    }
+
+    func testAClosedGameGivesTheSessionBack() async {
+        let home = makeService()
+        var game: RealisticSpeechService? = makeGame(of: home)
+        render(sentences)
+        game?.speak(sentences, rate: 0.6)
+        if let game { await start(0, game) }
+        game?.stop()
+        game = nil
+        await wait(for: { self.session.calls.contains("close") }, "session closed")
     }
 
     func testTheSetting() async {

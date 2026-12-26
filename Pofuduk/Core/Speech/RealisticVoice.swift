@@ -30,7 +30,8 @@ protocol RealisticVoicing: AnyObject {
     func appIsActive(_ isActive: Bool)
 }
 
-/// The model takes about 200 MB while it is loaded, so it is let go after a minute of silence and when the app leaves the screen.
+/// The model takes about 200 MB while it is loaded, so it is let go after a while of silence (longer than a round of
+/// the flying games, whose result is to be told at once) and when the app leaves the screen.
 @MainActor
 final class RealisticVoice: RealisticVoicing {
     var onUsableChange: (() -> Void)?
@@ -50,7 +51,7 @@ final class RealisticVoice: RealisticVoicing {
     ///   - folder: for files that can be made again; a folder of its own.
     ///   - version: the model's prepared weights belong to one version of the app.
     ///   - open: loads the model; its argument is the folder for those weights.
-    init(folder: URL, version: String, idleTime: Duration = .seconds(60),
+    init(folder: URL, version: String, idleTime: Duration = .seconds(90),
          open: @escaping @Sendable (URL) throws -> VoiceSynthesizer) {
         self.idleTime = idleTime
         guardFile = VoiceGuardFile(folder.appendingPathComponent("guard"))

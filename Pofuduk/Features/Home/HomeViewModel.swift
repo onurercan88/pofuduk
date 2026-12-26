@@ -262,6 +262,7 @@ final class HomeViewModel {
     func openQuiz() {
         conversation.cancelListening()
         stop()
+        if isSoundOn { container.realisticVoice?.prepare() }
         quiz = container.makeQuizViewModel(defaults: defaults)
         showQuiz = true
     }
@@ -349,6 +350,7 @@ final class HomeViewModel {
         adventure.decline()
         tapReaction = nil
         reactToTap()
+        if isSoundOn { container.realisticVoice?.prepare() }   // he greets as soon as the world is open
         isOpeningSkyWorld = true
         skyOpening = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.8))   // his laugh
@@ -875,11 +877,11 @@ final class HomeViewModel {
         if hasAppeared { Task { await matchDay.load() } }   // silent; "Yarın" may have become "Bugün"
         Task { await container.notifications.refreshPermission() }
         clips?.renewIfOld()
+        if hasAppeared, isSoundOn, !showClips { container.realisticVoice?.prepare() }   // a quiz or a game goes on with it, too
         // Nothing starts talking over a quiz, the mini game or a video.
         guard !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
-        if hasAppeared, isSoundOn { container.realisticVoice?.prepare() }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from
         // iOS Settings, tries the location again instead of waiting for the app to be closed and reopened. The
         // explanation sheet is left alone: the system prompt above it also makes the scene inactive and active.

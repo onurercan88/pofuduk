@@ -48,9 +48,9 @@ HomeViewModel ──► WeatherRepository.snapshot(for: Place) ──► Weather
 ```
 
 ## Realistic voice ("Gerçekçi ses (deneme)", 2026-12-23, on by default)
-- EMA Lightning (Apache 2.0) runs on the phone through LiteRT 2.5.0; no text or audio leaves it. Home screen only; quiz and games keep `SpeechService`.
+- EMA Lightning (Apache 2.0) runs on the phone through LiteRT 2.5.0; no text or audio leaves it. Home screen, quiz and games share the one engine (since 2026-12-26); each has its own speaker (`RealisticSpeechService.forGame`), and being late in a game counts for that game only.
 - Core: `SpokenWords` (the sentence spelled out, with ranges back to the subtitle) and `RealisticVoice/` (letters → alignment → sampler → decoder windows of 48 frames, crash guard). The Android core has the same code and the same goldens (`tools/voice`).
-- App: `RealisticVoice` (renders on its own queue, unloads after 60 s idle), `RealisticSpeechService` (plays, reports sentences and words like `SpeechService`). Whatever fails, the phone's voice goes on from that sentence; an error switches the voice off for this launch; two crashes while rendering, or five launches in a row on a phone that is too slow, until the user turns it off and on (`VoiceGuard`).
+- App: `RealisticVoice` (renders on its own queue, unloads after 90 s idle), `RealisticSpeechService` (plays, reports sentences and words like `SpeechService`). Whatever fails, the phone's voice goes on from that sentence; an error switches the voice off for this launch; two crashes while rendering, or five launches in a row on a phone that is too slow, until the user turns it off and on (`VoiceGuard`).
 - The model is in the app (`Resources/Voice`, about 28 MB); its hashes are in `tools/voice/voice.sha256`, checked by CI.
 - The giggles after a tap are recordings in the same voice (`laugh-N.m4a`, in the order of `TapReaction.laughs`; `tools/voice/laughs.py` makes them), so they are heard at once. While the voice is off or not usable, the phone's voice giggles.
 

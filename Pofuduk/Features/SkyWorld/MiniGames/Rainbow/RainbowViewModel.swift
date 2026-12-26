@@ -142,7 +142,7 @@ final class RainbowViewModel {
             undrawn = 0
         }
         // Neither the look at the row nor the puzzle's time runs while Pofuduk is still putting the question.
-        let isAsking = audio.track.status == .speaking && !isRepeating
+        let isAsking = audio.isTalking && !isRepeating
         if gameTime > 0, !isAsking, engine.timeLeft != nil || engine.lookLeft != nil {
             engine.tick(by: gameTime)
             react()

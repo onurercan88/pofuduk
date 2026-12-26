@@ -95,6 +95,7 @@ final class WeatherAdventureViewModel {
         guard session.stage == .countdown else { return }
         silence()
         feedback.prepare()
+        if isSoundOn(), !isVoiceOverRunning() { speech?.prepare() }   // for the result
         result = nil
         lastFrameTime = nil
         scene?.reset()
@@ -262,8 +263,7 @@ final class WeatherAdventureViewModel {
         case .finished(let i): track.didFinish(sentenceAt: i)
         case .paused: track.didPause()
         case .resumed: track.didResume()
-        case .cancelled: track.didStop()
-        case .voiceUnavailable: break
+        case .cancelled, .voiceUnavailable: track.didStop()
         }
     }
 }
