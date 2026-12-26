@@ -19,6 +19,18 @@ final class HomeViewModelTests: XCTestCase {
         }
     }
 
+    /// No connection until the test says so.
+    @MainActor
+    final class OfflineRepository: WeatherRepository {
+        var isOffline = true
+        let now: Date
+        init(now: Date) { self.now = now }
+        func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+            if isOffline { throw WeatherError.network }
+            return try await DemoLikeRepository(now: now).snapshot(for: place, forceRefresh: forceRefresh)
+        }
+    }
+
     @MainActor
     final class StubLocationService: LocationServicing {
         var preference = LocationPreference()
@@ -829,11 +841,12 @@ final class HomeViewModelTests: XCTestCase {
 
     private func makeLiveViewModel(location: StubLocationService,
                                    repository: WeatherRepository = DemoLikeRepository(),
+                                   speech: PreviewSpeechService? = nil,
                                    now: @escaping () -> Date = { Date() }) -> HomeViewModel {
         let defaults = UserDefaults(suiteName: "HomeViewModelTests")!
         defaults.removePersistentDomain(forName: "HomeViewModelTests")
-        let container = DependencyContainer(speech: PreviewSpeechService(), location: location, liveRepository: repository,
-                                            now: now)
+        let container = DependencyContainer(speech: speech ?? PreviewSpeechService(), location: location,
+                                            liveRepository: repository, now: now)
         return HomeViewModel(container: container, defaults: defaults)
     }
 
@@ -874,6 +887,112 @@ final class HomeViewModelTests: XCTestCase {
         await vm.sceneDidBecomeActive()
         XCTAssertEqual(vm.loadState, .needsLocation)
         XCTAssertEqual(vm.locationPrompt, .issue(.permissionDenied))
+    }
+
+    /// Wi-Fi switched on again: the weather comes without a tap. Still offline, he does not say so at every return to the app.
+    func testComingBackAfterAFailedForecastTriesAgainAndSpeaksOnlyWhenItWorks() async {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        await vm.onAppear()
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertEqual(speech.spokenHistory.count, 1, "the first time he says it")
+        vm.stop()
+
+        await vm.sceneDidBecomeActive()
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertEqual(speech.spokenHistory.count, 1)
+        XCTAssertEqual(speech.spokenSentences, [], "silent")
+        XCTAssertFalse(vm.isPreparingSpeech)
+        XCTAssertEqual(vm.track.currentSentence, vm.briefing?.sentences.first, "the text is there")
+
+        repository.isOffline = false
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(speech.spokenHistory.count, 2)
+        XCTAssertEqual(speech.spokenSentences, vm.briefing?.sentences)
+    }
+
+    /// The connection comes back during a quiz, or while his invitation waits for an answer: the weather follows afterwards.
+    func testTheConnectionIsRememberedWhileSomethingElseIsOpen() async {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: PreviewSpeechService(), now: { now })
+        await vm.onAppear()
+        vm.stop()
+        vm.showQuiz = true
+        repository.isOffline = false
+        await vm.retryIfFailed()
+        XCTAssertTrue(vm.isFailed, "nothing starts talking behind the quiz")
+        vm.showQuiz = false
+        vm.tapCharacter()
+        XCTAssertEqual(vm.adventure.stage, .invitation)
+        await vm.becameFree()
+        XCTAssertEqual(vm.adventure.stage, .invitation, "its buttons stay")
+        XCTAssertTrue(vm.isFailed)
+
+        vm.stop()
+        vm.adventure.decline()
+        await vm.becameFree()
+        XCTAssertEqual(vm.loadState, .loaded)
+    }
+
+    /// The server is down, not the connection: one more try, not one after the other.
+    func testAFailedRetryWaitsForTheNextNews() async {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: PreviewSpeechService(), now: { now })
+        await vm.onAppear()
+        await vm.retryIfFailed()   // he is still saying that there is no forecast
+        vm.stop()
+        await vm.becameFree()
+        XCTAssertTrue(vm.isFailed)
+        repository.isOffline = false
+        await vm.becameFree()
+        XCTAssertTrue(vm.isFailed, "nothing new was heard")
+        await vm.retryIfFailed()
+        XCTAssertEqual(vm.loadState, .loaded)
+    }
+
+    /// Without sound the answer is only read, so nothing shows how long: the weather's cards come, the text stays.
+    func testAnAnswerAboutAnotherPlaceStaysWhenTheWeatherComes() async throws {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: PreviewSpeechService(), now: { now })
+        await vm.onAppear()
+        vm.toggleSound()
+        let theme = try XCTUnwrap(vm.briefing).theme
+        vm.present(Briefing(sentences: ["Ankara'da yarın hava açık."], restingMood: .happy, theme: theme), aboutHome: false)
+        repository.isOffline = false
+        await vm.retryIfFailed()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(vm.track.sentences, ["Ankara'da yarın hava açık."])
+    }
+
+    /// Without a home forecast he can still tell about another place: closing Control Center does not take that away.
+    func testTheRetryOnReturnDoesNotCutOffAnAnswer() async throws {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        await vm.onAppear()
+        let theme = try XCTUnwrap(vm.briefing).theme
+        vm.present(Briefing(sentences: ["Ankara'da yarın hava açık."], restingMood: .happy, theme: theme))
+        repository.isOffline = false
+
+        await vm.sceneDidBecomeActive()
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertEqual(speech.spokenSentences, ["Ankara'da yarın hava açık."])
+
+        vm.stop()
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .loaded, "nothing is being told any more")
     }
 
     func testExplanationSheetIsNotReloadedWhenTheSystemPromptClosesIt() async {

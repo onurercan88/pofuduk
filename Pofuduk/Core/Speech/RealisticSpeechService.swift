@@ -46,8 +46,8 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
 
     private enum Speaker {
         case none
-        /// The phone's voice, from this sentence on.
-        case system(from: Int)
+        /// The phone's voice, from this sentence on; `hasStarted`: something was heard already.
+        case system(from: Int, hasStarted: Bool)
         case voice(Run)
     }
 
@@ -249,10 +249,16 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
 
     // MARK: - The app and the phone (see `followApp`)
 
-    /// A call, Siri, or headphones that were pulled out. The user goes on when they want to.
+    /// A call, Siri, or headphones that were pulled out. The user goes on when they want to. What was not heard yet is dropped:
+    /// it would begin on the loudspeaker.
     func soundWasInterrupted() {
-        guard case .voice(let run) = speaker else { return }   // the phone's voice looks after itself
-        run.hasStarted ? pause() : stop()
+        let hasStarted: Bool
+        switch speaker {
+        case .none: return
+        case .system(_, let started): hasStarted = started
+        case .voice(let run): hasStarted = run.hasStarted
+        }
+        hasStarted ? pause() : stop()
     }
 
     func appEnteredBackground() {
@@ -412,14 +418,16 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
     }
 
     private func speakWithSystem(_ sentences: [String], from first: Int = 0, rate: Float) {
-        speaker = .system(from: first)
+        speaker = .system(from: first, hasStarted: false)
         system.speak(Array(sentences[first...]), rate: rate)
     }
 
     private func systemReported(_ event: SpeechEvent) {
-        guard case .system(let first) = speaker else { return }
+        guard case .system(let first, _) = speaker else { return }
         switch event {
-        case .started(let i): onEvent?(.started(sentence: first + i))
+        case .started(let i):
+            speaker = .system(from: first, hasStarted: true)
+            onEvent?(.started(sentence: first + i))
         case .willSpeak(let range, let i): onEvent?(.willSpeak(range, sentence: first + i))
         case .finished(let i): onEvent?(.finished(sentence: first + i))
         case .voiceUnavailable:

@@ -72,8 +72,20 @@ public struct LocationPreference: Codable, Equatable, Sendable {
 
     public static func coarsened(_ place: Place) -> Place {
         var p = place
-        p.coordinate = Coordinate(latitude: (place.coordinate.latitude * 100).rounded() / 100,
-                                  longitude: (place.coordinate.longitude * 100).rounded() / 100)
+        p.coordinate = coarsened(place.coordinate)
         return p
+    }
+
+    public static func coarsened(_ coordinate: Coordinate) -> Coordinate {
+        Coordinate(latitude: (coordinate.latitude * 100).rounded() / 100, longitude: (coordinate.longitude * 100).rounded() / 100)
+    }
+
+    /// Just as coarse, on the other side of `coordinate`: the opposite corner of the same ~1 km square.
+    public static func coarsenedAcross(_ coordinate: Coordinate) -> Coordinate {
+        func across(_ value: Double) -> Double {
+            let hundredths = value * 100
+            return (hundredths.rounded() <= hundredths ? hundredths.rounded() + 1 : hundredths.rounded() - 1) / 100
+        }
+        return Coordinate(latitude: across(coordinate.latitude), longitude: across(coordinate.longitude))
     }
 }

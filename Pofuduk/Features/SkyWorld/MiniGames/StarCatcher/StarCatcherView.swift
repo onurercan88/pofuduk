@@ -182,7 +182,8 @@ struct StarCatcherHUD: View {
         let engine = viewModel.engine
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                SkyPauseButton(id: "star-pause", action: onPause)
+                SkyPauseButton(id: "star-pause", isEnabled: viewModel.stage == .countdown || viewModel.isPlaying,
+                               action: onPause)
                 if viewModel.showsTime {
                     SkyHUDChip(label: "Kalan süre \(viewModel.secondsLeft) saniye", id: "star-time") {
                         Image(systemName: "timer")

@@ -40,6 +40,15 @@ public struct Place: Equatable, Hashable, Codable, Sendable {
         if let district, district != name { return "\(district), \(name)" }
         return name
     }
+
+    /// A search result as a list row: in Turkey the district, with its province under it. Abroad `district` is a county, so the city
+    /// is the title, and the county only tells apart what has the name of its province.
+    public var searchRow: (title: String, detail: String?) {
+        let isAbroad = timeZoneIdentifier != "Europe/Istanbul"
+        let title = isAbroad ? name : (district ?? name)
+        let detail = province == title ? district : province
+        return (title, detail == title ? nil : detail)
+    }
 }
 
 /// Provider-independent weather condition.

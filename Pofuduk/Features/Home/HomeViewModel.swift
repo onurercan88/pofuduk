@@ -214,7 +214,7 @@ final class HomeViewModel {
         conversation.currentPlace = { [weak self] in self?.snapshot?.place }
         conversation.snapshot = { [weak self] in self?.snapshot }
         conversation.demoScenario = { [weak self] in self?.demoScenario }
-        conversation.onAnswer = { [weak self] answer in self?.present(answer) }
+        conversation.onAnswer = { [weak self] answer, aboutHome in self?.present(answer, aboutHome: aboutHome) }
         conversation.willListen = { [weak self] in self?.stop() }
         longRange.onNarrate = { [weak self] briefing in self?.present(briefing) }
     }
@@ -460,7 +460,7 @@ final class HomeViewModel {
     /// Speaks an answer through the same subtitle/speech pipeline as the briefing.
     /// An answer with follow-ups ("Detaylı hava analizini anlat.") is told part by part; without sound or a
     /// Turkish voice its whole text is shown at once, like any other answer.
-    /// `aboutHome`: false when it does not depend on the home place (a match has a place of its own).
+    /// `aboutHome`: false when it does not depend on the home place (a match and a named city have a place of their own).
     func present(_ answer: Briefing, aboutHome: Bool = true) {
         container.speech.stop()
         cancelNarration()
@@ -787,9 +787,11 @@ final class HomeViewModel {
 
     // MARK: - Loading
 
-    /// `isRetry`: nobody asked for it (`retryLocation`), so it does not cut off a match being told.
+    /// `isRetry`: nobody asked for it (`retryLocation`, `sceneDidBecomeActive`), so it does not cut off a match being told, and
+    /// a failure is shown without a word.
     private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false, isRetry: Bool = false) async {
         locationRetryTask?.cancel()
+        retryWaits = false
         if !isRetry || spoken == nil || isAboutHome {
             container.speech.stop()
             cancelNarration()
@@ -858,6 +860,10 @@ final class HomeViewModel {
         guard !narrationGoesOn(home: place) else { return }
         track.load(presentable(briefing?.sentences ?? []))
 
+        if isRetry, isFailed {
+            track.showBeginningWithoutAudio()
+            return
+        }
         guard autoSpeak else { return }
         if (greetSleepily && isMorning) || isMorningBriefing {
             isWaking = true
@@ -891,11 +897,38 @@ final class HomeViewModel {
             return
         }
         guard hasAppeared, demoScenario == nil, loadState != .loading else { return }
-        if let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) {
+        if isFailed {
+            await retryIfFailed()   // the connection may be back
+        } else if let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) {
             await load(autoSpeak: true, greetSleepily: false)
         } else if isLastKnownLocation {
             await retryLocation()   // the badge says the last fix failed: coming back is a good moment to try again
         }
+    }
+
+    /// The forecast could have been tried again, but he was occupied: the monitor says only once that the connection is back.
+    @ObservationIgnored private var retryWaits = false
+
+    /// Nothing may start by itself now: something is open or loading, he listens, speaks, thinks or waits for the answer to
+    /// his invitation, or what the user asked for waits for "Devam et".
+    var isOccupied: Bool {
+        loadState == .loading || isCovered || isOpeningSkyWorld || adventure.stage != .normalHome
+            || conversation.isListening || conversation.isThinking
+            || track.status == .speaking || isPreparingSpeech || (spoken != nil && (track.isActive || !pendingParts.isEmpty))
+    }
+
+    /// "Hava durumu alınamadı": loads again when the app is opened again (Control Center closing counts, too) and when the
+    /// connection is back, which is often seconds later. While he `isOccupied` that waits.
+    func retryIfFailed() async {
+        guard hasAppeared, demoScenario == nil, isFailed else { return }
+        retryWaits = isOccupied
+        guard !retryWaits else { return }
+        await load(autoSpeak: true, greetSleepily: false, isRetry: true)
+    }
+
+    /// `isOccupied` is over: only for a retry that waited, so a server that is down is not asked forever.
+    func becameFree() async {
+        if retryWaits { await retryIfFailed() }
     }
 
     /// The badge "Son bilinen konum" means the device fix failed. After a long idle the first attempt often fails and

@@ -161,9 +161,9 @@ public struct TravelWeatherSummaryEngine: Sendable {
             s.append("Birkaç gün sonrası için tahminler daha belirsiz; yola çıkmadan önce tekrar bakmanı öneririm.")
         }
         if let o = origin?.place {
-            let hours = (tz.secondsFromGMT(for: now) - o.timeZone.secondsFromGMT(for: now)) / 3600
-            if hours != 0 {
-                s.append("\(dest.name) saati \(o.name) saatinden \(abs(hours)) saat \(hours > 0 ? "ileride" : "geride"); saatler yerel saate göre.")
+            let minutes = (tz.secondsFromGMT(for: now) - o.timeZone.secondsFromGMT(for: now)) / 60
+            if minutes != 0 {
+                s.append("\(dest.name) saati \(o.name) saatinden \(Self.spokenDifference(abs(minutes))) \(minutes > 0 ? "ileride" : "geride"); saatler yerel saate göre.")
             }
         }
 
@@ -173,6 +173,16 @@ public struct TravelWeatherSummaryEngine: Sendable {
             precipitation: nil, wind: nil, now: first.date)
         return TravelSummary(destination: dest, origin: origin?.place, days: rows, unavailableDays: missing, packing: packing,
                              briefing: Briefing(sentences: s, restingMood: .happy, theme: theme))
+    }
+
+    /// Not every zone is whole hours away: Delhi is "2 buçuk saat", Tehran "yarım saat", Kathmandu "2 saat 45 dakika".
+    static func spokenDifference(_ minutes: Int) -> String {
+        let (hours, rest) = (minutes / 60, minutes % 60)
+        switch rest {
+        case 0: return "\(hours) saat"
+        case 30: return hours == 0 ? "yarım saat" : "\(hours) buçuk saat"
+        default: return (hours == 0 ? "" : "\(hours) saat ") + "\(rest) dakika"
+        }
     }
 
     static func packingSentence(_ items: [ClothingItem]) -> String? {

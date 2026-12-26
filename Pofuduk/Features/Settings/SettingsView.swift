@@ -106,18 +106,19 @@ struct SettingsView: View {
                 Section("Veri kaynakları") {
                     Link("Hava verisi: Apple Weather", destination: AppleWeatherAttributionView.legalPage)
                     Link("Yağış kontrolü ve yedek: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
-                    Link("Hava verisi: WeatherAPI.com (anahtar yapılandırıldığında)", destination: URL(string: "https://www.weatherapi.com/")!)
-                    Link("Uzun vadeli tahmin: NOAA/NCEP GEFS", destination: URL(string: "https://nomads.ncep.noaa.gov/")!)
+                    Link("Uzun vadeli tahmin: Open-Meteo.com (CC BY 4.0), NOAA/NCEP GEFS", destination: URL(string: "https://open-meteo.com/")!)
                     Link("Uzun vadeli karşılaştırma: ECMWF, Kanada GEM, DWD ICON (Open-Meteo.com, CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
                     Link("Yükseklik: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/en/licence")!)
                     Text(OpenMeteoElevationProvider.copernicusNotice).font(.caption2).foregroundStyle(.secondary)
                     Text(OpenMeteoElevationProvider.copernicusDisclaimer).font(.caption2).foregroundStyle(.secondary)
+                    Link("Yağış haritası: DWD ICON-EU (CC BY 4.0)", destination: URL(string: "https://www.dwd.de/")!)
+                    Link("Yağış haritasının kıyı çizgisi: © OpenStreetMap katkıda bulunanlar", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
                     Link("Resmi uyarılar: MGM (mgm.gov.tr)", destination: MGMOfficialPage.warnings)
                     Text("Pofuduk'un hava tahminleri resmi uyarı değildir.").font(.footnote).foregroundStyle(.secondary)
                 }
 
                 Section {
-                    Text("Konumun yalnızca uygulama açıkken ve sadece hava durumu için kullanılır; takip edilmez, satılmaz, paylaşılmaz. Mikrofon yalnızca sen düğmeye bastığında açılır. Tüm tercihler bu cihazda saklanır; hesap gerekmez.")
+                    Text("Konumun yalnızca uygulama açıkken istenir. Yaklaşık 1 km'ye yuvarlanıp hava durumu için Apple Weather'a ve Open-Meteo'ya, yer adını bulmak için de Apple'ın konum adı hizmetine gönderilir; Yol Durumu ekranını açarsan yaklaşık 500 metreye yuvarlanıp Apple Haritalar'a da gider. Takip edilmez, satılmaz. Mikrofon yalnızca sen düğmeye bastığında açılır. Tüm tercihler bu cihazda saklanır; hesap gerekmez.")
                         .font(.footnote)
                     Link("Gizlilik politikası", destination: URL(string: "https://onurercan88.github.io/pofuduk/gizlilik.html")!)
                     Button("Verilerimi sil", role: .destructive) { confirmDelete = true }
@@ -135,7 +136,7 @@ struct SettingsView: View {
             .confirmationDialog("Tüm verilerin silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Verilerimi sil", role: .destructive) { Task { await viewModel.deleteAllData() } }
             } message: {
-                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme\(viewModel.offersMatchDay ? ", seçtiğin takım" : ""), sohbet geçmişi, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. Bekleyen bildirimler iptal edilir.")
+                Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme\(viewModel.offersMatchDay ? ", seçtiğin takım" : ""), sohbet geçmişi, hazırladığın videolar, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. Bekleyen bildirimler iptal edilir.")
             }
         }
     }

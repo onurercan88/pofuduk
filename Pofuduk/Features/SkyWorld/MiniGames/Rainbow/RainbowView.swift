@@ -116,7 +116,7 @@ struct RainbowHUD: View {
         let number = engine.stage.rawValue + 1
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                SkyPauseButton(id: "rainbow-pause", action: onPause)
+                SkyPauseButton(id: "rainbow-pause", isEnabled: viewModel.isPlaying, action: onPause)
                 SkyHUDChip(label: "Bulmaca \(number) / \(count): \(engine.stage.title)", id: "rainbow-step") {
                     Image(systemName: "rainbow")
                     Text("\(number)/\(count) · \(engine.stage.title)")

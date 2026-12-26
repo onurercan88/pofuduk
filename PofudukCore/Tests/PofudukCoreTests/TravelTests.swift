@@ -145,9 +145,31 @@ final class TravelWeatherTests: XCTestCase {
         XCTAssertTrue(summary.briefing.fullText.contains("Londra saati İstanbul saatinden 3 saat geride"), summary.briefing.fullText)
     }
 
+    /// Delhi is two and a half hours ahead of Turkey; it was told as "2 saat".
+    func testTimeDifferenceWithPartOfAnHour() {
+        let delhi = Place(name: "Delhi", coordinate: Coordinate(latitude: 28.6, longitude: 77.2),
+                          timeZoneIdentifier: "Asia/Kolkata", source: .manual)
+        let days = TravelWeatherSummaryEngine.travelDays(departure: now, returnDate: nil, timeZone: delhi.timeZone)
+        let summary = engine.summarize(destination: MockWeatherData.snapshot(.cloudy, now: now, place: delhi),
+                                       origin: snapshot(istanbul, scenario: .cloudy), days: days, now: now)
+        XCTAssertTrue(summary.briefing.fullText.contains("Delhi saati İstanbul saatinden 2 buçuk saat ileride"), summary.briefing.fullText)
+        XCTAssertEqual([30, 60, 165, 45].map(TravelWeatherSummaryEngine.spokenDifference),
+                       ["yarım saat", "1 saat", "2 saat 45 dakika", "45 dakika"])
+    }
+
     func testAblative() {
         XCTAssertEqual(TurkishGrammar.ablative("İstanbul"), "İstanbul'dan")
         XCTAssertEqual(TurkishGrammar.ablative("İzmir"), "İzmir'den")
         XCTAssertEqual(TurkishGrammar.ablative("Kars"), "Kars'tan")
+    }
+
+    func testLocativeOfNamesAbroad() {
+        for name in ["Nancy", "Calgary", "Brooklyn", "Sydney", "Tromsø", "Győr", "Santa Fé"] {
+            XCTAssertTrue(["\(name)'de", "\(name)'te"].contains(TurkishGrammar.locative(name)), TurkishGrammar.locative(name))
+        }
+        XCTAssertEqual(TurkishGrammar.locative("Reykjavík"), "Reykjavík'te")
+        for name in ["Hatay", "Konya", "Alanya", "Bombay", "Bogotá", "York"] {
+            XCTAssertTrue(["\(name)'da", "\(name)'ta"].contains(TurkishGrammar.locative(name)), TurkishGrammar.locative(name))
+        }
     }
 }

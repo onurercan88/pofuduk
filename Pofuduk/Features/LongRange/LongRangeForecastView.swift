@@ -189,7 +189,7 @@ private struct LongRangeReportView: View {
                     sourceLink("NOAA/NCEP model verisi", "https://nomads.ncep.noaa.gov/")
                     ForEach(report.otherModels, id: \.model) { source in
                         if source.model == .gemEnsemble {
-                            sourceLink("Kanada GEM: Environment and Climate Change Canada", "https://eccc-msc.github.io/open-data/licence/readme_en/")
+                            sourceLink("Kanada GEM: Environment and Climate Change Canada", "https://eccc-msc.github.io/open-data/en/licence/")
                         } else if source.model == .icon {
                             sourceLink("ICON: Deutscher Wetterdienst", "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html")
                         }

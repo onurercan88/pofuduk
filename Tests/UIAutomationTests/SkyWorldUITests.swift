@@ -354,6 +354,8 @@ final class SkyWorldUITests: XCTestCase {
         XCTAssertTrue(button("storm-start", label: "Başla", in: app).waitForExistence(timeout: 8),
                       "the rules did not open. On screen: \(onScreen(app))")
         XCTAssertTrue(text("kurgusaldır", in: app).exists, "the lightning is said to be fiction. On screen: \(onScreen(app))")
+        let pause = button("storm-pause", label: "Duraklat", in: app)
+        XCTAssertFalse(pause.exists && pause.isEnabled, "nothing to pause yet")   // the modal card may hide it altogether
         shoot(app, "storm-rules")
         tap(button("storm-start", label: "Başla", in: app), in: app)
         let countdown = app.staticTexts.matching(NSPredicate(format: "identifier == %@ OR label IN %@", "storm-countdown", ["3", "2", "1", "Başla"])).firstMatch
@@ -362,6 +364,7 @@ final class SkyWorldUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
         button("storm-left", label: "Sola git", in: app).tap()
         button("storm-right", label: "Sağa git", in: app).tap()
+        XCTAssertTrue(pause.isEnabled)
         shoot(app, "storm-playing")
         tap(button("storm-pause", label: "Duraklat", in: app), in: app)
         XCTAssertTrue(app.staticTexts["Biraz dinlenelim mi?"].waitForExistence(timeout: 5), "On screen: \(onScreen(app))")

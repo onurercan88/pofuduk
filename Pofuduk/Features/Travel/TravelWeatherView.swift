@@ -37,10 +37,11 @@ struct TravelWeatherView: View {
                         .autocorrectionDisabled()
                     if viewModel.isSearching { ProgressView() }
                     ForEach(viewModel.candidates, id: \.self) { place in
+                        let row = place.searchRow
                         Button { viewModel.select(place) } label: {
                             VStack(alignment: .leading) {
-                                Text(place.district ?? place.name).foregroundStyle(PofudukColor.ink)
-                                if let p = place.province, p != place.district { Text(p).font(.caption).foregroundStyle(PofudukColor.inkSecondary) }
+                                Text(row.title).foregroundStyle(PofudukColor.ink)
+                                if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(PofudukColor.inkSecondary) }
                             }
                         }
                     }

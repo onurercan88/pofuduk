@@ -1,4 +1,5 @@
 import SwiftUI
+import Network
 import PofudukCore
 
 struct HomeView: View {
@@ -41,6 +42,12 @@ struct HomeView: View {
         // The night sky is always dark, so text must use the dark-mode palette there (found by the a11y audit).
         .environment(\.colorScheme, viewModel.appearance.theme == .night ? .dark : colorScheme)
         .task { await viewModel.onAppear() }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            for await path in NWPathMonitor() where path.status == .satisfied {
+                Task { await viewModel.retryIfFailed() }   // its own task: Control Center must not cancel a load halfway
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await viewModel.sceneDidBecomeActive() }
@@ -52,6 +59,9 @@ struct HomeView: View {
                     viewModel.clips?.appLeftScreen()
                 }
             }
+        }
+        .onChange(of: viewModel.isOccupied) { _, isOccupied in
+            if !isOccupied { Task { await viewModel.becameFree() } }
         }
         .onChange(of: viewModel.isCovered) { _, isCovered in
             if isCovered {

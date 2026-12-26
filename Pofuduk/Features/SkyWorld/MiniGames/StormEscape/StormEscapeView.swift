@@ -193,7 +193,8 @@ struct StormEscapeHUD: View {
         let engine = viewModel.engine
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                SkyPauseButton(id: "storm-pause", action: onPause)
+                SkyPauseButton(id: "storm-pause", isEnabled: viewModel.stage == .countdown || viewModel.isPlaying,
+                               action: onPause)
                 if viewModel.showsTime {
                     SkyHUDChip(label: "Kalan süre \(viewModel.secondsLeft) saniye", id: "storm-time") {
                         Image(systemName: "timer")

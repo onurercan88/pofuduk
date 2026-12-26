@@ -2,7 +2,7 @@
 
 | Data | When | Why | Stored | Shared |
 |---|---|---|---|---|
-| Precise location | Only when the app needs a forecast, after the user agrees to When In Use | Local forecast | Last selected place (on device) | Coordinates rounded to ~1 km sent to Apple Weather and, as a precipitation check on every refresh, to Open-Meteo; weather providers only |
+| Precise location | Only when the app needs a forecast, after the user agrees to When In Use | Local forecast | Last selected place (on device) | Coordinates rounded to ~1 km sent to Apple Weather and, as a precipitation check on every refresh, to Open-Meteo, and to Apple's geocoder (`CLGeocoder`) to find the place's name |
 | Approximate IP location | Only if the user picks it explicitly | Fallback when GPS is denied | Resolved city only | IP seen by the lookup provider |
 | A place name in a question that no offline list knows ("Kadıköy'de hava nasıl?"), typed or dictated (not released) | Only when such a question is asked | Find the place the question is about; a place that is not the one named is not used | Not stored | The name only, to Apple Maps search (`MKLocalSearch`); then the found place's ~1 km coordinates to the weather providers (first row). The public page says this (rows added 2026-12-17) |
 | "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?" and the like (not released) | When such a question names no day | Answer from the coming days | As the long-range screen | The long-range rows below (GitHub grid square, Open-Meteo), for the place asked about, without the screen being opened. The public page says this too (row added 2026-12-17) |

@@ -153,6 +153,35 @@ final class LocationResolverTests: XCTestCase {
         store.clear()
         XCTAssertEqual(store.load().mode, .automatic)
     }
+
+    /// Only about 1 km is stored, and sent to find the name of the place.
+    func testCoarsenedToTwoDecimals() {
+        let exact = Coordinate(latitude: 40.98765, longitude: -29.03421)
+        let coarse = LocationPreference.coarsened(exact)
+        XCTAssertEqual(coarse.latitude, 40.99, accuracy: 1e-9)
+        XCTAssertEqual(coarse.longitude, -29.03, accuracy: 1e-9)
+        let across = LocationPreference.coarsenedAcross(exact)   // the fix lies between the two
+        XCTAssertEqual(across.latitude, 40.98, accuracy: 1e-9)
+        XCTAssertEqual(across.longitude, -29.04, accuracy: 1e-9)
+        var place = gpsPlace
+        place.coordinate = exact
+        XCTAssertEqual(LocationPreference.coarsened(place).coordinate, coarse)
+        XCTAssertEqual(LocationPreference.coarsened(place).name, place.name)
+    }
+
+    func testSearchRowNamesTheDistrictInTurkeyAndTheCityAbroad() {
+        func row(_ name: String, _ district: String?, _ province: String?, _ zone: String = "Europe/Istanbul") -> [String?] {
+            let row = Place(name: name, district: district, province: province, coordinate: gpsPlace.coordinate,
+                            timeZoneIdentifier: zone, source: .manual).searchRow
+            return [row.title, row.detail]
+        }
+        XCTAssertEqual(row("İstanbul", "Kadıköy", "İstanbul"), ["Kadıköy", "İstanbul"])
+        XCTAssertEqual(row("Bursa", nil, "Bursa"), ["Bursa", nil])
+        XCTAssertEqual(row("Los Angeles", "Los Angeles County", "CA", "America/Los_Angeles"), ["Los Angeles", "CA"])
+        XCTAssertEqual(row("Paris", "Paris", "Île-de-France", "Europe/Paris"), ["Paris", "Île-de-France"])
+        XCTAssertEqual(row("Berlin", "Berlin", "Berlin", "Europe/Berlin"), ["Berlin", nil])
+        XCTAssertEqual(row("England", "Cornwall", "England", "Europe/London"), ["England", "Cornwall"], "no city: the county")
+    }
 }
 
 final class TurkishProvincesTests: XCTestCase {

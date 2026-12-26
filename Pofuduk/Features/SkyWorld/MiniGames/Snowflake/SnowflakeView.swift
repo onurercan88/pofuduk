@@ -251,7 +251,7 @@ struct SnowflakeHUD: View {
         let number = engine.puzzle.rawValue + 1
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                SkyPauseButton(id: "snow-pause", action: onPause)
+                SkyPauseButton(id: "snow-pause", isEnabled: viewModel.isPlaying, action: onPause)
                 SkyHUDChip(label: "Kristal \(number) / \(count): \(engine.puzzle.title)", id: "snow-step") {
                     Image(systemName: "snowflake")
                     Text("\(number)/\(count) · \(engine.puzzle.title)")

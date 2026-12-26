@@ -241,7 +241,7 @@ _Last updated: 2026-12-26_
 - [x] Owner decision (2026-12-08): the countdown starts when Pofuduk has finished reading (reading took about 15 of 30 s). Silent or VoiceOver: at once. Answer, joker, leaving the app or an interrupted voice also start it.
 - [x] Recording of (54): both work on the phone; the options did not move during reading, joker, warnings. Found: the "Kapat" dialog said the time was running while it waited; text changed (`c191bde`, CI run 48009592375 green on the 2nd try; a real-audio speech test stalled on the 1st).
 - [x] CI run 47997265879 (`7aa18db`, both changes above): core, watch and app green (92 app/UI tests passed).
-- [ ] Largest text size: the countdown scrolls out of view while reading the options (not changed).
+- [x] Largest text size: a slim countdown stays at the top while the options are read (2026-12-26, for 1.0.27).
 - [ ] On a phone: the voice (abbreviations such as CAPE, ITCZ; "kar"), timer after background, large text, VoiceOver.
 - [x] TestFlight 1.0.16: (53) uploaded 2026-12-08 (run 47991921609); (54) with the two changes above (run 48004595021, `7aa18db`); (55) with the dialog text (run 48034361814, `c191bde`).
 - [x] 2026-12-08: 1.0.16 (build 55) submitted to App Review on the owner's approval, "Waiting for Review"; releases automatically once approved. Quiz row on the privacy page is live (`f5aa9c6`). 1.0.15 is "Ready for Distribution". Removed from review that evening and replaced by 1.0.17 (see Mini game); 1.0.16 was never released.
@@ -330,7 +330,7 @@ _Last updated: 2026-12-26_
 - [x] 2026-12-14: owner's screen recording of build 70 ("seems good") checked frame by frame: loading picture seen, no frozen frame in the square or the game; uneven scroll steps at the start of fast flings (a screen recording cannot tell whether the recorder or the app). Fixed after it: home left scrolled up after the invitation, invitation card flashing back during the laugh, dragged cards cut inside the screen edges, rain and snow over the island signs, rainbow sign against the chips.
 - [x] 2026-12-14: CI green on `e88055d` (run 49365852086; core and watch needed reruns, no free GitHub runner) and 1.0.21 (71) uploaded to TestFlight (run 49386506549, WeatherKit entitlement in app and watch). Not submitted to the App Store.
 - [x] 2026-12-15: owner on the phone with build 71: everything fine. On the owner's yes (texts approved in chat) 1.0.21 (71) was submitted to App Review ~18:15 local, "Waiting for Review", releases automatically after approval (texts in APP_STORE_METADATA.md).
-- [ ] Next: owner's choice, unchanged: sad face after a lost round, "yıldız" used twice on the result card, pause button looks active on intro and result. If the stutter is still felt: record the same fling in an Apple app and compare.
+- [ ] Next: owner's choice, unchanged: sad face after a lost round, "yıldız" used twice on the result card. If the stutter is still felt: record the same fling in an Apple app and compare. The pause button is faint on intro and result since 2026-12-26.
 
 ## Outlook questions and other places (2026-12-15, owner's report; `b5b1cd7`, TestFlight 1.0.21 (72))
 - [x] Owner's report: "kar var mı / kar ne zaman yağacak" and "İstanbul'da ne zaman güneşli günler olacak" both got "Şu an yağmur var; sürüp sürmeyeceği kesin değil"; "Düsseldorf'ta hava nasıl" got Istanbul's weather (only the 81 provinces were recognised, any other name was ignored). Now: topics `.snow` and `.sunny`; an undated snow / sunny / "yağmur ne zaman" question looks at today, then the regular forecast, then the long-range likelihoods (honest about what each knows), and when the long-range report has days the answer ends with a button "Önümüzdeki Günlerde Hava Nasıl?" (opens it for the asked place). Places: 219 offline cities (Europe, Asia, some others) + names looked up with Apple geocoding, accepted only when the name matches; "bulamadım" instead of Istanbul for a name written with an apostrophe; without one ("kadıköyde hava nasıl") the single unfamiliar word is tried and ignored if no place is called that. Three independent reviews: confirmed findings fixed with tests (snow after rain was called "no snow"; words like "ettim"/"Benim" looked up as places; "açık hava" taken for a sunny question). Core tests 964 pass (4 skipped); live console demo answers the owner's questions. See ARCHITECTURE.md "Conversation: outlook questions and other places".
@@ -396,3 +396,11 @@ _Last updated: 2026-12-26_
 - Licences: WeatherAPI terms were checked (commercial OK on the free plan). Open-Meteo's free API is non-commercial; Open-Meteo confirmed on 2026-12-02 that this free, ad-free app qualifies.
 - Turkish TTS needs a tr-TR voice on the device or simulator. Without one, subtitles are shown instead.
 - UI tests run slowly while the app is speaking (XCUITest waits for an idle app), so speech is covered by unit-level tests instead.
+
+## Open items closed (2026-12-26, for 1.0.27; also on Android)
+- [x] A call, headphones pulled out or another player also stops the phone's own voice; "Devam et" goes on. The unit tests and the app layer are built only in CI.
+- [x] "Hava durumu alınamadı" loads again by itself: when the app is opened again and when the connection is back (`HomeViewModel.retryIfFailed`, `NWPathMonitor` in `HomeView`). A failed retry says nothing and an answer being told is not cut off.
+- [x] Travel search also finds places abroad by their Turkish names and by country (`WorldCities`); half-hour time differences are told ("2 buçuk saat"); endings after foreign names ("Nancy'de").
+- [x] Apple's geocoder gets the coordinate rounded to about 1 km; at sea the points around it are asked.
+- [x] Settings: no switch for MGM warnings (none is ever sent), videos named in "Verilerimi sil". Quiz question ve-034 cites a page that exists.
+- [ ] On a phone: a real call and Bluetooth headphones while he speaks; the watch app asks for its place name with the new code.

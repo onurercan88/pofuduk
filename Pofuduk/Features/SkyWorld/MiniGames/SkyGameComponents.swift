@@ -39,9 +39,10 @@ struct SkyHUDChip<Content: View>: View {
     }
 }
 
-/// The round pause button at the start of the bar.
+/// The round pause button at the start of the bar. The bar stays on screen behind the cards, where there is nothing to pause.
 struct SkyPauseButton: View {
     let id: String
+    let isEnabled: Bool
     let action: () -> Void
 
     var body: some View {
@@ -49,9 +50,13 @@ struct SkyPauseButton: View {
             Image(systemName: "pause.fill")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(PofudukColor.ink)
+                .opacity(isEnabled ? 1 : 0.35)
                 .frame(width: 44, height: 44)
                 .background(PofudukColor.surfaceStrong, in: Circle())
         }
+        // The system's own style would dim the disc as well.
+        .buttonStyle(SquishButtonStyle())
+        .disabled(!isEnabled)
         .accessibilityLabel("Duraklat")
         .accessibilityIdentifier(id)
     }

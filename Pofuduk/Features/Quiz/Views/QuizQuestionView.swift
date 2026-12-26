@@ -6,6 +6,7 @@ struct QuizQuestionView: View {
     let viewModel: QuizViewModel
     let session: QuizSession
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ScrollView {
@@ -19,8 +20,10 @@ struct QuizQuestionView: View {
                 layout {
                     QuizMascotView(appearance: viewModel.appearance, urgency: viewModel.urgency, size: 96,
                                    accessibilityText: "Pofuduk cevabını bekliyor")
-                    // On a card: the warning colours are too pale for small text on the bare background.
-                    SoftCard(padding: 10) { QuizCountdownView(viewModel: viewModel) }
+                    if !typeSize.isAccessibilitySize {
+                        // On a card: the warning colours are too pale for small text on the bare background.
+                        SoftCard(padding: 10) { QuizCountdownView(viewModel: viewModel) }
+                    }
                 }
 
                 SoftCard {
@@ -63,6 +66,19 @@ struct QuizQuestionView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
+        }
+        // The options are read further down there, and a round is lost when the time runs out unseen.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if typeSize.isAccessibilitySize {
+                QuizCountdownView(viewModel: viewModel, isSlim: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(PofudukColor.surfaceStrong, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    // Not see-through: the question scrolls under it.
+                    .background(PofudukGradient.colors(for: viewModel.appearance.theme, scheme: colorScheme)[0])
+            }
         }
         // On screen: read aloud, or else counted down at once (a redraw restarts neither).
         .onAppear { viewModel.questionAppeared() }

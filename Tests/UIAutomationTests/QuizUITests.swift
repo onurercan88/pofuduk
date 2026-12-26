@@ -145,11 +145,9 @@ final class QuizUITests: XCTestCase {
         return (textFindings, true)
     }
 
-    /// Pictures at the largest text size, for the CI artifact.
-    func testQuizAtLargestTextSize() throws {
-        guard ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] != nil else {
-            throw XCTSkip("Pictures only: no folder to save them in.")
-        }
+    /// The question is longer than the screen at the largest text size: the seconds stay in sight while it is read. With
+    /// pictures for the CI artifact.
+    func testQuizAtLargestTextSize() {
         let app = launchQuiz(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         shoot(app, "large-start")
         tap(app.buttons["Oyuna Başla"], in: app)
@@ -158,5 +156,8 @@ final class QuizUITests: XCTestCase {
             shoot(app, "large-question-\(page)")
             app.swipeUp()
         }
+        let countdown = app.descendants(matching: .any).matching(identifier: "quiz-countdown").firstMatch
+        XCTAssertTrue(countdown.exists)
+        XCTAssertTrue(app.frame.contains(countdown.frame), "scrolled away: \(countdown.frame)")
     }
 }

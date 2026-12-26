@@ -97,9 +97,26 @@ public enum TurkishGrammar {
     }
 
     private static func vowel(_ word: String) -> String {
-        let lower = word.lowercased(with: Locale(identifier: "tr_TR"))
-        let lastVowel = lower.last { backVowels.contains($0) || frontVowels.contains($0) }
-        return (lastVowel.map { backVowels.contains($0) } ?? true) ? "a" : "e"
+        var last: Character?
+        var previous: Character?   // nil after a vowel, too
+        for letter in word.lowercased(with: Locale(identifier: "tr_TR")) {
+            let vowel = letter == "y" && previous != nil ? "i" : plainVowel(letter)
+            last = vowel ?? last
+            previous = vowel == nil && letter.isLetter ? letter : nil
+        }
+        return (last.map { backVowels.contains($0) } ?? true) ? "a" : "e"
+    }
+
+    /// Places abroad have letters Turkish does not: "Tromsø", "Győr", "Reykjavík". (A "y" after a consonant is an "i": "Nancy'de".)
+    private static func plainVowel(_ letter: Character) -> Character? {
+        if backVowels.contains(letter) || frontVowels.contains(letter) { return letter }
+        switch letter {
+        case "ø", "ő": return "ö"
+        case "ű": return "ü"
+        default:
+            let base = String(letter).decomposedStringWithCanonicalMapping.unicodeScalars.first.map(Character.init)
+            return base.flatMap { backVowels.contains($0) || frontVowels.contains($0) ? $0 : nil }
+        }
     }
 
     private static func consonant(_ word: String) -> String {

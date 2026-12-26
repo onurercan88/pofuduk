@@ -130,7 +130,7 @@ extension ForecastModelDescriptor {
         gridSpacingDegrees: 0.25, variables: [], memberCount: 21, maxHorizonHours: 384,
         license: DataLicense(name: "ECCC Data Services End-use Licence",
                              attribution: "Data Source: Environment and Climate Change Canada",
-                             url: "https://eccc-msc.github.io/open-data/licence/readme_en/", reuseVerified: false),
+                             url: "https://eccc-msc.github.io/open-data/en/licence/", reuseVerified: false),
         status: .requiresServerProcessing)
 
     public static let wetterzentrale = ForecastModelDescriptor(

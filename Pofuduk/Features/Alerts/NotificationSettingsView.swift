@@ -8,7 +8,8 @@ struct NotificationSettingsView: View {
     var placeName: String?
     var onChangeLocation: () -> Void = {}
 
-    private let configurable: [NotificationCategory] = [.rainSoon, .heavyRain, .severeWeather, .strongWind, .temperatureChange, .mgmWarning]
+    /// Without `.mgmWarning`: there is no feed of official warnings (API_INTEGRATIONS.md), so its switch would promise what never comes.
+    private let configurable: [NotificationCategory] = [.rainSoon, .heavyRain, .severeWeather, .strongWind, .temperatureChange]
 
     /// Pushed inside the Settings navigation stack.
     var body: some View {
@@ -73,7 +74,7 @@ struct NotificationSettingsView: View {
                             DatePicker("Bitiş", selection: minuteBinding(\.endMinute), displayedComponents: .hourAndMinute)
                         }
                     } footer: {
-                        Text("Sessiz saatlerde yalnızca turuncu ve kırmızı seviyedeki resmi MGM uyarıları gönderilir.")
+                        Text("Sessiz saatlerde hava bildirimi gönderilmez. Günaydın bildirimi seçtiğin saatte gelir.")
                     }
 
                     if !coordinator.lastPlanned.isEmpty {

@@ -1,7 +1,8 @@
 import Foundation
 import PofudukCore
 
-/// Finds destinations: offline province match first, then Apple geocoding (districts, cities abroad).
+/// Finds destinations: offline province match first, then Apple geocoding (districts, cities abroad), then the offline list of
+/// cities abroad, which also knows them by their country ("Almanya").
 enum DestinationResolver {
     static func candidates(for text: String) async -> [Place] {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -10,7 +11,15 @@ enum DestinationResolver {
         if let named = WeatherQueryParser().province(in: trimmed), !results.contains(named.place) {
             results.insert(named.place, at: 0)
         }
-        for place in await PlaceSearch.search(trimmed, turkeyOnly: false) where !results.contains(where: { $0.name == place.name && $0.district == place.district }) {
+        // Without a name of its own it is a country or a region: no place to give a forecast for.
+        for place in await PlaceSearch.search(trimmed, turkeyOnly: false)
+        where place.name != PlaceMention.unnamedPlace && !results.contains(where: { $0.name == place.name && $0.district == place.district }) {
+            results.append(place)
+        }
+        for city in WorldCities.Region.allCases.flatMap({ WorldCities.search(trimmed, in: $0) }).prefix(5)
+        where !results.contains(where: { NearbyDestinations.distanceKm($0.coordinate, city.coordinate) < 20 }) {
+            var place = city.place
+            place.province = city.country   // under the name in the list
             results.append(place)
         }
         return Array(results.prefix(12))

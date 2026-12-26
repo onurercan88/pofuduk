@@ -197,7 +197,7 @@ struct WaterCycleHUD: View {
         let title = engine.phase == .ordering ? "Döngüyü sırala" : engine.stage.title
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                SkyPauseButton(id: "water-pause", action: onPause)
+                SkyPauseButton(id: "water-pause", isEnabled: viewModel.isPlaying, action: onPause)
                 SkyHUDChip(label: "Adım \(number) / \(count): \(title)", id: "water-step") {
                     Image(systemName: "drop.fill")
                     Text("\(number)/\(count) · \(title)")

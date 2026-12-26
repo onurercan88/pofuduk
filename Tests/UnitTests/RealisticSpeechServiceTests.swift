@@ -396,6 +396,28 @@ final class RealisticSpeechServiceTests: XCTestCase {
         await wait(for: { self.player.calls.last == "resume" }, "player resumed")
     }
 
+    /// Headphones pulled out: the phone's voice must not go on aloud either.
+    func testThePhonesVoiceIsPausedToo() {
+        let service = makeService(isOn: false)
+        service.soundWasInterrupted()
+        XCTAssertEqual(events, [], "nothing is being said")
+        service.speak(sentences, rate: 0.6)
+        service.soundWasInterrupted()
+        XCTAssertEqual(events, [.started(sentence: 0), .paused])
+        service.resume()
+        XCTAssertEqual(events.last, .resumed)
+        XCTAssertEqual(system.spokenSentences, sentences)
+    }
+
+    func testThePhonesVoiceDoesNotBeginOnTheLoudspeaker() {
+        system.dropsUtterances = true   // its audio session is still opening
+        let service = makeService(isOn: false)
+        service.speak(sentences, rate: 0.6)
+        service.soundWasInterrupted()
+        XCTAssertEqual(events, [.cancelled])
+        XCTAssertEqual(system.spokenSentences, [])
+    }
+
     // MARK: - Around it
 
     func testGigglesDoNotInterrupt() async {

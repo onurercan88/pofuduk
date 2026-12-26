@@ -95,7 +95,7 @@ final class CoreLocationProvider: NSObject {
 
     private func place(for location: CLLocation) async -> Place {
         let coordinate = Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
-        let placemark = try? await geocoder.reverseGeocodeLocation(location, preferredLocale: Locale(identifier: "tr_TR")).first
+        let placemark = await placemark(near: coordinate)
         let province = placemark?.administrativeArea
         let district = placemark?.subAdministrativeArea ?? placemark?.locality
         // Abroad the city is the natural name, as in the search; in Turkey the province.
@@ -105,6 +105,28 @@ final class CoreLocationProvider: NSObject {
                      coordinate: coordinate,
                      timeZoneIdentifier: placemark?.timeZone?.identifier ?? TimeZone.current.identifier,
                      source: .gps)
+    }
+
+    /// ~1 km is enough for the name, too, and shares less location. On the shore the rounded point can lie in the sea, which has no
+    /// name: then the one across from it is asked for.
+    private func placemark(near fix: Coordinate) async -> CLPlacemark? {
+        do {
+            let nearest = try await placemark(at: LocationPreference.coarsened(fix))
+            if nearest?.administrativeArea != nil || nearest?.locality != nil { return nearest }
+            let across = try? await placemark(at: LocationPreference.coarsenedAcross(fix))
+            return across ?? nearest
+        } catch {
+            return nil
+        }
+    }
+
+    private func placemark(at point: Coordinate) async throws -> CLPlacemark? {
+        do {
+            return try await geocoder.reverseGeocodeLocation(CLLocation(latitude: point.latitude, longitude: point.longitude),
+                                                             preferredLocale: Locale(identifier: "tr_TR")).first
+        } catch let error as CLError where error.code == .geocodeFoundNoResult {
+            return nil
+        }
     }
 
     nonisolated static func map(_ status: CLAuthorizationStatus) -> LocationPermission {
