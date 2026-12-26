@@ -58,22 +58,30 @@ final class HomeViewModelTests: XCTestCase {
         func stop() { stopCount += 1 }
     }
 
+    /// Today at three in the afternoon in Istanbul, for tests whose answer says "Yarın": from midnight to six the answer
+    /// names the day instead ("Pazar İstanbul'da …"), and CI runs at any hour.
+    private nonisolated static func afternoon() -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = MockWeatherData.istanbul.timeZone
+        return calendar.date(bySettingHour: 15, minute: 0, second: 0, of: Date())!
+    }
+
     /// `places`: what a lookup of a name in a question finds (never the real geocoder in tests).
     private func makeDemoViewModel(speech: PreviewSpeechService, recognizer: StubRecognizer? = nil,
-                                   places: [Place] = []) -> HomeViewModel {
+                                   places: [Place] = [], now: @escaping () -> Date = { Date() }) -> HomeViewModel {
         let recognizer = recognizer ?? StubRecognizer()
         let defaults = UserDefaults(suiteName: "HomeViewModelTests")!
         defaults.removePersistentDomain(forName: "HomeViewModelTests")
         let container = DependencyContainer(speech: speech, speechRecognizer: recognizer,
                                             location: StubLocationService(.resolved(MockWeatherData.istanbul)),
                                             liveRepository: FailingRepository(), initialDemoScenario: .rainyAfternoon,
-                                            searchPlaces: { _ in places })
+                                            searchPlaces: { _ in places }, now: now)
         return HomeViewModel(container: container, defaults: defaults)
     }
 
     func testTypedQuestionIsAnsweredAndSpokenWithMatchingSubtitles() async {
         let speech = PreviewSpeechService()
-        let vm = makeDemoViewModel(speech: speech)
+        let vm = makeDemoViewModel(speech: speech, now: Self.afternoon)
         await vm.onAppear()
         vm.conversation.inputText = "Yarın hava nasıl?"
         await vm.conversation.send()
@@ -84,7 +92,7 @@ final class HomeViewModelTests: XCTestCase {
     }
 
     func testFollowUpQuestionKeepsTomorrow() async {
-        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), now: Self.afternoon)
         await vm.onAppear()
         await vm.conversation.ask("Yarın hava nasıl?")
         await vm.conversation.ask("Peki yağmur var mı?")
@@ -92,7 +100,7 @@ final class HomeViewModelTests: XCTestCase {
     }
 
     func testQuestionAboutSomethingElseIsSaidNotUnderstoodAndKeepsTheConversation() async {
-        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), now: Self.afternoon)
         await vm.onAppear()
         await vm.conversation.ask("Yarın hava nasıl?")
         await vm.conversation.ask("Futbol maçı kaç kaç bitti?")
@@ -661,7 +669,7 @@ final class HomeViewModelTests: XCTestCase {
     // MARK: - Travel
 
     func testTravelQuestionAnswersForDestination() async {
-        let vm = makeDemoViewModel(speech: PreviewSpeechService())
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), now: Self.afternoon)
         await vm.onAppear()
         await vm.conversation.ask("Yarın Bursa'ya gideceğim. Hava nasıl?")
         XCTAssertTrue(vm.spoken?.fullText.hasPrefix("Yarın Bursa'da hava") == true, vm.spoken?.fullText ?? "")
@@ -1190,7 +1198,7 @@ final class HomeViewModelTests: XCTestCase {
 
     func testANewAnswerReplacesTheNarration() async {
         let speech = PreviewSpeechService()
-        let vm = makeDemoViewModel(speech: speech)
+        let vm = makeDemoViewModel(speech: speech, now: Self.afternoon)
         vm.pauseBetweenParts = .milliseconds(200)
         await vm.onAppear()
         let before = speech.spokenHistory.count
