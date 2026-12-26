@@ -288,6 +288,21 @@ final class QuestionTimeTests: XCTestCase {
         for (hour, text, answer) in answers { XCTAssertEqual(ask(text, at: hour, minute: 10, snapshot(hour)).first, answer, "\(hour) \(text)") }
     }
 
+    /// The clothes and the "ne zaman" answers call the next day what the others do.
+    func testPastMidnightEveryAnswerNamesTheNextDay() {
+        for (hour, day, inside) in [(0, "Pazar", "Pazar günü"), (5, "Pazar", "Pazar günü"), (6, "Yarın", "yarın"), (15, "Yarın", "yarın")] {
+            let s = with(.thunderstorm, 38...40, in: snapshot(hour))
+            let clothes = ask("Yarın ne giysem?", at: hour, minute: 10, s).joined(separator: " ")
+            XCTAssertTrue(clothes.hasPrefix(day + " "), "\(hour) \(clothes)")
+            XCTAssertEqual(clothes.lowercased().contains("yarın"), day == "Yarın", "\(hour) \(clothes)")
+            let showers = with(.rain, 33...33, 36...36, 39...39, 42...42, in: snapshot(hour))
+            let umbrella = ask("Yarın ne giysem?", at: hour, minute: 10, showers).joined(separator: " ")
+            XCTAssertTrue(umbrella.contains("ilki \(day == "Yarın" ? "yarın" : day) saat 09.00"), "\(hour) \(umbrella)")
+            XCTAssertEqual(ask("Ne zaman gök gürler?", at: hour, minute: 10, s).first,
+                           "İlk gök gürültülü sağanak ihtimali \(inside) görünüyor; yağış ihtimali yüzde 80.", "\(hour)")
+        }
+    }
+
     /// "Peki öğlen?" after a question about tomorrow morning is about the same day.
     func testAFollowUpStaysOnTheDay() {
         let s = snapshot(20)

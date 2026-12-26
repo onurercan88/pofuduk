@@ -179,7 +179,7 @@ public struct TravelWeatherSummaryEngine: Sendable {
         let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: date).day ?? 0
         switch offset {
         case 0: return "Bugün"
-        case 1: return "Yarın"
+        case 1 where !DayPart.namesTomorrow(at: now, calendar: calendar): return "Yarın"
         default: return TurkishFormatting.weekdayNames[calendar.component(.weekday, from: date) - 1]
         }
     }

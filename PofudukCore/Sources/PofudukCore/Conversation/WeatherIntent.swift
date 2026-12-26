@@ -41,6 +41,11 @@ public enum DayPart: Equatable, Sendable {
     /// After midnight, before morning.
     static let smallHours = 0...5
 
+    /// Past midnight "yarın" may be either day: an answer calls the next day by its name then ("Pazar").
+    static func namesTomorrow(at now: Date, calendar: Calendar) -> Bool {
+        smallHours.contains(calendar.component(.hour, from: now))
+    }
+
     /// `span`, by the name of the part when it is the night.
     static func hours(_ from: Int, _ to: Int) -> DayPart { from..<to == night.span ? .night : .span(from, to) }
 

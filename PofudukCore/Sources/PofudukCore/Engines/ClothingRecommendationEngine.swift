@@ -98,7 +98,9 @@ public struct ClothingRecommendationEngine: Sendable {
         recommend(for: snapshot, day: day, now: now, asked: nil)
     }
 
-    func recommend(for snapshot: WeatherSnapshot, day: Date?, now: Date, asked: Asked?) -> ClothingRecommendation? {
+    /// `tomorrow`: what an answer calls the next day.
+    func recommend(for snapshot: WeatherSnapshot, day: Date?, now: Date, asked: Asked?,
+                   tomorrow: String = "Yarın") -> ClothingRecommendation? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.place.timeZone
         let target = day ?? now
@@ -115,7 +117,7 @@ public struct ClothingRecommendationEngine: Sendable {
         let temps = hours.map(\.temperature)
         let coldFL = feels.min()!, warmFL = feels.max()!
         // "Yarın saat 08.00 için ince bir mont …"
-        let label = asked?.label.replacingOccurrences(of: " civarında", with: " için") ?? (isToday ? "Bugün" : (calendar.isDate(target, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now)!) ? "Yarın" : "O gün"))
+        let label = asked?.label.replacingOccurrences(of: " civarında", with: " için") ?? (isToday ? "Bugün" : (calendar.isDate(target, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now)!) ? tomorrow : "O gün"))
 
         var items: [ClothingItem] = []
         var reasons: [String] = []

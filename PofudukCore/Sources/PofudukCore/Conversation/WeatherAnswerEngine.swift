@@ -442,13 +442,15 @@ public struct WeatherAnswerEngine: Sendable {
         private func name(ofDay offset: Int) -> String {
             switch offset {
             case 0: return "Bugün"
-            // Past midnight "yarın" may be either day: its name tells which one is meant.
-            case 1 where !DayPart.smallHours.contains(calendar.component(.hour, from: now)): return "Yarın"
+            case 1 where !DayPart.namesTomorrow(at: now, calendar: calendar): return "Yarın"
             default:
                 let name = TurkishFormatting.weekdayNames[(calendar.component(.weekday, from: now) - 1 + offset) % 7]
                 return offset >= 7 ? "Haftaya " + name : name
             }
         }
+
+        /// "Yarın", or its name past midnight.
+        var tomorrow: String { name(ofDay: 1) }
 
         /// "Bu gece", "Yarın gece"
         private func name(ofNight offset: Int) -> String { offset == 0 ? "Bu gece" : name(ofDay: offset) + " gece" }
@@ -1063,7 +1065,8 @@ public struct WeatherAnswerEngine: Sendable {
         // "Akşam ne giysem?" is about the evening, not about the warmth of midday.
         let asked = c.dayPart == nil || c.hours.isEmpty ? nil : ClothingRecommendationEngine.Asked(
             hours: c.hours, label: c.label, isNow: c.precipitatingNow, nextDay: c.nextDay)
-        guard let rec = ClothingRecommendationEngine(thresholds: thresholds).recommend(for: c.snapshot, day: c.day, now: c.now, asked: asked) else {
+        guard let rec = ClothingRecommendationEngine(thresholds: thresholds).recommend(for: c.snapshot, day: c.day, now: c.now, asked: asked,
+                                                                                             tomorrow: c.tomorrow) else {
             return [noData(c)]
         }
         return rec.sentences

@@ -50,6 +50,18 @@ final class TravelWeatherTests: XCTestCase {
         XCTAssertTrue(summary.briefing.fullText.contains("daha belirsiz"), "Day +3 is flagged as less certain")
     }
 
+    /// From midnight to six "yarın" may be either day: the answer says "Pazar", as every other answer does.
+    func testPastMidnightTomorrowIsCalledByItsName() {
+        let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 12, day: 15), returnDate: TestClock.date(hour: 12, day: 16),
+                                                         timeZone: TestClock.istanbul)
+        for (hour, name) in [(0, "Pazar"), (5, "Pazar"), (6, "Yarın"), (23, "Yarın")] {
+            let sentences = engine.summarize(destination: snapshot(bursa, scenario: .sunny), origin: nil, days: days,
+                                             now: TestClock.date(hour: hour, minute: 10)).briefing.sentences
+            XCTAssertTrue(sentences[0].hasPrefix("\(name) Bursa'da hava"), "\(hour) \(sentences[0])")
+            XCTAssertTrue(sentences.contains { $0.hasPrefix("Pazartesi ") }, "\(hour) \(sentences)")
+        }
+    }
+
     func testMissingFutureForecast() {
         let days = TravelWeatherSummaryEngine.travelDays(departure: TestClock.date(hour: 9, day: 25), returnDate: nil, timeZone: TestClock.istanbul)
         let summary = engine.summarize(destination: snapshot(bursa, scenario: .sunny), origin: nil, days: days, now: now)

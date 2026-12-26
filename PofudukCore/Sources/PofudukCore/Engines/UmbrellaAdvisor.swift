@@ -332,6 +332,8 @@ public struct UmbrellaAdvisor: Sendable {
 private extension String {
     /// "Saat 08.00 …" in the middle of a sentence.
     var lowercasedFirst: String {
-        prefix(1).lowercased(with: Locale(identifier: "tr_TR")) + dropFirst()
+        // "ilki Pazar saat 02.00 civarında": the name of a day keeps its capital.
+        if TurkishFormatting.weekdayNames.contains(where: hasPrefix) { return self }
+        return prefix(1).lowercased(with: Locale(identifier: "tr_TR")) + dropFirst()
     }
 }

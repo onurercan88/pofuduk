@@ -103,8 +103,8 @@ public struct WeatherOutlookEngine: Sendable {
 
         func when(_ date: Date) -> String {
             switch offset(date) {
-            case ...1: return "yarın"
-            case 2...6: return "\(TurkishFormatting.weekday(date, timeZone: zone)) günü"
+            case ...1 where !DayPart.namesTomorrow(at: now, calendar: calendar): return "yarın"
+            case ...6: return "\(TurkishFormatting.weekday(date, timeZone: zone)) günü"
             default: return "\(TurkishFormatting.dayMonth(date, timeZone: zone)) \(TurkishFormatting.weekday(date, timeZone: zone))"
             }
         }
