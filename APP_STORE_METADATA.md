@@ -8,7 +8,7 @@
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
 | Availability | Turkey only |
-| Version | 1.0.25 (build 87) is live since 2026-12-25 23:21 ("Ready for Distribution", store page looked at); before it 1.0.23 (77), 1.0.24 never went public. 1.0.26 (build 92) waits for Apple's review since 2026-12-26 20:41 |
+| Version | 1.0.25 (build 87) is live since 2026-12-25 23:21 ("Ready for Distribution", store page looked at); before it 1.0.23 (77), 1.0.24 never went public. 1.0.26 (build 94) waits for Apple's review since 2026-12-27 16:40 |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk/gizlilik.html |
@@ -37,7 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.26 (submitted 2026-12-26 at 20:41 local)
+## 1.0.26 (build 94 submitted 2026-12-27 at 16:40 local; build 92, submitted 2026-12-26 at 20:41, removed from review for it)
+Build 94 (`8e3d738`, TestFlight run 52105040127, all checks green in run 52095493778). The owner tried it on an iPhone and said "Geri çek, gönder". Changed against 92: five more points in What's New (own voice at the start, headphones and calls, cities abroad, readable texts, "Ne Giysem?"); everything else as below.
+
 Build 92 (`2c95aad`, TestFlight run 51972247471, all checks green in run 51963507269). The owner tried it on a phone and said "Denedim, yayınla". Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy unchanged. In the App Review note (3956 of 4000 bytes): the voice speaks "on the home screen, in the quiz and in the games", "Yağış Haritası" is "redesigned in 1.0.26 … within 150 km of the chosen place", and the line on "Hava Macerası" is shorter to make room.
 
 What's New (Turkish):
@@ -48,6 +50,11 @@ What's New (Turkish):
 • Birkaç günü birden sorabilirsin: "Cumaya kadar yağmur var mı?", "Cuma gidip pazar döneceğim, hava nasıl?", "Haftaya cuma hava nasıl?"
 • "Bu gece" dediğinde gece yarısından sonrasını da anlatır. "Bugün hava güneşli mi?" diye sorduğunda havanın güneşli mi bulutlu mu olacağını da söyler.
 • Pofuduk artık bilgi yarışmasında ve Gökyüzü Meydanı'nda da ana ekrandaki sesiyle konuşuyor.
+• Uygulamayı açınca Pofuduk telefonun sesine geçmek yerine kendi sesinin hazırlanmasını bekliyor.
+• Kulaklığını çıkarınca ya da telefonun çalınca Pofuduk susuyor; "Devam et" dersen kaldığı cümleden sürdürüyor.
+• Seyahat Hava Durumu yurt dışındaki şehirleri Türkçe adıyla da buluyor.
+• Zor okunan yazılar düzeldi: konuşurken vurgulanan kelime, tarih satırı, fırtınalı gökyüzü ve oyunlardaki sayaçlar rahat okunuyor.
+• "Ne Giysem?" sıcaklıkları daha doğal söylüyor: "13 derece civarında", "eksi 3".
 • Günaydın bildirimi düzeldi: Açtıysan artık her sabah seçtiğin saatte gelir, bir önceki sabah uygulamayı açmış olman yeter. Bildirim ayarlarından açabilirsin.
 
 ## 1.0.25 (submitted 2026-12-25 at 18:01 local; public since 23:21 the same day)
