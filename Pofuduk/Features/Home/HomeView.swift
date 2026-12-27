@@ -41,7 +41,11 @@ struct HomeView: View {
         }
         // The night sky is always dark, so text must use the dark-mode palette there (found by the a11y audit).
         .environment(\.colorScheme, viewModel.appearance.theme == .night ? .dark : colorScheme)
-        .task { await viewModel.onAppear() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Opened by iOS in the background (`BackgroundRefresh`), he waits until somebody looks.
+            viewModel.isOnScreen = phase != .background
+            if viewModel.isOnScreen { Task { await viewModel.onAppear() } }   // only the first time counts
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             for await path in NWPathMonitor() where path.status == .satisfied {

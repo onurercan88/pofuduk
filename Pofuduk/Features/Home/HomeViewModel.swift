@@ -152,6 +152,8 @@ final class HomeViewModel {
     private let defaults: UserDefaults
     private let introduction: IntroductionStore
     private var hasAppeared = false
+    /// False in the background, where nothing is said: iOS also opens the app there by itself, for the background refresh.
+    @ObservationIgnored var isOnScreen = true
     private static let soundKey = "pofuduk.soundOn"
 
     init(container: DependencyContainer, defaults: UserDefaults = .standard) {
@@ -737,7 +739,7 @@ final class HomeViewModel {
         let sentences = presentable(briefing.sentences)
         container.speech.stop()   // what was being said ends on its own track
         track.load(sentences)
-        if isSoundOn, !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen, !conversation.isListening,
+        if isSoundOn, isOnScreen, !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen, !conversation.isListening,
            container.speech.hasTurkishVoice {
             voiceMissing = false
             isPreparingSpeech = true
@@ -754,7 +756,9 @@ final class HomeViewModel {
         let sentences = track.sentences
         var timeout = speechStartTimeout
         // The phone's voice takes over from a slow one, and needs its own time after that.
-        if let voice = container.realisticVoice, voice.isOn, voice.isUsable { timeout += .seconds(VoiceRun.startPatience) }
+        if let voice = container.realisticVoice, voice.isOn, voice.isUsable {
+            timeout += .seconds(VoiceRun.loadPatience + VoiceRun.startPatience)
+        }
         speechStartWatchdog = Task { [weak self, timeout] in
             try? await Task.sleep(for: timeout)
             guard let self, !Task.isCancelled, self.track.status == .idle, self.track.sentences == sentences else { return }
@@ -836,7 +840,8 @@ final class HomeViewModel {
             }
             self.clothingToday = ClothingRecommendationEngine().recommend(for: snapshot, now: now)
             let notifications = container.notifications
-            if !narrationGoesOn(home: place), notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
+            // Off screen nobody would hear the greeting: `sceneDidBecomeActive` says it then.
+            if isOnScreen, !narrationGoesOn(home: place), notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
                 // "Pofuduk Günaydın": once per day, from the chosen time until noon.
                 self.briefing = MorningBriefingEngine().briefing(snapshot: snapshot, analysis: analysis, warnings: activeWarnings,
                                                                  clothing: clothingToday, now: now,
@@ -860,11 +865,10 @@ final class HomeViewModel {
         guard !narrationGoesOn(home: place) else { return }
         track.load(presentable(briefing?.sentences ?? []))
 
-        if isRetry, isFailed {
+        guard autoSpeak, !(isRetry && isFailed) else {
             track.showBeginningWithoutAudio()
             return
         }
-        guard autoSpeak else { return }
         if (greetSleepily && isMorning) || isMorningBriefing {
             isWaking = true
             try? await Task.sleep(for: .milliseconds(1300))
@@ -911,19 +915,26 @@ final class HomeViewModel {
 
     /// Nothing may start by itself now: something is open or loading, he listens, speaks, thinks or waits for the answer to
     /// his invitation, or what the user asked for waits for "Devam et".
-    var isOccupied: Bool {
+    var isOccupied: Bool { isBusy || isPreparingSpeech }
+
+    /// The same, apart from words that are about to begin.
+    private var isBusy: Bool {
         loadState == .loading || isCovered || isOpeningSkyWorld || adventure.stage != .normalHome
             || conversation.isListening || conversation.isThinking
-            || track.status == .speaking || isPreparingSpeech || (spoken != nil && (track.isActive || !pendingParts.isEmpty))
+            || track.status == .speaking || (spoken != nil && (track.isActive || !pendingParts.isEmpty))
     }
+
+    /// What he is about to say about the weather, or why there is none, has not begun: something newer may take its place.
+    private var isWeatherUnheard: Bool { isPreparingSpeech && spoken == nil }
 
     /// "Hava durumu alınamadı": loads again when the app is opened again (Control Center closing counts, too) and when the
     /// connection is back, which is often seconds later. While he `isOccupied` that waits.
     func retryIfFailed() async {
         guard hasAppeared, demoScenario == nil, isFailed else { return }
-        retryWaits = isOccupied
+        let isUnheard = isWeatherUnheard
+        retryWaits = isUnheard ? isBusy : isOccupied
         guard !retryWaits else { return }
-        await load(autoSpeak: true, greetSleepily: false, isRetry: true)
+        await load(autoSpeak: true, greetSleepily: false, isRetry: !isUnheard)   // unheard, a failure is still to be told
     }
 
     /// `isOccupied` is over: only for a retry that waited, so a server that is down is not asked forever.
@@ -954,7 +965,7 @@ final class HomeViewModel {
             snapshot?.place.source = .gps
         } else {
             locationRetryTask = nil   // this may be running inside that task: the load must not cancel itself
-            await load(autoSpeak: false, greetSleepily: false, isRetry: true)
+            await load(autoSpeak: isWeatherUnheard, greetSleepily: false, isRetry: true)
         }
     }
 

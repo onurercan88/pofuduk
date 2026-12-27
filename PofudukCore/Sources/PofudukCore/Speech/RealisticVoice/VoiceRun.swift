@@ -5,6 +5,9 @@ import Foundation
 public struct VoiceRun: Equatable, Sendable {
     /// Seconds to wait for the first sentence and for each following one, and for a player that stands still.
     public static let startPatience = 2.5, gapPatience = 1.5, stallPatience = 1.0
+    /// Seconds to wait for a model that is still being loaded; `startPatience` begins after that. Opening the app often leads to
+    /// a word at once (a stored forecast, no connection), and he should not greet in the other voice because of it.
+    public static let loadPatience = 8.0
     /// Sentences rendered ahead of the one being heard.
     public static let prefetch = 2
 
@@ -19,6 +22,8 @@ public struct VoiceRun: Equatable, Sendable {
     private var states: [State]
     private let first: Int
     private var current: Int
+    /// How much of the waiting went by with loading.
+    private var loading = 0.0
 
     public init(sentences: Int, from: Int = 0) {
         states = [State](repeating: .waiting, count: sentences)
@@ -32,14 +37,17 @@ public struct VoiceRun: Equatable, Sendable {
 
     public func mayRender(_ i: Int) -> Bool { states.indices.contains(i) && i >= current && i <= current + Self.prefetch }
 
-    /// - Parameter waited: seconds since `speak()`, or since the pause after the sentence before; not while paused or in the background.
-    public func next(waited: Double) -> Step {
+    /// - Parameters:
+    ///   - waited: seconds since `speak()`, or since the pause after the sentence before; not while paused or in the background.
+    ///   - isLoading: the model is not there yet, and there is time to wait for it.
+    public mutating func next(waited: Double, isLoading: Bool = false) -> Step {
         guard current < states.count else { return .done }
         switch states[current] {
         case .rendered: return .play(current)
         case .failed: return .system(from: current, late: false)
         case .waiting:
-            let patience = current == first ? Self.startPatience : Self.gapPatience
+            if isLoading { loading = min(waited, Self.loadPatience) }
+            let patience = current > first ? Self.gapPatience : isLoading ? Self.loadPatience : loading + Self.startPatience
             return waited >= patience ? .system(from: current, late: true) : .wait
         }
     }

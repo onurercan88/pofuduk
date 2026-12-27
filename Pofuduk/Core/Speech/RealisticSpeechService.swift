@@ -294,7 +294,8 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         } else {
             run.waited += seconds
         }
-        switch run.order.next(waited: run.waited) {
+        // A game goes on meanwhile: there his words come soon or in the phone's voice.
+        switch run.order.next(waited: run.waited, isLoading: !isGame && !voice.isLoaded) {
         case .wait: break
         case .play(let i): play(i, of: run)
         case .system(_, let isLate): fallBack(run, after: isLate ? .slowness : .error)
@@ -361,6 +362,8 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         silence(run)
         if trouble != .error, run.isFair {
             if isGame { health.late() } else { voice.late(isTooSlow: trouble == .slowness) }
+        } else if trouble == .slowness, !isGame, !run.hasStarted {
+            voice.startedLate()
         }
         speakWithSystem(run.sentences, from: run.current, rate: run.rate)
         if trouble == .slowness, !isGame { prepare() }   // the next one comes sooner, or it turns out that this phone is too slow
@@ -382,6 +385,7 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
             await self?.session.open()
             guard let self, self.isSpeaking(run), !run.isPaused else { return }
             run.isSessionOpen = true
+            run.waited = 0   // how long the session took (Bluetooth) says nothing about the sentence
             run.stoodStill = 0
             if run.playing != nil, !self.player.resume() { self.fallBack(run, after: .error) }
         }

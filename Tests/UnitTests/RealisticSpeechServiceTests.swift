@@ -21,6 +21,7 @@ final class RealisticSpeechServiceTests: XCTestCase {
         func retry() { calls.append("retry") }
         func remove() { calls.append("remove") }
         func late(isTooSlow: Bool) { calls.append(isTooSlow ? "too slow" : "late") }
+        func startedLate() { calls.append("started late") }
         func onTime() { calls.append("onTime") }
         func proven() { calls.append("proven") }
         func appIsActive(_ isActive: Bool) {}
@@ -206,9 +207,25 @@ final class RealisticSpeechServiceTests: XCTestCase {
         let service = makeService()
         service.speak(sentences, rate: 0.6)
         await wait(for: { self.session.calls.contains("open") }, "session open")
-        service.tick(2.6)
+        service.tick(7.9)
+        XCTAssertEqual(system.spokenHistory, [], "opening the app, he waits for his own voice")
+        service.tick(0.2)
         XCTAssertEqual(system.spokenHistory, [sentences])
-        XCTAssertEqual(voice.calls, ["prepare"], "how fast the phone is shows afterwards")
+        XCTAssertEqual(voice.calls, ["started late", "prepare"], "how fast the phone is shows afterwards")
+    }
+
+    func testTheFirstWordsWaitForTheModel() async {
+        voice.isLoaded = false
+        let service = makeService()
+        service.speak(sentences, rate: 0.6)
+        await wait(for: { self.session.calls.contains("open") }, "session open")
+        service.tick(5)
+        voice.isLoaded = true
+        service.tick(2.4)
+        XCTAssertEqual(events, [])
+        render(sentences)
+        await start(0, service)
+        XCTAssertEqual(system.spokenHistory, [])
     }
 
     func testSlowSecondSentence() async {
@@ -516,6 +533,15 @@ final class RealisticSpeechServiceTests: XCTestCase {
         XCTAssertTrue(next.isOn)
         next.speak(sentences, rate: 0.6)
         XCTAssertEqual(gameSystem.spokenHistory.count, 3, "the next game tries again")
+    }
+
+    func testAGameDoesNotWaitForTheModel() async {
+        voice.isLoaded = false
+        let game = makeGame(of: makeService())
+        game.speak(sentences, rate: 0.6)
+        await wait(for: { self.session.calls.contains("open") }, "session open")
+        game.tick(2.6)
+        XCTAssertEqual(gameSystem.spokenHistory, [sentences])
     }
 
     func testAClosedGameGivesTheSessionBack() async {

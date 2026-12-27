@@ -18,6 +18,7 @@ final class ClipTests: XCTestCase {
         func retry() {}
         func remove() { isRemoved = true }
         func late(isTooSlow: Bool) {}
+        func startedLate() {}
         func onTime() {}
         func proven() {}
         func appIsActive(_ isActive: Bool) {}

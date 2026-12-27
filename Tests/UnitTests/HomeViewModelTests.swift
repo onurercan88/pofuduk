@@ -238,6 +238,22 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isMorningBriefing, "Only the first opening of the day gets the greeting")
     }
 
+    /// iOS opens the app by itself for the background refresh: "Günaydın" waits for somebody who hears it.
+    func testNothingIsSaidOffScreen() async {
+        let speech = PreviewSpeechService()
+        let vm = makeNotificationViewModel(scheduler: StubScheduler(status: .notDetermined), enabled: false, hour: 8, speech: speech)
+        vm.isOnScreen = false
+        await vm.onAppear()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertFalse(vm.isMorningBriefing)
+        XCTAssertEqual(speech.spokenHistory, [])
+
+        vm.isOnScreen = true
+        await vm.sceneDidBecomeActive()
+        XCTAssertTrue(vm.isMorningBriefing)
+        XCTAssertEqual(speech.spokenHistory, [vm.track.sentences])
+    }
+
     func testNoMorningGreetingBeforeChosenTime() async {
         var m = MorningBriefingSettings()
         m.minuteOfDay = 9 * 60
@@ -915,6 +931,28 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(speech.spokenSentences, vm.briefing?.sentences)
     }
 
+    /// His voice is still being loaded: what he was about to say is out of date before anyone heard it.
+    func testTheWeatherTakesThePlaceOfAnUnheardFailure() async {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let speech = PreviewSpeechService()
+        speech.dropsUtterances = true
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        await vm.onAppear()
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertTrue(vm.isPreparingSpeech)
+        await vm.retryIfFailed()
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertEqual(speech.spokenHistory.count, 2, "nobody heard it yet")
+
+        repository.isOffline = false
+        await vm.retryIfFailed()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(speech.spokenHistory.count, 3)
+        XCTAssertEqual(speech.spokenHistory.last, vm.track.sentences)
+    }
+
     /// The connection comes back during a quiz, or while his invitation waits for an answer: the weather follows afterwards.
     func testTheConnectionIsRememberedWhileSomethingElseIsOpen() async {
         let now = Self.afternoon()
@@ -1400,6 +1438,30 @@ final class HomeViewModelTests: XCTestCase {
         await vm.selectScenario(.stormy)
         XCTAssertEqual(vm.appearance.theme, .stormy)
         XCTAssertEqual(vm.appearance.mood, .warning)
+    }
+
+    /// Found while he was about to begin: he tells the weather of the right place. Once he speaks, only the cards change.
+    func testRetryThatFindsAnotherPlaceBeforeHeSpoke() async {
+        for hasBegun in [false, true] {
+            var last = MockWeatherData.istanbul
+            last.source = .lastKnown
+            let location = StubLocationService(.resolved(last))
+            let now = Self.afternoon()
+            let speech = PreviewSpeechService()
+            speech.dropsUtterances = !hasBegun
+            let vm = makeLiveViewModel(location: location, repository: DemoLikeRepository(now: now), speech: speech, now: { now })
+            vm.locationRetryDelay = .seconds(60)
+            await vm.onAppear()
+            XCTAssertEqual(speech.spokenHistory.count, 1)
+            var ankara = TurkishProvinces.search("Ankara")[0].place
+            ankara.source = .gps
+            location.resolution = .resolved(ankara)
+            await vm.sceneDidBecomeActive()
+            XCTAssertEqual(vm.snapshot?.place.name, "Ankara")
+            XCTAssertEqual(speech.spokenHistory.count, hasBegun ? 1 : 2)
+            XCTAssertEqual(vm.isPreparingSpeech, !hasBegun)
+            XCTAssertEqual(vm.track.currentSentence == nil, !hasBegun, "text, or \"hazırlanıyor\"")
+        }
     }
 
     func testMGMUnavailableIsReportedNotFabricated() async {

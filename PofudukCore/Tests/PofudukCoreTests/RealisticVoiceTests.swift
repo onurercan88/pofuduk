@@ -252,7 +252,8 @@ final class RealisticVoiceTests: XCTestCase {
         XCTAssertEqual(run.next(waited: 0), .play(1))
         run.played(1)
         XCTAssertEqual(run.next(waited: 0), .done)
-        XCTAssertEqual(VoiceRun(sentences: 0).next(waited: 0), .done)
+        var nothing = VoiceRun(sentences: 0)
+        XCTAssertEqual(nothing.next(waited: 0), .done)
     }
 
     func testRunGivesUp() {
@@ -271,6 +272,33 @@ final class RealisticVoiceTests: XCTestCase {
         second.played(1)
         XCTAssertEqual(second.next(waited: 1.4), .wait)
         XCTAssertEqual(second.next(waited: 1.5), .system(from: 2, late: true))
+    }
+
+    func testRunWaitsForTheModel() {
+        var run = VoiceRun(sentences: 2)
+        XCTAssertEqual(run.next(waited: 2.6, isLoading: true), .wait)
+        XCTAssertEqual(run.next(waited: 5, isLoading: true), .wait)
+        XCTAssertEqual(run.next(waited: 7.4), .wait, "loaded at 5: now the sentence has its own time")
+        XCTAssertEqual(run.next(waited: 7.5), .system(from: 0, late: true))
+        run.rendered(0)
+        run.played(0)
+        XCTAssertEqual(run.next(waited: 1.5, isLoading: true), .system(from: 1, late: true), "only before the first one")
+        var never = VoiceRun(sentences: 1)
+        XCTAssertEqual(never.next(waited: 7.9, isLoading: true), .wait)
+        XCTAssertEqual(never.next(waited: 8, isLoading: true), .system(from: 0, late: true))
+    }
+
+    /// What he says at once when the app opens without a forecast or a place.
+    func testTheVoiceKnowsTheWordsForNoForecast() {
+        let personality = CharacterPersonalityEngine()
+        let errors: [WeatherError] = [.network, .invalidResponse, .rateLimited, .missingAPIKey, .outOfForecastRange, .noData]
+        let texts = errors.flatMap { personality.unavailableBriefing(reason: $0.turkishExplanation).sentences }
+            + personality.locationNeededBriefing(introducing: true).sentences
+        for text in texts {
+            let pieces = VoiceChunker.pieces(SpokenWords.spoken(text).text, speed: VoicePlayback.modelSpeed(rate: 1))
+            XCTAssertFalse(pieces.isEmpty, text)
+            XCTAssertTrue(pieces.allSatisfy { VoiceAlphabet.ids($0.text) != nil }, text)
+        }
     }
 
     func testHealth() {
