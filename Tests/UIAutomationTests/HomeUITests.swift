@@ -365,6 +365,8 @@ final class HomeUITests: XCTestCase {
         for attempt in 1...3 {
             var contrastToRepeat = false
             let app = launchDemo("sunny", hour: hour)
+            // The sky fades for 0.8 s after the start; the first look does not wait for it (it is told apart below).
+            if attempt > 1 { Thread.sleep(forTimeInterval: 1.5) }
             let askBarTop = app.textFields["Soru"].frame.minY - 24
             do {
                 try app.performAccessibilityAudit { issue in
@@ -372,7 +374,7 @@ final class HomeUITests: XCTestCase {
                     // Only exception: contrast of scroll content currently covered by the fixed ask bar
                     // (the audit samples the bar's background, not what the user can see).
                     if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > askBarTop {
-                        print("AUDIT-SKIPPED (covered by ask bar): \(label) \(frame)")
+                        print("AUDIT: home \(hour) skipped, covered by the ask bar: \(label) \(frame)")
                         return true
                     }
                     // Without an element only the description can tell what was found.
@@ -385,11 +387,36 @@ final class HomeUITests: XCTestCase {
                     return false
                 }
                 if !contrastToRepeat { return }
+                lookAgain(app, "\(hour) attempt \(attempt)")
             } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
                 && error.code == -56 {
                 print("AUDIT: home \(hour) timed out (attempt \(attempt))")
             }
         }
         throw XCTSkip("Apple's accessibility audit did not complete in time in 3 attempts")
+    }
+
+    /// A finding may name no element. The same screen again, then scrolled a little, tells whether it was only there while
+    /// the screen was moving, stands still, or belongs to something the ask bar cuts.
+    private func lookAgain(_ app: XCUIApplication, _ place: String) {
+        for step in ["again", "scrolled"] {
+            if step == "scrolled" {
+                let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -70)))
+                Thread.sleep(forTimeInterval: 1)
+            }
+            if let folder = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
+                let name = "check-audit-home-\(place)-\(step)".replacingOccurrences(of: " ", with: "-")
+                try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+            }
+            var findings = 0
+            try? app.performAccessibilityAudit(for: .contrast) { issue in
+                findings += 1
+                let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
+                print("AUDIT: home \(place) \(step) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero) | \(detail)")
+                return true
+            }
+            print("AUDIT: home \(place) \(step): \(findings) contrast findings")
+        }
     }
 }
