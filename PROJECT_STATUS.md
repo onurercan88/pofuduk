@@ -404,4 +404,5 @@ _Last updated: 2026-12-26_
 - [x] Apple's geocoder gets the coordinate rounded to about 1 km; at sea the points around it are asked.
 - [x] Settings: no switch for MGM warnings (none is ever sent), videos named in "Verilerimi sil". Quiz question ve-034 cites a page that exists.
 - [x] After build 93 (2026-12-27, seen in its CI pictures): "Ne Giysem?" said "13 ile 13 derece arasında" late in the day and "-3" below zero; now "13 derece civarında" and "eksi 3" (`TurkishFormatting.temperatureRange`). At the largest text size the scenario picker of the long range cut its label.
+- [x] 2026-12-27: the home audit failed three times at 01:20 (run 52013636017, "Contrast failed", no element named). Measured in the pictures of that run: the placeholder "Pofuduk'a sor…" was 2.4:1 in the night look and 1.7:1 in the day look (the system's grey); it and the travel field now use `inkSecondary` (Android did already). Whether that was the finding is not proven: the audit now runs in both looks at fixed hours and prints Apple's description.
 - [ ] On a phone: a real call and Bluetooth headphones while he speaks; the watch app asks for its place name with the new code.

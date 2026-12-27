@@ -357,9 +357,14 @@ final class HomeUITests: XCTestCase {
         // the screen: try again with a fresh app, and end as skipped, not passed, if it never completes.
         // The same goes for a contrast finding: the audit samples pixels of a moving sky, and the date line is only just
         // above the limit there (4.5 to 4.8, limit 4.5), so it fails now and then. A finding must repeat to count.
+        // Day and night look, whatever the hour of CI (run 52013636017 failed at 01:20 on a finding that named no element).
+        for hour in [15, 1] { try auditHome(hour: hour) }
+    }
+
+    private func auditHome(hour: Int) throws {
         for attempt in 1...3 {
             var contrastToRepeat = false
-            let app = launchDemo("sunny")
+            let app = launchDemo("sunny", hour: hour)
             let askBarTop = app.textFields["Soru"].frame.minY - 24
             do {
                 try app.performAccessibilityAudit { issue in
@@ -370,7 +375,9 @@ final class HomeUITests: XCTestCase {
                         print("AUDIT-SKIPPED (covered by ask bar): \(label) \(frame)")
                         return true
                     }
-                    print("AUDIT: \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.elementType.rawValue ?? 0)")
+                    // Without an element only the description can tell what was found.
+                    let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
+                    print("AUDIT: home \(hour) | \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.frame ?? .zero) | \(detail)")
                     if issue.auditType == .contrast, attempt < 3 {
                         contrastToRepeat = true
                         return true
@@ -380,7 +387,7 @@ final class HomeUITests: XCTestCase {
                 if !contrastToRepeat { return }
             } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
                 && error.code == -56 {
-                print("AUDIT: home timed out (attempt \(attempt))")
+                print("AUDIT: home \(hour) timed out (attempt \(attempt))")
             }
         }
         throw XCTSkip("Apple's accessibility audit did not complete in time in 3 attempts")

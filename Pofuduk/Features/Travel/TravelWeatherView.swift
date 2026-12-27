@@ -32,7 +32,8 @@ struct TravelWeatherView: View {
         NavigationStack {
             Form {
                 Section("Nereye?") {
-                    TextField("Şehir veya ilçe", text: $viewModel.query)
+                    TextField("Şehir veya ilçe", text: $viewModel.query,
+                              prompt: Text("Şehir veya ilçe").foregroundStyle(PofudukColor.inkSecondary))
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                     if viewModel.isSearching { ProgressView() }

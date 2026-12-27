@@ -29,7 +29,10 @@ struct AskBar: View {
             }
             HStack(spacing: 10) {
                 // Grows up to 3 lines so long questions / large text sizes are never clipped (a11y audit).
-                TextField(conversation.isListening ? "Dinliyorum…" : "Pofuduk'a sor…", text: $conversation.inputText, axis: .vertical)
+                // The system's own placeholder grey is 1.7:1 here, 2.4:1 at night.
+                TextField("Soru", text: $conversation.inputText,
+                          prompt: Text(conversation.isListening ? "Dinliyorum…" : "Pofuduk'a sor…").foregroundStyle(PofudukColor.inkSecondary),
+                          axis: .vertical)
                     .lineLimit(1...3)
                     .font(PofudukFont.body)
                     .focused($focused)
