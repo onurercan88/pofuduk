@@ -32,6 +32,50 @@ final class ContrastTests: XCTestCase {
         (max(first.luminance, second.luminance) + 0.05) / (min(first.luminance, second.luminance) + 0.05)
     }
 
+    /// Every sky in every look, its top and its bottom colour. The night sky always has the dark palette (`HomeView`).
+    private var skies: [(name: String, style: UIUserInterfaceStyle, color: RGBA)] {
+        var skies: [(name: String, style: UIUserInterfaceStyle, color: RGBA)] = []
+        for theme in WeatherTheme.allCases {
+            for (scheme, style) in [(ColorScheme.light, UIUserInterfaceStyle.light), (.dark, .dark)] {
+                if theme == .night && style == .light { continue }
+                for background in PofudukGradient.colors(for: theme, scheme: scheme) {
+                    skies.append((name: "\(theme) \(scheme)", style: style, color: resolve(background, style)))
+                }
+            }
+        }
+        return skies
+    }
+
+    /// The word Pofuduk is saying, in the home bubble and the games (strong card) and in the quiz (both cards).
+    func testTheSpokenWordMeetsContrast() {
+        for sky in skies {
+            for (surfaceName, surface) in [("card", PofudukColor.surface), ("strong card", PofudukColor.surfaceStrong)] {
+                let card = resolve(surface, sky.style).over(sky.color)
+                let word = resolve(PofudukColor.spokenWord, sky.style).over(card)
+                XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.ink, sky.style), word), 4.5,
+                                            "spoken word on \(surfaceName), \(sky.name)")
+            }
+        }
+    }
+
+    /// The home screen's place and date, the "Hissedilen" line and the source lines sit on the sky itself.
+    func testInkMeetsContrastOnEverySky() {
+        for sky in skies {
+            XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.ink, sky.style), sky.color), 4.5, sky.name)
+        }
+    }
+
+    /// The laugh bubble (0.92) and the thinking dots' bubble (0.9) are white in every look.
+    func testAccentOnWhiteMeetsContrastOnTheWhiteBubbles() {
+        for sky in skies {
+            for opacity in [0.92, 0.9] {
+                let bubble = resolve(Color.white.opacity(opacity), sky.style).over(sky.color)
+                XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.accentOnWhite, sky.style), bubble), 4.5,
+                                            "bubble \(opacity), \(sky.name)")
+            }
+        }
+    }
+
     /// The quiz: its day look (light and dark) and the night look of the final question.
     func testQuizColoursMeetContrast() {
         let texts = [("ink", PofudukColor.ink), ("inkSecondary", PofudukColor.inkSecondary), ("accent", PofudukColor.accent),

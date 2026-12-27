@@ -23,7 +23,7 @@ struct WeatherAdventureSpokenText: View {
         let upper = String.Index(utf16Offset: start + word.length, in: text)
         guard let from = AttributedString.Index(lower, within: attributed),
               let to = AttributedString.Index(upper, within: attributed), from < to else { return attributed }
-        attributed[from..<to].backgroundColor = PofudukColor.highlight.opacity(0.55)
+        attributed[from..<to].backgroundColor = PofudukColor.spokenWord
         return attributed
     }
 }
@@ -45,7 +45,7 @@ struct WeatherAdventureHUD: View {
                 }
             }
             chip(label: "Puan: \(viewModel.score)", identifier: "game-score") {
-                Image(systemName: "star.fill").foregroundStyle(Color(red: 0.8, green: 0.52, blue: 0))
+                Image(systemName: "star.fill").foregroundStyle(Color(red: 0.7, green: 0.45, blue: 0))
                 Text("\(viewModel.score)").monospacedDigit().frame(minWidth: 28, alignment: .leading)
             }
             chip(label: viewModel.hasShield ? "Kalkan: var" : "Kalkan: yok", identifier: "game-shield") {

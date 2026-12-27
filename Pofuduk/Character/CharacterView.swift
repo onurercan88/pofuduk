@@ -223,7 +223,7 @@ struct LaughBubble: View {
     var body: some View {
         Text(text)
             .font(.system(size: 15, weight: .heavy, design: .rounded))
-            .foregroundStyle(PofudukColor.accent)
+            .foregroundStyle(PofudukColor.accentOnWhite)
             .fixedSize()
             .padding(.horizontal, 10)
             .padding(.vertical, 5)

@@ -166,8 +166,8 @@ struct StormEscapeCanvas: View {
         case .warning:
             let pulse = reducesMotion ? 1.0 : 0.85 + 0.15 * sin(time * 14)
             let spot = CGRect(x: ground.x - half, y: ground.y - half * 0.42, width: half * 2, height: half * 0.84)
-            let strength = 0.25 + 0.4 * hazard.warningProgress
-            context.fill(Path(ellipseIn: spot), with: .color(Color(red: 1.0, green: 0.86, blue: 0.30).opacity(strength)))
+            // At full strength from the start, so the sign on it can be read at once; the beam shows how close it is.
+            context.fill(Path(ellipseIn: spot), with: .color(Color(red: 1.0, green: 0.86, blue: 0.30).opacity(0.65)))
             context.stroke(Path(ellipseIn: spot.insetBy(dx: -4 * pulse, dy: -2 * pulse)), with: .color(.white),
                            style: StrokeStyle(lineWidth: 3.5, dash: [9, 6]))
             context.draw(Text("!").font(.system(size: max(22, half * 0.9), weight: .heavy, design: .rounded)).foregroundStyle(Color(red: 0.35, green: 0.12, blue: 0.45)),

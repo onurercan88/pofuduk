@@ -131,7 +131,7 @@ struct SubtitleBubble: View {
         let upper = String.Index(utf16Offset: range.location + range.length, in: sentence)
         guard let a = AttributedString.Index(lower, within: attributed),
               let b = AttributedString.Index(upper, within: attributed), a < b else { return attributed }
-        attributed[a..<b].backgroundColor = PofudukColor.highlight.opacity(0.55)
+        attributed[a..<b].backgroundColor = PofudukColor.spokenWord
         return attributed
     }
 }

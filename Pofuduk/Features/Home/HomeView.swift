@@ -256,7 +256,7 @@ struct HomeView: View {
                     SourceFooter(snapshot: viewModel.snapshot, isStale: viewModel.isStale)
                     if let snapshot = viewModel.matchCardSource {
                         VStack(spacing: 4) {
-                            Text(MatchDayTexts.cardSource).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                            Text(MatchDayTexts.cardSource).font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
                             SourceFooter(snapshot: snapshot, isStale: false, clockZone: .current)
                         }
                     }
@@ -322,7 +322,6 @@ struct HomeView: View {
                         .font(PofudukFont.headline)
                         Text("Hissedilen \(TurkishFormatting.shortTemperature(current.feelsLike))")
                             .font(PofudukFont.caption)
-                            .foregroundStyle(PofudukColor.inkSecondary)
                     }
                     .foregroundStyle(PofudukColor.ink)
                 }

@@ -186,9 +186,9 @@ struct MoodDecorations: View {
             case .thinking:
                 HStack(spacing: 5) {
                     ForEach(0..<3, id: \.self) { i in
-                        Circle().fill(PofudukColor.accent)
+                        Circle().fill(PofudukColor.accentOnWhite)
                             .frame(width: 7, height: 7)
-                            .opacity(0.35 + 0.65 * max(0, sin(time * 5 - Double(i) * 0.8)))
+                            .opacity(0.75 + 0.25 * max(0, sin(time * 5 - Double(i) * 0.8)))
                     }
                 }
                 .padding(8)
@@ -210,6 +210,8 @@ struct MoodDecorations: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 24))
                     .foregroundStyle(.orange)
+                    // On the drawn sun and the light skies orange alone can hardly be seen.
+                    .background(Circle().fill(Color(red: 0.10, green: 0.11, blue: 0.20)).frame(width: 38, height: 38))
                     .position(x: 172, y: 36)
             case .celebrating:
                 ForEach(0..<5, id: \.self) { i in

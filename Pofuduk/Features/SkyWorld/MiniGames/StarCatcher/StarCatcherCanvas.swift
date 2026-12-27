@@ -24,7 +24,7 @@ struct StarCatcherCanvas: View {
     let time: TimeInterval
     let reducesMotion: Bool
 
-    private static let ink = Color(red: 0.20, green: 0.16, blue: 0.38)
+    static let ink = Color(red: 0.20, green: 0.16, blue: 0.38)
 
     var body: some View {
         Canvas { context, size in

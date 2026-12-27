@@ -234,7 +234,7 @@ private struct MatchDayReportView: View {
                 Text(MatchDayTexts.disclaimer)
             }
             .font(.system(.caption2, design: .rounded))
-            .foregroundStyle(PofudukColor.inkSecondary)
+            .foregroundStyle(PofudukColor.ink)
             .multilineTextAlignment(.center)
         }
     }

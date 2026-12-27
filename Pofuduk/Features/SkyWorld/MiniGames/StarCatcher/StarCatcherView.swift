@@ -155,8 +155,7 @@ struct StarCatcherView: View {
             if let label = viewModel.clock.countdownLabel {
                 Text(label)
                     .font(.system(size: 88, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.35), radius: 6)
+                    .foregroundStyle(StarCatcherCanvas.ink)   // the sky is pale in every look
                     .accessibilityLabel(label == "BAŞLA!" ? "Başla" : label)
                     .accessibilityIdentifier("star-countdown")
                     .allowsHitTesting(false)
@@ -208,9 +207,7 @@ struct StarCatcherHUD: View {
                 }
                 Spacer(minLength: 0)
             }
-            ProgressView(value: engine.progress)
-                .tint(PofudukColor.accent)
-                .accessibilityHidden(true)
+            SkyProgressBar(value: engine.progress)
             if engine.activeWind != 0 {
                 SkyHUDChip(label: engine.activeWind > 0 ? "Rüzgâr sağa esiyor" : "Rüzgâr sola esiyor", id: "star-wind") {
                     Image(systemName: "wind")

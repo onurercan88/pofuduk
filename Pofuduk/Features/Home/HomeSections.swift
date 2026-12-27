@@ -39,7 +39,7 @@ struct HomeHeader: View {
                     let date = viewModel.headerDate(context.date)
                     Text("\(TurkishFormatting.longDate(date, timeZone: place.timeZone)) · \(TurkishFormatting.clockTime(date, timeZone: place.timeZone))")
                         .font(PofudukFont.caption)
-                        .foregroundStyle(PofudukColor.inkSecondary)
+                        .foregroundStyle(PofudukColor.ink)
                 }
             } else {
                 Text("Pofuduk").font(PofudukFont.title).foregroundStyle(PofudukColor.ink)
@@ -244,6 +244,7 @@ struct MGMStatusCard: View {
                     Link(destination: page) {
                         Label("Resmi uyarıları mgm.gov.tr'de kontrol et", systemImage: "arrow.up.right.square")
                             .font(PofudukFont.caption.weight(.semibold))
+                            .foregroundStyle(PofudukColor.accent)
                     }
                 case .available(let list)? where list.isEmpty:
                     Text("Bölgen için yürürlükte resmi uyarı yok.").font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
@@ -450,7 +451,7 @@ struct SourceFooter: View {
                 }
             }
             .font(PofudukFont.caption)
-            .foregroundStyle(PofudukColor.inkSecondary)
+            .foregroundStyle(PofudukColor.ink)   // on the sky itself, where the grey is too weak
             .multilineTextAlignment(.center)
         }
     }

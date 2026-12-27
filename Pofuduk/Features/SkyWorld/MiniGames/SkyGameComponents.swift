@@ -62,6 +62,18 @@ struct SkyPauseButton: View {
     }
 }
 
+/// How far the game has got, 0 ... 1. Its own light or dark strip: straight on the sky the bar can hardly be seen.
+struct SkyProgressBar: View {
+    let value: Double
+
+    var body: some View {
+        ProgressView(value: value)
+            .tint(PofudukColor.accent)
+            .background(PofudukColor.surfaceStrong, in: Capsule())
+            .accessibilityHidden(true)
+    }
+}
+
 /// `idPrefix` names the buttons for the UI tests ("storm-resume", "star-quit").
 struct SkyPauseCard: View {
     let idPrefix: String

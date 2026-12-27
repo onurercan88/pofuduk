@@ -48,7 +48,7 @@ func quizMarked(_ text: String, _ word: TextRange?) -> AttributedString {
     let upper = String.Index(utf16Offset: word.location + word.length, in: text)
     guard let a = AttributedString.Index(lower, within: marked),
           let b = AttributedString.Index(upper, within: marked), a < b else { return marked }
-    marked[a..<b].backgroundColor = PofudukColor.highlight.opacity(0.55)
+    marked[a..<b].backgroundColor = PofudukColor.spokenWord
     return marked
 }
 

@@ -512,7 +512,7 @@ private struct ShareChartPage: View {
                     if let chance = day[keyPath: share] {
                         BarMark(x: .value("Gün", day.dayNumber), y: .value("Senaryo payı", chance),
                                 width: .fixed(10))
-                            .foregroundStyle(PofudukColor.accent.opacity(day.dayNumber > 7 ? 0.45 : 1))
+                            .foregroundStyle(PofudukColor.accent.opacity(day.dayNumber > 7 ? 0.7 : 1))
                             .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
                             .accessibilityValue("senaryoların yüzde \(chance) kadarı \(spoken)")
                     }

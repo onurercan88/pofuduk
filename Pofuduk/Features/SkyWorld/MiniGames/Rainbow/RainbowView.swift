@@ -139,9 +139,7 @@ struct RainbowHUD: View {
                 }
                 Spacer(minLength: 0)
             }
-            ProgressView(value: Double(engine.solved), total: Double(count))
-                .tint(PofudukColor.accent)
-                .accessibilityHidden(true)
+            SkyProgressBar(value: Double(engine.solved) / Double(count))
         }
         .font(PofudukFont.caption)
         .foregroundStyle(PofudukColor.ink)

@@ -13,9 +13,16 @@ enum PofudukColor {
     static let surface = Color(light: .white.opacity(0.72), dark: .init(red: 0.16, green: 0.17, blue: 0.27).opacity(0.82))
     static let surfaceStrong = Color(light: .white.opacity(0.94), dark: .init(red: 0.13, green: 0.14, blue: 0.23).opacity(0.96))
     static let surfaceStroke = Color(light: .white.opacity(0.9), dark: .white.opacity(0.12))
-    /// Light variant ≈ 5.9:1 on white (WCAG AA for small text); found by the accessibility audit.
-    static let accent = Color(light: .init(red: 0.36, green: 0.32, blue: 0.82), dark: .init(red: 0.67, green: 0.64, blue: 1.0))
-    static let highlight = Color(light: .init(red: 1.0, green: 0.86, blue: 0.45), dark: .init(red: 0.98, green: 0.80, blue: 0.35))
+    /// The accent on shapes that stay white in the dark look too, where `accent` turns pale. ≈ 5.9:1 on white (WCAG AA
+    /// for small text); found by the accessibility audit.
+    static let accentOnWhite = Color(red: 0.36, green: 0.32, blue: 0.82)
+    static let accent = Color(light: accentOnWhite, dark: .init(red: 0.67, green: 0.64, blue: 1.0))
+    private static let highlightLight = Color(red: 1.0, green: 0.86, blue: 0.45)
+    private static let highlightDark = Color(red: 0.98, green: 0.80, blue: 0.35)
+    static let highlight = Color(light: highlightLight, dark: highlightDark)
+    /// Behind the word Pofuduk is saying. Fainter in the dark look: the pale `ink` on it has to stay readable, on
+    /// `surface` too.
+    static let spokenWord = Color(light: highlightLight.opacity(0.55), dark: highlightDark.opacity(0.35))
 
     // Weather symbols: dark enough to read on the light cards, light enough on the dark ones.
     static let iconCloud = Color(light: .init(red: 0.50, green: 0.55, blue: 0.71), dark: .init(red: 0.86, green: 0.88, blue: 0.96))
@@ -56,7 +63,7 @@ enum PofudukGradient {
         case .rainy:
             colors = dark ? [rgb(0.10, 0.14, 0.26), rgb(0.18, 0.24, 0.38)] : [rgb(0.74, 0.82, 0.95), rgb(0.86, 0.88, 0.97)]
         case .stormy:
-            colors = dark ? [rgb(0.08, 0.08, 0.16), rgb(0.22, 0.18, 0.32)] : [rgb(0.55, 0.58, 0.72), rgb(0.76, 0.74, 0.86)]
+            colors = dark ? [rgb(0.08, 0.08, 0.16), rgb(0.22, 0.18, 0.32)] : [rgb(0.58, 0.61, 0.75), rgb(0.76, 0.74, 0.86)]
         case .snowy:
             colors = dark ? [rgb(0.14, 0.18, 0.30), rgb(0.26, 0.30, 0.44)] : [rgb(0.88, 0.94, 1.0), rgb(0.97, 0.97, 1.0)]
         case .cloudy:

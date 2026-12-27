@@ -110,7 +110,8 @@ struct WaterSceneCanvas: View {
             context.fill(Path(ellipseIn: CGRect(x: center.x + offset.x - 3, y: center.y + offset.y - 3, width: 6, height: 6)),
                          with: .color(Color(red: 0.45, green: 0.33, blue: 0.22)))
         }
-        context.draw(Text("toz").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white),
+        context.draw(Text("toz").font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color(red: 0.17, green: 0.19, blue: 0.33)),
                      at: CGPoint(x: center.x, y: center.y + size.width * 0.12))
     }
 
@@ -285,16 +286,16 @@ struct WaterPieceIcon: View {
             Circle().fill(.white.opacity(0.92))
             switch stage {
             case .evaporation:
-                Circle().stroke(Color(red: 0.95, green: 0.55, blue: 0.1), lineWidth: 3)
+                Circle().stroke(Color(red: 0.72, green: 0.36, blue: 0), lineWidth: 3)
                 Image(systemName: "sun.max.fill")
                     .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(Color(red: 0.95, green: 0.55, blue: 0.1))
+                    .foregroundStyle(Color(red: 0.72, green: 0.36, blue: 0))
             case .rising, .condensation:
                 // Vapour cannot be seen; the broken outline says it is only drawn so it can be carried.
-                Circle().stroke(PofudukColor.accent, style: StrokeStyle(lineWidth: 3, dash: [5, 4]))
+                Circle().stroke(PofudukColor.accentOnWhite, style: StrokeStyle(lineWidth: 3, dash: [5, 4]))
                 Image(systemName: "humidity.fill")
                     .font(.system(size: 24))
-                    .foregroundStyle(PofudukColor.accent)
+                    .foregroundStyle(PofudukColor.accentOnWhite)
             case .cloud, .rain:
                 Circle().stroke(Color(red: 0.2, green: 0.48, blue: 0.86), lineWidth: 3)
                 Image(systemName: "drop.fill")

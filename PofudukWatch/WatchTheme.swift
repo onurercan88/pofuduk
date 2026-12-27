@@ -6,6 +6,8 @@ import PofudukCore
 enum PofudukColor {
     static let inkSecondary = Color(red: 0.78, green: 0.80, blue: 0.90)
     static let accent = Color(red: 0.67, green: 0.64, blue: 1.0)
+    /// On his bubbles, which are white here too.
+    static let accentOnWhite = Color(red: 0.36, green: 0.32, blue: 0.82)
     static let highlight = Color(red: 0.98, green: 0.80, blue: 0.35)
 
     // Character palette (same as the iPhone's)

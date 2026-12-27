@@ -220,9 +220,7 @@ struct WaterCycleHUD: View {
                 }
                 Spacer(minLength: 0)
             }
-            ProgressView(value: Double(engine.stepsDone), total: Double(count))
-                .tint(PofudukColor.accent)
-                .accessibilityHidden(true)
+            SkyProgressBar(value: Double(engine.stepsDone) / Double(count))
         }
         .font(PofudukFont.caption)
         .foregroundStyle(PofudukColor.ink)
