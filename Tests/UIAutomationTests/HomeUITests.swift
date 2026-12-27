@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class HomeUITests: XCTestCase {
     override func setUp() {
@@ -351,43 +352,29 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(transcript(says: "Uzun vadeli hava eğilimi.").waitForExistence(timeout: 8))
     }
 
-    /// Apple's automated accessibility audit (iOS 17+) on the home screen.
+    /// Apple's automated accessibility audit (iOS 17+) on the home screen, in the day and in the night look.
     func testHomeAccessibilityAudit() throws {
-        // On a slow runner Apple's audit itself can run out of time (run 48737634557). That says nothing about
-        // the screen: try again with a fresh app, and end as skipped, not passed, if it never completes.
-        // The same goes for a contrast finding: the audit samples pixels of a moving sky, and the date line is only just
-        // above the limit there (4.5 to 4.8, limit 4.5), so it fails now and then. A finding must repeat to count.
-        // Day and night look, whatever the hour of CI (run 52013636017 failed at 01:20 on a finding that named no element).
         for hour in [15, 1] { try auditHome(hour: hour) }
     }
 
     private func auditHome(hour: Int) throws {
+        // On a slow runner Apple's audit itself can run out of time (run 48737634557). That says nothing about
+        // the screen: try again with a fresh app, and end as skipped, not passed, if it never completes.
         for attempt in 1...3 {
-            var contrastToRepeat = false
             let app = launchDemo("sunny", hour: hour)
-            // The sky fades for 0.8 s after the start; the first look does not wait for it (it is told apart below).
-            if attempt > 1 { Thread.sleep(forTimeInterval: 1.5) }
-            let askBarTop = app.textFields["Soru"].frame.minY - 24
+            Thread.sleep(forTimeInterval: 1.5)   // the sky fades for 0.8 s
             do {
-                try app.performAccessibilityAudit { issue in
-                    let label = issue.element?.label ?? "-"
-                    // Only exception: contrast of scroll content currently covered by the fixed ask bar
-                    // (the audit samples the bar's background, not what the user can see).
-                    if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > askBarTop {
-                        print("AUDIT: home \(hour) skipped, covered by the ask bar: \(label) \(frame)")
-                        return true
-                    }
-                    // Without an element only the description can tell what was found.
+                // First, because the audit of the text sizes leaves the ask bar higher than it was.
+                let weak = try weakTexts(app, hour: hour)
+                // Without an element nothing can be measured: such a finding must repeat to count.
+                if weak == ["-"], attempt < 3 { continue }
+                XCTAssertEqual(weak, [], "Contrast below 4.5, hour \(hour)")
+                try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
                     let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
-                    print("AUDIT: home \(hour) | \(issue.auditType) | \(issue.compactDescription) | \(label) | \(issue.element?.frame ?? .zero) | \(detail)")
-                    if issue.auditType == .contrast, attempt < 3 {
-                        contrastToRepeat = true
-                        return true
-                    }
+                    print("AUDIT: home \(hour) | \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero) | \(detail)")
                     return false
                 }
-                if !contrastToRepeat { return }
-                lookAgain(app, "\(hour) attempt \(attempt)")
+                return
             } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
                 && error.code == -56 {
                 print("AUDIT: home \(hour) timed out (attempt \(attempt))")
@@ -396,27 +383,72 @@ final class HomeUITests: XCTestCase {
         throw XCTSkip("Apple's accessibility audit did not complete in time in 3 attempts")
     }
 
-    /// A finding may name no element. The same screen again, then scrolled a little, tells whether it was only there while
-    /// the screen was moving, stands still, or belongs to something the ask bar cuts.
-    private func lookAgain(_ app: XCUIApplication, _ place: String) {
-        for step in ["again", "scrolled"] {
-            if step == "scrolled" {
-                let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -70)))
-                Thread.sleep(forTimeInterval: 1)
-            }
-            if let folder = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
-                let name = "check-audit-home-\(place)-\(step)".replacingOccurrences(of: " ", with: "-")
-                try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
-            }
-            var findings = 0
-            try? app.performAccessibilityAudit(for: .contrast) { issue in
-                findings += 1
-                let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
-                print("AUDIT: home \(place) \(step) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero) | \(detail)")
+    /// The audit's contrast findings that hold when they are measured in the picture. It also reports text that is easy
+    /// to read, depending on the letters: "27 Aralık Pazar · 01.00" is 11.2:1 and failed every time (run 52087189270).
+    private func weakTexts(_ app: XCUIApplication, hour: Int) throws -> [String] {
+        let askBarTop = app.textFields["Soru"].frame.minY - 24
+        let picture = app.screenshot()
+        if let folder = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
+            try? picture.pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/check-audit-home-\(hour).png"))
+        }
+        var weak: [String] = []
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let element = issue.element else {
+                print("AUDIT: home \(hour) | contrast, no element")
+                weak.append("-")
                 return true
             }
-            print("AUDIT: home \(place) \(step): \(findings) contrast findings")
+            let label = element.label, frame = element.frame
+            // Scroll content under the fixed ask bar is out of sight; the bar's own field and button are not.
+            if frame.maxY > askBarTop, !["Soru", "Sesli sor"].contains(label) { return true }
+            let ratio = Self.contrast(in: picture, frame)
+            print("AUDIT: home \(hour) | contrast measured \(ratio) | \(label) | \(frame)")
+            if ratio < 4.5 { weak.append(label) }
+            return true
         }
+        return weak
+    }
+
+    /// WCAG contrast between the most frequent colour of a part of the picture and the colour farthest from it. The
+    /// outermost 0.25 % of the pixels are left out: a star, the edge of a neighbour. 0 when it cannot be read.
+    private static func contrast(in picture: XCUIScreenshot, _ frame: CGRect) -> Double {
+        guard let whole = picture.image.cgImage else { return 0 }
+        let scale = CGFloat(whole.width) / picture.image.size.width
+        let area = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
+        guard let part = whole.cropping(to: area.integral), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return 0 }
+        let width = part.width, height = part.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return isDrawn ? contrast(ofPixels: bytes) : 0
+    }
+
+    /// `bytes`: red, green, blue and one unused byte for every pixel.
+    private static func contrast(ofPixels bytes: [UInt8]) -> Double {
+        let linear: [Double] = (0...255).map { step in
+            let value = Double(step) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        func luminance(_ red: Int, _ green: Int, _ blue: Int) -> Double {
+            0.2126 * linear[red] + 0.7152 * linear[green] + 0.0722 * linear[blue]
+        }
+        var counts: [Int: Int] = [:]
+        var luminances: [Double] = []
+        for pixel in stride(from: 0, to: bytes.count, by: 4) {
+            let red = Int(bytes[pixel]), green = Int(bytes[pixel + 1]), blue = Int(bytes[pixel + 2])
+            counts[red * 65_536 + green * 256 + blue, default: 0] += 1
+            luminances.append(luminance(red, green, blue))
+        }
+        guard let ground = counts.max(by: { $0.value < $1.value })?.key else { return 0 }
+        let back = luminance(ground / 65_536, ground / 256 % 256, ground % 256)
+        luminances.sort()
+        let left = luminances.count / 400
+        let dark = luminances[left], bright = luminances[luminances.count - 1 - left]
+        return max((bright + 0.05) / (back + 0.05), (back + 0.05) / (dark + 0.05))
     }
 }
