@@ -22,8 +22,8 @@ protocol RealisticVoicing: AnyObject {
     func render(_ text: SpokenWordsText, rate: Double) async throws -> VoiceSentence
     /// A sentence was not ready in time (`isTooSlow`), or the player stood still.
     func late(isTooSlow: Bool)
-    /// The model was still being loaded when he was to speak, and the phone's voice had to begin. Only the next launches hear of
-    /// it: if it goes on like this, they no longer wait.
+    /// The model was still being loaded when he was to speak, and the phone's voice had to begin. This launch goes on trying;
+    /// after `VoiceGuard.slowLaunches` in a row nothing waits any more.
     func startedLate()
     /// Every sentence of a `speak()` came in time, up to its end or until it was stopped.
     func onTime()

@@ -470,7 +470,7 @@ final class HomeViewModel {
         var first = answer
         first.followUps = []
         if !answer.followUps.isEmpty {
-            if isSoundOn, !conversation.isListening, container.speech.hasTurkishVoice {
+            if isSoundOn, isOnScreen, !conversation.isListening, container.speech.hasTurkishVoice {
                 pendingParts = answer.followUps
             } else {
                 first.sentences = ([answer.sentences] + answer.followUps.map(\.sentences)).flatMap { $0 }
@@ -755,9 +755,10 @@ final class HomeViewModel {
         speechStartWatchdog?.cancel()
         let sentences = track.sentences
         var timeout = speechStartTimeout
-        // The phone's voice takes over from a slow one, and needs its own time after that.
+        // The phone's voice takes over from a slow one (sound that opens late, the model, the sentence), and needs its own time
+        // after that.
         if let voice = container.realisticVoice, voice.isOn, voice.isUsable {
-            timeout += .seconds(VoiceRun.loadPatience + VoiceRun.startPatience)
+            timeout += .seconds(VoiceRun.loadPatience + 2 * VoiceRun.startPatience)
         }
         speechStartWatchdog = Task { [weak self, timeout] in
             try? await Task.sleep(for: timeout)

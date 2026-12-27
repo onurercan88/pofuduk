@@ -197,13 +197,13 @@ final class RealisticVoiceTests: XCTestCase {
         XCTAssertEqual(guardText, "0 0")
     }
 
-    /// Loading that never ends in time counts in the same way, but this launch goes on with the voice.
+    /// Loading that does not end in time counts in the same way, once in a launch.
     func testSlowLoadingIsRememberedForTheNextLaunches() {
         for launch in 1...VoiceGuard.slowLaunches {
             let voice = makeVoice()
             XCTAssertTrue(voice.isUsable, "launch \(launch)")
             for _ in 1...3 { voice.startedLate() }
-            XCTAssertTrue(voice.isUsable, "launch \(launch)")
+            XCTAssertEqual(voice.isUsable, launch < VoiceGuard.slowLaunches, "launch \(launch)")
         }
         XCTAssertFalse(makeVoice().isUsable)
     }
