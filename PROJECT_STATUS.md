@@ -364,6 +364,7 @@ _Last updated: 2026-12-26_
 - [x] 1.0.24 (79) with the match-day section uploaded to TestFlight on 2026-12-23 18:25 (from `7e64616`); the package with the readable buttons follows when CI is green for `cd99511`.
 - [x] 1.0.24 (83) submitted to App Review on 2026-12-24 about 18:40, after the owner tried it on a phone ("Waiting for Review"; texts in `APP_STORE_METADATA.md`, App Privacy unchanged).
 - [x] Konyaspor and Erzurumspor (2026-12-24): the feed's old names for them are known now and `/next` sends released apps the names they know (MATCHDAY.md 5b). Deployed on the owner's word at 20:10; after the 21:10 run `unmatched` is empty (45 matches) and both clubs and Trabzonspor have their match.
+- [ ] Cup matches (2026-12-28, owner's question about Fenerbahçe): ten Süper Kupa and Türkiye Kupası matches of January 2027 typed in by hand in the Worker, deployed 21:30 on the owner's word, no app update needed. Next: the Süper Kupa final in the night of 5 Jan (MATCHDAY.md 5b).
 - [ ] Odds API and fixtur.es answers (the owner sent both mails from another address; the answers arrive there).
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
