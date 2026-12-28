@@ -37,14 +37,16 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.27 (draft; not submitted, waits for the owner's trial and word)
+## 1.0.27 (build 97 submitted 2026-12-28 at 20:55 local, "Waiting for Review")
+Build 97 (`3ea584f`, TestFlight run 52339189574, all checks green in run 52319167266). The owner tried it on an iPhone and said "Denedim, gönder"; the text below was shown to them before. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, App Review note and App Privacy unchanged.
+
 What's New (Turkish):
 • 16 günlük hava raporu artık yurt dışında da çalışıyor. Londra'yı ya da Berlin'i seçip gelecek günleri inceleyebilirsin.
 • Saatlik tahminin altında bugünün en düşük ve en yüksek sıcaklığı, nem, rüzgâr ve UV değeri yazıyor.
 • Pofuduk'un ilk cümlesi, sesi hazırlanırken hemen ekrana geliyor. Sorduğun soru da cevabın üstünde görünüyor.
 • Bilgi yarışmasında ve oyunlarda uzun süre sessiz kalsan da Pofuduk kendi sesiyle devam ediyor.
 • Yağış Haritası'nı açınca Pofuduk susuyor.
-• Hava yüklenemezse "Şehir seç" ile hemen başka bir yere bakabilirsin. Veriler eskiyse bu en üstte yazıyor.
+• Hava yüklenemezse "Şehir seç" ile hemen başka bir yere bakabilirsin. Veriler eskiyse bu en üstte yazıyor. Bu sırada soru sorarsan Pofuduk artık boşuna konum seçmeni istemiyor.
 • "Pofuduk'tan Video Gönder" ile paylaştığın video kısa bir mesajla birlikte gidiyor. Pofuduk artık yağışın sabah mı, öğlen mi, akşam mı olacağını da söylüyor.
 
 ## 1.0.26 (build 94 submitted 2026-12-27 at 16:40 local, public since 2026-12-28 03:17; build 92, submitted 2026-12-26 at 20:41, removed from review for it)
