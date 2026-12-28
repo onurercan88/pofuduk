@@ -31,7 +31,7 @@ final class HomeViewModelTests: XCTestCase {
         }
     }
 
-    /// The forecast of one place does not come until the test lets it.
+    /// The forecast of one place does not come until the test lets it; asked for again meanwhile, it fails.
     @MainActor
     final class HeldRepository: WeatherRepository {
         let heldPlace: String
@@ -44,6 +44,7 @@ final class HomeViewModelTests: XCTestCase {
         }
         func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
             if place.name == heldPlace {
+                if isHolding { throw WeatherError.network }
                 await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in self.waiting = continuation }
             }
             return try await DemoLikeRepository(now: now).snapshot(for: place, forceRefresh: forceRefresh)
@@ -64,8 +65,11 @@ final class HomeViewModelTests: XCTestCase {
         init(_ resolution: LocationResolution) { self.resolution = resolution }
         /// Runs while the place is being looked for.
         var whileResolving: (@MainActor () -> Void)?
+        /// The place is not found while this is true.
+        var isSearching = false
         func resolve() async -> LocationResolution {
             whileResolving?()
+            while isSearching { try? await Task.sleep(for: .milliseconds(5)) }
             if preference.mode == .manual, let p = preference.manualPlace { return .resolved(p) }
             return resolution
         }
@@ -243,7 +247,8 @@ final class HomeViewModelTests: XCTestCase {
 
     private func makeNotificationViewModel(scheduler: StubScheduler, demo: MockWeatherData.Scenario? = nil,
                                            enabled: Bool, hour: Int = 13, morning: MorningBriefingSettings? = nil,
-                                           speech: PreviewSpeechService? = nil) -> HomeViewModel {
+                                           speech: PreviewSpeechService? = nil,
+                                           location: StubLocationService? = nil) -> HomeViewModel {
         let suite = "HomeViewModelTests.notifications"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
@@ -260,7 +265,7 @@ final class HomeViewModelTests: XCTestCase {
         let coordinator = NotificationCoordinator(scheduler: scheduler, store: store, morningStore: morningStore,
                                                   log: InMemoryNotificationLog(), now: { now }, timeZone: { calendar.timeZone })
         let container = DependencyContainer(speech: speech ?? PreviewSpeechService(), speechRecognizer: StubRecognizer(),
-                                            location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                            location: location ?? StubLocationService(.resolved(MockWeatherData.istanbul)),
                                             notifications: coordinator,
                                             liveRepository: FixedScenarioRepository(scenario: .rainyAfternoon, now: now),
                                             initialDemoScenario: demo, now: { now })
@@ -1097,6 +1102,192 @@ final class HomeViewModelTests: XCTestCase {
         vm.stop()
         await vm.sceneDidBecomeActive()
         XCTAssertEqual(vm.loadState, .loaded, "nothing is being told any more")
+    }
+
+    // MARK: Questions without a home forecast
+
+    /// Only the forecast is missing: he says so instead of asking for a place, and tries it again for every question.
+    func testAQuestionWithoutAForecastIsAboutTheHomePlace() async {
+        let now = Self.afternoon()
+        let repository = OfflineRepository(now: now)
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, now: { now })
+        await vm.onAppear()
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertEqual(vm.longRange.place()?.name, MockWeatherData.istanbul.name)
+        await vm.conversation.ask("Yarın hava nasıl?")
+        XCTAssertEqual(vm.spoken?.sentences.first, "Üzgünüm, şu an hava durumu bilgisine ulaşamadım.")
+        XCTAssertEqual(vm.track.question, "Yarın hava nasıl?")
+
+        repository.isOffline = false
+        await vm.conversation.ask("Yarın hava nasıl?")
+        XCTAssertTrue(vm.spoken?.sentences.first?.hasPrefix("Yarın İstanbul'da") == true, vm.spoken?.fullText ?? "")
+    }
+
+    func testAQuestionWaitsUntilThePlaceIsFound() async {
+        let now = Self.afternoon()
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        location.isSearching = true
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: location, repository: DemoLikeRepository(now: now), speech: speech, now: { now })
+        let first = Task { await vm.onAppear() }
+        await eventually { vm.loadState == .loading }
+        await vm.conversation.ask("Merhaba")
+        XCTAssertEqual(vm.spoken?.sentences.first, "Merhaba!", "needs no place")
+        let before = speech.spokenHistory.count
+        let question = Task { await vm.conversation.ask("Yarın hava nasıl?") }
+        await eventually { vm.conversation.isThinking }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(vm.appearance.mood, .thinking)
+        XCTAssertEqual(speech.spokenHistory.count, before)
+
+        location.isSearching = false
+        await first.value
+        await question.value
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertTrue(vm.spoken?.sentences.first?.hasPrefix("Yarın İstanbul'da") == true, vm.spoken?.fullText ?? "")
+        XCTAssertEqual(vm.track.sentences, vm.spoken?.sentences)
+        XCTAssertEqual(speech.spokenHistory.count, before + 1, "the weather is not begun and cut off")
+    }
+
+    /// The greeting comes once a day: it is not used up unheard.
+    func testTheGreetingWaitsWhileAQuestionIsAnswered() async {
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        location.isSearching = true
+        let vm = makeNotificationViewModel(scheduler: StubScheduler(status: .notDetermined), enabled: false, hour: 8, location: location)
+        let first = Task { await vm.onAppear() }
+        await eventually { vm.loadState == .loading }
+        let question = Task { await vm.conversation.ask("Yarın hava nasıl?") }
+        await eventually { vm.conversation.isThinking }
+        location.isSearching = false
+        await first.value
+        await question.value
+        XCTAssertEqual(vm.track.question, "Yarın hava nasıl?")
+        XCTAssertFalse(vm.isMorningBriefing)
+        XCTAssertFalse(vm.isWaking)
+        XCTAssertTrue(vm.notifications.shouldGreet(timeZone: MockWeatherData.istanbul.timeZone))
+    }
+
+    /// Another place was chosen, and is still being looked for.
+    func testAQuestionIsNotAboutThePlaceThatWasLeft() async {
+        let now = Self.afternoon()
+        for isDevice in [false, true] {
+            let repository = OfflineRepository(now: now)
+            let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+            let vm = makeLiveViewModel(location: location, repository: repository, now: { now })
+            await vm.onAppear()
+            XCTAssertTrue(vm.isFailed)
+            repository.isOffline = false
+            location.resolution = .resolved(TurkishProvinces.search("Ankara")[0].place)
+            location.isSearching = true
+            let next = Task {
+                if isDevice { await vm.allowDeviceLocation() } else { await vm.useApproximateLocation() }
+            }
+            await eventually { vm.loadState == .loading }
+            let question = Task { await vm.conversation.ask("Yarın hava nasıl?") }
+            await eventually { vm.conversation.isThinking }
+            location.isSearching = false
+            await next.value
+            await question.value
+            XCTAssertTrue(vm.spoken?.sentences.first?.hasPrefix("Yarın Ankara'da") == true, vm.spoken?.fullText ?? "")
+        }
+    }
+
+    func testAQuestionIsNotAboutTheDeletedPlace() async {
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        let vm = makePersonalizedViewModel(speech: PreviewSpeechService(), location: location)
+        await vm.selectPlace(TurkishProvinces.search("Ankara")[0].place)
+        XCTAssertEqual(vm.snapshot?.place.name, "Ankara")
+        location.isSearching = true
+        let deletion = Task { await vm.deleteAllData() }
+        await eventually { vm.loadState == .loading }
+        XCTAssertNil(vm.snapshot)
+        XCTAssertNil(vm.conversation.currentPlace())
+        let question = Task { await vm.conversation.ask("Yarın hava nasıl?") }
+        await eventually { vm.conversation.isThinking }
+        location.isSearching = false
+        await deletion.value
+        await question.value
+        XCTAssertTrue(vm.spoken?.sentences.first?.hasPrefix("Yarın İstanbul'da") == true, vm.spoken?.fullText ?? "")
+    }
+
+    func testAQuestionDoesNotWaitForeverForThePlace() async {
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        location.isSearching = true
+        let vm = makeLiveViewModel(location: location)
+        vm.conversation.placePatience = .milliseconds(100)
+        let first = Task { await vm.onAppear() }
+        await eventually { vm.loadState == .loading }
+        await vm.conversation.ask("Yarın hava nasıl?")
+        XCTAssertEqual(vm.loadState, .loading)
+        XCTAssertEqual(vm.spoken?.sentences.first, "Önce bir konum seçmen gerekiyor.")
+        location.isSearching = false
+        await first.value
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertNil(vm.spoken, "a place was found after all")
+    }
+
+    func testWithoutAnyPlaceTheQuestionAsksForOne() async {
+        let location = StubLocationService(.needsUserChoice(.permissionDenied))
+        location.isSearching = true
+        let vm = makeLiveViewModel(location: location, repository: FailingRepository())
+        let first = Task { await vm.onAppear() }
+        await eventually { vm.loadState == .loading }
+        let question = Task { await vm.conversation.ask("Yarın hava nasıl?") }
+        await eventually { vm.conversation.isThinking }
+        location.isSearching = false
+        await first.value
+        await question.value
+        XCTAssertEqual(vm.loadState, .needsLocation)
+        XCTAssertEqual(vm.spoken?.sentences.first, "Önce bir konum seçmen gerekiyor.")
+
+        // The place of before is forgotten together with its forecast.
+        await vm.selectPlace(TurkishProvinces.search("Bursa")[0].place)
+        XCTAssertTrue(vm.isFailed)
+        XCTAssertEqual(vm.conversation.currentPlace()?.name, "Bursa")
+        location.reset()
+        await vm.refresh()
+        XCTAssertEqual(vm.loadState, .needsLocation)
+        XCTAssertNil(vm.conversation.currentPlace())
+        XCTAssertNil(vm.longRange.place())
+    }
+
+    /// His own request for the answer failed, the one of the home screen did not.
+    func testUlasamadimMakesRoomForTheLoadedWeather() async {
+        let now = Self.afternoon()
+        let repository = HeldRepository(heldPlace: MockWeatherData.istanbul.name, now: now)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        let first = Task { await vm.onAppear() }
+        await eventually { repository.isHolding }
+        await vm.conversation.ask("Yarın hava nasıl?")
+        XCTAssertEqual(vm.spoken?.sentences.first, "Üzgünüm, şu an hava durumu bilgisine ulaşamadım.")
+        repository.letGo()
+        await first.value
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertNil(vm.spoken)
+        XCTAssertEqual(vm.track.sentences, vm.briefing?.sentences)
+        XCTAssertEqual(speech.spokenSentences, vm.briefing?.sentences)
+    }
+
+    /// An answer given while the first forecast is loading: about the place being loaded it goes on, about the one that was
+    /// left meanwhile it does not.
+    func testAnAnswerGoesOnOnlyUnderThePlaceItIsAbout() async {
+        let now = Self.afternoon()
+        let bursa = TurkishProvinces.search("Bursa")[0].place
+        let answer = Briefing(sentences: ["Yarın hava açık."], restingMood: .happy, theme: .cloudy)
+        for home in [bursa, MockWeatherData.istanbul] {
+            let repository = HeldRepository(heldPlace: bursa.name, now: now)
+            let vm = makeLiveViewModel(location: StubLocationService(.resolved(bursa)), repository: repository, now: { now })
+            let first = Task { await vm.onAppear() }
+            await eventually { repository.isHolding }
+            vm.conversation.onAnswer(answer, "Yarın hava nasıl?", true, home)
+            repository.letGo()
+            await first.value
+            XCTAssertEqual(vm.loadState, .loaded)
+            XCTAssertEqual(vm.spoken, home == bursa ? answer : nil)
+        }
     }
 
     func testExplanationSheetIsNotReloadedWhenTheSystemPromptClosesIt() async {

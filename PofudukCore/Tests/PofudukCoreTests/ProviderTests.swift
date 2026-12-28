@@ -288,6 +288,17 @@ final class WeatherAPIProviderTests: XCTestCase {
 }
 
 final class FallbackAndCacheTests: XCTestCase {
+    /// Fails, but only after something else has happened.
+    private struct LateFailingProvider: WeatherProvider {
+        let source = WeatherDataSource.openMeteo
+        let maxForecastDays = 16
+        let meanwhile: @Sendable () async throws -> Void
+        func fetchSnapshot(for place: Place) async throws -> WeatherSnapshot {
+            try await meanwhile()
+            throw WeatherError.network
+        }
+    }
+
     let place = MockWeatherData.istanbul
     let now = TestClock.date(hour: 9)
 
@@ -352,6 +363,19 @@ final class FallbackAndCacheTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? WeatherError, .network)
         }
+    }
+
+    /// A question asked while the home screen loads the same place: its own request fails after the other one has succeeded.
+    func testAForecastSavedMeanwhileIsUsedWhenTheRequestFails() async throws {
+        let place = self.place, now = self.now
+        let cache = InMemoryWeatherCacheStore()
+        let home = CachedWeatherRepository(engine: .init(providers: [openMeteo(StubHTTPClient(json: Fixtures.openMeteo), now: now)]),
+                                           cache: cache, now: { now })
+        let failing = LateFailingProvider { _ = try await home.snapshot(for: place, forceRefresh: false) }
+        let question = CachedWeatherRepository(engine: .init(providers: [failing]), cache: cache, now: { now })
+        let snap = try await question.snapshot(for: place, forceRefresh: false)
+        XCTAssertEqual(snap.retrievedAt, now)
+        XCTAssertFalse(snap.isStale(at: now))
     }
 
     func testFileCacheRoundTrip() async throws {

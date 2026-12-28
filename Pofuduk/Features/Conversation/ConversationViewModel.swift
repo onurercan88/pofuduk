@@ -32,9 +32,14 @@ final class ConversationViewModel {
     // Wiring set by HomeViewModel.
     @ObservationIgnored var snapshot: () -> WeatherSnapshot? = { nil }
     @ObservationIgnored var currentPlace: () -> Place? = { nil }
+    /// The home place is not known yet, but being looked for.
+    @ObservationIgnored var isFindingPlace: () -> Bool = { false }
+    /// How long a question waits for that.
+    @ObservationIgnored var placePatience: Duration = .seconds(10)
     @ObservationIgnored var demoScenario: () -> MockWeatherData.Scenario? = { nil }
-    /// The answer, the question, and whether it is about the home place (false: the question named another one).
-    @ObservationIgnored var onAnswer: (Briefing, String, Bool) -> Void = { _, _, _ in }
+    /// The answer, the question, whether it is about the home place (false: the question named another one), and which one
+    /// that was when he looked (nil: none was known).
+    @ObservationIgnored var onAnswer: (Briefing, String, Bool, Place?) -> Void = { _, _, _, _ in }
     @ObservationIgnored var willListen: () -> Void = {}
 
     @ObservationIgnored private var manager = ConversationManager()
@@ -83,15 +88,20 @@ final class ConversationViewModel {
                 missing = mention
             }
         }
+        // Asked before the place is found: "Önce bir konum seçmen gerekiyor." would be wrong.
+        if missing == nil, query.needsCurrentPlace {
+            for _ in 0..<100 where isFindingPlace() { try? await Task.sleep(for: placePatience / 100) }
+        }
+        let home = currentPlace()
         let answer: Briefing
         if let missing {
             answer = service.placeNotFound(missing)
         } else {
-            answer = await service.answer(query, currentPlace: currentPlace(), demoScenario: demoScenario())
+            answer = await service.answer(query, currentPlace: home, demoScenario: demoScenario())
         }
         isThinking = false
         history.append(Message(fromUser: false, text: answer.fullText))
-        onAnswer(answer, text, missing == nil && query.province == nil && query.namedPlace == nil)
+        onAnswer(answer, text, missing == nil && query.province == nil && query.namedPlace == nil, home)
     }
 
     /// Context is tied to a place; switching location starts a fresh conversation.

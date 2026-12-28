@@ -78,8 +78,9 @@ public struct CachedWeatherRepository: WeatherRepository {
             await cache.save(outcome.snapshot, key: key)
             return outcome.snapshot
         } catch {
-            if let cached, current.timeIntervalSince(cached.retrievedAt) < maxStaleAge {
-                return withPlace(cached, place)
+            // Read again: another request for the same place may have saved one meanwhile.
+            if let saved = await cache.load(key: key), current.timeIntervalSince(saved.retrievedAt) < maxStaleAge {
+                return withPlace(saved, place)
             }
             throw error
         }

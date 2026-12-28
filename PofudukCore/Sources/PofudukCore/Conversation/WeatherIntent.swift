@@ -234,4 +234,7 @@ public struct ResolvedQuery: Equatable, Sendable {
 
     /// No day and no hours were named ("Kar ne zaman yağacak?"): the answer looks at the coming days.
     public var looksAhead: Bool { !datePhrased && dayPart == nil }
+
+    /// Cannot be answered without the user's current place: none is named. A trip only compares with it.
+    public var needsCurrentPlace: Bool { province == nil && namedPlace == nil && topic != .travel && !topic.isSmallTalk }
 }

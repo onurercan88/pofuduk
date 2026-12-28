@@ -26,6 +26,10 @@ final class HomeViewModel {
 
     private(set) var loadState: LoadState = .idle
     private(set) var snapshot: WeatherSnapshot?
+    /// The place of the home screen, known before its forecast and also when that cannot be loaded.
+    private var homePlace: Place?
+    /// What a question without a place name is about.
+    private var currentPlace: Place? { snapshot?.place ?? homePlace }
     private(set) var analysis: WeatherAnalysis?
     private(set) var briefing: Briefing?
     private(set) var track = SubtitleTrack()
@@ -195,7 +199,7 @@ final class HomeViewModel {
             guard let self else { return nil }
             return self.container.rainMapProvider(demo: self.demoScenario != nil)
         }
-        longRange.place = { [weak self] in self?.longRangePlaceOverride ?? self?.snapshot?.place }
+        longRange.place = { [weak self] in self?.longRangePlaceOverride ?? self?.currentPlace }
         // The days after tomorrow come from the home place's forecast: not shown for another place.
         longRange.snapshot = { [weak self] in self?.longRangePlaceOverride == nil ? self?.snapshot : nil }
         longRange.now = container.now
@@ -217,11 +221,16 @@ final class HomeViewModel {
         }
         travel.demoScenario = { [weak self] in self?.demoScenario }
         travel.onSpeak = { [weak self] briefing in self?.present(briefing) }
-        conversation.currentPlace = { [weak self] in self?.snapshot?.place }
+        conversation.currentPlace = { [weak self] in self?.currentPlace }
+        conversation.isFindingPlace = { [weak self] in
+            guard let self else { return false }
+            return self.loadState == .loading && self.currentPlace == nil
+        }
         conversation.snapshot = { [weak self] in self?.snapshot }
         conversation.demoScenario = { [weak self] in self?.demoScenario }
-        conversation.onAnswer = { [weak self] answer, question, aboutHome in
+        conversation.onAnswer = { [weak self] answer, question, aboutHome, home in
             self?.present(answer, aboutHome: aboutHome, question: question)
+            self?.toldHome = home   // another one may have been chosen while he was thinking
         }
         conversation.willListen = { [weak self] in self?.stop() }
         longRange.onNarrate = { [weak self] briefing in self?.present(briefing) }
@@ -467,6 +476,11 @@ final class HomeViewModel {
         longRange.reset()
         traffic.reset()
         spoken = nil
+        // Nothing of the deleted place stays, also while the new one is being looked for.
+        homePlace = nil
+        snapshot = nil
+        analysis = nil
+        briefing = nil
         track.load([])   // nor does the last question stay in the bubble
         showSettings = false
         await load(autoSpeak: false, greetSleepily: false, forceRefresh: true)
@@ -493,7 +507,7 @@ final class HomeViewModel {
         spoken = first
         self.question = question
         isAboutHome = aboutHome
-        toldHome = snapshot?.place
+        toldHome = currentPlace
         playOrReplay()
     }
 
@@ -709,6 +723,7 @@ final class HomeViewModel {
     func allowDeviceLocation() async {
         locationPrompt = nil
         await container.location.requestPermission()
+        homePlace = nil   // the one of before was left
         await load(autoSpeak: true, greetSleepily: false)
     }
 
@@ -716,6 +731,7 @@ final class HomeViewModel {
         locationPrompt = nil
         showLocationPicker = false
         container.location.setMode(.ipApproximate)
+        homePlace = nil
         conversation.resetContext()
         await load(autoSpeak: true, greetSleepily: false)
     }
@@ -724,6 +740,7 @@ final class HomeViewModel {
         locationPrompt = nil
         showLocationPicker = false
         container.location.selectManual(place)
+        homePlace = nil
         conversation.resetContext()
         await load(autoSpeak: true, greetSleepily: false, forceRefresh: true)
     }
@@ -854,6 +871,7 @@ final class HomeViewModel {
                 return
             }
         }
+        homePlace = place
 
         let repository = container.weatherRepository(demoScenario: demoScenario)
         do {
@@ -874,8 +892,10 @@ final class HomeViewModel {
             }
             self.clothingToday = ClothingRecommendationEngine().recommend(for: snapshot, now: now)
             let notifications = container.notifications
-            // Off screen nobody would hear the greeting: `sceneDidBecomeActive` says it then.
-            if isOnScreen, !narrationGoesOn(home: place), notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
+            // Off screen nobody would hear the greeting, nor over a question that is about to be answered:
+            // `sceneDidBecomeActive` says it then.
+            if isOnScreen, !narrationGoesOn(home: place), !conversation.isThinking,
+               notifications.shouldGreet(timeZone: snapshot.place.timeZone) {
                 // "Pofuduk Günaydın": once per day, from the chosen time until noon.
                 self.briefing = MorningBriefingEngine().briefing(snapshot: snapshot, analysis: analysis, warnings: activeWarnings,
                                                                  clothing: clothingToday, now: now,
@@ -900,7 +920,8 @@ final class HomeViewModel {
         guard !narrationGoesOn(home: place) else { return }
         track.load(presentable(briefing?.sentences ?? []))
 
-        guard autoSpeak, !(isRetry && isFailed) else {
+        // Not over a question that is about to be answered: he would cut himself off.
+        guard autoSpeak, !(isRetry && isFailed), !conversation.isThinking else {
             track.showBeginningWithoutAudio()
             return
         }
@@ -1006,10 +1027,13 @@ final class HomeViewModel {
     }
 
     /// Something told while the weather was loading goes on undisturbed ("Maç Günü" needs no home forecast), unless it was
-    /// about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city.
+    /// about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city, nor
+    /// "Üzgünüm, … ulaşamadım" under the weather of that place once it is here after all.
     private func narrationGoesOn(home place: Place?) -> Bool {
-        guard spoken != nil else { return false }
-        if !isAboutHome || (toldHome?.name == place?.name && toldHome?.district == place?.district) { return true }
+        guard let told = spoken else { return false }
+        let isSameHome = toldHome?.name == place?.name && toldHome?.district == place?.district
+        let isOutdated = told.restingMood == .error && snapshot != nil
+        if !isAboutHome || (isSameHome && !isOutdated) { return true }
         container.speech.stop()
         cancelNarration()
         spoken = nil
@@ -1019,6 +1043,7 @@ final class HomeViewModel {
     /// No weather is shown or spoken until the user decides how to share their location.
     private func enterNeedsLocation(_ prompt: LocationPrompt) {
         snapshot = nil
+        homePlace = nil
         analysis = nil
         warningAvailability = nil
         briefing = personality.locationNeededBriefing(introducing: !introduction.isDone)

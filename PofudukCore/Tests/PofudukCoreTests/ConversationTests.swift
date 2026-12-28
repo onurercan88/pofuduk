@@ -209,6 +209,17 @@ final class ConversationFlowTests: XCTestCase {
                       "Answer must name which place it describes")
     }
 
+    /// Only the questions that would ask for a place wait while it is still being looked for.
+    func testTheCurrentPlaceIsNeededOnlyWithoutANamedOne() {
+        let questions = ["Yarın hava nasıl?": true, "Kar ne zaman yağacak?": true, "Detaylı hava analizini anlat.": true,
+                         "Yarın İzmir'de hava nasıl?": false, "Yarın Bursa'ya gideceğim. Hava nasıl?": false,
+                         "Yarın seyahate çıkacağım": false, "Merhaba": false, "Teşekkürler": false, "En sevdiğin renk ne?": false]
+        for (question, isNeeded) in questions {
+            var m = ConversationManager()
+            XCTAssertEqual(m.interpret(question, now: now).needsCurrentPlace, isNeeded, question)
+        }
+    }
+
     func testClothingAnswerUsesData() {
         var m = ConversationManager()
         let q = m.interpret("Bugün ne giysem?", now: now)
