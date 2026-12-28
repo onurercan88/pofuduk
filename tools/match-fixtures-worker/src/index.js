@@ -7,6 +7,7 @@
 
 import clubKeys from "./club-keys.json" with { type: "json" };
 import { createClubIndexFromKeys, nameForApps } from "./clubs.js";
+import { HAND_KEPT } from "./hand-kept.js";
 import { selectNext } from "./merge.js";
 import { ALL_FAILED_PREFIX, parseWindowDays, refresh } from "./refresh.js";
 import { enabledSources } from "./sources.js";
@@ -77,7 +78,7 @@ async function handleNext(request, url, env, deps) {
   }
   const state = await readState(deps.kv ?? env.FIXTURES);
   if (state === null) return failure(request, 503, "no data yet", { "Retry-After": "900" });
-  const match = selectNext(state.matches, club, clockOf(deps));
+  const match = selectNext([...state.matches, ...(deps.handKept ?? HAND_KEPT)], club, clockOf(deps));
   return reply(request, 200, { club, generatedAt: state.generatedAt, match: match === null ? null : matchAnswer(match) },
     { "Cache-Control": NEXT_CACHE_CONTROL });
 }
@@ -115,7 +116,7 @@ async function handleRefresh(request, env, deps) {
 
 /**
  * Routes one request. `deps` replaces the clock (`now`: Date or () => Date), the KV namespace (`kv`), the club index,
- * `fetch` and the parsers; the Worker itself passes none.
+ * `fetch`, the parsers and the hand-kept cup matches (`handKept`); the Worker itself passes none.
  */
 export async function handleRequest(request, env, deps = {}) {
   try {

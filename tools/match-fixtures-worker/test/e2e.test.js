@@ -11,8 +11,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { HAND_KEPT } from "../src/hand-kept.js";
 import worker from "../src/index.js";
 import { fakeKv } from "./core-support.js";
+
+// This world has only its synthetic matches: the real cup rows change with every round (test/hand-kept.test.js has them).
+HAND_KEPT.length = 0;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The world: frozen clock, fake network, fake KV

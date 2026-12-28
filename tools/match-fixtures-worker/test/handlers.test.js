@@ -273,8 +273,9 @@ test("with the bundled catalog every club id is accepted and anything else is re
 });
 
 test("the default export serves /next from the bundled catalog and the system clock", async () => {
-  const far = fixture({ id: "far", kickoffUtc: "2099-06-01T17:00:00Z", homeId: "Q6601875", awayId: "Q495299" });
-  const response = await worker.fetch(request("/next?club=Q495299"), { FIXTURES: stateKv([far]) });
+  // Asked for Aston Villa: a Turkish club may have a cup match of src/hand-kept.js first, whenever this runs.
+  const far = fixture({ id: "far", kickoffUtc: "2099-06-01T17:00:00Z", homeId: "Q6601875", awayId: "Q18711" });
+  const response = await worker.fetch(request("/next?club=Q18711"), { FIXTURES: stateKv([far]) });
   assert.equal(response.status, 200);
   assert.equal((await body(response)).match.id, "far");
 });
@@ -419,7 +420,7 @@ test("Konyaspor and Erzurumspor under the feed's old names: matched, and sent wi
     { now: NOW, fetch: sourceFetch({ odds: { soccer_turkey_super_league: events } }), parsers: fakeParsers });
   assert.deepEqual(kv.state().unmatched, []);
   const teams = async (club) => {
-    const { match } = await body(await handleRequest(request(`/next?club=${club}`), { FIXTURES: kv }, { now: NOW }));
+    const { match } = await body(await handleRequest(request(`/next?club=${club}`), { FIXTURES: kv }, { now: NOW, handKept: [] }));
     return [match.home, match.away];
   };
   assert.deepEqual(await teams("Q513840"), ["Çorum FK", "Konyaspor"]);

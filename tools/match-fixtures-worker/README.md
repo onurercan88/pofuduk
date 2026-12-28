@@ -125,6 +125,9 @@ The app must treat 1010/1027/5xx/timeouts as "no match known" and degrade quietl
   diacritics (`Gazişehir Gaziantep`, `Kasimpasa SK`): the club matching folds both.
 - **fixtur.es** (off). League ICS files `superlig`, `turkish-cup`, `champions-league`, `europa-league`,
   `uefa-conference-league` under `https://ics.fixtur.es/v2/league/<name>.ics`, UTC times, conditional GET.
+- **By hand** (`src/hand-kept.js`): the Turkish Cup and the Süper Kupa, which the Odds API does not list. Rows are typed from the
+  programme the federation (tff.org) publishes, round by round, in Turkish time; `/next` looks at them beside the stored matches,
+  so a change is live with `npx wrangler@4 deploy` and `/status` does not count them. A match that is moved must be moved here too.
 
 ### Settings
 | Name | Where | Meaning |
@@ -142,7 +145,7 @@ terms page and no permission has been given yet. Draft of the request: the Worke
 (`MATCHDAY.md` suggests up to 4x), for a free, ad-free, account-free app; only derived next-match data is served; the source
 is credited; please announce changes. When permission exists: set `FIXTURES_ICS = "on"` in `[vars]` of `wrangler.toml` and run
 `npx wrangler@4 deploy` (do not set it in the dashboard: the next deploy would overwrite it). `"off"` (or anything but `"on"`)
-makes the Worker forget those fixtures at the next run. Requests are sequential, with `If-None-Match` / `If-Modified-Since`
+makes the Worker forget those fixtures at the next run. Take the Türkiye Kupası rows out of `src/hand-kept.js` in the same deploy (two sources for one match otherwise). Requests are sequential, with `If-None-Match` / `If-Modified-Since`
 from the stored validators (a 304 reuses that file's previous fixtures), but a file is downloaded in full at least every 20
 hours so that matches that came into the window are not missed. A response over 256 KB (Odds API) or 1.5 MB (fixtur.es) is refused, counted in bytes while it streams in (a real answer is about 6 KB and 100 KB). A redirect from the Odds API is an error and is not followed, so the key is never sent to another address; fixtur.es redirects are followed.
 
@@ -224,7 +227,7 @@ fixtures are folded at run time (about 130 per run). `test/club-keys.test.js` ke
 ## Files
 `src/index.js` (routes, `scheduled`), `src/refresh.js` (one run), `src/sources.js` (the two fetchers), `src/ics.js` and
 `src/odds.js` (parsers), `src/merge.js` (window, merge, choice of the next match), `src/clubs.js` (name folding, club index),
-`src/club-keys.json` (generated, see "Club keys"), `src/state.js` (the KV value), `src/dates.js` (UTC date helpers).
+`src/club-keys.json` (generated, see "Club keys"), `src/state.js` (the KV value), `src/hand-kept.js` (cup matches typed in), `src/dates.js` (UTC date helpers).
 `scripts/build-club-keys.mjs` writes the keys file, `scripts/measure-cpu.mjs` measures CPU. Tests: `test/*.test.js`.
 
 ## Tests
