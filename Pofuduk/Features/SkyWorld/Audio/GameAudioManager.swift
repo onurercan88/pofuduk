@@ -54,6 +54,7 @@ final class GameAudioManager {
             service.setVoice(voice.identifier)
             service.setPitch(voice.pitch)
             service.onEvent = { [weak self] event in self?.handle(event) }
+            service.keepReady(true)   // until `close`
             speech = service
         }
         guard service.hasTurkishVoice else { return }
@@ -82,6 +83,7 @@ final class GameAudioManager {
     /// The world closes: the voice is let go.
     func close() {
         stopSpeaking()
+        speech?.keepReady(false)
         speech = nil
         feedback.close()
     }

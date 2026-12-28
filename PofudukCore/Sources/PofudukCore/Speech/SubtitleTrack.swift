@@ -47,12 +47,17 @@ public struct SubtitleTrack: Equatable, Sendable {
     public private(set) var currentIndex: Int?
     /// Word being spoken inside the current sentence.
     public private(set) var wordRange: TextRange?
+    /// What the user asked, when the sentences are the answer to it.
+    public let question: String?
 
-    public init(sentences: [String] = []) {
+    public init(sentences: [String] = [], question: String? = nil) {
         self.sentences = sentences
+        self.question = question
     }
 
     public var currentSentence: String? { currentIndex.map { sentences[$0] } }
+    /// The sentence to show: the first one can be read already while the voice is still getting ready.
+    public var shownSentence: String? { currentSentence ?? sentences.first }
     public var transcript: String { sentences.joined(separator: "\n") }
     public var isActive: Bool { status == .speaking || status == .paused }
 
@@ -62,8 +67,8 @@ public struct SubtitleTrack: Equatable, Sendable {
         return Array(sentences[...currentIndex])
     }
 
-    public mutating func load(_ sentences: [String]) {
-        self = SubtitleTrack(sentences: sentences)
+    public mutating func load(_ sentences: [String], question: String? = nil) {
+        self = SubtitleTrack(sentences: sentences, question: question)
     }
 
     public mutating func didStart(sentenceAt index: Int) {

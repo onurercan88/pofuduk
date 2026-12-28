@@ -38,10 +38,10 @@ final class DependencyContainer {
     /// nil until the owner runs the fixtures Worker (`MatchDayServiceURL`).
     private let matchDay: MatchDayService?
     /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
-    /// missing or old. On since 2026-12-01, because the scheduled publishing never ran, so in practice this is the
-    /// data source. Open-Meteo has not yet answered whether a free, ad-free app counts as non-commercial use
-    /// (RELEASE_CHECKLIST.md); if the answer is no, set this back to false (the screen then shows the published
-    /// data only).
+    /// missing or old, and for places abroad, which it does not cover. On since 2026-12-01, because the scheduled
+    /// publishing never ran, so in practice this is the data source. Open-Meteo has not yet answered whether a free,
+    /// ad-free app counts as non-commercial use (RELEASE_CHECKLIST.md); if the answer is no, set this back to false
+    /// (the screen then shows the published data only, and has nothing for places abroad).
     static let usesOpenMeteoBackup = true
     /// The same condition for Open-Meteo's ECMWF ensemble, the second model of the long-range report: its snow and
     /// the comparison with the first. Set both to false if Open-Meteo says no.

@@ -19,6 +19,9 @@ final class PreviewSpeechService: SpeechServicing {
 
     func playEffect(_ text: String) { effects.append(text) }
 
+    private(set) var isKeptReady = false
+    func keepReady(_ isKept: Bool) { isKeptReady = isKept }
+
     init(hasTurkishVoice: Bool = true, autoFinish: Bool = false) {
         self.hasTurkishVoice = hasTurkishVoice
         self.autoFinish = autoFinish

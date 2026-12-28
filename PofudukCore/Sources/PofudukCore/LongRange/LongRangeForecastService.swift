@@ -149,7 +149,8 @@ public struct LongRangeForecastService: LongRangeForecasting {
 
     private let repository: CachedEnsembleForecastRepository
     private let elevations: CachedElevationProvider?
-    /// Second source, used only when the published data is missing, unreadable or old (see `newestForecast`).
+    /// Second source, used only when the published data is missing, unreadable or old, or does not cover the place (see
+    /// `newestForecast`).
     private let backup: CachedEnsembleForecastRepository?
     /// Third source: a second model for the snow of reports whose own data has none, and for the comparison (see
     /// `addingSecondModel`).
@@ -174,8 +175,9 @@ public struct LongRangeForecastService: LongRangeForecasting {
     }
 
     /// The published GEFS files plus the place's height. `directory` keeps both for the next opening and offline.
-    /// - Parameter openMeteoBackup: also read Open-Meteo's ensemble API when the published data fails or is old.
-    ///   Off unless asked for: Open-Meteo's free service is for non-commercial use only.
+    /// - Parameter openMeteoBackup: also read Open-Meteo's ensemble API when the published data fails, is old or does not
+    ///   cover the place (it ends a little beyond Turkey). Off unless asked for: Open-Meteo's free service is for
+    ///   non-commercial use only.
     /// - Parameter openMeteoECMWF: also read Open-Meteo's ECMWF ensemble: its snow when the report has none of its own
     ///   (the backup source never has), and its temperatures and rain for the comparison. Same condition as above.
     /// - Parameter comparisonModels: also read these models of Open-Meteo's ensemble API, only to compare them with the
@@ -238,20 +240,22 @@ public struct LongRangeForecastService: LongRangeForecasting {
                                  days: report.days.map(LongRangeChartDay.init), isDemo: isDemo)
     }
 
-    /// The published data. The backup takes over when that can't be had at all, and replaces it when it is old (or
-    /// only an old copy on the device) and the backup has a newer run; otherwise the published data stays, even
-    /// when it is old. The backup never widens the coverage: a place the published data doesn't cover stays outside.
+    /// The published data. The backup takes over when that can't be had at all, also for a place it doesn't cover (it
+    /// ends a little beyond Turkey, the backup is global), and replaces it when it is old (or only an old copy on the
+    /// device) and the backup has a newer run; otherwise the published data stays, even when it is old.
     private func newestForecast(for place: Place, at date: Date) async throws -> EnsembleForecast {
         let horizon = GEFS.maxHorizonHours
         let published: EnsembleForecast
         do {
             published = try await repository.ensembleForecast(for: place.coordinate, horizonHours: horizon, now: date)
         } catch {
-            if let backup, (error as? LongRangeError) != .outOfCoverage,
-               let other = try? await backup.ensembleForecast(for: place.coordinate, horizonHours: horizon, now: date) {
-                return other
+            guard let backup else { throw error }
+            do {
+                return try await backup.ensembleForecast(for: place.coordinate, horizonHours: horizon, now: date)
+            } catch let backupError {
+                // Abroad only the backup has data, so what went wrong there is the reason: trying again can help.
+                throw (error as? LongRangeError) == .outOfCoverage ? backupError : error
             }
-            throw error
         }
         let isOld = date.timeIntervalSince(published.run.referenceTime) > EnsembleAnalysisSettings().staleRunAge
         if let backup, isOld || published.isCachedFallback,

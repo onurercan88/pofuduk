@@ -314,6 +314,52 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertNil(day.temperature850, "no air mass from this source")
     }
 
+    /// The app's own sources with a place abroad: the published files answer 404 for its cell.
+    func testAPlaceAbroadIsReportedFromTheBackupAndKeptForOffline() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lr-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manifest = try PublishedForecast.encoder.encode(PublishedManifest(
+            schema: PublishedForecast.schema, model: .gfsEnsemble, run: "2026113018", publishedAt: F.utc(2026, 12, 1, 5),
+            horizonHours: 384, region: .turkey, cells: 600,
+            failedRequests: 0, attribution: "NOAA"))
+        let data = answer(hours: 17 * 24, calm)
+        let http = RoutedHTTPClient { url in
+            if url.path.hasSuffix("manifest.json") { return HTTPResponse(data: manifest, statusCode: 200) }
+            if url.path.hasSuffix("meta.json") { return HTTPResponse(data: OpenMeteoFixtures.meta, statusCode: 200) }
+            return url.path.hasSuffix("ensemble") ? HTTPResponse(data: data, statusCode: 200) : HTTPResponse(data: Data(), statusCode: 404)
+        }
+        let abroad = try XCTUnwrap(WorldCities.search("Londra", in: .europe).first).place
+        let now = F.utc(2026, 12, 1, 19)
+        func service() -> LongRangeForecastService {
+            LongRangeForecastService(
+                repository: CachedEnsembleForecastRepository(provider: PublishedEnsembleProvider(http: http), directory: directory),
+                elevations: CachedElevationProvider(base: OpenMeteoElevationProvider(http: http), directory: directory),
+                backup: CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http),
+                                                         directory: directory.appendingPathComponent("open-meteo")),
+                now: { now })
+        }
+
+        let analysis = try await service().analysis(for: abroad)
+        XCTAssertGreaterThanOrEqual(analysis.days.count, 15)
+        XCTAssertEqual(analysis.report.run.identifier, "2026120106")
+        let sources = try XCTUnwrap(analysis.summary.section(.sources)).text
+        XCTAssertTrue(sources.contains(OpenMeteoEnsemble.attribution), sources)
+        XCTAssertFalse(sources.contains("NOAA bu uygulamayı onaylamaz"), "nothing of the published files is in it: \(sources)")
+        XCTAssertFalse(http.requests.contains { $0.path.contains("elevation") }, "its temperatures are already corrected")
+        XCTAssertTrue(http.requests.contains { $0.absoluteString.contains("latitude=51.51&longitude=-0.13") })
+
+        // Opened again: the copy on the phone, only the runs are checked.
+        let downloads = { http.requests.filter { $0.path.hasSuffix("ensemble") }.count }
+        XCTAssertEqual(downloads(), 1)
+        _ = try await service().analysis(for: abroad)
+        XCTAssertEqual(downloads(), 1)
+        // And without a connection.
+        http.route = { _ in throw WeatherError.network }
+        let offline = try await service().analysis(for: abroad)
+        XCTAssertTrue(offline.report.isCachedFallback)
+        XCTAssertEqual(offline.days, analysis.days)
+    }
+
     func testTheReportSaysWhereTheNumbersCameFromAndWhatIsMissing() throws {
         let report = EnsembleAnalysisEngine().analyze(try sixteenDays(), timeZone: F.istanbulZone, now: now)
         let summary = LongRangeWeatherSummaryEngine().summarize(report, placeName: "İstanbul")

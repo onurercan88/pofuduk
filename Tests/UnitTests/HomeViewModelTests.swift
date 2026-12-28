@@ -31,6 +31,29 @@ final class HomeViewModelTests: XCTestCase {
         }
     }
 
+    /// The forecast of one place does not come until the test lets it.
+    @MainActor
+    final class HeldRepository: WeatherRepository {
+        let heldPlace: String
+        let now: Date
+        private var waiting: CheckedContinuation<Void, Never>?
+        var isHolding: Bool { waiting != nil }
+        init(heldPlace: String, now: Date) {
+            self.heldPlace = heldPlace
+            self.now = now
+        }
+        func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+            if place.name == heldPlace {
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in self.waiting = continuation }
+            }
+            return try await DemoLikeRepository(now: now).snapshot(for: place, forceRefresh: forceRefresh)
+        }
+        func letGo() {
+            waiting?.resume()
+            waiting = nil
+        }
+    }
+
     @MainActor
     final class StubLocationService: LocationServicing {
         var preference = LocationPreference()
@@ -101,6 +124,24 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(speech.spokenSentences, vm.spoken?.sentences)
         XCTAssertEqual(vm.track.sentences, vm.spoken?.sentences)
         XCTAssertEqual(vm.conversation.history.count, 2)
+    }
+
+    /// "Sen: “…”" in the bubble: with the answer, also when it is told again, and with nothing else he says.
+    func testTheQuestionStandsAboveItsAnswerOnly() async {
+        let vm = makeDemoViewModel(speech: PreviewSpeechService(), now: Self.afternoon)
+        await vm.onAppear()
+        XCTAssertNil(vm.track.question)
+        await vm.conversation.ask("Yarın hava nasıl?")
+        XCTAssertEqual(vm.track.question, "Yarın hava nasıl?")
+        vm.stop()
+        vm.togglePause()   // "Tekrar dinle"
+        XCTAssertEqual(vm.track.question, "Yarın hava nasıl?")
+        vm.previewVoice()
+        XCTAssertNil(vm.track.question, "nobody asked for this")
+        await vm.conversation.ask("Peki yağmur var mı?")
+        XCTAssertEqual(vm.track.question, "Peki yağmur var mı?")
+        await vm.refresh()
+        XCTAssertNil(vm.track.question, "the weather again")
     }
 
     func testFollowUpQuestionKeepsTomorrow() async {
@@ -249,6 +290,24 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(speech.spokenHistory, [])
 
         vm.isOnScreen = true
+        await vm.sceneDidBecomeActive()
+        XCTAssertTrue(vm.isMorningBriefing)
+        XCTAssertEqual(speech.spokenHistory, [vm.track.sentences])
+    }
+
+    /// Nor is it used up while the map covers him.
+    func testTheGreetingWaitsBehindTheRainMap() async {
+        let speech = PreviewSpeechService()
+        let vm = makeNotificationViewModel(scheduler: StubScheduler(status: .notDetermined), enabled: false, hour: 8, speech: speech)
+        vm.isOnScreen = false
+        await vm.onAppear()
+        vm.isOnScreen = true
+        vm.openRainMap()
+        await vm.sceneDidBecomeActive()
+        XCTAssertFalse(vm.isMorningBriefing)
+        XCTAssertEqual(speech.spokenHistory, [])
+
+        vm.showRainMap = false
         await vm.sceneDidBecomeActive()
         XCTAssertTrue(vm.isMorningBriefing)
         XCTAssertEqual(speech.spokenHistory, [vm.track.sentences])
@@ -415,16 +474,20 @@ final class HomeViewModelTests: XCTestCase {
 
     func testTheRealisticVoiceFollowsItsSetting() async {
         let defaults = UserDefaults(suiteName: "voice-\(UUID().uuidString)")!
-        XCTAssertFalse(makeVoiceViewModel(nil, defaults: defaults).offersRealisticVoice, "not without the model")
+        let without = makeVoiceViewModel(nil, defaults: defaults)
+        XCTAssertFalse(without.offersRealisticVoice, "not without the model")
+        XCTAssertTrue(without.usesPhoneVoice, "whatever the setting says")
 
         let voice = StubRealisticVoice()
         let vm = makeVoiceViewModel(voice, defaults: defaults)
         XCTAssertTrue(vm.offersRealisticVoice)
         XCTAssertTrue(voice.isOn, "on until the user turns it off")
         XCTAssertEqual(voice.turns, [])
+        XCTAssertFalse(vm.usesPhoneVoice, "Settings hides the phone's voices and their tone")
         XCTAssertFalse(vm.canImproveVoice, "a better system voice would not be heard")
         vm.updatePreferences { $0.realisticVoice = false }
         XCTAssertEqual(voice.turns, [false])
+        XCTAssertTrue(vm.usesPhoneVoice)
         XCTAssertTrue(vm.canImproveVoice)
         XCTAssertFalse(makeVoiceViewModel(StubRealisticVoice(), defaults: defaults).preferences.realisticVoice, "off is kept too")
         vm.updatePreferences { $0.realisticVoice = true }
@@ -432,9 +495,11 @@ final class HomeViewModelTests: XCTestCase {
         vm.updatePreferences { $0.speechRateMultiplier = 1.1 }
         XCTAssertEqual(voice.turns, [false, true], "other settings leave it alone")
         XCTAssertFalse(vm.realisticVoiceFailed)
+        XCTAssertFalse(vm.usesPhoneVoice)
         voice.isUsable = false
         voice.onUsableChange?()
         XCTAssertTrue(vm.realisticVoiceFailed)
+        XCTAssertTrue(vm.usesPhoneVoice, "it speaks now, so it can be chosen")
 
         let next = StubRealisticVoice()
         let reopened = makeVoiceViewModel(next, defaults: defaults)
@@ -619,6 +684,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.preferences, UserPreferences())
         XCTAssertEqual(location.resets, 1)
         XCTAssertTrue(vm.conversation.history.isEmpty)
+        XCTAssertNil(vm.track.question)
         XCTAssertTrue(vm.isSoundOn)
     }
 
@@ -1054,6 +1120,41 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertNil(vm.locationPrompt)
     }
 
+    /// The header offers the places while the first forecast is still loading: its late answer changes nothing any more.
+    func testACityChosenDuringTheFirstLoadStays() async {
+        let now = Self.afternoon()
+        let repository = HeldRepository(heldPlace: MockWeatherData.istanbul.name, now: now)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        let first = Task { await vm.onAppear() }
+        await eventually { repository.isHolding }
+        XCTAssertEqual(vm.loadState, .loading)
+        vm.openLocationPicker()
+        XCTAssertTrue(vm.showLocationPicker)
+        await vm.selectPlace(TurkishProvinces.search("Bursa")[0].place)
+        XCTAssertEqual(vm.snapshot?.place.name, "Bursa")
+
+        repository.letGo()
+        await first.value
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(vm.snapshot?.place.name, "Bursa")
+        XCTAssertEqual(speech.spokenHistory.count, 1, "only Bursa is told")
+    }
+
+    /// The badge "Güncel olmayabilir": nothing loads by itself while the app stays open.
+    func testAForecastGetsOldOnTheScreen() async {
+        let loaded = Self.afternoon()
+        var now = loaded
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: DemoLikeRepository(now: loaded), now: { now })
+        XCTAssertFalse(vm.isStale, "no forecast, nothing old")
+        await vm.onAppear()
+        XCTAssertFalse(vm.isStale)
+        now = loaded.addingTimeInterval(31 * 60)
+        XCTAssertTrue(vm.isStale)
+    }
+
     func testAllowLocationRequestsPermissionOnce() async {
         let location = StubLocationService(.needsPermissionExplanation)
         let vm = makeLiveViewModel(location: location)
@@ -1159,6 +1260,8 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.appearance.theme, .cloudy)
         XCTAssertTrue(vm.briefing?.fullText.contains("ulaşamadım") == true)
         XCTAssertFalse(vm.briefing?.fullText.contains("derece") == true, "No temperatures without data")
+        vm.openLocationPicker()   // "Şehir seç", and the header
+        XCTAssertTrue(vm.showLocationPicker)
     }
 
     func testAppearLoadsDemoBriefingAndStartsSpeaking() async {
@@ -1178,7 +1281,7 @@ final class HomeViewModelTests: XCTestCase {
         await vm.onAppear()
         vm.stop()
         await vm.refresh()
-        XCTAssertEqual(vm.track.status, .speaking, "Pull to refresh must not leave the bubble at 'hazırlanıyor'")
+        XCTAssertEqual(vm.track.status, .speaking, "Pull to refresh must not leave him about to speak")
         XCTAssertEqual(speech.spokenSentences, vm.briefing?.sentences)
     }
 
@@ -1191,7 +1294,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.track.status, .idle)
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(vm.track.status, .finished)
-        XCTAssertNotNil(vm.track.currentSentence, "Text is shown instead of the endless 'hazırlanıyor'")
+        XCTAssertNotNil(vm.track.currentSentence, "The text is shown, he is not about to speak for ever")
     }
 
     /// "Kar ne zaman yağacak?": the answer has a button that opens "Önümüzdeki Günlerde Hava Nasıl?", for the place asked.
@@ -1236,17 +1339,51 @@ final class HomeViewModelTests: XCTestCase {
         await vm.onAppear()
         XCTAssertTrue(vm.isPreparingSpeech)
         XCTAssertNil(vm.track.currentSentence)
+        XCTAssertEqual(vm.track.shownSentence, vm.track.sentences.first, "it can be read already")
         vm.togglePause()   // "Tekrar dinle" while he prepares: starts again and is still watched
         XCTAssertTrue(vm.isPreparingSpeech)
         XCTAssertEqual(vm.track.status, .idle)
         vm.stop()
         XCTAssertFalse(vm.isPreparingSpeech)
         XCTAssertEqual(vm.track.status, .stopped)
-        XCTAssertEqual(vm.track.currentSentence, vm.track.sentences.first, "not 'hazırlanıyor' for ever")
+        XCTAssertEqual(vm.track.currentSentence, vm.track.sentences.first)
         speech.dropsUtterances = false
         vm.togglePause()
         XCTAssertFalse(vm.isPreparingSpeech)
         XCTAssertEqual(vm.track.status, .speaking)
+    }
+
+    /// The map is looked at, not listened to.
+    func testOpeningTheRainMapStopsHim() async {
+        let speech = PreviewSpeechService()
+        let vm = makeViewModel(speech: speech)
+        await vm.onAppear()
+        XCTAssertEqual(vm.track.status, .speaking)
+        vm.openRainMap()
+        XCTAssertTrue(vm.showRainMap)
+        XCTAssertEqual(vm.track.status, .stopped)
+        XCTAssertEqual(speech.spokenSentences, [])
+    }
+
+    /// Nor does he begin over it: it can be opened while the weather is still on its way.
+    func testTheWeatherIsOnlyShownBehindTheRainMap() async {
+        let now = Self.afternoon()
+        let repository = HeldRepository(heldPlace: MockWeatherData.istanbul.name, now: now)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        let first = Task { await vm.onAppear() }
+        await eventually { repository.isHolding }
+        vm.openRainMap()
+        repository.letGo()
+        await first.value
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(speech.spokenHistory, [])
+        XCTAssertEqual(vm.track.status, .finished, "his words can be read")
+
+        vm.showRainMap = false
+        vm.togglePause()   // "Tekrar dinle"
+        XCTAssertEqual(speech.spokenHistory, [vm.track.sentences])
     }
 
     func testSoundDisabledShowsFullTextWithoutSpeaking() async {
@@ -1337,6 +1474,7 @@ final class HomeViewModelTests: XCTestCase {
         await eventually { speech.spokenHistory.count >= before + 2 }
         XCTAssertEqual(title(of: speech.spokenHistory[before + 1]), narrationTitles[1])
         XCTAssertEqual(vm.track.sentences, speech.spokenHistory[before + 1], "Subtitles show the part being told")
+        XCTAssertEqual(vm.track.question, "Detaylı hava analizini anlat.", "above every part")
     }
 
     func testStoppingEndsTheNarration() async {
@@ -1384,6 +1522,21 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(vm.track.sentences.contains("Sana öneriler."))
     }
 
+    /// Asked just before the map was opened.
+    func testBehindTheRainMapTheWholeNarrationIsShownAtOnce() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        await vm.onAppear()
+        vm.openRainMap()
+        let before = speech.spokenHistory.count
+
+        await vm.conversation.ask("Detaylı hava analizini anlat.")
+
+        XCTAssertEqual(speech.spokenHistory.count, before)
+        XCTAssertEqual(vm.track.status, .finished)
+        XCTAssertEqual(vm.track.sentences.joined(separator: " "), vm.conversation.history.last?.text)
+    }
+
     func testWithoutATurkishVoiceTheWholeNarrationIsShownAtOnce() async {
         let vm = makeDemoViewModel(speech: PreviewSpeechService(hasTurkishVoice: false))
         await vm.onAppear()
@@ -1406,6 +1559,7 @@ final class HomeViewModelTests: XCTestCase {
         vm.toggleSound()
 
         XCTAssertEqual(vm.track.status, .finished)
+        XCTAssertEqual(vm.track.question, "Detaylı hava analizini anlat.")
         XCTAssertEqual(vm.track.sentences.joined(separator: " "), vm.conversation.history.last?.text)
     }
 
@@ -1460,8 +1614,31 @@ final class HomeViewModelTests: XCTestCase {
             XCTAssertEqual(vm.snapshot?.place.name, "Ankara")
             XCTAssertEqual(speech.spokenHistory.count, hasBegun ? 1 : 2)
             XCTAssertEqual(vm.isPreparingSpeech, !hasBegun)
-            XCTAssertEqual(vm.track.currentSentence == nil, !hasBegun, "text, or \"hazırlanıyor\"")
+            XCTAssertEqual(vm.track.currentSentence == nil, !hasBegun)
         }
+    }
+
+    /// The same while he still wakes up: told once, and about the right place.
+    func testAnotherPlaceFoundWhileHeWakesUp() async {
+        var last = MockWeatherData.istanbul
+        last.source = .lastKnown
+        let location = StubLocationService(.resolved(last))
+        let now = Self.afternoon().addingTimeInterval(-9 * 3600)   // six in the morning
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: location, repository: DemoLikeRepository(now: now), speech: speech, now: { now })
+        vm.locationRetryDelay = .seconds(60)
+        let first = Task { await vm.onAppear() }
+        await eventually { vm.isWaking }
+        XCTAssertEqual(speech.spokenHistory.count, 0)
+        var ankara = TurkishProvinces.search("Ankara")[0].place
+        ankara.source = .gps
+        location.resolution = .resolved(ankara)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.appearance.mood, .speaking, "awake at once")
+        await first.value
+        XCTAssertEqual(vm.snapshot?.place.name, "Ankara")
+        XCTAssertEqual(speech.spokenHistory.count, 1)
+        XCTAssertEqual(vm.track.status, .speaking)
     }
 
     func testMGMUnavailableIsReportedNotFabricated() async {

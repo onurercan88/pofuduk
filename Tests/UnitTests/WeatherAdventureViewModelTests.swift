@@ -66,7 +66,9 @@ final class WeatherAdventureViewModelTests: XCTestCase {
         model.play()
         XCTAssertTrue(model.scene === scene)
         XCTAssertEqual(model.stage, .playing)
+        XCTAssertTrue(speech.isKeptReady, "the result is told at once, however long the game was paused")
         model.quit()
+        XCTAssertFalse(speech.isKeptReady)
         XCTAssertNil(model.scene)
         XCTAssertEqual(model.stage, .normalHome)
     }

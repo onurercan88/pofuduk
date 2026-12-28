@@ -40,10 +40,14 @@ protocol SpeechServicing: AnyObject {
     func playEffect(_ text: String)
     /// There will be something to say soon. Only the realistic voice has something to get ready.
     func prepare()
+    /// The screen this voice belongs to (the quiz, a game) is open, or was closed: until then the realistic voice stays ready,
+    /// however long nothing is said.
+    func keepReady(_ isKept: Bool)
 }
 
 extension SpeechServicing {
     func prepare() {}
+    func keepReady(_ isKept: Bool) {}
 }
 
 /// AVSpeechSynthesizer adapter. One utterance per sentence → exact sentence sync via `didStart`,

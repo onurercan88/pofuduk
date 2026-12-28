@@ -14,6 +14,9 @@ protocol RealisticVoicing: AnyObject {
     func prepare()
     /// Gives the memory back; the next sentence loads the model again.
     func release()
+    /// The quiz or a game with this voice is on the screen, or was closed. Meanwhile no silence is too long for the model:
+    /// nothing waits for it there, so a line after a while would come in the phone's voice. `release` still lets it go.
+    func keepLoaded(_ isKept: Bool, for screen: AnyObject)
     /// The user turned the voice on: whatever went wrong before, it gets another chance.
     func retry()
     /// The user turned the voice off: its files go too.
@@ -33,8 +36,8 @@ protocol RealisticVoicing: AnyObject {
     func appIsActive(_ isActive: Bool)
 }
 
-/// The model takes about 200 MB while it is loaded, so it is let go after a while of silence (longer than a round of
-/// the flying games, whose result is to be told at once) and when the app leaves the screen.
+/// The model takes about 200 MB while it is loaded, so it is let go after a while of silence, but not while the quiz or a
+/// game is open (`keepLoaded`), and when the app leaves the screen.
 @MainActor
 final class RealisticVoice: RealisticVoicing {
     var onUsableChange: (() -> Void)?
@@ -49,6 +52,8 @@ final class RealisticVoice: RealisticVoicing {
     private var isPrepareWanted = false
     private var rendering = 0
     private var idle: Task<Void, Never>?
+    /// The voices of the open quiz and games (`keepLoaded`). Weak: one that is gone keeps nothing loaded.
+    private let screens = NSHashTable<AnyObject>.weakObjects()
 
     /// - Parameters:
     ///   - folder: for files that can be made again; a folder of its own.
@@ -106,7 +111,19 @@ final class RealisticVoice: RealisticVoicing {
         isPrepareWanted = false
         warmUp?.stop()
         idle?.cancel()
-        worker.start { $0.unload() }
+        worker.start {
+            $0.unload()
+            $0.forget()
+        }
+    }
+
+    func keepLoaded(_ isKept: Bool, for screen: AnyObject) {
+        if isKept {
+            screens.add(screen)
+        } else if screens.contains(screen) {
+            screens.remove(screen)
+            unloadLater()   // the while of silence begins now
+        }
     }
 
     func retry() {
@@ -166,12 +183,17 @@ final class RealisticVoice: RealisticVoicing {
 
     func appIsActive(_ isActive: Bool) { guardFile.appIsActive(isActive) }
 
+    /// The finished sentences stay: they are small, and a repeated one then starts at once.
     private func unloadLater() {
         idle?.cancel()
         idle = Task { [weak self, idleTime] in
-            try? await Task.sleep(for: idleTime)
-            guard !Task.isCancelled, let self, self.rendering == 0, self.warmUp == nil else { return }
-            self.worker.start { $0.unload() }
+            while true {
+                try? await Task.sleep(for: idleTime)
+                guard !Task.isCancelled, let self, self.rendering == 0, self.warmUp == nil else { return }
+                guard self.screens.allObjects.isEmpty else { continue }
+                self.worker.start { $0.unload() }
+                return
+            }
         }
     }
 
@@ -268,10 +290,10 @@ private final class VoiceWorker: @unchecked Sendable {
         return sentence
     }
 
-    func unload() {
-        synthesizer = nil
-        cache.clear()
-    }
+    func unload() { synthesizer = nil }
+
+    /// The finished sentences, too.
+    func forget() { cache.clear() }
 
     func removeFiles() { try? FileManager.default.removeItem(at: packed) }
 

@@ -81,12 +81,57 @@ final class RealisticVoiceTests: XCTestCase {
         XCTAssertEqual(opened.value, 1)
         XCTAssertTrue(voice.isLoaded)
         await wait(for: { !voice.isLoaded }, "let go after a while")
+        let again = try await voice.render(hello, rate: 1)
+        XCTAssertEqual(again, first)
+        XCTAssertEqual(rendered.value, 2, "a finished sentence is still there after the silence")
+        XCTAssertEqual(opened.value, 1)
+        let goodbye = SpokenWords.spoken("Görüşürüz!")
+        _ = try await voice.render(goodbye, rate: 1)
+        XCTAssertEqual(rendered.value, 3)
+        XCTAssertEqual(opened.value, 2, "a new one loads the model again")
+        voice.release()   // the app was left, or memory is low
         _ = try await voice.render(hello, rate: 1)
-        XCTAssertEqual(opened.value, 2)
+        XCTAssertEqual(rendered.value, 4, "the sentences go then, too")
+        XCTAssertEqual(opened.value, 3)
         XCTAssertEqual(guardText, "0 0")
         voice.remove()
         await wait(for: { !FileManager.default.fileExists(atPath: self.folder.appendingPathComponent("packed").path) }, "files removed")
         XCTAssertFalse(voice.isLoaded)
+    }
+
+    /// The player thinks longer than the silence lasts: the next line must not wait for the model.
+    func testAnOpenGameKeepsItLoaded() async throws {
+        let voice = makeVoice(idleTime: .milliseconds(50))
+        let quiz = NSObject(), game = NSObject()
+        voice.keepLoaded(true, for: quiz)
+        voice.keepLoaded(true, for: quiz)
+        voice.keepLoaded(true, for: game)
+        _ = try await voice.render(SpokenWords.spoken("Merhaba!"), rate: 1)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(voice.isLoaded)
+        voice.keepLoaded(false, for: quiz)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(voice.isLoaded, "the other one is still open")
+        voice.keepLoaded(false, for: game)
+        await wait(for: { !voice.isLoaded }, "let go after a while")
+
+        voice.keepLoaded(true, for: game)
+        _ = try await voice.render(SpokenWords.spoken("Görüşürüz!"), rate: 1)
+        XCTAssertTrue(voice.isLoaded)
+        voice.release()
+        await wait(for: { !voice.isLoaded }, "low memory comes first")
+        voice.keepLoaded(false, for: game)
+    }
+
+    func testAGameThatIsGoneKeepsNothingLoaded() async throws {
+        let voice = makeVoice(idleTime: .milliseconds(50))
+        var game: NSObject? = NSObject()
+        if let game { voice.keepLoaded(true, for: game) }
+        _ = try await voice.render(SpokenWords.spoken("Merhaba!"), rate: 1)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(voice.isLoaded)
+        game = nil
+        await wait(for: { !voice.isLoaded }, "let go after a while")
     }
 
     /// The app is left, or the voice switched off, while the model loads.

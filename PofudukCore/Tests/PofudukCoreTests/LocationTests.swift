@@ -202,6 +202,27 @@ final class TurkishProvincesTests: XCTestCase {
     }
 }
 
+final class LocationIssueTextTests: XCTestCase {
+    private let all: [LocationIssue] = [.permissionDenied, .servicesDisabled, .gpsUnavailable, .ipUnavailable, .noManualPlace]
+
+    /// The button for the approximate place exists only where there is a key for that lookup.
+    func testTheApproximatePlaceIsOfferedOnlyWhereItsButtonIs() {
+        XCTAssertEqual(LocationIssue.permissionDenied.turkishExplanation(offersApproximate: true),
+                       "Konum izni verilmedi. Sorun değil! İstersen bir şehir seçebilir ya da yaklaşık konumunu kullanabilirsin.")
+        XCTAssertEqual(LocationIssue.permissionDenied.turkishExplanation(offersApproximate: false),
+                       "Konum izni verilmedi. Sorun değil! İstersen bir şehir ya da ilçe seçebilirsin.")
+        for issue in all {
+            XCTAssertFalse(issue.turkishExplanation(offersApproximate: false).contains("yaklaşık"), "\(issue)")
+        }
+    }
+
+    func testEveryIssueHasItsOwnText() {
+        for offers in [false, true] {
+            XCTAssertEqual(Set(all.map { $0.turkishExplanation(offersApproximate: offers) }).count, all.count)
+        }
+    }
+}
+
 final class IPLocationProviderTests: XCTestCase {
     func testParsesApproximateCity() async throws {
         let http = StubHTTPClient(json: #"{"city":"Ankara","region":"Ankara","lat":39.93,"lon":32.86,"tz_id":"Europe/Istanbul"}"#)

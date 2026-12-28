@@ -33,8 +33,8 @@ final class ConversationViewModel {
     @ObservationIgnored var snapshot: () -> WeatherSnapshot? = { nil }
     @ObservationIgnored var currentPlace: () -> Place? = { nil }
     @ObservationIgnored var demoScenario: () -> MockWeatherData.Scenario? = { nil }
-    /// The answer, and whether it is about the home place (false: the question named another one).
-    @ObservationIgnored var onAnswer: (Briefing, Bool) -> Void = { _, _ in }
+    /// The answer, the question, and whether it is about the home place (false: the question named another one).
+    @ObservationIgnored var onAnswer: (Briefing, String, Bool) -> Void = { _, _, _ in }
     @ObservationIgnored var willListen: () -> Void = {}
 
     @ObservationIgnored private var manager = ConversationManager()
@@ -91,7 +91,7 @@ final class ConversationViewModel {
         }
         isThinking = false
         history.append(Message(fromUser: false, text: answer.fullText))
-        onAnswer(answer, missing == nil && query.province == nil && query.namedPlace == nil)
+        onAnswer(answer, text, missing == nil && query.province == nil && query.namedPlace == nil)
     }
 
     /// Context is tied to a place; switching location starts a fresh conversation.

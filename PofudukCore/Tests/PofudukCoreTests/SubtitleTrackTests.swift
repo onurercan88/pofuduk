@@ -62,4 +62,23 @@ final class SubtitleTrackTests: XCTestCase {
         empty.showBeginningWithoutAudio()
         XCTAssertNil(empty.currentSentence)
     }
+
+    func testTheFirstSentenceShowsBeforeTheVoiceIsReady() {
+        var t = SubtitleTrack(sentences: ["Bir.", "İki."])
+        XCTAssertNil(t.currentSentence, "nothing is being said yet")
+        XCTAssertEqual(t.shownSentence, "Bir.")
+        t.didStart(sentenceAt: 1)
+        XCTAssertEqual(t.shownSentence, "İki.")
+        XCTAssertNil(SubtitleTrack().shownSentence)
+    }
+
+    func testTheQuestionStaysWithItsAnswer() {
+        var t = SubtitleTrack()
+        t.load(["Yarın yağmur görünmüyor."], question: "Yarın yağmur var mı?")
+        t.didStart(sentenceAt: 0)
+        t.didFinish(sentenceAt: 0)
+        XCTAssertEqual(t.question, "Yarın yağmur var mı?")
+        t.load(["Bugün güneşli."])
+        XCTAssertNil(t.question, "nobody asked for this")
+    }
 }

@@ -34,7 +34,6 @@ struct ClipView: View {
     let playsAtOnce: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
-    @State private var isSharing = false
 
     private var isMaking: Bool { studio.progress != nil }
 
@@ -64,18 +63,17 @@ struct ClipView: View {
         .onChange(of: studio.problem) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
         }
-        .sheet(isPresented: $isSharing) {
-            if let file = studio.file {
-                ShareSheet(file: file) { isSharing = false }
-                    .presentationDetents([.medium, .large])
-            }
-        }
     }
 
     @ViewBuilder private var content: some View {
         if let file = studio.file {
             ClipPlayer(file: file, words: studio.clip?.sentences.joined(separator: " ") ?? "", playsAtOnce: playsAtOnce)
-            prominent(WeatherClipTexts.share, systemImage: "square.and.arrow.up") { isSharing = true }
+            // The message is the system's own field for the words of a mail or a chat, not a second thing to share: apps that
+            // take nothing but a video (Instagram, "Videoyu Kaydet") may no longer be offered then.
+            ShareLink(item: file, message: Text(WeatherClipTexts.message)) {
+                prominentLabel(WeatherClipTexts.share, systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
             Button(WeatherClipTexts.again) { studio.again() }
                 .font(PofudukFont.headline).foregroundStyle(PofudukColor.accent).frame(minHeight: 44)
         } else if let progress = studio.progress {
@@ -115,12 +113,14 @@ struct ClipView: View {
     }
 
     private func prominent(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(PofudukFont.headline).foregroundStyle(PofudukColor.inkInverse)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
+        Button(action: action) { prominentLabel(title, systemImage: systemImage) }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
+    }
+
+    private func prominentLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(PofudukFont.headline).foregroundStyle(PofudukColor.inkInverse)
+            .frame(maxWidth: .infinity, minHeight: 44)
     }
 }
 
@@ -216,19 +216,4 @@ private struct ClipPlayer: View {
         default: break
         }
     }
-}
-
-/// The system's sheet of apps that take a video.
-private struct ShareSheet: UIViewControllerRepresentable {
-    let file: URL
-    let onEnd: () -> Void
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-        // Coming back from one of the apps without having sent it: the choice stays.
-        sheet.completionWithItemsHandler = { app, isDone, _, _ in if isDone || app == nil { onEnd() } }
-        return sheet
-    }
-
-    func updateUIViewController(_ sheet: UIActivityViewController, context: Context) {}
 }

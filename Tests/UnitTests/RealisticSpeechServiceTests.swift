@@ -18,6 +18,12 @@ final class RealisticSpeechServiceTests: XCTestCase {
         private(set) var calls: [String] = []
         func prepare() { calls.append("prepare") }
         func release() { calls.append("release") }
+        private(set) var keepers: [ObjectIdentifier] = []
+        func keepLoaded(_ isKept: Bool, for screen: AnyObject) {
+            let id = ObjectIdentifier(screen)
+            keepers.removeAll { $0 == id }
+            if isKept { keepers.append(id) }
+        }
         func retry() { calls.append("retry") }
         func remove() { calls.append("remove") }
         func late(isTooSlow: Bool) { calls.append(isTooSlow ? "too slow" : "late") }
@@ -493,6 +499,21 @@ final class RealisticSpeechServiceTests: XCTestCase {
         XCTAssertEqual(gameSystem.spokenHistory, [])
         home.memoryIsLow()
         XCTAssertEqual(voice.calls, ["onTime", "release"])
+    }
+
+    /// The quiz and the games ask for it, each for itself; low memory comes first all the same.
+    func testAnOpenGameKeepsTheVoiceReady() {
+        let home = makeService()
+        let game = makeGame(of: home), next = makeGame(of: home)
+        game.keepReady(true)
+        next.keepReady(true)
+        XCTAssertEqual(voice.keepers, [ObjectIdentifier(game), ObjectIdentifier(next)])
+        game.keepReady(false)
+        XCTAssertEqual(voice.keepers, [ObjectIdentifier(next)])
+        home.memoryIsLow()
+        XCTAssertEqual(voice.calls, ["release"])
+        next.keepReady(false)
+        XCTAssertEqual(voice.keepers, [])
     }
 
     func testAGameFollowsTheSetting() {

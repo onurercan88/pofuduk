@@ -199,11 +199,14 @@ struct HomeView: View {
 
                     if !viewModel.upcomingHours.isEmpty, let snapshot = viewModel.snapshot {
                         HourlyTimeline(hours: viewModel.upcomingHours, daily: snapshot.daily,
-                                       timeZone: snapshot.place.timeZone)
+                                       timeZone: snapshot.place.timeZone,
+                                       details: HourlyCardDetails(current: snapshot.current,
+                                                                  low: viewModel.analysis?.minTemperature,
+                                                                  high: viewModel.analysis?.maxTemperature))
                     }
                     // Right under the hours: where the rain goes next.
                     if viewModel.offersRainMap {
-                        RainMapCard { viewModel.showRainMap = true }
+                        RainMapCard { viewModel.openRainMap() }
                     }
                     if let tomorrow = viewModel.tomorrow {
                         TomorrowCard(day: tomorrow)
@@ -249,7 +252,9 @@ struct HomeView: View {
                     }
 
                     if let reason = viewModel.failureReason {
-                        RetryCard(reason: reason) { Task { await viewModel.retry() } }
+                        RetryCard(reason: reason, onChooseCity: { viewModel.openLocationPicker() }) {
+                            Task { await viewModel.retry() }
+                        }
                     }
 
                     if let scenario = viewModel.demoScenario, !viewModel.hidesDemoChrome {
@@ -257,7 +262,12 @@ struct HomeView: View {
                             Task { await viewModel.selectScenario(scenario) }
                         }
                     }
-                    SourceFooter(snapshot: viewModel.snapshot, isStale: viewModel.isStale)
+                    if let snapshot = viewModel.snapshot {
+                        // Every minute, as in the header: a forecast also gets old while it is on screen.
+                        TimelineView(.everyMinute) { _ in
+                            SourceFooter(snapshot: snapshot, isStale: viewModel.isStale)
+                        }
+                    }
                     if let snapshot = viewModel.matchCardSource {
                         VStack(spacing: 4) {
                             Text(MatchDayTexts.cardSource).font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)

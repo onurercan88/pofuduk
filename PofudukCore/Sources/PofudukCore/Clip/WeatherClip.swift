@@ -62,6 +62,8 @@ public enum WeatherClipTexts {
     public static let outroTitle = "Pofuduk"
     /// In every picture. Clips always tell Open-Meteo's forecast: its licence lets everybody pass it on when it is named.
     public static let credit = "Hava verisi: Open-Meteo.com (CC BY 4.0) · Ses: yapay zekâ"
+    /// Goes along as a message, where the app that receives the clip takes one.
+    public static let message = "Pofuduk'tan sana hava durumu ☁️ (Hava verisi: https://open-meteo.com)"
 
     public static let who = "Kime?"
     public static let make = "Videoyu hazırla"

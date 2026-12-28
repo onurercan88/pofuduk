@@ -29,24 +29,7 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Ses", isOn: Binding(get: { viewModel.isSoundOn }, set: { _ in viewModel.toggleSound() }))
-                    if viewModel.availableVoices.isEmpty {
-                        Text("Türkçe ses yüklü değil. iOS Ayarları › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden yükleyebilirsin.\(viewModel.hasVoice ? "" : " O zamana kadar altyazılar gösterilir.")")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        Picker("Türkçe ses", selection: Binding(get: { prefs.voiceIdentifier }, set: { v in viewModel.updatePreferences { $0.voiceIdentifier = v } })) {
-                            Text("Otomatik (en iyi kalite)").tag(String?.none)
-                            ForEach(viewModel.availableVoices) { v in Text("\(v.name) · \(v.qualityName)").tag(Optional(v.id)) }
-                        }
-                        if viewModel.canImproveVoice {
-                            Label {
-                                Text("Daha doğal bir ses için: iOS Ayarları › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden bir sesin \"Gelişmiş\" sürümünü indir. Pofuduk onu kendiliğinden kullanır.")
-                            } icon: { Image(systemName: "waveform.badge.plus") }
-                            .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Picker("Ses tonu", selection: Binding(get: { prefs.voiceTone }, set: { v in viewModel.updatePreferences { $0.voiceTone = v } })) {
-                            ForEach(VoiceTone.allCases, id: \.self) { Text($0.turkishName).tag($0) }
-                        }
-                    }
+                    if viewModel.usesPhoneVoice { phoneVoice }
                     if viewModel.offersRealisticVoice { realisticVoice }
                     VStack(alignment: .leading) {
                         Text("Konuşma hızı")
@@ -141,6 +124,29 @@ struct SettingsView: View {
         }
     }
 
+    /// Which of the phone's voices, and its tone.
+    @ViewBuilder
+    private var phoneVoice: some View {
+        if viewModel.availableVoices.isEmpty {
+            Text("Türkçe ses yüklü değil. iOS Ayarları › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden yükleyebilirsin.\(viewModel.hasVoice ? "" : " O zamana kadar altyazılar gösterilir.")")
+                .font(.footnote).foregroundStyle(.secondary)
+        } else {
+            Picker("Türkçe ses", selection: Binding(get: { prefs.voiceIdentifier }, set: { v in viewModel.updatePreferences { $0.voiceIdentifier = v } })) {
+                Text("Otomatik (en iyi kalite)").tag(String?.none)
+                ForEach(viewModel.availableVoices) { v in Text("\(v.name) · \(v.qualityName)").tag(Optional(v.id)) }
+            }
+            if viewModel.canImproveVoice {
+                Label {
+                    Text("Daha doğal bir ses için: iOS Ayarları › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden bir sesin \"Gelişmiş\" sürümünü indir. Pofuduk onu kendiliğinden kullanır.")
+                } icon: { Image(systemName: "waveform.badge.plus") }
+                .font(.footnote).foregroundStyle(.secondary)
+            }
+            Picker("Ses tonu", selection: Binding(get: { prefs.voiceTone }, set: { v in viewModel.updatePreferences { $0.voiceTone = v } })) {
+                ForEach(VoiceTone.allCases, id: \.self) { Text($0.turkishName).tag($0) }
+            }
+        }
+    }
+
     @ViewBuilder
     private var realisticVoice: some View {
         Toggle("Gerçekçi ses (deneme)", isOn: Binding(get: { prefs.realisticVoice }, set: { v in viewModel.updatePreferences { $0.realisticVoice = v } }))
@@ -149,8 +155,6 @@ struct SettingsView: View {
         if viewModel.realisticVoiceFailed {
             Text("Gerçekçi ses şu an açılamadı\(viewModel.availableVoices.isEmpty ? "" : ", Pofuduk telefonunun sesiyle konuşuyor"). Kapatıp açarak yeniden deneyebilirsin.")
                 .font(.footnote).foregroundStyle(.secondary)
-        } else if prefs.realisticVoice, !viewModel.availableVoices.isEmpty {
-            Text("Türkçe ses ve ses tonu seçimleri telefonunun sesi içindir.").font(.footnote).foregroundStyle(.secondary)
         }
     }
 

@@ -556,7 +556,9 @@ final class SkyWorldViewModelTests: XCTestCase {
         progress.totalStars = 12
         let model = makeModel(progress: progress)
         model.begin()
+        XCTAssertTrue(voice.isKeptReady, "his voice, for as long as the world is open")
         model.close()
+        XCTAssertFalse(voice.isKeptReady)
         XCTAssertEqual(closed, 1)
         model.coordinator.progress.erase()   // what "Verilerimi sil" does to the Sky World's store
         XCTAssertEqual(store.load().totalStars, 0)

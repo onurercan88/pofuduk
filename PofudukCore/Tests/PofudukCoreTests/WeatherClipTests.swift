@@ -256,6 +256,14 @@ final class WeatherClipTests: XCTestCase {
         XCTAssertTrue(stride(from: 0, to: timeline.duration, by: 0.1).allSatisfy { timeline.moment(at: $0).appearance.tapReaction == nil })
     }
 
+    // MARK: What goes along with it
+
+    /// Word for word the message of the Android app. The picture names the source too, but a link in it cannot be tapped.
+    func testTheMessageNamesTheDataSource() {
+        XCTAssertEqual(WeatherClipTexts.message, "Pofuduk'tan sana hava durumu ☁️ (Hava verisi: https://open-meteo.com)")
+        XCTAssertTrue(WeatherClipTexts.credit.lowercased().contains("open-meteo.com"))
+    }
+
     // MARK: Another sample rate
 
     private func tone(_ hertz: Double, _ rate: Int) -> [Int16] {

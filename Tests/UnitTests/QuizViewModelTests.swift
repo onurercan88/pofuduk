@@ -172,6 +172,23 @@ final class QuizViewModelTests: XCTestCase {
         }
     }
 
+    /// The view model outlives its screen, so the screen says when it opens and closes.
+    func testTheVoiceStaysReadyWhileTheQuizIsOpen() throws {
+        let speech = PreviewSpeechService()
+        let quiz = try makeQuiz(speech: speech)
+        XCTAssertFalse(speech.isKeptReady)
+        quiz.screenOpened()
+        quiz.startGame()
+        quiz.questionAppeared()
+        XCTAssertTrue(speech.isKeptReady)
+        quiz.backToStart()
+        XCTAssertTrue(speech.isKeptReady, "\"Başlangıca Dön\" stays in the quiz")
+        quiz.startGame()
+        quiz.screenClosed()
+        XCTAssertFalse(speech.isKeptReady)
+        XCTAssertNil(quiz.session)
+    }
+
     func testDeleteAllDataClearsTheQuizHistory() async {
         store.history.completedGames = 3
         let container = DependencyContainer(speech: PreviewSpeechService(), quizHistoryStore: store,

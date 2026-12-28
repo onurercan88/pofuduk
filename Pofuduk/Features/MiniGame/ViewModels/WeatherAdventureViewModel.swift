@@ -133,6 +133,7 @@ final class WeatherAdventureViewModel {
     func quit() {
         guard session.quit() else { return }
         silence()
+        speech?.keepReady(false)
         speech = nil
         feedback.close()
         scene?.releaseResources()
@@ -243,6 +244,7 @@ final class WeatherAdventureViewModel {
         track.load(lines)
         guard isSoundOn(), !isVoiceOverRunning() else { return }
         let service = speech ?? makeSpeech()
+        service.keepReady(true)   // until `quit`
         speech = service
         guard service.hasTurkishVoice else { return }
         service.setVoice(voice.identifier)

@@ -1,8 +1,8 @@
 import Foundation
 
 /// Open-Meteo's ensemble API (https://open-meteo.com/en/docs/ensemble-api) as a second source for the same NOAA
-/// GEFS members, for when the published data is missing or old. Free use is for non-commercial purposes only, under
-/// CC BY 4.0, which is why nothing here is switched on by default.
+/// GEFS members, for when the published data is missing or old, and for places it does not cover. Free use is for
+/// non-commercial purposes only, under CC BY 4.0, which is why nothing here is switched on by default.
 ///
 /// What the API gives differs from our own files, and the differences are handled here:
 /// - hourly values, interpolated from the model's 3 and 6 hourly steps; our steps are the 6-hour windows ending

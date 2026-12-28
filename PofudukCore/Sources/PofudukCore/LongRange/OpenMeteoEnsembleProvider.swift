@@ -2,7 +2,7 @@ import Foundation
 
 /// The backup source behind the same interface as the published files: Open-Meteo's ensemble API with the GFS
 /// members (see `OpenMeteoEnsemble`). `LongRangeForecastService` only uses it when it is given one, and only when
-/// the published data is missing, can't be read or is old.
+/// the published data is missing, can't be read, is old or does not cover the place.
 public struct OpenMeteoEnsembleProvider: EnsembleForecastProvider {
     public var descriptor: ForecastModelDescriptor { .gfsEnsemble }
 

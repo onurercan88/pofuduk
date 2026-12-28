@@ -1,8 +1,8 @@
 import SwiftUI
 import PofudukCore
 
-/// Speech bubble showing exactly the sentence being spoken, with the current word highlighted, and the speech
-/// controls under it (as a row of their own below the bubble they ended up behind the ask bar).
+/// Speech bubble showing exactly the sentence being spoken, with the current word highlighted, the question it answers
+/// above it, and the speech controls under it (as a row of their own below the bubble they ended up behind the ask bar).
 struct SubtitleBubble: View {
     let track: SubtitleTrack
     /// He was asked to speak and has not started yet: "Durdur" works already.
@@ -31,23 +31,29 @@ struct SubtitleBubble: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // As it was understood: a question that was misheard shows at once.
+            if let question = track.question {
+                Text(verbatim: "Sen: “\(question)”")
+                    .font(PofudukFont.caption)
+                    .foregroundStyle(PofudukColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Group {
-                if let sentence = track.currentSentence {
+                if let sentence = track.shownSentence {
                     Text(highlighted(sentence))
-                        .id(track.currentIndex)
+                        .id(sentence)   // not its number: the first one stays where it is when he starts to say it
                         .transition(reduceMotion ? .opacity : .asymmetric(
                             insertion: .offset(y: 10).combined(with: .opacity),
                             removal: .opacity))
                 } else {
-                    Text("Pofuduk konuşmaya hazırlanıyor…")
-                        .foregroundStyle(PofudukColor.inkSecondary)
+                    Text("Hava durumuna bakıyorum…")   // the first forecast is on its way
                 }
             }
             .font(Self.font(for: size))
             .foregroundStyle(PofudukColor.ink)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: track.currentIndex)
+            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: track.shownSentence)
             .accessibilityHint("Konuşmanın tamamını görmek için Tüm metin düğmesini kullan.")
 
             footer

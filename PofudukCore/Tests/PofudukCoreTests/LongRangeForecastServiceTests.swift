@@ -287,6 +287,8 @@ final class LongRangeForecastServiceTests: XCTestCase {
     private let published = F.utc(2026, 12, 1)       // 00.00
     private let newer = F.utc(2026, 12, 1, 6)        // 06.00, a run later on the same day
     private let later = F.utc(2026, 12, 1, 9)
+    private let abroad = Place(name: "Londra", coordinate: Coordinate(latitude: 51.51, longitude: -0.13),
+                               timeZoneIdentifier: "Europe/London", source: .manual)
 
     private func service(primary: RunProvider, backup: RunProvider?, elevation: CountedElevation? = nil,
                          at date: Date) -> LongRangeForecastService {
@@ -372,16 +374,37 @@ final class LongRangeForecastServiceTests: XCTestCase {
         }
     }
 
-    func testThePlaceOutsideTheCoverageIsNotRescuedByTheBackup() async {
+    /// Until 2026-12-28 the backup was not asked for such a place, so the card on the home screen led to a refusal for
+    /// every place abroad, while Android had the report.
+    func testThePlaceOutsideTheCoverageComesFromTheBackupBecauseThatOneIsGlobal() async throws {
         let backup = RunProvider(run: newer, provenance: .openMeteo)
-        do {
-            _ = try await service(primary: RunProvider(run: published, failure: .outOfCoverage), backup: backup, at: later)
-                .analysis(for: MockWeatherData.istanbul)
-            XCTFail("expected an error")
-        } catch {
-            XCTAssertEqual(error as? LongRangeError, .outOfCoverage)
+        let elevation = CountedElevation()
+        let analysis = try await service(primary: RunProvider(run: published, failure: .outOfCoverage), backup: backup,
+                                         elevation: elevation, at: later).analysis(for: abroad)
+
+        XCTAssertEqual(analysis.placeName, abroad.displayName)
+        XCTAssertEqual(analysis.report.provenance, .openMeteo)
+        XCTAssertEqual(analysis.report.attribution, OpenMeteoEnsemble.attribution)
+        XCTAssertEqual(analysis.report.timeZone, abroad.timeZone)
+        XCTAssertEqual(elevation.requests, 0)
+        XCTAssertFalse(analysis.outlookDays.isEmpty, "questions about snow and sun use these days")
+    }
+
+    /// The refusal is for the case that no source covers the place; a backup that fails says why itself.
+    func testThePlaceOutsideTheCoverageIsRefusedOnlyWithoutABackup() async {
+        func reason(_ backup: RunProvider?) async -> LongRangeError? {
+            do {
+                _ = try await service(primary: RunProvider(run: published, failure: .outOfCoverage), backup: backup, at: later)
+                    .analysis(for: abroad)
+                return nil
+            } catch { return error as? LongRangeError }
         }
-        XCTAssertEqual(backup.runChecks, 0)
+        let alone = await reason(nil)
+        XCTAssertEqual(alone, .outOfCoverage)
+        let limited = await reason(RunProvider(run: newer, provenance: .openMeteo, failure: .rateLimited))
+        XCTAssertEqual(limited, .rateLimited, "trying again later helps, so it must not be told that there is no data")
+        let old = await reason(RunProvider(run: published.addingTimeInterval(-73 * 3600), provenance: .openMeteo))
+        XCTAssertEqual(old, .tooOld)
     }
 
     func testEveryErrorAndAgreementHasATurkishText() {

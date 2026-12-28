@@ -42,7 +42,8 @@ struct QuizView: View {
             if phase == .background { viewModel.appDidLeave() }
             if phase == .active { viewModel.appDidReturn() }
         }
-        .onDisappear { viewModel.backToStart() }
+        .onAppear { viewModel.screenOpened() }
+        .onDisappear { viewModel.screenClosed() }
     }
 
     @ViewBuilder private var content: some View {

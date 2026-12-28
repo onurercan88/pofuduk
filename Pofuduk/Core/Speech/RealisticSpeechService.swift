@@ -156,6 +156,8 @@ final class RealisticSpeechService: SpeechServicing, RealisticVoiceControlling {
         if mayTryVoice, !isAppInBackground() { voice.prepare() }
     }
 
+    func keepReady(_ isKept: Bool) { voice.keepLoaded(isKept, for: self) }
+
     // MARK: - SpeechServicing
 
     private var mayTryVoice: Bool { isOn && voice.isUsable && health.isUsable }

@@ -320,6 +320,40 @@ final class HomeUITests: XCTestCase {
         shoot("sources-2")
     }
 
+    /// A picture of the system's share sheet with a real video, for the CI artifact: whether "Videoyu Kaydet" is offered
+    /// beside the message that goes along can only be seen there (its name is in the log, too, with "AUDIT:"). Skipped
+    /// where no video can be made: no forecast, or no voice on the runner.
+    func testShareSheetOfAFinishedVideo() throws {
+        guard let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] else {
+            throw XCTSkip("Pictures only: no folder to save them in.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-pofuduk.manualPlate", "6", "-pofuduk.soundOn", "NO",
+                               "-pofuduk.openClips", "YES", "-pofuduk.makeClip", "YES"]
+        app.launch()
+        func shoot(_ name: String) {
+            let file = URL(fileURLWithPath: "\(artifacts)/check-clip-share-\(name).png")
+            try? app.screenshot().pngRepresentation.write(to: file)
+        }
+        let share = app.buttons["Paylaş"]
+        guard share.waitForExistence(timeout: 150) else {
+            shoot("unavailable")
+            throw XCTSkip("No video on this runner.")
+        }
+        for _ in 0..<3 where !share.isHittable { app.swipeUp() }
+        guard share.isHittable else {
+            shoot("unreachable")
+            throw XCTSkip("The share button is out of reach.")
+        }
+        share.tap()
+        Thread.sleep(forTimeInterval: 6)
+        shoot("sheet")
+        for title in ["Save Video", "Videoyu Kaydet"] {
+            let isOffered = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch.exists
+            print("AUDIT: share sheet | \(title) offered: \(isOffered)")
+        }
+    }
+
     /// Sound is off here, so the whole narration is shown as text: the button on the long-range screen and the
     /// typed question both lead to the same sections in the transcript.
     func testDetailedAnalysisCanBeAskedForAndReadAgain() throws {

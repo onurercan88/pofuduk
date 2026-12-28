@@ -411,9 +411,11 @@ _Last updated: 2026-12-26_
 - [ ] Left as they are, all small: weather symbol colours in the light look, system blue and red links and greys in the settings, bordered second-choice buttons, map legend outlines, slider thumbs, the white drag ring, dust grains, chart bands, and about half a second at the start while the sky turns from day to night.
 - [ ] On a phone: a real call and Bluetooth headphones while he speaks; the watch app asks for its place name with the new code.
 
-## Compared with Android (2026-12-28: 1.0.26 (94) against Android 1.0.27 (32), every finding checked twice in the code)
-What the iPhone lacks or does differently; the Android side is listed in the Android repo's PROJECT_STATUS.md.
-- [ ] 16-day report abroad: a place outside 35.5-42.5 N / 25.5-45 E gets "Bu konum için uzun vadeli veri yok" (404 of the published data, `.outOfCoverage` never uses the Open-Meteo backup). The published data are from 2026-12-01; Android uses Open-Meteo only and works everywhere.
-- [ ] No line with today's low/high, humidity, wind and UV under the hours.
-- [ ] Old-data note only in the footer; after a failed forecast only "Tekrar dene" (Android also "Şehir seç"); he goes on talking behind the rain map; the bubble shows no text until the first sound; the asked question is not repeated in the bubble; the video is shared without a message.
-- [ ] Voice, both apps: the phone's voice is only the fallback now. It is heard when "Gerçekçi ses" is off, after an error or on a phone that is too slow, when loading takes more than 8 s + 2.5 s (home), and in the quiz and the games when the model was dropped after 90 s of silence and is not back in 2.5 s. Its controls (voice list, tone) still stand in the settings while his own voice is on.
+## Compared with Android (2026-12-28, for 1.0.27; every difference checked twice in the code)
+- [x] 16-day report abroad: a place the published data do not cover comes from the Open-Meteo backup; "Bu konum için uzun vadeli veri yok" only without a backup. The published data are from 2026-12-01 and never shown any more (limit 72 h), so each report asks GitHub once for nothing.
+- [x] Home: today's low/high, humidity, wind and UV under the hours (`HourlyCardDetails`, both platforms), "Güncel olmayabilir" in the header, "Şehir seç" after a failed forecast, silence behind the rain map, the first sentence at once, the question above its answer, a message with the shared video (`ShareLink`).
+- [x] Voice, both apps: the model stays loaded while the quiz or a game is open, so the phone's voice no longer steps in after 90 s of silence there. Its controls (voice list, tone) stand in the settings only when it is the one heard.
+- [x] A place chosen while another one is still being looked for is no longer overwritten by the late answer (`loadCount`).
+- [ ] On a phone: a video to WhatsApp, Mail and Mesajlar (does the message arrive, is "Videoyu Kaydet" still there?), a game after more than 90 s of silence, the report for a city abroad.
+- [ ] Left different on purpose: 3D world, Yol Durumu and the watch app only on iOS.
+- [ ] One decision for both apps: a question without a place name while only the forecast is missing gets "Önce bir konum seçmen gerekiyor." although the place is known.

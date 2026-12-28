@@ -189,6 +189,14 @@ final class QuizViewModel {
         if game.phase == .asking { resetClock() }
     }
 
+    /// The quiz came on the screen. Its voice stays ready until it is closed, however long the player thinks.
+    func screenOpened() { speech.keepReady(true) }
+
+    func screenClosed() {
+        backToStart()
+        speech.keepReady(false)
+    }
+
     func backToStart() {
         ticker?.cancel()
         cheer?.cancel()

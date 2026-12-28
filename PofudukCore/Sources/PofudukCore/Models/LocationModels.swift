@@ -22,10 +22,14 @@ public enum LocationIssue: Equatable, Sendable {
     case ipUnavailable
     case noManualPlace
 
-    public var turkishExplanation: String {
+    /// - Parameter offersApproximate: the screen has a button for the place found by the internet address. Only
+    ///   developer builds have the key for that lookup, so the public app must not promise it.
+    public func turkishExplanation(offersApproximate: Bool) -> String {
         switch self {
         case .permissionDenied:
-            return "Konum izni verilmedi. Sorun değil! İstersen bir şehir seçebilir ya da yaklaşık konumunu kullanabilirsin."
+            return offersApproximate
+                ? "Konum izni verilmedi. Sorun değil! İstersen bir şehir seçebilir ya da yaklaşık konumunu kullanabilirsin."
+                : "Konum izni verilmedi. Sorun değil! İstersen bir şehir ya da ilçe seçebilirsin."
         case .servicesDisabled:
             return "Cihazında konum servisleri kapalı. Bir şehir seçerek devam edebilirsin."
         case .gpsUnavailable:

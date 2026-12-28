@@ -49,12 +49,17 @@ struct TravelWeatherView: View {
                 }
                 .task(id: viewModel.query) { await viewModel.search() }
 
-                Section("Ne zaman?") {
+                Section {
                     DatePicker("Gidiş", selection: $viewModel.departure, in: viewModel.minimumDate..., displayedComponents: .date)
                     Toggle("Dönüş tarihi", isOn: $viewModel.hasReturn)
                     if viewModel.hasReturn {
                         DatePicker("Dönüş", selection: $viewModel.returnDate, in: viewModel.departure..., displayedComponents: .date)
                     }
+                } header: {
+                    Text("Ne zaman?")
+                } footer: {
+                    Text("En fazla \(TravelWeatherSummaryEngine.maxTravelDays) gün gösterilir.")
+                        .foregroundStyle(PofudukColor.inkSecondary)
                 }
 
                 Section {
@@ -123,8 +128,11 @@ struct TravelDayRow: View {
     var body: some View {
         HStack(spacing: 12) {
             WeatherIcon(condition: day.condition).font(.title3).frame(width: 30)
+                .accessibilityHidden(true)   // the word beside it says it
             VStack(alignment: .leading, spacing: 2) {
                 Text(TurkishFormatting.longDate(day.date, timeZone: timeZone)).font(.subheadline.weight(.semibold))
+                Text(TurkishFormatting.conditionName(day.condition).sentenceCased)
+                    .font(.caption).foregroundStyle(PofudukColor.inkSecondary)
                 if let originMax = day.originMaxTemperature, let originName {
                     Text("\(originName): en yüksek \(TurkishFormatting.shortTemperature(originMax))").font(.caption).foregroundStyle(.secondary)
                 }

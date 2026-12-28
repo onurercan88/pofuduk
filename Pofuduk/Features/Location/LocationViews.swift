@@ -15,7 +15,7 @@ struct LocationPermissionSheet: View {
         case .explanation:
             return "Bulunduğun yerin havasını anlatabilmem için konumuna ihtiyacım var. Konumunu yalnızca uygulama açıkken ve sadece hava durumu için kullanırım. Seni takip etmem, kimseyle paylaşmam."
         case .issue(let issue):
-            return issue.turkishExplanation
+            return issue.turkishExplanation(offersApproximate: isIPAvailable)
         }
     }
 

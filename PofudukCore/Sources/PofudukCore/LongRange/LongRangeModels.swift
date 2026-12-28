@@ -149,7 +149,7 @@ public struct EnsembleStep: Codable, Equatable, Sendable {
 /// as downloaded and checked by us).
 public enum ForecastProvenance: String, Codable, Sendable {
     /// Open-Meteo's ensemble API, which serves the same GEFS members (derived hourly values, its own height
-    /// correction). Used only when the published data is missing or old.
+    /// correction). Used only when the published data is missing or old, or does not cover the place.
     case openMeteo
 }
 
@@ -199,7 +199,7 @@ public enum LongRangeError: Error, Equatable, Sendable {
     case network
     case invalidData(String)
     case outOfForecastRange
-    /// No published data for this location.
+    /// No published data for this location. Shown only without a backup source, which covers every place.
     case outOfCoverage
     /// The newest data there is has passed `LongRangeForecastService.maximumRunAge`: its first days are over, so it
     /// is no longer shown as a forecast.

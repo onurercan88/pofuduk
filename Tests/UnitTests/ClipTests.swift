@@ -15,6 +15,7 @@ final class ClipTests: XCTestCase {
         private(set) var isRemoved = false
         func prepare() {}
         func release() {}
+        func keepLoaded(_ isKept: Bool, for screen: AnyObject) {}
         func retry() {}
         func remove() { isRemoved = true }
         func late(isTooSlow: Bool) {}

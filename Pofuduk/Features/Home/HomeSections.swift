@@ -32,17 +32,30 @@ struct HomeHeader: View {
                         .font(PofudukFont.title)
                         .foregroundStyle(PofudukColor.ink)
                         .labelStyle(.titleAndIcon)
+                        .tallerTapArea()
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(viewModel.isDemoMode ? "" : "Konumu değiştir")
                 TimelineView(.everyMinute) { context in
                     let date = viewModel.headerDate(context.date)
-                    Text("\(TurkishFormatting.longDate(date, timeZone: place.timeZone)) · \(TurkishFormatting.clockTime(date, timeZone: place.timeZone))")
-                        .font(PofudukFont.caption)
-                        .foregroundStyle(PofudukColor.ink)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(TurkishFormatting.longDate(date, timeZone: place.timeZone)) · \(TurkishFormatting.clockTime(date, timeZone: place.timeZone))")
+                            .font(PofudukFont.caption)
+                            .foregroundStyle(PofudukColor.ink)
+                        // In here because a forecast also gets old while it is on screen.
+                        if viewModel.isStale {
+                            Badge(text: "Güncel olmayabilir", systemImage: "clock.badge.exclamationmark")
+                                .padding(.top, 4)
+                        }
+                    }
                 }
             } else {
-                Text("Pofuduk").font(PofudukFont.title).foregroundStyle(PofudukColor.ink)
+                // Without a forecast, too, this is where another place is chosen.
+                Button { viewModel.openLocationPicker() } label: {
+                    Text("Pofuduk").font(PofudukFont.title).foregroundStyle(PofudukColor.ink).tallerTapArea()
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(viewModel.isDemoMode ? "" : "Konumu değiştir")
             }
             if viewModel.isDemo && !viewModel.hidesDemoChrome {
                 Badge(text: "Örnek veri — gerçek tahmin değil", systemImage: "info.circle")
@@ -72,15 +85,27 @@ struct HomeHeader: View {
     }
 }
 
+private extension View {
+    /// The name in the header is only about 28 pt high: taps just above and below it count, too, and nothing moves for it.
+    func tallerTapArea() -> some View {
+        padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)
+    }
+}
+
 struct HourlyTimeline: View {
     let hours: [HourlyForecast]
     /// For the sunrise and sunset times: no sun after dark.
     let daily: [DailyForecast]
     let timeZone: TimeZone
+    let details: HourlyCardDetails
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func isDay(_ hour: HourlyForecast) -> Bool {
         daily.isDaylight(at: hour.time.addingTimeInterval(1800), timeZone: timeZone)
     }
+
+    /// Without it no line is kept for the rain chance: the figures below would float away from the hours.
+    private var anyRain: Bool { hours.contains { ($0.precipitationProbability ?? 0) >= 20 } }
 
     var body: some View {
         SoftCard(padding: 14) {
@@ -101,7 +126,7 @@ struct HourlyTimeline: View {
                                     .foregroundStyle(PofudukColor.ink)
                                 if let p = hour.precipitationProbability, p >= 20 {
                                     Text("%\(p)").font(PofudukFont.caption).foregroundStyle(PofudukColor.accent)
-                                } else {
+                                } else if anyRain {
                                     Text(" ").font(PofudukFont.caption)
                                 }
                             }
@@ -111,8 +136,24 @@ struct HourlyTimeline: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                figures
             }
         }
+    }
+
+    private var figures: some View {
+        // At the accessibility sizes each figure has a line of its own, so that none is torn apart.
+        let separator = typeSize.isAccessibilitySize ? "\n" : " · "
+        return VStack(alignment: .leading, spacing: 4) {
+            if !details.range.isEmpty {
+                Text(details.range.joined(separator: separator)).foregroundStyle(PofudukColor.ink)
+            }
+            Text(details.air.joined(separator: separator)).foregroundStyle(PofudukColor.inkSecondary)
+        }
+        .font(PofudukFont.caption)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(details.accessibilityLabel)
     }
 
     private func accessibilityText(_ hour: HourlyForecast, isNow: Bool) -> String {
@@ -385,23 +426,58 @@ struct DemoScenarioPicker: View {
 struct RetryCard: View {
     var title = "Hava durumu alınamadı"
     let reason: String
+    /// "Şehir seç" beside "Tekrar dene": only on the home screen.
+    var onChooseCity: (() -> Void)?
     let action: () -> Void
 
     var body: some View {
         SoftCard {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(title, systemImage: "wifi.exclamationmark")
-                        .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-                    Text(reason).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+            if let onChooseCity {
+                VStack(alignment: .leading, spacing: 12) {
+                    explanation
+                    // One under the other where a large text leaves no room for both.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            retryButton
+                            cityButton(onChooseCity)
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            retryButton
+                            cityButton(onChooseCity)
+                        }
+                    }
+                    .controlSize(.large)
                 }
-                Spacer()
-                Button(action: action) { Text("Tekrar dene").foregroundStyle(PofudukColor.inkInverse) }
-                    .font(PofudukFont.caption.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .tint(PofudukColor.accent)
+            } else {
+                HStack {
+                    explanation
+                    Spacer()
+                    retryButton
+                }
             }
         }
+    }
+
+    private var explanation: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: "wifi.exclamationmark")
+                .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
+            Text(reason).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+        }
+    }
+
+    private var retryButton: some View {
+        Button(action: action) { Text("Tekrar dene").foregroundStyle(PofudukColor.inkInverse) }
+            .font(PofudukFont.caption.weight(.semibold))
+            .buttonStyle(.borderedProminent)
+            .tint(PofudukColor.accent)
+    }
+
+    private func cityButton(_ choose: @escaping () -> Void) -> some View {
+        Button(action: choose) { Text("Şehir seç").foregroundStyle(PofudukColor.ink) }
+            .font(PofudukFont.caption.weight(.semibold))
+            .buttonStyle(.bordered)
+            .tint(PofudukColor.accent)
     }
 }
 

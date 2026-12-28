@@ -29,8 +29,8 @@ final class HomeViewModel {
     private(set) var analysis: WeatherAnalysis?
     private(set) var briefing: Briefing?
     private(set) var track = SubtitleTrack()
-    /// If speech hasn't started by then (synthesizer dropped the utterances), show the text instead of
-    /// leaving "Pofuduk konuşmaya hazırlanıyor…" on screen forever.
+    /// If speech hasn't started by then (synthesizer dropped the utterances), show the whole text instead of
+    /// leaving him about to speak forever.
     var speechStartTimeout: Duration = .seconds(4)
     /// With the last known place on screen (the device fix failed), the fix is tried once more after this pause.
     var locationRetryDelay: Duration = .seconds(3)
@@ -130,11 +130,13 @@ final class HomeViewModel {
     /// Pofuduk can be heard: an installed Turkish voice, or "Gerçekçi ses".
     var hasVoice: Bool { container.speech.hasTurkishVoice }
     var offersRealisticVoice: Bool { container.realisticVoice != nil }
+    /// The phone's voice is the one heard, because "Gerçekçi ses" is off, failed or is not on this phone. Otherwise it is
+    /// only the spare, and choosing it, its tone or a better one in Settings would seem to do nothing.
+    var usesPhoneVoice: Bool { !offersRealisticVoice || !preferences.realisticVoice || realisticVoiceFailed }
     /// True when only a basic ("Standart") Turkish voice is in use: Settings then explains how to get a
     /// more natural one ("Gelişmiş"/"Premium", a free download in iOS Settings).
     var canImproveVoice: Bool {
-        if offersRealisticVoice, preferences.realisticVoice, !realisticVoiceFailed { return false }   // the phone's voice is only the spare
-        guard let voice = container.speech.activeVoice else { return false }
+        guard usesPhoneVoice, let voice = container.speech.activeVoice else { return false }
         return voice.qualityName == "Standart"
     }
     let travel: TravelWeatherViewModel
@@ -143,6 +145,8 @@ final class HomeViewModel {
     private(set) var clothingToday: ClothingRecommendation?
     /// What the bubble currently speaks/shows: the main briefing or the latest answer.
     private(set) var spoken: Briefing?
+    /// What the user asked, when `spoken` is the answer to it.
+    private var question: String?
     /// Whether `spoken` is about the home place, and which one that was: see `narrationGoesOn(home:)`.
     private var isAboutHome = true
     private var toldHome: Place?
@@ -216,7 +220,9 @@ final class HomeViewModel {
         conversation.currentPlace = { [weak self] in self?.snapshot?.place }
         conversation.snapshot = { [weak self] in self?.snapshot }
         conversation.demoScenario = { [weak self] in self?.demoScenario }
-        conversation.onAnswer = { [weak self] answer, aboutHome in self?.present(answer, aboutHome: aboutHome) }
+        conversation.onAnswer = { [weak self] answer, question, aboutHome in
+            self?.present(answer, aboutHome: aboutHome, question: question)
+        }
         conversation.willListen = { [weak self] in self?.stop() }
         longRange.onNarrate = { [weak self] briefing in self?.present(briefing) }
     }
@@ -275,6 +281,12 @@ final class HomeViewModel {
         stop()
         clips.open(home: snapshot)
         showClips = true
+    }
+
+    /// The map is looked at, not listened to.
+    func openRainMap() {
+        stop()
+        showRainMap = true
     }
 
     /// The favourite club of "Maç Günü"; nil removes it.
@@ -455,6 +467,7 @@ final class HomeViewModel {
         longRange.reset()
         traffic.reset()
         spoken = nil
+        track.load([])   // nor does the last question stay in the bubble
         showSettings = false
         await load(autoSpeak: false, greetSleepily: false, forceRefresh: true)
     }
@@ -463,20 +476,22 @@ final class HomeViewModel {
     /// An answer with follow-ups ("Detaylı hava analizini anlat.") is told part by part; without sound or a
     /// Turkish voice its whole text is shown at once, like any other answer.
     /// `aboutHome`: false when it does not depend on the home place (a match and a named city have a place of their own).
-    func present(_ answer: Briefing, aboutHome: Bool = true) {
+    /// `question`: what was asked, shown above the answer.
+    func present(_ answer: Briefing, aboutHome: Bool = true, question: String? = nil) {
         container.speech.stop()
         cancelNarration()
         adventure.decline()   // anything else said takes the invitation's place
         var first = answer
         first.followUps = []
         if !answer.followUps.isEmpty {
-            if isSoundOn, isOnScreen, !conversation.isListening, container.speech.hasTurkishVoice {
+            if speaksAloud {
                 pendingParts = answer.followUps
             } else {
                 first.sentences = ([answer.sentences] + answer.followUps.map(\.sentences)).flatMap { $0 }
             }
         }
         spoken = first
+        self.question = question
         isAboutHome = aboutHome
         toldHome = snapshot?.place
         playOrReplay()
@@ -520,7 +535,7 @@ final class HomeViewModel {
         cancelNarration()
         isPreparingSpeech = false
         if !rest.isEmpty {
-            track.load(track.sentences + rest)
+            track.load(track.sentences + rest, question: track.question)
             if var current = spoken { current.sentences = track.sentences; spoken = current }
         }
         track.showAllWithoutAudio()
@@ -559,7 +574,8 @@ final class HomeViewModel {
     }
     var isFailed: Bool { failureReason != nil }
     var failureReason: String? { if case .failed(let reason) = loadState { return reason } else { return nil } }
-    var isStale: Bool { analysis?.isStale ?? false }
+    /// By now, not when it was loaded: the app may have been open, or waiting in the background, for hours.
+    var isStale: Bool { snapshot?.isStale(at: container.now()) ?? false }
     var needsLocation: Bool { loadState == .needsLocation }
     var isApproximateLocation: Bool { snapshot?.place.source == .ipApproximate }
     /// The device couldn't get a fix; the last GPS place (≤ 12 h) is shown. Pull to refresh tries again.
@@ -733,14 +749,20 @@ final class HomeViewModel {
         await load(autoSpeak: true, greetSleepily: false)
     }
 
+    /// Not off screen, behind a screen with its own voice or behind the rain map, which is looked at, nor into an open
+    /// microphone: then his words are only shown.
+    private var speaksAloud: Bool {
+        isSoundOn && isOnScreen && !showQuiz && !showSkyWorld && !showClips && !showRainMap && !adventure.isPanelOpen
+            && !conversation.isListening && container.speech.hasTurkishVoice
+    }
+
     func playOrReplay() {
         dropIntroductionOnceSaid()
         guard let briefing = spoken ?? briefing else { return }
         let sentences = presentable(briefing.sentences)
         container.speech.stop()   // what was being said ends on its own track
-        track.load(sentences)
-        if isSoundOn, isOnScreen, !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen, !conversation.isListening,
-           container.speech.hasTurkishVoice {
+        track.load(sentences, question: spoken == nil ? nil : question)
+        if speaksAloud {
             voiceMissing = false
             isPreparingSpeech = true
             container.speech.speak(sentences, rate: speechRate)
@@ -792,11 +814,18 @@ final class HomeViewModel {
 
     // MARK: - Loading
 
+    /// Counts the loads: only the newest one may change the screen. The place can be chosen while another one is still being
+    /// looked for, and an answer that comes late must not take the place of the chosen city.
+    @ObservationIgnored private var loadCount = 0
+
     /// `isRetry`: nobody asked for it (`retryLocation`, `sceneDidBecomeActive`), so it does not cut off a match being told, and
     /// a failure is shown without a word.
     private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false, isRetry: Bool = false) async {
+        loadCount += 1
+        let count = loadCount
         locationRetryTask?.cancel()
         retryWaits = false
+        isWaking = false   // left by a load that this one overtakes
         if !isRetry || spoken == nil || isAboutHome {
             container.speech.stop()
             cancelNarration()
@@ -811,7 +840,9 @@ final class HomeViewModel {
         if demoScenario != nil {
             place = container.demoPlace
         } else {
-            switch await container.location.resolve() {
+            let resolution = await container.location.resolve()
+            guard count == loadCount else { return }
+            switch resolution {
             case .resolved(let resolved):
                 place = resolved
                 locationPrompt = nil   // a sheet left from an earlier failure (see `sceneDidBecomeActive`)
@@ -829,6 +860,7 @@ final class HomeViewModel {
             let snapshot = try await repository.snapshot(for: place, forceRefresh: forceRefresh)
             let now = container.now()
             let warnings = await container.alertRepository.warnings(for: place, at: now)
+            guard count == loadCount else { return }
             let analysis = container.summaryEngine.analyze(snapshot, now: now)
             self.snapshot = snapshot
             self.analysis = analysis
@@ -836,6 +868,7 @@ final class HomeViewModel {
             if demoScenario == nil {
                 // Notifications are planned only from real forecasts, never demo data.
                 await container.notifications.refresh(snapshot: snapshot, warnings: activeWarnings)
+                guard count == loadCount else { return }
                 // The Apple Watch app shows this forecast; sent on the side so the screen isn't kept waiting.
                 Task { await container.publishToWatch(snapshot) }
             }
@@ -857,6 +890,7 @@ final class HomeViewModel {
             loadState = .loaded
             if place.source == .lastKnown { scheduleLocationRetry() }
         } catch {
+            guard count == loadCount else { return }
             snapshot = nil
             analysis = nil
             let reason = (error as? WeatherError)?.turkishExplanation ?? WeatherError.network.turkishExplanation
@@ -873,6 +907,7 @@ final class HomeViewModel {
         if (greetSleepily && isMorning) || isMorningBriefing {
             isWaking = true
             try? await Task.sleep(for: .milliseconds(1300))
+            guard count == loadCount else { return }   // a newer load may be waking him up now
             isWaking = false
             guard spoken == nil else { return }
         }
@@ -889,8 +924,8 @@ final class HomeViewModel {
         Task { await container.notifications.refreshPermission() }
         clips?.renewIfOld()
         if hasAppeared, isSoundOn, !showClips { container.realisticVoice?.prepare() }   // a quiz or a game goes on with it, too
-        // Nothing starts talking over a quiz, the mini game or a video.
-        guard !showQuiz, !showSkyWorld, !showClips, !adventure.isPanelOpen else { return }
+        // Nothing starts talking over a quiz, the mini game or a video, and the greeting is not used up behind the rain map.
+        guard !showQuiz, !showSkyWorld, !showClips, !showRainMap, !adventure.isPanelOpen else { return }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from
@@ -926,7 +961,7 @@ final class HomeViewModel {
     }
 
     /// What he is about to say about the weather, or why there is none, has not begun: something newer may take its place.
-    private var isWeatherUnheard: Bool { isPreparingSpeech && spoken == nil }
+    private var isWeatherUnheard: Bool { (isPreparingSpeech || isWaking) && spoken == nil }
 
     /// "Hava durumu alınamadı": loads again when the app is opened again (Control Center closing counts, too) and when the
     /// connection is back, which is often seconds later. While he `isOccupied` that waits.
@@ -1032,7 +1067,7 @@ final class HomeViewModel {
         case .cancelled:
             isPreparingSpeech = false
             track.didStop()
-            if track.currentIndex == nil { track.showBeginningWithoutAudio() }   // not "hazırlanıyor…" for ever
+            if track.currentIndex == nil { track.showBeginningWithoutAudio() }   // before the first word
             speechCue = nil
         case .voiceUnavailable:
             voiceMissing = true
