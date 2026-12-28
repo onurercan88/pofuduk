@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pofuduk'u indir</title>
+<meta name="description" content="Havayı Türkçe anlatan sevimli bulut. iPhone ve Android telefonlar için ücretsiz.">
+<meta name="apple-itunes-app" content="app-id=6835186263">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pofuduk: Konuşan Hava Durumu">
+<meta property="og:description" content="Havayı Türkçe anlatan sevimli bulut. iPhone ve Android telefonlar için ücretsiz.">
+<meta property="og:url" content="https://onurercan88.github.io/pofuduk/indir.html">
+<meta property="og:image" content="https://onurercan88.github.io/pofuduk/pofuduk.png">
+<link rel="icon" href="pofuduk.png">
+<link rel="stylesheet" href="style.css">
+<style>
+main { max-width: 460px; text-align: center; }
+h1 + .muted { margin-top: 0; }
+.icon { width: 132px; height: 132px; border-radius: 30px; margin: 4px auto 14px; display: block; }
+.store { display: block; margin: 12px 0 0; padding: 15px 18px; border-radius: 16px; border: 2px solid #5c52d1; background: #5c52d1; color: #fff; font-weight: 700; font-size: 1.1em; text-decoration: none; }
+.store small { display: block; font-weight: 400; font-size: .8em; }
+/* On a phone, the other phone's store steps back. */
+[data-phone="iphone"] .android, [data-phone="android"] .iphone { background: transparent; color: var(--ink); border-color: rgba(127,127,127,.4); }
+</style>
+<script>
+// One address for both stores: a phone goes on to its own store. Decided here, on the device; nothing is counted or sent.
+var stores = {
+  iphone: 'https://apps.apple.com/tr/app/id6835186263',
+  android: 'https://play.google.com/store/apps/details?id=com.pofuduk.app'
+};
+function phoneOf(agent, touchPoints) {
+  if (/android/i.test(agent)) return 'android';
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  if (/iphone|ipad|ipod/i.test(agent) || (/macintosh/i.test(agent) && touchPoints > 1)) return 'iphone';
+  return null;
+}
+var phone = phoneOf(navigator.userAgent, navigator.maxTouchPoints || 0);
+if (phone) {
+  document.documentElement.setAttribute('data-phone', phone);
+  location.replace(stores[phone]);
+}
+</script>
+</head>
+<body><main>
+<div class="card">
+<img class="icon" src="pofuduk.png" alt="Pofuduk'un simgesi: gülen bir bulut" width="132" height="132">
+<h1>Pofuduk</h1>
+<p class="muted">Konuşan Hava Durumu</p>
+<p>Havayı sana Türkçe anlatan sevimli bulut. Ücretsiz; hesap yok, reklam yok.</p>
+<a class="store iphone" href="https://apps.apple.com/tr/app/id6835186263">App Store'dan indir<small>iPhone için</small></a>
+<a class="store android" href="https://play.google.com/store/apps/details?id=com.pofuduk.app">Google Play'den indir<small>Android telefonlar için</small></a>
+<p class="muted"><a href="destek.html">Destek</a> · <a href="gizlilik.html">Gizlilik</a></p>
+</div>
+</main></body>
+</html>
