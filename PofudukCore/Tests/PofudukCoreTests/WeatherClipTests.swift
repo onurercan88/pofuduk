@@ -59,7 +59,7 @@ final class WeatherClipTests: XCTestCase {
     func testHoursDecide() throws {
         // Likely rain in the morning, snow only possible in the evening.
         let mixed = try clip(snapshot(.snow, chance: 90) { $0 < 3 ? (.rain, 80) : (12...14).contains($0) ? (.snow, 35) : (.cloudy, 0) })
-        XCTAssertEqual(mixed.sentences[1], "Yarın İstanbul'da yağmur var, hava en fazla 15 derece.")
+        XCTAssertEqual(mixed.sentences[1], "Yarın İstanbul'da sabah yağmur, akşam kar yağışı ihtimali var, hava en fazla 15 derece.")
         XCTAssertEqual(mixed.theme, .rainy)
         // The day is called wet, but no hour is.
         let vague = try clip(snapshot(.rain, chance: 90) { _ in (.cloudy, 20) })
@@ -69,13 +69,68 @@ final class WeatherClipTests: XCTestCase {
         XCTAssertEqual(dry.sentences[1], "Yarın İstanbul'da hava bulutlu, en fazla 15 derece.")
     }
 
+    func testItSaysWhenItFalls() throws {
+        typealias Part = (WeatherCondition, Int)
+        let dry: Part = (.cloudy, 0)
+        let cases: [(morning: Part, afternoon: Part, evening: Part, said: String, card: String)] = [
+            ((.rain, 80), dry, dry, "sabah yağmur", "Sabah yağmurlu"),
+            ((.rain, 90), (.rain, 90), (.rain, 90), "gün boyu yağmur", "Yağmurlu"),
+            ((.rain, 45), (.rain, 45), (.rain, 45), "gün boyu yağmur ihtimali", "Yağış ihtimali"),
+            ((.rain, 80), dry, (.rain, 80), "sabah ve akşam yağmur", "Sabah ve akşam yağmurlu"),
+            ((.rain, 80), dry, (.snow, 35), "sabah yağmur, akşam kar yağışı ihtimali", "Yağmurlu"),
+            ((.rain, 80), dry, (.rain, 45), "sabah yağmur, akşam yağmur ihtimali", "Yağmurlu"),
+            ((.rain, 80), (.snow, 80), (.rain, 80), "sabah ve akşam yağmur, öğlen kar yağışı", "Karlı"),
+            (dry, dry, (.rain, 45), "akşam yağmur ihtimali", "Akşam yağış ihtimali"),
+            (dry, (.snow, 45), dry, "öğlen kar yağışı ihtimali", "Öğlen kar ihtimali"),
+            // Drizzle joins rain that is as likely, and nothing else.
+            ((.drizzle, 80), (.rain, 80), dry, "sabah ve öğlen yağmur", "Sabah ve öğlen yağmurlu"),
+            ((.drizzle, 80), (.rain, 45), dry, "sabah çisenti, öğlen yağmur ihtimali", "Çisenti"),
+            ((.drizzle, 80), (.heavyRain, 80), dry, "sabah çisenti, öğlen kuvvetli yağmur", "Sağanak"),
+            ((.drizzle, 80), dry, dry, "sabah çisenti", "Sabah çisenti"),
+        ]
+        for (morning, afternoon, evening, said, card) in cases {
+            let clip = try clip(snapshot(.rain, chance: 90) { $0 < 6 ? morning : $0 < 12 ? afternoon : $0 < 18 ? evening : dry })
+            XCTAssertEqual(clip.sentences[1], "Yarın İstanbul'da \(said) var, hava en fazla 15 derece.")
+            XCTAssertEqual(clip.condition, card, said)
+            for piece in VoiceChunker.pieces(SpokenWords.spoken(clip.sentences[1]).text, speed: VoicePlayback.modelSpeed(rate: 1)) {
+                XCTAssertNotNil(VoiceAlphabet.ids(piece.text), said)
+            }
+        }
+    }
+
+    func testAFewWetHoursAreNotTheWholeDay() throws {
+        // `wet` counts from 06.00: 5, 6 and 12 are 11.00, 12.00 and 18.00, one in each part of the day.
+        func rain(_ chance: Int, in wet: Set<Int>) throws -> WeatherClip {
+            try clip(snapshot(.rain, chance: 90) { wet.contains($0) ? (.rain, chance) : (.cloudy, 0) })
+        }
+        let few = try rain(80, in: [5, 6, 12])
+        XCTAssertEqual(few.sentences[1], "Yarın İstanbul'da sabah, öğlen ve akşam yağmur var, hava en fazla 15 derece.")
+        XCTAssertEqual(few.condition, "Yağmurlu")
+        let possible = try rain(45, in: [5, 6, 12])
+        XCTAssertEqual(possible.sentences[1], "Yarın İstanbul'da sabah, öğlen ve akşam yağmur ihtimali var, hava en fazla 15 derece.")
+        XCTAssertEqual(possible.condition, "Yağış ihtimali")
+        for piece in VoiceChunker.pieces(SpokenWords.spoken(few.sentences[1]).text, speed: VoicePlayback.modelSpeed(rate: 1)) {
+            XCTAssertNotNil(VoiceAlphabet.ids(piece.text))
+        }
+        // Half of the 18 hours is enough, one less is not; the hours after midnight are another day.
+        XCTAssertEqual(try rain(80, in: Set(4...12)).sentences[1], "Yarın İstanbul'da gün boyu yağmur var, hava en fazla 15 derece.")
+        XCTAssertEqual(try rain(80, in: Set(5...12).union(18...23)).sentences[1], few.sentences[1])
+        // Likely at 11, 12 and 18, merely possible in every other hour: only the possible lasts all day.
+        let mixed = try clip(snapshot(.rain, chance: 90) { (.rain, [5, 6, 12].contains($0) ? 80 : 30) })
+        XCTAssertEqual(mixed.sentences[1], few.sentences[1])
+        let everyHour = try clip(snapshot(.rain, chance: 45) { _ in (.rain, 30) })
+        XCTAssertEqual(everyHour.sentences[1], "Yarın İstanbul'da gün boyu yağmur ihtimali var, hava en fazla 15 derece.")
+    }
+
     func testAPossibleStormDoesNotHideTheLikelyRainBesideIt() throws {
         // Both in the afternoon: rain at 13, a storm at 16.
         let rain = try clip(snapshot(.thunderstorm, chance: 80) { $0 == 7 ? (.rain, 80) : $0 == 10 ? (.thunderstorm, 35) : (.cloudy, 0) })
-        XCTAssertEqual(rain.sentences[1], "Yarın İstanbul'da yağmur var, hava en fazla 15 derece.")
-        XCTAssertEqual(rain.condition, "Yağmurlu")
+        XCTAssertEqual(rain.sentences[1], "Yarın İstanbul'da öğlen yağmur var, hava en fazla 15 derece.")
+        XCTAssertEqual(rain.condition, "Öğlen yağmurlu")
         XCTAssertEqual(rain.theme, .rainy)
         let storm = try clip(snapshot(.thunderstorm, chance: 80) { $0 == 7 ? (.rain, 80) : $0 == 10 ? (.thunderstorm, 70) : (.cloudy, 0) })
+        XCTAssertEqual(storm.sentences[1], "Yarın İstanbul'da öğlen gök gürültülü sağanak var, hava en fazla 15 derece.")
+        XCTAssertEqual(storm.condition, "Öğlen gök gürültülü")
         XCTAssertEqual(storm.theme, .stormy)
     }
 

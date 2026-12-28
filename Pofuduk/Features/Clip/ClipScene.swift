@@ -6,6 +6,7 @@ struct ClipScene: View {
     static let size = CGSize(width: 360, height: 640)
     private static let pofuduk: CGFloat = 1.1
     private static let panelWidth: CGFloat = 304
+    private static let cardPadding: CGFloat = 18
     private static let bubbleTop: CGFloat = 446
 
     let clip: WeatherClip
@@ -17,7 +18,8 @@ struct ClipScene: View {
         ZStack {
             LinearGradient(colors: sky, startPoint: .top, endPoint: .bottom)
             weather
-            card.position(x: Self.size.width / 2, y: 109)   // before him: his umbrella hat may fly in front of it
+            // Before him: his umbrella hat may fly in front of it. It grows upwards: right under it is his umbrella.
+            card.position(x: Self.size.width / 2, y: 152 - cardHeight / 2)
             CharacterFigure(appearance: moment.appearance, time: moment.clock)
                 .frame(width: 200, height: 200)
                 .scaleEffect(Self.pofuduk)
@@ -64,15 +66,28 @@ struct ClipScene: View {
                 Text(clip.temperatures).font(Self.cardFont(27)).foregroundStyle(PofudukColor.accent).fixedSize()
             }
             .frame(height: 33)
-            Text("\(clip.date) · \(clip.condition)")
-                .font(.system(size: 15.5, weight: .bold, design: .rounded)).foregroundStyle(PofudukColor.inkSecondary).minimumScaleFactor(0.75)
+            ForEach(cardLines, id: \.self) {
+                Text($0)
+                    .font(.system(size: 15.5, weight: .bold, design: .rounded)).foregroundStyle(PofudukColor.inkSecondary).minimumScaleFactor(0.75)
+            }
             Text(WeatherClipTexts.credit)
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded)).foregroundStyle(PofudukColor.inkSecondary).minimumScaleFactor(0.75)
         }
         .foregroundStyle(PofudukColor.ink)
-        .padding(.horizontal, 18)
-        .frame(width: Self.panelWidth, height: 86)
+        .padding(.horizontal, Self.cardPadding)
+        .frame(width: Self.panelWidth, height: cardHeight)
         .background { panel(RoundedRectangle(cornerRadius: 22, style: .continuous), opacity: 0.82) }
+    }
+
+    private var cardHeight: CGFloat { cardLines.count == 1 ? 86 : 106 }
+
+    /// The day and its weather. They are never cut: what is too long for one line, even in small letters, takes two.
+    var cardLines: [String] {
+        let line = "\(clip.date) · \(clip.condition)"
+        let small = UIFont.systemFont(ofSize: 12, weight: .bold)
+        let rounded = small.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 12) } ?? small
+        let width = (line as NSString).size(withAttributes: [.font: rounded]).width
+        return width <= Self.panelWidth - 2 * Self.cardPadding ? [line] : [clip.date, clip.condition]
     }
 
     private static func cardFont(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy, design: .rounded) }

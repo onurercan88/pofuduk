@@ -45,7 +45,7 @@ What's New (Turkish):
 • Bilgi yarışmasında ve oyunlarda uzun süre sessiz kalsan da Pofuduk kendi sesiyle devam ediyor.
 • Yağış Haritası'nı açınca Pofuduk susuyor.
 • Hava yüklenemezse "Şehir seç" ile hemen başka bir yere bakabilirsin. Veriler eskiyse bu en üstte yazıyor.
-• "Pofuduk'tan Video Gönder" ile paylaştığın video kısa bir mesajla birlikte gidiyor.
+• "Pofuduk'tan Video Gönder" ile paylaştığın video kısa bir mesajla birlikte gidiyor. Pofuduk artık yağışın sabah mı, öğlen mi, akşam mı olacağını da söylüyor.
 
 ## 1.0.26 (build 94 submitted 2026-12-27 at 16:40 local, public since 2026-12-28 03:17; build 92, submitted 2026-12-26 at 20:41, removed from review for it)
 Build 94 (`8e3d738`, TestFlight run 52105040127, all checks green in run 52095493778). The owner tried it on an iPhone and said "Geri çek, gönder". Changed against 92: five more points in What's New (own voice at the start, headphones and calls, cities abroad, readable texts, "Ne Giysem?"); everything else as below.

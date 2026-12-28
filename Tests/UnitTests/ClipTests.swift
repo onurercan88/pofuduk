@@ -61,6 +61,16 @@ final class ClipTests: XCTestCase {
         try XCTUnwrap(WeatherClipEngine().clip(of: MockWeatherData.snapshot(scenario, now: Self.now, place: place), for: recipient, now: Self.now))
     }
 
+    /// Rain that is only possible, in the afternoon and in the evening: a card of two lines above his umbrella.
+    private func showers() throws -> WeatherClip {
+        var snapshot = MockWeatherData.snapshot(.rainyAfternoon, now: Self.now)
+        for i in snapshot.hourly.indices {
+            snapshot.hourly[i].time += 3 * 3_600
+            if snapshot.hourly[i].condition == .rain { snapshot.hourly[i].precipitationProbability = 45 }
+        }
+        return try XCTUnwrap(WeatherClipEngine().clip(of: snapshot, for: .everyone, now: Self.now))
+    }
+
     private func timeline(_ clip: WeatherClip) -> ClipTimeline {
         ClipTimeline(clip: clip, spoken: clip.sentences.map { let text = SpokenWords.spoken($0); return (text, Self.hummed(text)) })
     }
@@ -186,6 +196,14 @@ final class ClipTests: XCTestCase {
         let far = Place(name: "Şarkikaraağaç Merkez", province: "Isparta", coordinate: Coordinate(latitude: 38.08, longitude: 31.37),
                         timeZoneIdentifier: "Europe/Istanbul", source: .demo)
         try sheet(clip(.stormy, at: far, for: .mother), "longname")
+        try sheet(showers(), "showers")
+    }
+
+    func testTheCardIsNeverCut() throws {
+        func lines(_ clip: WeatherClip) -> [String] { ClipPictures(timeline(clip)).scene(at: 1).cardLines }
+        XCTAssertEqual(lines(try clip(.rainyAfternoon)), ["21 Aralık Pazartesi · Öğlen yağmurlu"])
+        XCTAssertEqual(lines(try clip(.stormy)), ["21 Aralık Pazartesi", "Öğlen ve akşam gök gürültülü"])
+        XCTAssertEqual(lines(try showers()), ["21 Aralık Pazartesi", "Öğlen ve akşam yağış ihtimali"])
     }
 
     func testHeGlidesFromOneMoodToTheNext() throws {

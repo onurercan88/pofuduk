@@ -46,7 +46,7 @@ public struct WeatherClip: Equatable, Sendable {
     public let place: String
     /// "25 Aralık Cuma": a clip is still around when "yarın" is over.
     public let date: String
-    /// "Yağmurlu", "Kar ihtimali"
+    /// "Yağmurlu", "Sabah yağmurlu", "Akşam kar ihtimali"
     public let condition: String
     /// "10° / 15°"
     public let temperatures: String
@@ -104,6 +104,12 @@ public struct WeatherClipEngine: Sendable {
         let condition: WeatherCondition
         let noun: String
         let isLikely: Bool
+        /// "sabah ve akşam"; nil when no hour says when.
+        var time: String?
+        var isInEveryPart = false
+
+        /// "sabah yağmur", "akşam kar yağışı ihtimali"
+        var said: String { [time, noun, isLikely ? nil : "ihtimali"].compactMap { $0 }.joined(separator: " ") }
     }
 
     private let outlook: DayOutlookEngine
@@ -117,17 +123,22 @@ public struct WeatherClipEngine: Sendable {
         guard let day = outlook.tomorrow(in: snapshot, now: now) else { return nil }
         // The card's night begins at the midnight that ends the day, so it has another date than the clip.
         let parts = day.parts.filter { $0.slot != .night }
-        let falling = falling(on: day, parts)
+        let falling = falling(on: day, parts, hourly: snapshot.hourly)
         // One foggy hour before dawn does not make a foggy day: dry days are named after most of their parts.
         let sky = parts.isEmpty ? day.condition : DayOutlookEngine.condition(of: parts.map(\.condition))
-        let condition = falling?.condition ?? sky
+        // Snow that is only possible must not hide the rain that is likely.
+        let likely = falling.filter(\.isLikely), notable = likely.isEmpty ? falling : likely
+        let condition = notable.isEmpty ? sky : DayOutlookEngine.condition(of: notable.map(\.condition))
         let theme = theme(condition, wind: day.wind)
-        let shown: String
-        if let falling {
-            shown = falling.isLikely ? DayQuarter.shortName(falling.condition, isDay: true)
-                : falling.condition == .snow ? "Kar ihtimali" : "Yağış ihtimali"
-        } else {
+        var shown: String
+        if falling.isEmpty {
             shown = Self.sentenceCased(TurkishFormatting.conditionName(sky))
+        } else {
+            shown = !likely.isEmpty ? DayQuarter.shortName(condition, isDay: true) : condition == .snow ? "Kar ihtimali" : "Yağış ihtimali"
+        }
+        // One word cannot tell two things apart, and the whole day needs no time.
+        if falling.count == 1, let time = falling[0].time, !falling[0].isInEveryPart {
+            shown = Self.sentenceCased("\(time) \(shown.lowercased(with: Locale(identifier: "tr_TR")))")
         }
         return WeatherClip(
             theme: theme,
@@ -148,20 +159,48 @@ public struct WeatherClipEngine: Sendable {
         return String(first).uppercased(with: Locale(identifier: "tr_TR")) + text.dropFirst()
     }
 
-    /// What the day brings, chosen the way the "Yarın" card words its headline; nil = nothing worth a warning.
-    private func falling(on day: DayOutlook, _ parts: [DayQuarter]) -> Falling? {
-        let wet = parts.map(\.condition).filter(\.isPrecipitation)
+    /// What the day brings and when, each thing once and in the order of the day; empty = nothing worth a warning.
+    private func falling(on day: DayOutlook, _ parts: [DayQuarter], hourly: [HourlyForecast]) -> [Falling] {
+        let wet = parts.filter(\.condition.isPrecipitation).map { (condition: $0.likelyCondition ?? $0.condition, isLikely: $0.isLikely, slot: $0.slot) }
         if !wet.isEmpty {
-            // Snow that is only possible must not hide the rain that is likely.
-            let likely = parts.compactMap(\.likelyCondition)
-            let condition = DayOutlookEngine.condition(of: likely.isEmpty ? wet : likely)
-            return Falling(condition: condition, noun: noun(condition), isLikely: !likely.isEmpty)
+            var kinds: [(condition: WeatherCondition, isLikely: Bool, times: [String])] = []
+            for part in wet {
+                // Drizzle before or after rain is the same rain to whoever listens.
+                let isRain = part.condition == .drizzle && wet.contains { $0.condition == .rain && $0.isLikely == part.isLikely }
+                let condition = isRain ? .rain : part.condition
+                if let same = kinds.firstIndex(where: { $0.condition == condition && $0.isLikely == part.isLikely }) {
+                    kinds[same].times.append(part.slot.adverb)
+                } else {
+                    kinds.append((condition, part.isLikely, [part.slot.adverb]))
+                }
+            }
+            return kinds.map {
+                let isInEveryPart = $0.times.count == parts.count
+                let time = !isInEveryPart ? $0.times.joined(separator: " ve ") : isWetAllDay(day, hourly, isLikely: $0.isLikely) ? "gün boyu" : "sabah, öğlen ve akşam"
+                return Falling(condition: $0.condition, noun: noun($0.condition), isLikely: $0.isLikely, time: time, isInEveryPart: isInEveryPart)
+            }
         }
         // No hour says when it falls: only a chance. Without hours the day as a whole decides.
         if day.condition.isPrecipitation, !day.parts.contains(where: { $0.condition.isPrecipitation }) {
-            return Falling(condition: day.condition, noun: noun(day.condition), isLikely: day.parts.isEmpty && day.rain == .likely)
+            return [Falling(condition: day.condition, noun: noun(day.condition), isLikely: day.parts.isEmpty && day.rain == .likely)]
         }
-        return day.parts.isEmpty && day.rain != .none ? Falling(condition: .rain, noun: "yağış", isLikely: false) : nil
+        return day.parts.isEmpty && day.rain != .none ? [Falling(condition: .rain, noun: "yağış", isLikely: false)] : []
+    }
+
+    /// One wet hour in the morning, one at noon and one in the evening are not rain all day long: at least half of the hours must be wet.
+    /// What is told as certain needs hours that are.
+    private func isWetAllDay(_ day: DayOutlook, _ hourly: [HourlyForecast], isLikely: Bool) -> Bool {
+        let rain = WeatherSummaryEngine(thresholds: outlook.thresholds)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = day.timeZone
+        let midnight = calendar.startOfDay(for: day.date)
+        let from = midnight.addingTimeInterval(Double(DayQuarter.Slot.morning.startHour) * 3600)
+        let to = midnight.addingTimeInterval(Double(DayQuarter.Slot.night.startHour) * 3600)
+        let hours = hourly.filter { $0.time >= from && $0.time < to }
+        let wet = hours.filter {
+            $0.condition.isPrecipitation && (!isLikely || rain.effectiveProbability($0) >= outlook.thresholds.likelyPrecipitationProbability)
+        }
+        return wet.count * 2 >= hours.count
     }
 
     /// "Kar" alone is easily misheard, so it comes with its "yağışı" (the voice says it so anyway).
@@ -173,11 +212,11 @@ public struct WeatherClipEngine: Sendable {
         }
     }
 
-    private func weather(at place: String, _ day: DayOutlook, _ falling: Falling?, _ sky: WeatherCondition) -> String {
+    private func weather(at place: String, _ day: DayOutlook, _ falling: [Falling], _ sky: WeatherCondition) -> String {
         let place = "Yarın \(TurkishGrammar.locative(place))"
         let high = "en fazla \(TurkishFormatting.temperature(day.high))"
-        guard let falling else { return "\(place) hava \(TurkishFormatting.conditionName(sky)), \(high)." }
-        return "\(place) \(falling.noun) \(falling.isLikely ? "" : "ihtimali ")var, hava \(high)."
+        if falling.isEmpty { return "\(place) hava \(TurkishFormatting.conditionName(sky)), \(high)." }
+        return "\(place) \(falling.map(\.said).joined(separator: ", ")) var, hava \(high)."
     }
 
     private func theme(_ condition: WeatherCondition, wind: WindLevel?) -> WeatherTheme {
