@@ -363,7 +363,7 @@ _Last updated: 2026-12-26_
 - [x] 1.0.24 (79) with the match-day section uploaded to TestFlight on 2026-12-23 18:25 (from `7e64616`); the package with the readable buttons follows when CI is green for `cd99511`.
 - [x] 1.0.24 (83) submitted to App Review on 2026-12-24 about 18:40, after the owner tried it on a phone ("Waiting for Review"; texts in `APP_STORE_METADATA.md`, App Privacy unchanged).
 - [x] Konyaspor and Erzurumspor (2026-12-24): the feed's old names for them are known now and `/next` sends released apps the names they know (MATCHDAY.md 5b). Deployed on the owner's word at 20:10; after the 21:10 run `unmatched` is empty (45 matches) and both clubs and Trabzonspor have their match.
-- [ ] Odds API and fixtur.es answers.
+- [ ] Odds API and fixtur.es answers (the owner sent both mails from another address; the answers arrive there).
 
 ## "Gerçekçi ses (deneme)" — a child-like voice made on the phone (owner's idea, 2026-12-23; ARCHITECTURE.md "Realistic voice")
 - [x] Decisions: EMA Lightning, version no. 2 of the samples (played 1.18x higher), model inside the app on both platforms, on by default (owner, 2026-12-23), home screen only at first; since 2026-12-26 the quiz and the games speak with it too (the owner noticed the other voice in Gökyüzü Meydanı). On TestFlight since 2026-12-26 19:16: 1.0.26 (92) = `2c95aad`, all checks green (run 51963507269); on Android in code 30. The owner tried 1.0.26 before the release ("Denedim, yayınla").
@@ -410,3 +410,10 @@ _Last updated: 2026-12-26_
 - [x] 2026-12-27, owner: the old voice said "Günaydın", the new one spoke only after a refresh. The model was still being loaded when he was to speak, and after 2.5 s the phone's voice began. Now he waits up to 8 s for the model (games: still 2.5 s), and a phone that always needs longer is remembered. On iOS nothing is said any more when the system opens the app in the background; a found place or a connection that is back replaces words nobody heard yet. Android tried on the emulator with a model that loads in 4 s: his own voice after 4.7 s. iPhone: the owner tried 1.0.26 (94) and found it fine (2026-12-27); Android 1.0.27 (32) not yet.
 - [ ] Left as they are, all small: weather symbol colours in the light look, system blue and red links and greys in the settings, bordered second-choice buttons, map legend outlines, slider thumbs, the white drag ring, dust grains, chart bands, and about half a second at the start while the sky turns from day to night.
 - [ ] On a phone: a real call and Bluetooth headphones while he speaks; the watch app asks for its place name with the new code.
+
+## Compared with Android (2026-12-28: 1.0.26 (94) against Android 1.0.27 (32), every finding checked twice in the code)
+What the iPhone lacks or does differently; the Android side is listed in the Android repo's PROJECT_STATUS.md.
+- [ ] 16-day report abroad: a place outside 35.5-42.5 N / 25.5-45 E gets "Bu konum için uzun vadeli veri yok" (404 of the published data, `.outOfCoverage` never uses the Open-Meteo backup). The published data are from 2026-12-01; Android uses Open-Meteo only and works everywhere.
+- [ ] No line with today's low/high, humidity, wind and UV under the hours.
+- [ ] Old-data note only in the footer; after a failed forecast only "Tekrar dene" (Android also "Şehir seç"); he goes on talking behind the rain map; the bubble shows no text until the first sound; the asked question is not repeated in the bubble; the video is shared without a message.
+- [ ] Voice, both apps: the phone's voice is only the fallback now. It is heard when "Gerçekçi ses" is off, after an error or on a phone that is too slow, when loading takes more than 8 s + 2.5 s (home), and in the quiz and the games when the model was dropped after 90 s of silence and is not back in 2.5 s. Its controls (voice list, tone) still stand in the settings while his own voice is on.
