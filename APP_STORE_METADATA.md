@@ -37,8 +37,8 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.28 (98) (draft complete in App Store Connect since 2026-12-30, not submitted; waits for the owner's final word)
-The privacy page has its rows for the names in the video and for the question to the App Store (2026-12-30). App Privacy answers stay as they are (nothing new is collected). The owner tried it on an iPhone on 2026-12-30. Release settings as before (automatic, all users, rating kept); description, keywords and promo text unchanged. App Review note (3974 of 4000 bytes): the video line says "type one or two names if you like (new in 1.0.28; used only in the video)", and the line on "Hava Macerası" is shorter to make room.
+## 1.0.28 (build 98, submitted 2026-12-30 at 15:55 local, waiting for review)
+The privacy page has its rows for the names in the video and for the question to the App Store (2026-12-30). App Privacy answers stay as they are (nothing new is collected). The owner tried it on an iPhone on 2026-12-30, saw the text below and said "Evet, gönder". Release settings as before (automatic, all users, rating kept); description, keywords and promo text unchanged. App Review note (3974 of 4000 bytes): the video line says "type one or two names if you like (new in 1.0.28; used only in the video)", and the line on "Hava Macerası" is shorter to make room.
 
 What's New (Turkish):
 • "Pofuduk'tan Video Gönder" artık isme özel: İstersen Pofuduk gönderdiğin kişiye adıyla seslenir ve selamın kimden geldiğini söyler.
