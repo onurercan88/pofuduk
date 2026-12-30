@@ -37,8 +37,8 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.28 (not submitted; waits for the owner's trial and word)
-Before the submission: the privacy page rows for the names in the video and for the question to the App Store (draft shown to the owner), App Privacy answers looked at again (nothing new is collected).
+## 1.0.28 (98) (on TestFlight since 2026-12-30, not submitted; waits for the owner's trial and word)
+The privacy page has its rows for the names in the video and for the question to the App Store (2026-12-30). App Privacy answers stay as they are (nothing new is collected).
 
 What's New (Turkish, draft):
 • "Pofuduk'tan Video Gönder" artık isme özel: İstersen Pofuduk gönderdiğin kişiye adıyla seslenir ve selamın kimden geldiğini söyler.

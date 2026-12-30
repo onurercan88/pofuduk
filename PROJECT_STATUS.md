@@ -430,4 +430,5 @@ _Last updated: 2026-12-30_
 - [x] Maç Günü: Pofuduk wears a scarf in the club's colours (`tools/club-catalog/colors.json`, 650 of 652 clubs; colours only, no crest).
 - [x] "Pofuduk'un yeni sürümü var." on the home screen (`UpdateNotice`, App Store lookup at most once a day, "Sonra" = 7 days). Seen for real only when a version after 1.0.28 is public.
 - [x] `docs/gizlilik.html` names the names in the video and the question to the App Store (owner's yes, 2026-12-30; published on push).
-- [ ] On a phone: how his voice says names; the refusal sentence above the keyboard.
+- [x] CI run 52726847441 green (`75a979f`; `core` and `watch` got no macOS runner at first and ran again), 1.0.28 (98) uploaded to TestFlight on 2026-12-30 14:54 (run 52741812319).
+- [ ] On a phone: how his voice says names; the refusal sentence above the keyboard. Then the owner's word for the App Store.
