@@ -99,6 +99,7 @@ struct MatchDayView: View {
             PofudukGradient.background(for: .cloudy, scheme: colorScheme).ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 16) {
+                    if let club = viewModel.club { ClubFigure(club: club) }
                     switch viewModel.state {
                     case .noClub, .loading:
                         SoftCard {
@@ -123,6 +124,24 @@ struct MatchDayView: View {
         }
         .navigationTitle(MatchDayTexts.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Pofuduk at the top of the screen, in the scarf of the chosen club. Above the card, not beside its text: that needs the
+/// whole width at the large text sizes.
+private struct ClubFigure: View {
+    let club: Club
+
+    var body: some View {
+        CharacterView(appearance: CharacterAppearance(mood: .happy, theme: .cloudy), size: 140,
+                      effectsBleed: false, showsEffects: false, clubScarf: club.scarf)
+            .padding(.top, -8)
+            .padding(.bottom, -14)   // he stands on the card
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(MatchDayTexts.scarfLabel(club: club.name))
+            .accessibilityAddTraits(.isImage)
+            // Without a scarf he says nothing new.
+            .accessibilityHidden(club.scarf == nil)
     }
 }
 

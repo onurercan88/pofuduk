@@ -9,6 +9,9 @@ final class ClipStudio {
     typealias Make = @MainActor (WeatherClip, _ onProgress: @escaping @MainActor (Double) -> Void) async throws -> URL
 
     private(set) var recipient = ClipRecipient.everyone
+    /// Whom he greets by name and who sends his regards, as typed. Gone with the screen, never saved.
+    var receiver = "" { didSet { if receiver != oldValue { rewrite() } } }
+    var sender = "" { didSet { if sender != oldValue { rewrite() } } }
     private(set) var isFetching = false
     /// What he is going to say; nil until the forecast is there.
     private(set) var clip: WeatherClip?
@@ -45,6 +48,9 @@ final class ClipStudio {
     /// False on a phone that turned out to be too slow for the voice, or where it does not work.
     var isAvailable: Bool { voice.isUsable }
 
+    var receiverCheck: ClipName.Check { ClipName.check(recipient.takesName ? receiver : "") }
+    var senderCheck: ClipName.Check { ClipName.check(sender) }
+
     func open(home: WeatherSnapshot) {
         close()
         self.home = home
@@ -80,15 +86,24 @@ final class ClipStudio {
 
     func choose(_ recipient: ClipRecipient) {
         self.recipient = recipient
+        rewrite()
+    }
+
+    private func rewrite() {
         problem = nil
         write()
     }
 
+    /// The words follow the choice and the names; a name that he refuses is not in them.
     private func write() {
-        clip = told.flatMap { engine.clip(of: $0, for: recipient, now: now()) }
+        clip = told.flatMap {
+            engine.clip(of: $0, for: recipient, now: now(), receiver: receiverCheck.name, sender: senderCheck.name)
+        }
     }
 
+    /// Makes nothing while a name is refused.
     func makeVideo() {
+        guard receiverCheck.refusal == nil, senderCheck.refusal == nil else { return }
         guard let clip, progress == nil, !renewIfOld() else { return }
         progress = 0
         file = nil
@@ -128,6 +143,8 @@ final class ClipStudio {
         recipient = .everyone
         home = nil
         told = nil
+        receiver = ""
+        sender = ""
         clip = nil
         file = nil
     }

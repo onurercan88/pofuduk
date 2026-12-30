@@ -64,8 +64,8 @@ public enum SpeechTextNormalizer {
         Rule(regex: try! NSRegularExpression(pattern: #"\b[Kk]ar(?=\s+gösteriyor\b)"#)) { m, s in
             "\(s.substring(with: m.range)) örtüsü"
         },
-        // "kârlı" is profitable.
-        Rule(regex: try! NSRegularExpression(pattern: #"\b[Kk]arlı\b"#)) { m, s in
+        // "kârlı" is profitable. The capital one in a greeting or a farewell of a clip is a surname: "Karlı Ailesi selam gönderdi!".
+        Rule(regex: try! NSRegularExpression(pattern: #"\bkarlı\b|\bKarlı\b(?![^.,!?]*(?:, ben Pofuduk!|, merhaba!| selam gönderdi!| seni çok seviyor!))"#)) { m, s in
             "\(s.substring(with: m.range).prefix(3)) yağışlı"
         },
     ] + symbolRules

@@ -29,11 +29,12 @@ struct ClipCard: View {
 
 /// "Pofuduk'tan Video Gönder": whom he greets, the video, and the way to the app that sends it.
 struct ClipView: View {
-    let studio: ClipStudio
+    @Bindable var studio: ClipStudio
     /// The finished video plays by itself; false while the sound is off.
     let playsAtOnce: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var typing: ClipNameField.Whose?
 
     private var isMaking: Bool { studio.progress != nil }
 
@@ -51,6 +52,7 @@ struct ClipView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(WeatherClipTexts.cardTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -107,7 +109,24 @@ struct ClipView: View {
             }
             if let clip = studio.clip {
                 ClipChoice(recipient: studio.recipient, clip: clip) { studio.choose($0) }
-                prominent(WeatherClipTexts.make, systemImage: "film") { studio.makeVideo() }
+                // Under his words, so that they stay above the keyboard while a name is typed.
+                SoftCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if studio.recipient.takesName {
+                            ClipNameField(whose: .receiver, text: $studio.receiver, refusal: studio.receiverCheck.refusal, typing: $typing)
+                        }
+                        ClipNameField(whose: .sender, text: $studio.sender, refusal: studio.senderCheck.refusal, typing: $typing)
+                    }
+                }
+                prominent(WeatherClipTexts.make, systemImage: "film") {
+                    if studio.receiverCheck.refusal != nil {
+                        typing = .receiver
+                    } else if studio.senderCheck.refusal != nil {
+                        typing = .sender
+                    } else {
+                        studio.makeVideo()
+                    }
+                }
             }
         }
     }
@@ -159,6 +178,54 @@ private struct ClipChoice: View {
                 Text("“\(clip.sentences.joined(separator: " "))”").font(PofudukFont.body).foregroundStyle(PofudukColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+}
+
+/// A name, and what he has against it. That waits for a pause in the typing: "Am" is on the way to "Ammar".
+private struct ClipNameField: View {
+    enum Whose { case receiver, sender }
+
+    let whose: Whose
+    @Binding var text: String
+    let refusal: ClipName.Refusal?
+    var typing: FocusState<Whose?>.Binding
+    @State private var shown: ClipName.Refusal?
+
+    private var title: String { whose == .receiver ? WeatherClipTexts.receiverName : WeatherClipTexts.senderName }
+    private var isTyping: Bool { typing.wrappedValue == whose }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(PofudukFont.headline).foregroundStyle(PofudukColor.ink).accessibilityHidden(true)
+            TextField(title, text: $text, prompt: Text(WeatherClipTexts.optional).foregroundStyle(PofudukColor.inkSecondary))
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused(typing, equals: whose)
+                .font(PofudukFont.body)
+                .foregroundStyle(PofudukColor.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(PofudukColor.surfaceStrong, in: shape)
+                .overlay(shape.strokeBorder(isTyping ? PofudukColor.accent : PofudukColor.accent.opacity(0.35), lineWidth: isTyping ? 2 : 1))
+                .accessibilityLabel(title)
+            if let shown {
+                Text(shown.message).font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .task(id: [text, isTyping ? "typing" : ""]) {
+            let found = refusal
+            guard shown != found else { return }
+            shown = nil
+            if isTyping {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+            }
+            shown = found
+            if let found { AccessibilityNotification.Announcement(found.message).post() }
         }
     }
 }

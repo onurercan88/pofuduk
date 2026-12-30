@@ -20,7 +20,8 @@ public actor CachedEnsembleForecastRepository: ForecastRepository {
         let prefix = "\(provider.descriptor.id.rawValue)_t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow_\(position)_\(horizonHours)_"
         do {
             let selection = try await provider.latestRun(horizonHours: horizonHours, now: now)
-            let key = prefix + selection.run.identifier
+            // A run that has grown since (`RunSelection.lastHour`) is another entry: the first copy ends too early.
+            let key = prefix + selection.run.identifier + (selection.lastHour.map { "-\($0)" } ?? "")
             if var cached = load(key) {
                 cached.requested = coordinate
                 cached.selection = selection
@@ -70,7 +71,7 @@ public actor CachedEnsembleForecastRepository: ForecastRepository {
     private func newest(_ prefix: String) -> EnsembleForecast? {
         var keys = Set(memory.keys.filter { $0.hasPrefix(prefix) })
         for file in files(prefix) { keys.insert(file.deletingPathExtension().lastPathComponent) }
-        // Keys end in the run identifier (yyyymmddhh), so they sort by run.
+        // Keys end in the run identifier (yyyymmddhh), at most followed by its last hour, so they sort by run.
         return keys.sorted(by: >).lazy.compactMap { self.load($0) }.first
     }
 

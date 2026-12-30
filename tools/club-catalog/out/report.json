@@ -163,5 +163,9 @@
     "ground Şükrü Saracoğlu Stadium: shown as Şükrü Saracoğlu Stadyumu (Q6601875)",
     "pin first Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor: The picker lists Turkish clubs first; the four traditional big clubs (Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor) lead it, the other Turkish clubs follow by name."
   ],
-  "jsonBytes": 119533
+  "clubsWithoutColors": [
+    "Q108457654 Jelgava",
+    "Q521202 Mornar Bar"
+  ],
+  "jsonBytes": 140243
 }

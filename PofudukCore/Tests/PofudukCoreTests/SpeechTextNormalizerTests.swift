@@ -51,10 +51,14 @@ final class SpeechTextNormalizerTests: XCTestCase {
         XCTAssertEqual(said("; kar ihtimali var ama kesin değil."), "; kar yağışı ihtimali var ama kesin değil.")
         XCTAssertEqual(said("Kar beklendiği için bot iyi olur."), "Kar yağışı beklendiği için bot iyi olur.")
         XCTAssertEqual(said("Hava karlı. Karlı bir gün."), "Hava kar yağışlı. Kar yağışlı bir gün.")
+        XCTAssertEqual(said("Karlı bir gün, dikkat! Ali selam gönderdi!"), "Kar yağışlı bir gün, dikkat! Ali selam gönderdi!")
         XCTAssertEqual(said("Yerde 8 santimetre kar gösteriyor."), "Yerde 8 santimetre kar örtüsü gösteriyor.")
         // Already clear, or another word.
         for text in ["Kar yağışı bekleniyor.", "Yarın kar yağacak.", "Karla karışık yağmur bekleniyor.",
-                     "Yağmur mu kar mı olacağı belli değil.", "Karar senin.", "Karışık bir gün var."] {
+                     "Yağmur mu kar mı olacağı belli değil.", "Karar senin.", "Karışık bir gün var.",
+                     // A surname, in a clip to share.
+                     "Merhaba Ali Karlı, ben Pofuduk!", "Canım Karlı Ailesi, merhaba!", "Merhaba Karlı ve Ayşe, ben Pofuduk!",
+                     "Karlı'nın Annesi selam gönderdi!", "Karlı Hanım sana selam gönderdi!", "Ali Karlı seni çok seviyor!"] {
             XCTAssertEqual(said(text), text)
         }
         // The added word keeps the written one highlighted, and what follows stays in step.

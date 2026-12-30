@@ -108,6 +108,18 @@ jobs:
           xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.soundOn NO -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
           sleep 8
           xcrun simctl io "$SIM_ID" screenshot "screenshots/check-home-largetext.png"
+          # "Pofuduk'un yeni sürümü var.": light, dark and the largest text size
+          update_card() { # name, extra launch arguments
+            NAME="$1"; shift
+            xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+            xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.updateCard YES -pofuduk.soundOn NO "$@"
+            sleep 8
+            xcrun simctl io "$SIM_ID" screenshot "screenshots/check-update-card-$NAME.png"
+          }
+          update_card light
+          update_card largetext -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+          xcrun simctl ui "$SIM_ID" appearance dark
+          update_card dark
           xcrun simctl ui "$SIM_ID" appearance dark
           xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
           xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario cloudy -pofuduk.openClothing YES -pofuduk.soundOn NO
@@ -220,6 +232,8 @@ jobs:
             screenshots/audit-longrange-*.png
             screenshots/longrange-*.png
             screenshots/check-*.png
+            screenshots/matchday-*.png
+            screenshots/**/club-scarves-*.png
             screenshots/check-clip*.mp4
             screenshots/sky-*.png
             screenshots/quiz-*.png

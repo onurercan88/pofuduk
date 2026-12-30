@@ -12,6 +12,8 @@ struct CharacterView: View {
     var showsEffects = true
     /// true: holds still, for a character that something covers.
     var isPaused = false
+    /// "Maç Günü": the scarf of the chosen club, in place of a weather scarf.
+    var clubScarf: ClubScarf? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -20,7 +22,7 @@ struct CharacterView: View {
             let t = context.date.timeIntervalSinceReferenceDate
             // Drawn parts (incl. decorative "z" letters) are hidden; the container carries the description.
             // Reduce Motion: freeze at a moment with open eyes (t = 0 falls inside a blink).
-            CharacterFigure(appearance: appearance, time: reduceMotion ? CharacterFigure.stillTime : t)
+            CharacterFigure(appearance: appearance, time: reduceMotion ? CharacterFigure.stillTime : t, clubScarf: clubScarf)
                 .frame(width: 200, height: 200)
                 .scaleEffect(size / 200)
                 .frame(width: size, height: size)
@@ -69,6 +71,8 @@ struct CharacterFigure: View {
     var showsShadow = true
     /// Sky World items he wears on top of the weather look (none elsewhere).
     var accessories: [SkyAccessory] = []
+    /// Worn in place of the weather scarf.
+    var clubScarf: ClubScarf? = nil
 
     /// A frozen moment with open eyes, for still renders and Reduce Motion.
     static let stillTime: TimeInterval = 1.0
@@ -144,7 +148,9 @@ struct CharacterFigure: View {
                 // Under the scarf, so it does not hide it.
                 if worn.contains(.rainCoat) { WornCoat() }
 
-                if theme == .snowy || theme == .windy {
+                if let clubScarf {
+                    ClubScarfView(scarf: clubScarf, time: time)
+                } else if theme == .snowy || theme == .windy {
                     ScarfView(time: time, windy: theme == .windy).position(x: 100, y: 167)
                 }
                 if wearsSunglasses {

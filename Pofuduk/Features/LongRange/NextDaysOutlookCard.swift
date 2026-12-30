@@ -1,9 +1,12 @@
 import SwiftUI
 import PofudukCore
 
-/// "Yarından Sonraki Günler": every day after tomorrow the regular daily forecast has, one column each, side by
-/// side; the row scrolls sideways, so more days never make the screen longer.
-/// Each column: date, condition icon, a low…high temperature bar on one shared scale, rain chance and wind.
+/// "Yarından Sonraki Günler": every day after tomorrow the regular daily forecast has, then the days the long-range
+/// report has after it (up to day 16), one column each, side by side; the row scrolls sideways, so more days never make
+/// the screen longer.
+/// Each column: date, condition icon, a low…high temperature bar on one shared scale, rain chance and wind. A day of
+/// the report is only a tendency and looks like one: a pale bar, the word "eğilim", and a symbol only for likely rain
+/// or snow, never a sun or a cloud.
 /// The columns widen with the text size. VoiceOver reads one sentence per day.
 struct NextDaysOutlookCard: View {
     let series: DayOutlookSeries
@@ -23,12 +26,24 @@ struct NextDaysOutlookCard: View {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(series.days) { day in
-                            DayColumn(day: day, series: series).frame(width: columnWidth)
+                            DayColumn(day: day, bar: series.bar(for: day), chance: day.rainChance,
+                                      label: day.accessibilityLabel(title: accessibilityTitle(day))) {
+                                WeatherIcon(condition: day.condition)
+                            }
+                            .frame(width: columnWidth)
+                        }
+                        ForEach(series.tendencies) { day in
+                            DayColumn(day: day, bar: series.bar(for: day), chance: day.chance,
+                                      chanceIsSnow: day.symbol == .snow, isTendency: true,
+                                      label: day.accessibilityLabel(title: accessibilityTitle(day))) {
+                                TendencyIcon(symbol: day.symbol)
+                            }
+                            .frame(width: columnWidth)
                         }
                     }
                 }
                 .accessibilityIdentifier("next-days-row")
-                Text("Günlük tahmin; ilerleyen günlerde değişebilir.\(series.days.count > 3 ? " Diğer günler için yana kaydır." : "")")
+                Text(series.note)
                     .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -36,16 +51,19 @@ struct NextDaysOutlookCard: View {
     }
 }
 
-private func accessibilityTitle(_ day: DayOutlook) -> String { "\(day.dayMonth) \(day.weekday)" }
+private func accessibilityTitle(_ day: any DayColumnFacts) -> String { "\(day.dayMonth) \(day.weekday)" }
 
 /// Rain chance and wind, the same two lines in every column so the columns line up.
 private struct DayFacts: View {
-    let day: DayOutlook
+    let day: any DayColumnFacts
+    let chance: Int?
+    /// The chance is one of snow: said by the small symbol beside it.
+    let chanceIsSnow: Bool
 
     var body: some View {
         VStack(spacing: 4) {
-            Label(day.rainChance.map { "%\($0)" } ?? "–", systemImage: "drop.fill")
-                .foregroundStyle((day.rainChance ?? 0) >= 20 ? PofudukColor.accent : PofudukColor.inkSecondary)
+            Label(chance.map { "%\($0)" } ?? "–", systemImage: chanceIsSnow ? "snowflake" : "drop.fill")
+                .foregroundStyle((chance ?? 0) >= 20 ? PofudukColor.accent : PofudukColor.inkSecondary)
             Label(day.windValueText ?? "–", systemImage: "wind")
                 .foregroundStyle(PofudukColor.inkSecondary)
             // The strength in words too; bold from "kuvvetli" up, so it never relies on the number alone.
@@ -70,9 +88,37 @@ private struct CompactLabelStyle: LabelStyle {
     }
 }
 
-private struct DayColumn: View {
-    let day: DayOutlook
-    let series: DayOutlookSeries
+/// What takes the place of the weather icon on a day of the report. No cloud data exists for it, so no symbol here has a
+/// cloud: a drop, a snowflake, both, or "≈" when nothing is likely to fall.
+private struct TendencyIcon: View {
+    let symbol: DayTendency.Symbol
+
+    var body: some View {
+        // As tall as a weather icon, so the bars of all columns stand side by side.
+        WeatherIcon(condition: .rain).hidden().overlay {
+            switch symbol {
+            case .rain: drop
+            case .snow: flake
+            case .rainOrSnow: HStack(spacing: 2) { drop; flake }.imageScale(.small).fixedSize()
+            case .neutral: Text(verbatim: "≈").foregroundStyle(PofudukColor.inkSecondary).fixedSize()
+            }
+        }
+    }
+
+    private var drop: some View { Image(systemName: "drop.fill").foregroundStyle(PofudukColor.iconRain) }
+    private var flake: some View { Image(systemName: "snowflake").foregroundStyle(PofudukColor.iconSnow) }
+}
+
+private struct DayColumn<Icon: View>: View {
+    let day: any DayColumnFacts
+    /// This day's low…high as fractions of the shared scale.
+    let bar: ClosedRange<Double>
+    let chance: Int?
+    var chanceIsSnow = false
+    var isTendency = false
+    /// What VoiceOver reads for the whole column.
+    let label: String
+    @ViewBuilder let icon: () -> Icon
     @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 96
 
     var body: some View {
@@ -83,19 +129,26 @@ private struct DayColumn: View {
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            WeatherIcon(condition: day.condition)
+            icon()
                 .font(.title)
                 .padding(.vertical, 2)
             Text(TurkishFormatting.shortTemperature(day.high))
                 .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
-            TemperatureBar(bar: series.bar(for: day), height: barHeight)
+            TemperatureBar(bar: bar, height: barHeight, isPale: isTendency)
             Text(TurkishFormatting.shortTemperature(day.low))
                 .font(PofudukFont.headline).foregroundStyle(PofudukColor.inkSecondary)
-            DayFacts(day: day)
+            DayFacts(day: day, chance: chance, chanceIsSnow: chanceIsSnow)
                 .padding(.top, 2)
+            // Last in the column: anywhere above it would push the bar out of line with the other days.
+            if isTendency {
+                Text(DayTendency.word)
+                    .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(PofudukColor.ink.opacity(0.08), in: Capsule())
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(day.accessibilityLabel(title: accessibilityTitle(day)))
+        .accessibilityLabel(label)
     }
 }
 
@@ -104,6 +157,8 @@ private struct TemperatureBar: View {
     /// Fractions of the scale, 0 = bottom.
     let bar: ClosedRange<Double>
     let height: CGFloat
+    /// A tendency: a pale filling, its outline keeps it readable on the track.
+    let isPale: Bool
 
     var body: some View {
         Capsule()
@@ -111,7 +166,8 @@ private struct TemperatureBar: View {
             .frame(width: 12, height: height)
             .overlay(alignment: .bottom) {
                 Capsule()
-                    .fill(PofudukColor.accent)
+                    .fill(PofudukColor.accent.opacity(isPale ? 0.3 : 1))
+                    .overlay(Capsule().strokeBorder(PofudukColor.accent.opacity(isPale ? 0.8 : 0), lineWidth: 1))
                     .frame(width: 12, height: height * (bar.upperBound - bar.lowerBound))
                     .offset(y: -height * bar.lowerBound)
             }

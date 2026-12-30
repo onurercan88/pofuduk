@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
-  BuildError, COUNTRY_BOXES, COUNTRY_TIMEZONES, ZONE_RULES, buildCatalog, defaultPaths, extractKotlinJson,
-  extractSwiftJson, fold, insideCountryBox, isValidTimeZone, loadOverrides, loadShards, renderKotlin, renderSwift, run,
+  BuildError, COUNTRY_BOXES, COUNTRY_TIMEZONES, ZONE_RULES, MIN_COLOR_DISTANCE, buildCatalog, colorDistance, defaultPaths,
+  extractKotlinJson, extractSwiftJson, fold, insideCountryBox, isValidTimeZone, loadJson, loadShards, renderKotlin, renderSwift, run,
   timezoneFor,
 } from './build.mjs';
 
@@ -19,7 +19,7 @@ function shardClub(id, name, { aliases = [], country = 'TR', lat = 41.0, lon = 2
   return { id, name, aliases, country, league: 'x', stadium: { name: stadium, lat, lon }, source: 'wikidata', confidence: 'high', note: '' };
 }
 const shard = (...clubs) => [{ file: 'test.json', data: { region: 'test', clubs } }];
-const build = (clubs, overrides = {}) => buildCatalog(shard(...clubs), overrides);
+const build = (clubs, overrides = {}, colorFile = {}) => buildCatalog(shard(...clubs), overrides, colorFile);
 
 function keysOf(club) {
   return [club.name, ...club.aliases].map(fold).filter((k) => k !== '');
@@ -364,6 +364,44 @@ test('duplicates: the same club in two shards is merged, a clash is an error', (
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Colours
+// ---------------------------------------------------------------------------------------------------------------------
+
+test('colours: a club gets its own in upper case, a club without an entry gets no key', () => {
+  const clubs = [shardClub('Q1', 'Fenerbahçe'), shardClub('Q2', 'Karagümrük'), shardClub('Q3', 'Renksiz')];
+  const colors = { Q1: { colors: ['#ffed00', '#00205b'], source: 'wikidata' }, Q2: { colors: ['#E30A17', '#000000', '#FFFFFF'], source: 'x' } };
+  const { clubs: built, report, json } = build(clubs, {}, { _about: 'x', colors });
+  const club = (id) => built.find((c) => c.id === id);
+  assert.deepEqual(club('Q1').colors, ['#FFED00', '#00205B']);
+  assert.deepEqual(club('Q2').colors, ['#E30A17', '#000000', '#FFFFFF']);
+  assert.ok(!('colors' in club('Q3')), 'the apps read a missing key as "no colours"');
+  assert.deepEqual(report.clubsWithoutColors, ['Q3 Renksiz']);
+  // the colour text survives both source files
+  assert.equal(extractSwiftJson(renderSwift(json, 3)), json);
+  assert.equal(extractKotlinJson(renderKotlin(json, 3)), json);
+  assert.deepEqual(build(clubs).clubs.map((c) => 'colors' in c), [false, false, false], 'no colours file: no colours');
+});
+
+test('colours: an unknown club, a wrong format, too many or too similar colours and a missing source stop the build', () => {
+  const clubs = [shardClub('Q1', 'Fenerbahçe')];
+  const colors = (list, id = 'Q1', source = 'x') => () => build(clubs, {}, { colors: { [id]: { colors: list, source } } });
+  assert.throws(colors(['#FFED00'], 'Q9'), /colors\.json Q9: no such club/);
+  for (const bad of ['FFED00', '#FFED0', '#FFED0G', '#FFED00FF', 'yellow', '', null, 5]) assert.throws(colors([bad]), /is not "#RRGGBB"/, String(bad));
+  for (const bad of [[], ['#000000', '#FFFFFF', '#FF0000', '#00FF00'], '#FFED00', undefined]) assert.throws(colors(bad), /not a list of one to three/);
+  assert.throws(colors(['#FFED00', '#ffed00']), /Q1 Fenerbahçe: #FFED00 and #FFED00 look alike/);
+  assert.throws(colors(['#0057B8', '#FFFFFF', '#004D98']), /#0057B8 and #004D98 look alike/);
+  assert.throws(colors(['#FFED00'], 'Q1', ' '), /"source" is required/);
+  assert.throws(() => build(clubs, {}, { colours: {} }), /unknown section "colours"/);
+  assert.throws(() => build(clubs, {}, { colors: [] }), /"colors" is not a map/);
+  assert.equal(build(clubs, {}, { colors: { Q1: { colors: ['#A50044', '#004D98'], source: 'x' } } }).clubs[0].colors.length, 2, 'equally dark, still two colours');
+});
+
+test('colours: the distance is 0 for the same and 1 for black and white', () => {
+  assert.equal(colorDistance('#A90432', '#A90432'), 0);
+  assert.ok(Math.abs(colorDistance('#000000', '#FFFFFF') - 1) < 1e-6);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Determinism and the real data
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -376,14 +414,15 @@ test('determinism: the same input gives the same bytes, in any order of the club
 });
 
 const realShards = loadShards(paths.dataDir);
-const realOverrides = loadOverrides(paths.overridesFile);
-const real = buildCatalog(realShards, realOverrides);
+const realOverrides = loadJson(paths.overridesFile);
+const realColors = loadJson(paths.colorsFile);
+const real = buildCatalog(realShards, realOverrides, realColors);
 
 test('real data: the shipped shape, at least 250 clubs, unique ids, no key shared', () => {
   assert.ok(real.clubs.length >= 250, `${real.clubs.length} clubs`);
   assert.equal(new Set(real.clubs.map((c) => c.id)).size, real.clubs.length);
   for (const club of real.clubs) {
-    assert.deepEqual(Object.keys(club), ['id', 'name', 'aliases', 'stadium']);
+    assert.deepEqual(Object.keys(club).filter((key) => key !== 'colors'), ['id', 'name', 'aliases', 'stadium']);
     assert.deepEqual(Object.keys(club.stadium).filter((key) => key !== 'aliases'), ['name', 'lat', 'lon', 'timezone']);
     assert.ok(club.stadium.aliases === undefined || club.stadium.aliases.length > 0, club.id);
     assert.ok(club.stadium.lat >= -90 && club.stadium.lat <= 90 && club.stadium.lon >= -180 && club.stadium.lon <= 180);
@@ -411,6 +450,16 @@ test('real data: the grounds in Turkey carry no English name, and the English on
   }
   const saracoglu = real.clubs[0].stadium;
   assert.deepEqual([saracoglu.name, saracoglu.aliases], ['Şükrü Saracoğlu Stadyumu', ['Şükrü Saracoğlu Stadium']]);
+});
+
+test('real data: the big clubs have their colours, and no club has two that look alike', () => {
+  const missing = real.clubs.filter((c) => !c.colors);
+  assert.equal(real.report.clubsWithoutColors.length, missing.length);
+  assert.ok(missing.length < real.clubs.length / 4, `${missing.length} clubs without colours`);
+  assert.ok(real.clubs.slice(0, 4).every((c) => c.colors?.length >= 2), 'Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor');
+  for (const { id, colors = [] } of real.clubs) {
+    assert.ok(colors.every((color, i) => colors.slice(0, i).every((other) => colorDistance(color, other) >= MIN_COLOR_DISTANCE)), id);
+  }
 });
 
 test('real data: every override still applies and says why', () => {

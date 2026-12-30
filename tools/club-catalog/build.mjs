@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Club catalog builder for "Maç Günü": data/*.json (regional shards) + overrides.json -> the club table the apps ship.
+// Club catalog builder for "Maç Günü": data/*.json (regional shards) + overrides.json + colors.json -> the club table the apps ship.
 //
 // Outputs (all deterministic; run again and nothing changes):
 //   out/clubs.json                                   the shipped JSON (compact, no trailing newline)
@@ -266,6 +266,55 @@ function summarize(club) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Club colours (colors.json): Pofuduk's scarf on the match-day screen
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Two colours of a club nearer than this look like one on a scarf (navy and royal blue: 0.13, two shades of royal blue: 0.06). */
+export const MIN_COLOR_DISTANCE = 0.08;
+
+/** How different two "#RRGGBB" colours look: their distance in OKLab, 0 (the same) to 1 (black and white). */
+export function colorDistance(a, b) {
+  const lab = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+    return [
+      0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+    ];
+  };
+  const [p, q] = [lab(a), lab(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+/** colors.json, checked: club id -> its one to three colours ("#RRGGBB", upper case). Problems go to `errors`. */
+function readColors(file, clubs, errors) {
+  const byId = new Map();
+  for (const key of Object.keys(file)) if (!key.startsWith('_') && key !== 'colors') errors.push(`colors.json: unknown section "${key}"`);
+  if (file.colors === undefined) return byId;
+  if (file.colors === null || typeof file.colors !== 'object' || Array.isArray(file.colors)) { errors.push('colors.json: "colors" is not a map'); return byId; }
+  const names = new Map(clubs.map((club) => [club.id, club.name]));
+  for (const [id, entry] of Object.entries(file.colors)) {
+    const where = `colors.json ${id}${names.has(id) ? ` ${names.get(id)}` : ''}`;
+    if (!names.has(id)) { errors.push(`${where}: no such club (stale entry?)`); continue; }
+    const list = entry?.colors;
+    if (typeof entry?.source !== 'string' || entry.source.trim() === '') errors.push(`${where}: "source" is required`);
+    if (!Array.isArray(list) || list.length < 1 || list.length > 3) { errors.push(`${where}: "colors" is not a list of one to three`); continue; }
+    const bad = list.filter((color) => typeof color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(color));
+    if (bad.length > 0) { errors.push(`${where}: ${bad.map((color) => JSON.stringify(color)).join(', ')} is not "#RRGGBB"`); continue; }
+    const colors = list.map((color) => color.toUpperCase());
+    colors.forEach((color, i) => colors.slice(0, i).forEach((other) => {
+      if (colorDistance(color, other) < MIN_COLOR_DISTANCE) errors.push(`${where}: ${other} and ${color} look alike on a scarf: keep one of them`);
+    }));
+    byId.set(id, colors);
+  }
+  return byId;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The build
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -280,9 +329,10 @@ function compareText(a, b) {
 /**
  * @param shards    [{ file, data }] in the order they are read (the first one wins a duplicate id); data = parsed shard JSON
  * @param overrides parsed overrides.json (patches, manualClubs, removeClubs, pinFirst)
+ * @param colorFile parsed colors.json ({ colors: { "<club id>": { colors, source } } })
  * @returns { clubs, json, report } where clubs have the shipped shape and json is their compact text
  */
-export function buildCatalog(shards, overrides = {}) {
+export function buildCatalog(shards, overrides = {}, colorFile = {}) {
   const errors = [];
   const report = {
     clubCount: 0,
@@ -291,6 +341,7 @@ export function buildCatalog(shards, overrides = {}) {
     redundantAliasesRemoved: 0,
     mergedDuplicates: [],
     overridesApplied: [],
+    clubsWithoutColors: [],
     jsonBytes: 0,
   };
 
@@ -505,13 +556,18 @@ export function buildCatalog(shards, overrides = {}) {
     ...rest.filter((c) => c.country !== 'TR').sort(byName),
   ];
 
+  // 8. colours
+  const colorsById = readColors(colorFile, clubs, errors);
+  report.clubsWithoutColors = clubs.filter((club) => !colorsById.has(club.id)).map((club) => `${club.id} ${club.name}`);
+
   if (errors.length > 0) throw new BuildError(errors);
 
-  // 8. the shipped shape
+  // 9. the shipped shape
   const shipped = clubs.map((club) => ({
     id: club.id,
     name: club.name,
     aliases: club.aliases,
+    ...(colorsById.has(club.id) ? { colors: colorsById.get(club.id) } : {}),
     stadium: {
       name: club.stadium.name,
       ...(club.stadium.aliases.length > 0 ? { aliases: club.stadium.aliases } : {}),
@@ -553,7 +609,7 @@ export function renderSwift(json, clubCount) {
   const lines = jsonLines(json);
   if (lines.join('') !== json) throw new Error('jsonLines does not give the JSON back');
   return `// GENERATED FILE - do not edit by hand.
-// Source: tools/club-catalog (build.mjs reads data/*.json and overrides.json). Regenerate: node tools/club-catalog/build.mjs
+// Source: tools/club-catalog (build.mjs reads data/*.json, overrides.json and colors.json). Regenerate: node tools/club-catalog/build.mjs
 // ${clubCount} clubs, sha256 ${fingerprint(json)}. The Android core embeds the identical JSON text (core/.../data/FootballClubs.kt).
 
 import Foundation
@@ -574,7 +630,7 @@ public extension ClubCatalog {
 }
 
 enum FootballClubsData {
-    /// \`{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}\`, compact. One club per source line:
+    /// \`{"clubs":[{"id","name","aliases","colors"?,"stadium":{"name","aliases"?,"lat","lon","timezone"}}]}\`, compact. One club per source line:
     /// each line but the last ends in \`\\#\`, which joins it to the next without a line break.
     static let json = #"""
 ${lines.map((line, i) => (i < lines.length - 1 ? `${line}\\#` : line)).join('\n')}
@@ -587,7 +643,7 @@ export function renderKotlin(json, clubCount) {
   const lines = jsonLines(json);
   if (lines.join('') !== json) throw new Error('jsonLines does not give the JSON back');
   return `// GENERATED FILE - do not edit by hand.
-// Source: tools/club-catalog in the WeatherTalking repo (build.mjs reads data/*.json and overrides.json). Regenerate there: node tools/club-catalog/build.mjs
+// Source: tools/club-catalog in the WeatherTalking repo (build.mjs reads data/*.json, overrides.json and colors.json). Regenerate there: node tools/club-catalog/build.mjs
 // ${clubCount} clubs, sha256 ${fingerprint(json)}. iOS embeds the identical JSON text (PofudukCore/Data/FootballClubs.swift).
 package com.pofuduk.core.data
 
@@ -609,7 +665,7 @@ private val bundledCatalog: ClubCatalog by lazy {
 }
 
 internal object FootballClubsData {
-    /** \`{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}\`, compact. One club per source line, joined without a separator. */
+    /** \`{"clubs":[{"id","name","aliases","colors"?,"stadium":{"name","aliases"?,"lat","lon","timezone"}}]}\`, compact. One club per source line, joined without a separator. */
     val json: String = listOf(
         // BEGIN JSON
 ${lines.map((line) => `        """${line}""",`).join('\n')}
@@ -654,7 +710,8 @@ export function loadShards(dataDir) {
     });
 }
 
-export function loadOverrides(file) {
+/** overrides.json or colors.json; {} when there is no such file. */
+export function loadJson(file) {
   if (!fs.existsSync(file)) return {};
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -667,6 +724,7 @@ export function defaultPaths(androidRoot = DEFAULT_ANDROID_ROOT) {
   return {
     dataDir: path.join(HERE, 'data'),
     overridesFile: path.join(HERE, 'overrides.json'),
+    colorsFile: path.join(HERE, 'colors.json'),
     outDir: path.join(HERE, 'out'),
     swiftFile: path.join(REPO_ROOT, 'PofudukCore', 'Sources', 'PofudukCore', 'Data', 'FootballClubs.swift'),
     kotlinFile: path.join(androidRoot, 'core', 'src', 'main', 'kotlin', 'com', 'pofuduk', 'core', 'data', 'FootballClubs.kt'),
@@ -686,7 +744,7 @@ function writeIfChanged(file, text) {
  * `paths` as from defaultPaths(); tests give temporary ones.
  */
 export function run({ paths, check = false }) {
-  const { json, report } = buildCatalog(loadShards(paths.dataDir), loadOverrides(paths.overridesFile));
+  const { json, report } = buildCatalog(loadShards(paths.dataDir), loadJson(paths.overridesFile), loadJson(paths.colorsFile));
   if (!fs.existsSync(path.join(paths.androidRoot, 'core', 'src', 'main', 'kotlin'))) {
     throw new BuildError([`the Android core module was not found under ${paths.androidRoot} (pass --android <path to the Android repo>)`]);
   }
@@ -719,7 +777,7 @@ function main(argv) {
     const { report, changed } = run({ paths: defaultPaths(path.resolve(android)), check });
     for (const drop of report.droppedAliases) console.log(`dropped alias "${drop.alias}" of ${drop.id} ${drop.club}: ${drop.reason}`);
     for (const merge of report.mergedDuplicates) console.log(`merged duplicate ${merge.id}: kept "${merge.kept}" (${merge.keptFrom}), also listed as "${merge.mergedName}" in ${merge.mergedFrom}`);
-    console.log(JSON.stringify({ clubCount: report.clubCount, clubsPerCountry: report.clubsPerCountry, jsonBytes: report.jsonBytes }));
+    console.log(JSON.stringify({ clubCount: report.clubCount, clubsPerCountry: report.clubsPerCountry, clubsWithoutColors: report.clubsWithoutColors.length, jsonBytes: report.jsonBytes }));
     if (check) {
       if (changed.length > 0) { console.error(`out of date:\n  ${changed.join('\n  ')}\nrun: node tools/club-catalog/build.mjs`); return 1; }
       console.log('generated files are up to date');

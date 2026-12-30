@@ -84,10 +84,14 @@ struct ClipScene: View {
     /// The day and its weather. They are never cut: what is too long for one line, even in small letters, takes two.
     var cardLines: [String] {
         let line = "\(clip.date) · \(clip.condition)"
-        let small = UIFont.systemFont(ofSize: 12, weight: .bold)
-        let rounded = small.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 12) } ?? small
-        let width = (line as NSString).size(withAttributes: [.font: rounded]).width
-        return width <= Self.panelWidth - 2 * Self.cardPadding ? [line] : [clip.date, clip.condition]
+        return Self.width(of: line, fontSize: 12) <= Self.panelWidth - 2 * Self.cardPadding ? [line] : [clip.date, clip.condition]
+    }
+
+    /// In bold rounded letters.
+    private static func width(of text: String, fontSize: CGFloat) -> CGFloat {
+        let bold = UIFont.systemFont(ofSize: fontSize, weight: .bold)
+        let rounded = bold.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: fontSize) } ?? bold
+        return (text as NSString).size(withAttributes: [.font: rounded]).width
     }
 
     private static func cardFont(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy, design: .rounded) }
@@ -111,12 +115,22 @@ struct ClipScene: View {
             } else if let sentence = moment.sentence {
                 // As large as fits.
                 ViewThatFits(in: .vertical) {
-                    ForEach([22, 20, 18, 16, 14], id: \.self) { bubble(sentence.text, fontSize: $0) }
+                    ForEach(Self.fontSizes(for: sentence.text), id: \.self) { bubble(sentence.text, fontSize: $0) }
                 }
                 .scaleEffect(0.92 + 0.08 * min(moment.sentenceAge / 0.16, 1), anchor: .top)
             }
         }
         .frame(width: Self.panelWidth, height: Self.wordsHeight, alignment: .top)
+    }
+
+    private static let bubblePadding: CGFloat = 14
+
+    /// Largest first; without those that would break a word in two (a long name).
+    static func fontSizes(for sentence: String) -> [CGFloat] {
+        let sizes: [CGFloat] = [22, 20, 18, 16], smallest: CGFloat = 14
+        let long = sentence.split(separator: " ").filter { $0.count > 12 }   // shorter ones always fit
+        let room = panelWidth - 2 * bubblePadding
+        return sizes.filter { size in long.allSatisfy { width(of: String($0), fontSize: size) <= room } } + [smallest]
     }
 
     private func bubble(_ sentence: String, fontSize: CGFloat) -> some View {
@@ -127,7 +141,7 @@ struct ClipScene: View {
             .lineLimit(nil)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(14)
+            .padding(Self.bubblePadding)
             .frame(width: Self.panelWidth)
             .background { panel(BubbleShape(), opacity: 0.95) }
     }

@@ -145,6 +145,18 @@ final class MatchDayCatalogDataTests: XCTestCase {
         }
     }
 
+    // (xii) Colours for the scarf: nearly every club has them, the big four in the order the club is called by.
+    func testNearlyEveryClubHasAScarf() throws {
+        XCTAssertGreaterThanOrEqual(catalog.clubs.filter { $0.scarf != nil }.count, 600)
+        XCTAssertTrue(catalog.clubs.allSatisfy { $0.colors.count <= 3 && Set($0.colors).count == $0.colors.count })
+        let yellowAndNavy = try XCTUnwrap(catalog.club(byId: fenerbahce)?.scarf)
+        XCTAssertGreaterThan(yellowAndNavy.body.red, 0.9)
+        XCTAssertLessThan(yellowAndNavy.body.blue, 0.2)
+        XCTAssertGreaterThan(yellowAndNavy.stripe.blue, yellowAndNavy.stripe.red)
+        XCTAssertEqual(catalog.club(byId: besiktas)?.colors, [ClubColor(rgb: 0x000000), ClubColor(rgb: 0xFFFFFF)])
+        for id in [galatasaray, trabzonspor] { XCTAssertEqual(catalog.club(byId: id)?.colors.count, 2, id) }
+    }
+
     // (xi) Grounds the coordinate check corrected (Wikidata P115 was stale or the point was wrong): within 300 m of the checked point.
     func testGroundsCorrectedByTheCoordinateCheck() throws {
         let corrected: [(id: String, lat: Double, lon: Double)] = [

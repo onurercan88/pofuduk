@@ -79,8 +79,31 @@ public struct DayQuarter: Equatable, Sendable, Identifiable {
     }
 }
 
+/// What every column of "Yarından Sonraki Günler" has, whether the day comes from the regular forecast (`DayOutlook`)
+/// or from the scenarios of the long-range report (`DayTendency`).
+public protocol DayColumnFacts: Sendable {
+    var date: Date { get }
+    var timeZone: TimeZone { get }
+    var low: Double { get }
+    var high: Double { get }
+    var windKmh: Double? { get }
+    var wind: WindLevel? { get }
+}
+
+extension DayColumnFacts {
+    /// "8 Aralık"
+    public var dayMonth: String { TurkishFormatting.dayMonth(date, timeZone: timeZone) }
+    /// "Salı"
+    public var weekday: String { TurkishFormatting.weekday(date, timeZone: timeZone) }
+
+    /// "28 km/sa", rounded; nil without wind data.
+    public var windValueText: String? { windKmh.map { "\(Int($0.rounded())) km/sa" } }
+    /// "orta" etc. next to the number, so the strength never depends on the number alone.
+    public var windLevelText: String? { wind?.turkishName }
+}
+
 /// One day of the regular forecast, ready to draw: tomorrow's card and the "yarından sonraki günler" columns.
-public struct DayOutlook: Equatable, Sendable, Identifiable {
+public struct DayOutlook: DayColumnFacts, Equatable, Identifiable {
     public var id: Date { date }
     public var date: Date
     public var timeZone: TimeZone
@@ -134,16 +157,6 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
         text.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + text.dropFirst()
     }
 
-    /// "8 Aralık"
-    public var dayMonth: String { TurkishFormatting.dayMonth(date, timeZone: timeZone) }
-    /// "Salı"
-    public var weekday: String { TurkishFormatting.weekday(date, timeZone: timeZone) }
-
-    /// "28 km/sa", rounded; nil without wind data.
-    public var windValueText: String? { windKmh.map { "\(Int($0.rounded())) km/sa" } }
-    /// "orta" etc. next to the number, so the strength never depends on the number alone.
-    public var windLevelText: String? { wind?.turkishName }
-
     /// One combined sentence-ish label for VoiceOver, e.g. "8 Aralık Salı, bulutlu, en yüksek 12 derece, …".
     public func accessibilityLabel(title: String) -> String {
         var said = [title, parts.isEmpty ? TurkishFormatting.conditionName(condition) : headline,
@@ -163,7 +176,10 @@ public struct DayOutlook: Equatable, Sendable, Identifiable {
 
 /// Several days drawn together: shared title and one temperature scale, so the bars compare.
 public struct DayOutlookSeries: Equatable, Sendable {
+    /// Days of the regular forecast; empty when there is none for the place.
     public var days: [DayOutlook]
+    /// The days right after them, from the scenarios of the long-range report; empty without a report.
+    public var tendencies: [DayTendency] = []
     /// "8 – 9 – 10 Aralık"
     public var title: String
     /// "8, 9 ve 10 Aralık" for VoiceOver.
@@ -171,8 +187,22 @@ public struct DayOutlookSeries: Equatable, Sendable {
     /// Whole degrees; at least `DayOutlookEngine.minimumScaleSpan` wide, so a mild stretch is not drawn as a drama.
     public var scale: ClosedRange<Double>
 
+    /// The line under the row: which kinds of days it holds, and that there is more to the side.
+    public var note: String {
+        let kinds: String
+        if tendencies.isEmpty {
+            kinds = "Günlük tahmin; ilerleyen günlerde değişebilir."
+        } else if days.isEmpty {
+            kinds = "Bu günler kesin tahmin değil, eğilim: senaryoların orta değeri. Tarih uzaklaştıkça belirsizlik artar."
+        } else {
+            kinds = "İlk günler günlük tahmin; “\(DayTendency.word)” yazan günler kesin tahmin değil, senaryoların orta değeri. "
+                + "Tarih uzaklaştıkça belirsizlik artar."
+        }
+        return days.count + tendencies.count > 3 ? kinds + " Diğer günler için yana kaydır." : kinds
+    }
+
     /// The day's low…high as fractions of the scale (0 = scale bottom), never thinner than a visible sliver.
-    public func bar(for day: DayOutlook) -> ClosedRange<Double> {
+    public func bar(for day: any DayColumnFacts) -> ClosedRange<Double> {
         let span = scale.upperBound - scale.lowerBound
         let low = min(1, max(0, (day.low - scale.lowerBound) / span))
         let high = min(1, max(0, (day.high - scale.lowerBound) / span))
@@ -183,7 +213,8 @@ public struct DayOutlookSeries: Equatable, Sendable {
     }
 }
 
-/// Turns the regular daily forecast into `DayOutlook`s. Facts only; the views decide how to draw them.
+/// Turns the regular daily forecast into `DayOutlook`s, and the long-range report's days after it into
+/// `DayTendency`s. Facts only; the views decide how to draw them.
 public struct DayOutlookEngine: Sendable {
     public static let minimumScaleSpan = 6.0
     public static let minimumBarFraction = 0.08
@@ -267,40 +298,52 @@ public struct DayOutlookEngine: Sendable {
     }
 
     /// The days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık …), as far as the forecast goes unless `count`
-    /// says less. Only days the forecast really has: a source with a shorter forecast gives fewer, none gives nil.
-    public func daysAfterTomorrow(in snapshot: WeatherSnapshot, now: Date, count: Int = 14) -> DayOutlookSeries? {
-        guard count > 0 else { return nil }
-        return days(in: snapshot, now: now, offsets: 2...(1 + count))
-    }
-
-    private func days(in snapshot: WeatherSnapshot, now: Date, offsets: ClosedRange<Int>) -> DayOutlookSeries? {
-        let timeZone = snapshot.place.timeZone
+    /// says less. Only days the forecast really has: a source with a shorter forecast gives fewer.
+    ///
+    /// With a long-range report the row goes on with its days, up to day 16 (the default `count`): from the day after
+    /// the last regular one, or from the day after tomorrow when no regular forecast reaches it. They are kept apart
+    /// (`tendencies`), because they are no daily forecast. Neither kind of day: nil.
+    /// - Parameter snapshot: nil when there is no regular forecast for the place of the report.
+    public func daysAfterTomorrow(in snapshot: WeatherSnapshot?, goingOnWith report: EnsembleReport? = nil, now: Date,
+                                  count: Int = 14) -> DayOutlookSeries? {
+        guard count > 0, let timeZone = snapshot?.place.timeZone ?? report?.timeZone else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let today = calendar.startOfDay(for: now)
-        let found: [DayOutlook] = offsets.compactMap { offset in
-            guard let target = calendar.date(byAdding: .day, value: offset, to: today),
-                  let day = snapshot.daily.first(where: { calendar.isDate($0.date, inSameDayAs: target) }) else { return nil }
-            return outlook(for: day, timeZone: timeZone)
+        let targets = (2...(1 + count)).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+
+        var days: [DayOutlook] = []
+        var later = targets
+        for (index, target) in targets.enumerated() {
+            guard let day = snapshot?.daily.first(where: { calendar.isDate($0.date, inSameDayAs: target) }) else { continue }
+            days.append(outlook(for: day, timeZone: timeZone))
+            later = Array(targets.dropFirst(index + 1))
         }
-        guard !found.isEmpty else { return nil }
-        return DayOutlookSeries(days: found, title: Self.title(found), spokenTitle: Self.spokenTitle(found),
-                                scale: Self.scale(found))
+        var tendencies: [DayTendency] = []
+        if let report, Self.isSamePlace(snapshot, report) {
+            tendencies = self.tendencies(of: report, on: later, calendar: calendar)
+        }
+
+        var all: [any DayColumnFacts] = days
+        all += tendencies as [any DayColumnFacts]
+        guard !all.isEmpty else { return nil }
+        return DayOutlookSeries(days: days, tendencies: tendencies, title: Self.title(all),
+                                spokenTitle: Self.spokenTitle(all), scale: Self.scale(all))
     }
 
     // MARK: - Labels and scale
 
     /// "8 – 9 – 10 Aralık"; across a month change "30 Kasım – 1 – 2 Aralık" (a month name closes each run).
     /// More than three days are named by their ends: "8 – 15 Aralık".
-    static func title(_ days: [DayOutlook]) -> String { dayNames(ends(days)).joined(separator: " – ") }
+    static func title(_ days: [any DayColumnFacts]) -> String { dayNames(ends(days)).joined(separator: " – ") }
 
-    private static func ends(_ days: [DayOutlook]) -> [DayOutlook] {
+    private static func ends(_ days: [any DayColumnFacts]) -> [any DayColumnFacts] {
         guard days.count > 3, let first = days.first, let last = days.last else { return days }
         return [first, last]
     }
 
     /// "8, 9 ve 10 Aralık"; "30 Kasım, 1 ve 2 Aralık"; "8 ile 15 Aralık arası".
-    static func spokenTitle(_ days: [DayOutlook]) -> String {
+    static func spokenTitle(_ days: [any DayColumnFacts]) -> String {
         let names = dayNames(ends(days))
         if days.count > 3 { return names.joined(separator: " ile ") + " arası" }
         guard let last = names.last else { return "" }
@@ -308,7 +351,7 @@ public struct DayOutlookEngine: Sendable {
     }
 
     /// The day number, with the month name only on the last day of each same-month run.
-    private static func dayNames(_ days: [DayOutlook]) -> [String] {
+    private static func dayNames(_ days: [any DayColumnFacts]) -> [String] {
         days.enumerated().map { index, day in
             let nextMonth = index + 1 < days.count ? days[index + 1].dayMonth.split(separator: " ").last : nil
             return nextMonth == day.dayMonth.split(separator: " ").last
@@ -316,9 +359,9 @@ public struct DayOutlookEngine: Sendable {
         }
     }
 
-    static func scale(_ days: [DayOutlook]) -> ClosedRange<Double> {
-        var low = (days.map(\.low).min() ?? 0).rounded(.down)
-        var high = (days.map(\.high).max() ?? 0).rounded(.up)
+    static func scale(_ days: [any DayColumnFacts]) -> ClosedRange<Double> {
+        var low = (days.map { $0.low }.min() ?? 0).rounded(.down)
+        var high = (days.map { $0.high }.max() ?? 0).rounded(.up)
         let missing = minimumScaleSpan - (high - low)
         if missing > 0 {
             low -= (missing / 2).rounded(.down)

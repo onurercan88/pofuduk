@@ -1,6 +1,6 @@
 # Pofuduk — Project Status
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-30_
 
 ## Environment
 - Dev machine: Windows 11, no Xcode. Swift 6.4.2 → `PofudukCore` builds and tests here (`scripts\swift-core.cmd test`); console demo with live data via `.\scripts\pofuduk.cmd Ankara --ses` (Turkish voice "Microsoft Tolga").
@@ -422,3 +422,12 @@ _Last updated: 2026-12-26_
 - [ ] On a phone: a video to WhatsApp, Mail and Mesajlar (does the message arrive, is "Videoyu Kaydet" still there?), a game after more than 90 s of silence, the report for a city abroad.
 - [ ] Left different on purpose: 3D world, Yol Durumu and the watch app only on iOS.
 - [x] A question without a place name while only the forecast is missing no longer gets "Önce bir konum seçmen gerekiyor.", both apps (owner, 2026-12-28; on TestFlight since 20:47 as 1.0.27 (97) = `3ea584f`, run 52339189574; CI green, run 52319167266). The home place is remembered before its forecast (`homePlace`), so he tries that place again, else "Üzgünüm, … ulaşamadım", which makes room once the weather is there. While the place is still being looked for, the question waits up to 10 s. A failed request looks once more for a forecast saved meanwhile. "Verilerimi sil" also empties the home screen at once.
+
+## Four wishes of the owner's friends (2026-12-30, for 1.0.28; both platforms)
+- [x] "Önümüzdeki Günler": the row of days goes on to day 16 with the report's days (`DayTendency`: median, "eğilim", paler bar, never a sun or cloud). It used to end with the regular forecast (10 days). From about midnight to the early morning it can end at day 15: say "16 güne kadar", never "16 günlük".
+- [x] Yesterday's 00Z run of Open-Meteo is read past 384 h once its second delivery is there (LONG_RANGE_FORECAST.md 4f).
+- [x] "Pofuduk'tan Video Gönder": two optional names (whom he greets, who sends it), `ClipName` lets through letters only and no swear words; same lists on both platforms, change them together.
+- [x] Maç Günü: Pofuduk wears a scarf in the club's colours (`tools/club-catalog/colors.json`, 650 of 652 clubs; colours only, no crest).
+- [x] "Pofuduk'un yeni sürümü var." on the home screen (`UpdateNotice`, App Store lookup at most once a day, "Sonra" = 7 days). Seen for real only when a version after 1.0.28 is public.
+- [ ] Before the public release: rows on `docs/gizlilik.html` for the names and the question to the App Store (needs the owner's yes).
+- [ ] On a phone: how his voice says names; the refusal sentence above the keyboard.

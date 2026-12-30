@@ -28,6 +28,9 @@ public enum MatchDayTexts {
     public static let comingNote = "İleriki günlerin tahmini değişebilir."
     public static let disclaimer = "Maçların günü ve saati değişebilir, bazı lig ve kupa maçları listede olmayabilir. Pofuduk'un kulüplerle bir bağlantısı yoktur."
 
+    /// What a screen reader says for Pofuduk at the top of the screen.
+    public static func scarfLabel(club: String) -> String { "Pofuduk, \(club) renklerinde bir atkı takmış" }
+
     /// "Maç bilgisi güncellemesi: 22 Aralık 09.00"
     public static func fixturesUpdated(_ date: Date, timeZone: TimeZone) -> String {
         "Maç bilgisi güncellemesi: \(TurkishFormatting.dayMonth(date, timeZone: timeZone)) \(TurkishFormatting.clockTime(date, timeZone: timeZone))"

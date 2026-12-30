@@ -112,6 +112,26 @@ final class EnsembleAnalysisTests: XCTestCase {
         XCTAssertTrue(text.contains("yağış verisi yetersiz"))
     }
 
+    func testOnlyWhatIsStillToComeCountsAsAGap() {
+        // At 14:00 UTC the windows that ended at 06:00 and 12:00 are over, the one until 18:00 is running.
+        func result(_ gap: @escaping (Int, Int) -> Bool) -> EnsembleReport {
+            report(now: F.utc(2026, 11, 30, 14)) { variable, index, member in
+                gap(index, member) ? nil : (variable == .precipitation ? 0 : 10)
+            }
+        }
+        let over = result { index, _ in index < 2 }
+        XCTAssertEqual(over.incompleteMembers, [])
+        XCTAssertEqual(over.missingMembers, [])
+        XCTAssertEqual(ForecastConfidenceEngine().assess(over).caveats, [])
+        // A real gap is told next to them: in the running window, at the very end, or in everything still to come.
+        XCTAssertEqual(result { index, member in index < 2 || (index == 2 && member == 4) }.incompleteMembers, [4])
+        XCTAssertEqual(result { index, member in index < 2 || (index == 15 && member == 7) }.incompleteMembers, [7])
+        XCTAssertEqual(result { index, member in index >= 2 && member == 9 }.incompleteMembers, [9])
+        XCTAssertEqual(result { index, member in index < 2 || member == 3 }.missingMembers, [3])
+        XCTAssertEqual(ForecastConfidenceEngine().assess(result { index, member in index < 2 || (index == 5 && member < 2) }).caveats,
+                       [.incompleteMembers(2)])
+    }
+
     func testMissingLongRangeRainIsNotCalledDry() {
         let result = report(days: 16) { variable, index, _ in
             variable == .precipitation ? (index / 4 >= 7 ? nil : 0) : 10
@@ -150,6 +170,31 @@ final class EnsembleAnalysisTests: XCTestCase {
         XCTAssertEqual(newYork.days[0].date, F.utc(2026, 11, 30, 5))
         XCTAssertEqual(newYork.days.last?.windowCount, 3)
         XCTAssertEqual(newYork.days.last?.isPartial, true)
+    }
+
+    /// Denver's midnight is a window's start in summer and an hour after it in winter, so the day the clocks go forward
+    /// there has three windows and the day they go back has five.
+    func testADayOfTheClockChangeIsWholeWithTheWindowsItHas() throws {
+        let denver = try XCTUnwrap(TimeZone(identifier: "America/Denver"))
+        func days(run: Date, now: Date, days: Int = 16) -> [EnsembleDay] {
+            EnsembleAnalysisEngine().analyze(F.forecast(run: run, days: days, value: mild()), timeZone: denver, now: now).days
+        }
+        // 14 March 2027, 07:00 to 06:00 UTC: windows from 12:00, 18:00 and 00:00.
+        let spring = days(run: F.utc(2027, 3, 10), now: F.utc(2027, 3, 10, 8))
+        XCTAssertEqual(spring.map(\.windowCount), [4, 4, 4, 4, 3] + [Int](repeating: 4, count: 10) + [3])
+        XCTAssertEqual(spring.map(\.isPartial), [Bool](repeating: false, count: 15) + [true])
+        XCTAssertEqual(spring[4].date, F.utc(2027, 3, 14, 7))
+        // Only what is left of that day is still partial.
+        let thatDay = days(run: F.utc(2027, 3, 14), now: F.utc(2027, 3, 14, 19), days: 3)[0]
+        XCTAssertEqual(thatDay.windowCount, 2)
+        XCTAssertTrue(thatDay.isPartial)
+        // 1 November 2026, 06:00 to 07:00 UTC: windows from 06:00 to 06:00.
+        let autumn = days(run: F.utc(2026, 10, 31), now: F.utc(2026, 10, 31, 7), days: 4)
+        XCTAssertEqual(autumn[1].windowCount, 5)
+        XCTAssertFalse(autumn[1].isPartial)
+        let cut = days(run: F.utc(2026, 10, 31, 6), now: F.utc(2026, 10, 31, 7), days: 2)
+        XCTAssertEqual(cut[1].windowCount, 4)
+        XCTAssertTrue(cut[1].isPartial, "four of its five windows are not the whole day")
     }
 
     func testOldRunIsMarkedStale() {

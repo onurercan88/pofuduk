@@ -150,7 +150,8 @@ public struct EnsembleDay: Codable, Equatable, Sendable {
     /// 1 = the day the report was made.
     public var dayNumber: Int
     public var windowCount: Int
-    /// Fewer than four windows: today's earlier hours or the end of the run are missing.
+    /// Some of the windows that start on the day are missing: today's earlier hours or those after the end of the run.
+    /// A whole day has four; the days the clocks change have three to five.
     public var isPartial: Bool
     /// Daily highest / lowest 2 m temperature per member (°C).
     public var maximumTemperature: EnsembleStatistics?
@@ -274,6 +275,15 @@ public struct EnsembleAnalysisEngine: Sendable {
         func steps(_ variable: ForecastVariable, _ day: Date) -> [EnsembleStep] {
             (byDay[variable]?[day] ?? []).sorted { $0.validTime < $1.validTime }
         }
+        /// How many windows start on a local day: between its midnight and the next one.
+        func windowsStarting(on day: Date) -> Int {
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { return 24 / GEFS.stepHours }
+            let step = Double(GEFS.stepHours) * 3600
+            func windowsBefore(_ time: Date) -> Int {
+                Int((time.timeIntervalSince(forecast.run.referenceTime) / step).rounded(.up))
+            }
+            return windowsBefore(calendar.startOfDay(for: next)) - windowsBefore(day)
+        }
         /// One number per member, only for members that have every step of the day.
         func perMember(_ steps: [EnsembleStep], _ combine: ([Double]) -> Double) -> [Int: Double] {
             guard !steps.isEmpty else { return [:] }
@@ -350,7 +360,7 @@ public struct EnsembleAnalysisEngine: Sendable {
                 || (precipitation.map { settings.divergentProbability.contains($0.wetProbability) } ?? false)
 
             return EnsembleDay(
-                date: date, dayNumber: offset + 1, windowCount: rain.count, isPartial: rain.count < 24 / GEFS.stepHours,
+                date: date, dayNumber: offset + 1, windowCount: rain.count, isPartial: rain.count < windowsStarting(on: date),
                 maximumTemperature: maximum,
                 minimumTemperature: EnsembleStatistics(Array(lows.values), settings: settings),
                 temperature850: EnsembleStatistics(Array(upper.values), settings: settings),
@@ -374,11 +384,12 @@ public struct EnsembleAnalysisEngine: Sendable {
         }
 
         // Gaps are judged on the variables every report needs. The newer ones may be missing altogether (files
-        // published before them) or at some places only (snow depth over the sea): that is no member's gap.
+        // published before them) or at some places only (snow depth over the sea): that is no member's gap. Nor is what
+        // was over when the report was made: an answer fetched the day after its run doesn't go back to its start.
         let allSteps = forecast.series.filter { !$0.key.isOptional }.values.flatMap { $0 }
         let missing = members.filter { member in !allSteps.contains { $0.values[member] != nil } }
         let incomplete = members.filter { member in
-            !missing.contains(member) && allSteps.contains { $0.values[member] == nil }
+            !missing.contains(member) && allSteps.contains { $0.validTime > now && $0.values[member] == nil }
         }
         return EnsembleReport(
             model: forecast.model, run: forecast.run, newerIncomplete: forecast.selection.newerIncomplete,

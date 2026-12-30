@@ -1,6 +1,7 @@
 import Foundation
 
-/// Whom Pofuduk greets in a clip. Fixed choices on purpose: with free text anybody could make him say anything.
+/// Whom Pofuduk greets in a clip. Fixed choices on purpose: with free text anybody could make him say anything. All that can be typed
+/// is a name (`ClipName`).
 public enum ClipRecipient: String, CaseIterable, Sendable {
     case everyone, mother, father, lovedOne, friend
 
@@ -14,20 +15,30 @@ public enum ClipRecipient: String, CaseIterable, Sendable {
         }
     }
 
-    var greeting: String {
+    /// Nobody calls his mother by her name.
+    public var takesName: Bool { self != .mother && self != .father }
+
+    /// The names stand in it without an ending: it would have to follow their vowels.
+    func greeting(_ name: ClipName?) -> String {
+        let name = name.map { " " + $0.text } ?? ""
         switch self {
-        case .everyone: return "Merhaba, ben Pofuduk!"
+        case .everyone: return "Merhaba\(name), ben Pofuduk!"
         case .mother: return "Anneciğim, merhaba!"
         case .father: return "Babacığım, merhaba!"
-        case .lovedOne: return "Canım, merhaba!"
-        case .friend: return "Canım arkadaşım, merhaba!"
+        case .lovedOne: return "Canım\(name), merhaba!"
+        case .friend: return "Canım arkadaşım\(name), merhaba!"
         }
     }
 
-    var farewell: String? {
+    func regards(from sender: ClipName) -> String {
+        self == .everyone ? "\(sender.text) selam gönderdi!" : "\(sender.text) sana selam gönderdi!"
+    }
+
+    /// Who sends his regards by name also loves by name: "Seni çok seviyorum!" would be Pofuduk himself then.
+    func farewell(from sender: ClipName?) -> String? {
         switch self {
         case .everyone: return nil
-        case .mother, .father, .lovedOne: return "Seni çok seviyorum!"
+        case .mother, .father, .lovedOne: return sender.map { "\($0.text) seni çok seviyor!" } ?? "Seni çok seviyorum!"
         case .friend: return "Kendine iyi bak!"
         }
     }
@@ -66,6 +77,10 @@ public enum WeatherClipTexts {
     public static let message = "Pofuduk'tan sana hava durumu ☁️ (Hava verisi: https://open-meteo.com)"
 
     public static let who = "Kime?"
+    /// The two names, and what stands in their empty fields.
+    public static let receiverName = "Kimin adını söylesin?"
+    public static let senderName = "Kimden?"
+    public static let optional = "İsteğe bağlı"
     public static let make = "Videoyu hazırla"
     public static let share = "Paylaş"
     public static let again = "Yenisini yap"
@@ -74,8 +89,8 @@ public enum WeatherClipTexts {
     public static let noForecast = "Yarının tahminine şu an ulaşamadım. İnternetini kontrol edip tekrar dener misin?"
     public static let failed = "Videoyu bu sefer hazırlayamadım. Tekrar dener misin?"
     public static let interrupted = "Video hazırlanırken uygulamadan çıkıldı. Tekrar dener misin?"
-    public static let note = "Video telefonunda hazırlanır ve sen paylaşmadan hiçbir yere gitmez. İçinde yalnızca şehrin adı geçer. "
-        + "Tahmini Open-Meteo.com verir; ana ekrandakinden biraz farklı olabilir."
+    public static let note = "Video telefonunda hazırlanır ve sen paylaşmadan hiçbir yere gitmez. İçinde yalnızca şehrin adı ve "
+        + "yazdığın isimler geçer; isimler kaydedilmez. Tahmini Open-Meteo.com verir; ana ekrandakinden biraz farklı olabilir."
 
     /// - Parameter done: 0...1
     public static func progress(_ done: Double) -> String {
@@ -119,7 +134,11 @@ public struct WeatherClipEngine: Sendable {
     }
 
     /// nil when the forecast does not reach tomorrow.
-    public func clip(of snapshot: WeatherSnapshot, for recipient: ClipRecipient, now: Date) -> WeatherClip? {
+    /// - Parameters:
+    ///   - receiver: whom he greets by name, where the recipient `takesName`.
+    ///   - sender: who sends his regards.
+    public func clip(of snapshot: WeatherSnapshot, for recipient: ClipRecipient, now: Date,
+                     receiver: ClipName? = nil, sender: ClipName? = nil) -> WeatherClip? {
         guard let day = outlook.tomorrow(in: snapshot, now: now) else { return nil }
         // The card's night begins at the midnight that ends the day, so it has another date than the clip.
         let parts = day.parts.filter { $0.slot != .night }
@@ -146,8 +165,8 @@ public struct WeatherClipEngine: Sendable {
             date: TurkishFormatting.longDate(day.date, timeZone: day.timeZone),
             condition: shown,
             temperatures: "\(minus(day.low)) / \(minus(day.high))",
-            sentences: [recipient.greeting, weather(at: snapshot.place.name, day, falling, sky), advice(theme, condition, high: day.high),
-                        recipient.farewell, recipient.invitation].compactMap { $0 })
+            sentences: [recipient.greeting(receiver), sender.map(recipient.regards), weather(at: snapshot.place.name, day, falling, sky),
+                        advice(theme, condition, high: day.high), recipient.farewell(from: sender), recipient.invitation].compactMap { $0 })
     }
 
     private func minus(_ value: Double) -> String {

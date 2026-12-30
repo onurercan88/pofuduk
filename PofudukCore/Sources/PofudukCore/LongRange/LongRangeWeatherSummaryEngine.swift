@@ -615,7 +615,7 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
 
     // MARK: - Words
 
-    private func isFreezing(_ day: DayInterpretation) -> Bool { (day.low ?? .infinity) <= 2 }
+    private func isFreezing(_ day: DayInterpretation) -> Bool { day.isFreezing }
 
     /// "kuzeydoğudan": the direction the wind comes from.
     private func from(_ point: CompassPoint) -> String {

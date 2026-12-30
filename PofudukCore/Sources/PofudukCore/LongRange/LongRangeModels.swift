@@ -124,9 +124,13 @@ public struct RunCompleteness: Codable, Equatable, Sendable {
 public struct RunSelection: Codable, Equatable, Sendable {
     public var run: ForecastRun
     public var newerIncomplete: [RunCompleteness]
-    public init(run: ForecastRun, newerIncomplete: [RunCompleteness] = []) {
+    /// The last hour after the start of the run that a report can use, when the source has the run beyond the regular
+    /// horizon (`OpenMeteoEnsemble.lastHour`); nil everywhere else.
+    public var lastHour: Int?
+    public init(run: ForecastRun, newerIncomplete: [RunCompleteness] = [], lastHour: Int? = nil) {
         self.run = run
         self.newerIncomplete = newerIncomplete
+        self.lastHour = lastHour
     }
 }
 

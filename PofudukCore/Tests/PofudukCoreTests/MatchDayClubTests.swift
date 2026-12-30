@@ -240,6 +240,58 @@ final class MatchDayClubTests: XCTestCase {
         XCTAssertEqual(try ClubCatalog.decode(from: Data(#"{"clubs":[]}"#.utf8)).clubs, [])
     }
 
+    // MARK: - colours and scarf
+
+    func testDecodesTheColoursOfAClub() throws {
+        func colors(_ field: String) throws -> [String] {
+            let text = #"{"clubs":[{"id":"Q1","name":"A",\#(field)"stadium":{"name":"S","lat":1,"lon":1,"timezone":"UTC"}}]}"#
+            return try ClubCatalog.decode(from: Data(text.utf8)).clubs[0].colors.map { String(format: "#%06X", $0.rgb) }
+        }
+        XCTAssertEqual(try colors(##""colors":["#FFED00","#00205b"],"##), ["#FFED00", "#00205B"])
+        XCTAssertEqual(try colors(##""colors":["#010203","#FFFFFF","#000000"],"##), ["#010203", "#FFFFFF", "#000000"])
+        // Older tables have none, and colours that cannot be read never cost the club.
+        for none in ["", #""colors":null,"#, #""colors":[],"#, ##""colors":"#FFED00","##, #""colors":[1],"#, #""colors":["FFED00"],"#,
+                     ##""colors":["#FFED0"],"##, ##""colors":["#FFED0G"],"##, ##""colors":["#FFED00","sarı"],"##,
+                     ##""colors":["#010101","#020202","#030303","#040404"],"##] {
+            XCTAssertEqual(try colors(none), [], none)
+        }
+    }
+
+    func testTheScarfTakesTheClubsColoursInOrder() throws {
+        func scarf(_ hexes: String...) -> ClubScarf? { ClubScarf(colors: hexes.compactMap(ClubColor.init(hex:))) }
+        func hexes(_ scarf: ClubScarf?) -> [String]? {
+            scarf.map { [$0.body, $0.stripe, $0.fringe].map { String(format: "#%06X", $0.rgb) } }
+        }
+        XCTAssertNil(scarf())
+        XCTAssertNil(club("x", "Renksiz").scarf)
+        XCTAssertEqual(hexes(scarf("#FFED00", "#00205B")), ["#FFED00", "#00205B", "#00205B"])
+        XCTAssertEqual(hexes(scarf("#E30A17", "#000000", "#FFFFFF")), ["#E30A17", "#000000", "#FFFFFF"])
+        // One colour: white or dark stripes, whichever shows better.
+        XCTAssertEqual(hexes(scarf("#E30613")), ["#E30613", "#FFFFFF", "#FFFFFF"])
+        XCTAssertEqual(hexes(scarf("#0B1560")), ["#0B1560", "#FFFFFF", "#FFFFFF"])
+        XCTAssertEqual(hexes(scarf("#FFFFFF")), ["#FFFFFF", "#1F2233", "#1F2233"])
+        XCTAssertEqual(hexes(scarf("#FFED00")), ["#FFED00", "#1F2233", "#1F2233"])
+    }
+
+    func testColourPartsAndContrast() throws {
+        let color = try XCTUnwrap(ClubColor(hex: "#FF8000"))
+        XCTAssertEqual(color.red, 1)
+        XCTAssertEqual(color.green, 128.0 / 255, accuracy: 1e-9)
+        XCTAssertEqual(color.blue, 0)
+        let black = try XCTUnwrap(ClubColor(hex: "#000000")), white = try XCTUnwrap(ClubColor(hex: "#FFFFFF"))
+        XCTAssertEqual(black.contrast(with: white), 21, accuracy: 1e-9)
+        XCTAssertEqual(white.contrast(with: black), 21, accuracy: 1e-9)
+        XCTAssertEqual(color.contrast(with: color), 1)
+        // The line around the scarf shows on the cloud, on the light page and on the dark one.
+        for page in ["#FFFFFF", "#DBE0FF", "#DCE1F4", "#24263D"] {
+            XCTAssertGreaterThan(ClubScarf.outline.contrast(with: try XCTUnwrap(ClubColor(hex: page))), 2, page)
+        }
+    }
+
+    func testTheScarfIsSaidWithoutACaseEndingOnTheClub() {
+        XCTAssertEqual(MatchDayTexts.scarfLabel(club: "Fenerbahçe"), "Pofuduk, Fenerbahçe renklerinde bir atkı takmış")
+    }
+
     // MARK: - match
 
     func testMatchesTheWholeNameOrAnAliasIgnoringCaseAccentsAndLegalWords() {

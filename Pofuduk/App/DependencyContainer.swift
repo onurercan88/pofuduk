@@ -37,6 +37,8 @@ final class DependencyContainer {
     private let rainMap: RainMapProviding
     /// nil until the owner runs the fixtures Worker (`MatchDayServiceURL`).
     private let matchDay: MatchDayService?
+    /// Who says that the App Store has a newer version ("Pofuduk'un yeni sürümü var."); nil = nobody is asked.
+    private let storeVersions: StoreVersionSource?
     /// Open-Meteo's ensemble API as a second source for the long-range screen, for when the published data is
     /// missing or old, and for places abroad, which it does not cover. On since 2026-12-01, because the scheduled
     /// publishing never ran, so in practice this is the data source. Open-Meteo has not yet answered whether a free,
@@ -74,6 +76,7 @@ final class DependencyContainer {
          matchDay: MatchDayService? = nil,
          initialDemoScenario: MockWeatherData.Scenario? = nil,
          searchPlaces: (@MainActor (String) async -> [Place])? = nil,
+         storeVersions: StoreVersionSource? = nil,
          now: @escaping () -> Date = { Date() }) {
         // Created here (main actor) rather than as default arguments, which are evaluated nonisolated.
         let keychain = KeychainSecretStore()
@@ -119,6 +122,7 @@ final class DependencyContainer {
             MatchDayService(matches: WorkerNextMatchProvider(http: http, baseURL: url), weather: forecasts,
                             pastWeather: OpenMeteoPastWeather(http: URLSessionHTTPClient(timeout: 5, retry: false)))
         }
+        self.storeVersions = storeVersions ?? Self.makeStoreVersions()
         self.preferencesStore = preferencesStore ?? UserPreferencesStore()
         self.notifications = notifications ?? NotificationCoordinator(
             scheduler: UserNotificationService(), store: NotificationPreferenceStore(),
@@ -277,6 +281,26 @@ final class DependencyContainer {
         #endif
         return WeatherAdventureViewModel(configuration: configuration, scoreStore: adventureScoreStore,
                                          makeSpeech: makeGameSpeech, seed: seed)
+    }
+
+    func makeUpdateCardModel(defaults: UserDefaults = .standard) -> UpdateCardModel {
+        let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return UpdateCardModel(notice: UpdateNotice(installed: installed.flatMap { AppVersion($0) }, defaults: defaults),
+                               source: storeVersions, now: now)
+    }
+
+    /// Only the app people install asks. Tests and the CI pictures are debug builds.
+    private static func makeStoreVersions() -> StoreVersionSource? {
+        guard !isDebugBuild else { return nil }
+        return AppStoreVersionSource(http: URLSessionHTTPClient(timeout: 10, retry: false))
+    }
+
+    private static var isDebugBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
     }
 
     /// The fixtures Worker's address from Info.plist (`MatchDayServiceURL`); empty until the owner has deployed it.

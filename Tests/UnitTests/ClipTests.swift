@@ -57,8 +57,10 @@ final class ClipTests: XCTestCase {
         return VoiceSentence(samples: samples, words: text.words.enumerated().map { VoiceWordTime(sample: $0 * syllable, subtitle: $1.subtitle) })
     }
 
-    private func clip(_ scenario: MockWeatherData.Scenario, at place: Place = MockWeatherData.istanbul, for recipient: ClipRecipient = .everyone) throws -> WeatherClip {
-        try XCTUnwrap(WeatherClipEngine().clip(of: MockWeatherData.snapshot(scenario, now: Self.now, place: place), for: recipient, now: Self.now))
+    private func clip(_ scenario: MockWeatherData.Scenario, at place: Place = MockWeatherData.istanbul, for recipient: ClipRecipient = .everyone,
+                      receiver: String = "", sender: String = "") throws -> WeatherClip {
+        try XCTUnwrap(WeatherClipEngine().clip(of: MockWeatherData.snapshot(scenario, now: Self.now, place: place), for: recipient, now: Self.now,
+                                               receiver: ClipName.check(receiver).name, sender: ClipName.check(sender).name))
     }
 
     /// Rain that is only possible, in the afternoon and in the evening: a card of two lines above his umbrella.
@@ -199,6 +201,24 @@ final class ClipTests: XCTestCase {
         try sheet(showers(), "showers")
     }
 
+    /// The longest greetings that the names allow.
+    func testPicturesWithNames() throws {
+        let short = try clip(.sunny, for: .lovedOne, receiver: "Ayşe", sender: "Onur")
+        let long = try clip(.snowy, for: .friend, receiver: "Abdurrahman Muhammed Can", sender: "Abdurrahman Muhammed Can")
+        let word = try clip(.cloudy, receiver: "Abdurrahmanoğullarından", sender: "Şerife Nur Hacıosmanoğlu")
+        var scenes: [ClipScene] = []
+        for clip in [short, long, word] {
+            let timeline = timeline(clip), pictures = ClipPictures(timeline)
+            XCTAssertTrue(clip.sentences[1].hasSuffix("selam gönderdi!"))
+            scenes += [pictures.scene(at: timeline.sentences[0].from + 0.4), pictures.scene(at: timeline.sentences[1].from + 0.4)]
+        }
+        let renderer = ImageRenderer(content: HStack(spacing: 8) { ForEach(scenes.indices, id: \.self) { scenes[$0] } })
+        renderer.scale = 1
+        try keep(try XCTUnwrap(renderer.uiImage).pngData(), as: "check-clip-names.png")
+        XCTAssertEqual(ClipScene.fontSizes(for: "Merhaba Ayşe, ben Pofuduk!"), [22, 20, 18, 16, 14])
+        XCTAssertEqual(ClipScene.fontSizes(for: "Merhaba Mmmmmmmmmmmmmmmmmmmmmmmm, ben Pofuduk!"), [14], "no word is broken in two")
+    }
+
     func testTheCardIsNeverCut() throws {
         func lines(_ clip: WeatherClip) -> [String] { ClipPictures(timeline(clip)).scene(at: 1).cardLines }
         XCTAssertEqual(lines(try clip(.rainyAfternoon)), ["21 Aralık Pazartesi · Öğlen yağmurlu"])
@@ -286,6 +306,40 @@ final class ClipTests: XCTestCase {
         studio.close()
         XCTAssertNil(studio.clip)
         XCTAssertEqual(studio.recipient, .everyone)
+    }
+
+    func testNamesAreInHisWords() async {
+        let making = Making()
+        let studio = studio(making)
+        studio.open(home: home)
+        await wait { studio.clip != nil }
+        studio.receiver = "ayşe"
+        studio.sender = "onur"
+        XCTAssertEqual(studio.clip?.sentences.prefix(2), ["Merhaba Ayşe, ben Pofuduk!", "Onur selam gönderdi!"])
+        // For his mother there is no field for her name: what was typed there does not count.
+        studio.receiver = "Ayşe 1"
+        XCTAssertEqual(studio.receiverCheck.refusal, .letters)
+        XCTAssertEqual(studio.clip?.sentences.first, "Merhaba, ben Pofuduk!")
+        studio.choose(.mother)
+        XCTAssertNil(studio.receiverCheck.refusal)
+        XCTAssertEqual(studio.clip?.sentences.prefix(2), ["Anneciğim, merhaba!", "Onur sana selam gönderdi!"])
+        studio.choose(.friend)
+        studio.makeVideo()
+        XCTAssertNil(studio.progress, "not with a name that he refuses")
+        studio.receiver = "Ayşe"
+        studio.sender = "salak"
+        studio.makeVideo()
+        XCTAssertNil(studio.progress)
+        studio.sender = ""
+        studio.makeVideo()
+        XCTAssertEqual(studio.progress, 0)
+        making.result = .success(URL(fileURLWithPath: "/clip.mp4"))
+        await wait { studio.file != nil }
+        studio.again()
+        XCTAssertEqual(studio.clip?.sentences.first, "Canım arkadaşım Ayşe, merhaba!", "still there for another try")
+        studio.close()
+        XCTAssertEqual(studio.receiver, "", "nothing is kept")
+        XCTAssertNil(studio.clip)
     }
 
     func testWithoutANetworkItCanBeTriedAgain() async {

@@ -205,6 +205,10 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         let noon = ForecastRun(referenceTime: F.utc(2026, 12, 1, 12))
         XCTAssertEqual(OpenMeteoEnsemble.forecastDays(run: noon, horizonHours: 384, now: F.utc(2026, 12, 1, 19)), 17)
         XCTAssertEqual(OpenMeteoEnsemble.forecastDays(run: noon, horizonHours: 24, now: F.utc(2026, 12, 1, 19)), 2)
+        // The last window of a run of 00:00 ends at 00:00: that hour belongs to one more day.
+        let midnight = ForecastRun(referenceTime: F.utc(2026, 12, 1))
+        XCTAssertEqual(OpenMeteoEnsemble.forecastDays(run: midnight, horizonHours: 384, now: F.utc(2026, 12, 1, 8)), 17)
+        XCTAssertEqual(OpenMeteoEnsemble.forecastDays(run: midnight, horizonHours: 180, now: F.utc(2026, 12, 1, 8)), 8)
     }
 
     // MARK: - The provider
@@ -215,9 +219,12 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         func next() -> Int { lock.withLock { value += 1; return value } }
     }
 
-    private func metaFile(run seconds: Int) -> Data {
+    /// - Parameter hours: how far the data reach after the run (the end itself excluded): 387 in the real file of a run
+    ///   that ends at 384 h.
+    private func metaFile(run seconds: Int, dataEndAfter hours: Int = 387) -> Data {
         Data(String(decoding: OpenMeteoFixtures.meta, as: UTF8.self)
-            .replacingOccurrences(of: "1796104800", with: String(seconds)).utf8)
+            .replacingOccurrences(of: "1796104800", with: String(seconds))
+            .replacingOccurrences(of: "1797498000", with: String(seconds + hours * 3600)).utf8)
     }
 
     /// Serves the status file and a 17-day answer; `statusFile` may change between the two status requests.
@@ -286,6 +293,251 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         }
     }
 
+    // MARK: - The run of 00:00 beyond 384 hours
+
+    /// The morning of 2026-12-30: the status file names the 00:00 run of the 29th again, with its data up to 35 days.
+    private let yesterday = ForecastRun(referenceTime: F.utc(2026, 12, 29))
+    private let morning = F.utc(2026, 12, 30, 6)
+
+    /// Requests of that morning. The answer starts today at 00:00 UTC and has as many days as were asked for.
+    private func morningServer(status: @escaping @Sendable (Int) -> Data,
+                               _ values: @escaping @Sendable (String, Int, Int) -> Double?) -> RoutedHTTPClient {
+        let calls = Counter()
+        return RoutedHTTPClient { [self] url in
+            if url.path.hasSuffix("meta.json") { return HTTPResponse(data: status(calls.next()), statusCode: 200) }
+            let days = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                .first { $0.name == "forecast_days" }?.value.flatMap(Int.init) ?? 0
+            return HTTPResponse(data: answer(hours: days * 24, start: F.utc(2026, 12, 30), values), statusCode: 200)
+        }
+    }
+
+    /// Hour of yesterday's run → position in an answer that starts today.
+    private func position(_ hour: Int) -> Int { hour - 24 }
+
+    func testOnlyAMidnightRunWithLaterDataGoesOn() {
+        func last(_ run: Date, _ hours: Int?) -> Int? {
+            OpenMeteoEnsemble.lastHour(run: ForecastRun(referenceTime: run),
+                                       dataEnd: hours.map { run.addingTimeInterval(Double($0) * 3600) })
+        }
+        let midnight = F.utc(2026, 12, 29)
+        XCTAssertEqual(last(midnight, 843), 462, "three days of age and one more window, not all 35 days")
+        XCTAssertNil(last(midnight, 387), "the first delivery ends at 384 hours: what follows is an older run's")
+        XCTAssertEqual(last(midnight, 391), 390)
+        XCTAssertEqual(last(midnight, 396), 390, "the end itself is not covered")
+        XCTAssertNil(last(midnight, nil))
+        for hour in [6, 12, 18] {
+            XCTAssertNil(last(F.utc(2026, 12, 29, hour), 387))
+            XCTAssertNil(last(F.utc(2026, 12, 29, hour), 843), "these runs end at 384 hours, whatever the file says")
+        }
+    }
+
+    func testYesterdaysMidnightRunGivesTheSixteenthDayInTheMorning() async throws {
+        let status = metaFile(run: 1_798_502_400, dataEndAfter: 843)
+        let http = morningServer(status: { _ in status }, calm)
+        let provider = OpenMeteoEnsembleProvider(http: http)
+        let selection = try await provider.latestRun(horizonHours: 384, now: morning)
+        XCTAssertEqual(selection.run, yesterday)
+        XCTAssertEqual(selection.lastHour, 462)
+        let forecast = try await provider.forecast(for: F.istanbul, selection: selection, horizonHours: 384, now: morning)
+        XCTAssertTrue(http.requests[1].absoluteString.contains("forecast_days=19"), http.requests[1].absoluteString)
+        XCTAssertEqual(forecast.horizonHours, 462)
+        XCTAssertEqual(forecast.selection, selection)
+
+        let report = EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning)
+        let last = try XCTUnwrap(report.days.last)
+        XCTAssertEqual(last.dayNumber, 16, "never a 17th day, although the data go on")
+        XCTAssertEqual(last.date, F.utc(2027, 1, 13, 21), "14 January in Istanbul")
+        XCTAssertFalse(last.isPartial)
+        XCTAssertEqual(last.windowCount, 4)
+        XCTAssertEqual(last.maximumTemperature?.count, 31)
+        XCTAssertEqual(last.precipitation?.validMembers, 31)
+        let row = try XCTUnwrap(DayOutlookEngine().daysAfterTomorrow(in: nil, goingOnWith: report, now: morning))
+        XCTAssertEqual(row.title, "1 – 14 Ocak")
+        // The answer starts today: yesterday's windows aren't in it, and nobody misses them.
+        XCTAssertEqual(forecast.series[.precipitation]?[0].values.count, 0)
+        XCTAssertEqual(report.incompleteMembers, [])
+        XCTAssertEqual(report.missingMembers, [])
+
+        // A shorter question stays short.
+        let short = try await provider.latestRun(horizonHours: 240, now: morning)
+        XCTAssertNil(short.lastHour)
+    }
+
+    /// Whatever the place and however old the run (three days at most): day 16 is whole and the last one.
+    func testTheSixteenthDayIsWholeInEveryTimeZone() throws {
+        let data = answer(hours: 19 * 24, start: F.utc(2026, 12, 30), calm)
+        let forecast = try OpenMeteoEnsemble.forecast(from: data, run: yesterday, requested: F.istanbul, horizonHours: 384,
+                                                      lastHour: 462, now: morning)
+        for name in ["Pacific/Honolulu", "America/Los_Angeles", "America/New_York", "Europe/Istanbul", "Asia/Kolkata",
+                     "Asia/Tokyo", "Pacific/Auckland"] {
+            let zone = try XCTUnwrap(TimeZone(identifier: name))
+            for age in [28, 33, 41, 52, 63, 72] {
+                let now = yesterday.referenceTime.addingTimeInterval(Double(age) * 3600)
+                let days = EnsembleAnalysisEngine().analyze(forecast, timeZone: zone, now: now).days
+                XCTAssertEqual(days.last?.dayNumber, 16, "\(name), \(age) h")
+                XCTAssertEqual(days.last?.isPartial, false, "\(name), \(age) h")
+            }
+        }
+    }
+
+    func testTheOtherRunsKeepTheirLimit() async throws {
+        // The run of 06:00: the answer goes on (with an older run's hours), the report doesn't.
+        let status = metaFile(run: 1_798_502_400 + 6 * 3600)
+        let http = morningServer(status: { _ in status }, calm)
+        let provider = OpenMeteoEnsembleProvider(http: http)
+        let selection = try await provider.latestRun(horizonHours: 384, now: morning)
+        XCTAssertNil(selection.lastHour)
+        let forecast = try await provider.forecast(for: F.istanbul, selection: selection, horizonHours: 384, now: morning)
+        XCTAssertTrue(http.requests[1].absoluteString.contains("forecast_days=16"), http.requests[1].absoluteString)
+        XCTAssertEqual(forecast.horizonHours, 384)
+        XCTAssertEqual(forecast.series[.precipitation]?.count, 64)
+        // It ends on 14 January at 06:00 UTC: one window of the 16th day in Istanbul, none of it in New York.
+        let here = EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning)
+        XCTAssertEqual(here.days.last?.dayNumber, 16)
+        XCTAssertEqual(here.days.last?.isPartial, true)
+        XCTAssertEqual(DayOutlookEngine().daysAfterTomorrow(in: nil, goingOnWith: here, now: morning)?.title, "1 – 13 Ocak")
+        // In the east the day began earlier, but it isn't over there either.
+        let tokyo = EnsembleAnalysisEngine().analyze(forecast, timeZone: try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo")), now: morning)
+        XCTAssertEqual(tokyo.days.last?.isPartial, true)
+        let newYork = EnsembleAnalysisEngine().analyze(forecast, timeZone: try XCTUnwrap(TimeZone(identifier: "America/New_York")), now: morning)
+        XCTAssertEqual(newYork.days.last?.dayNumber, 15)
+    }
+
+    /// At 387 and 393 h another run's temperatures stay, and the hours around them are interpolated with those.
+    func testTheJoinOfTheDeliveriesMakesNoExtremes() throws {
+        let foreign = Set(Array(385...389) + Array(391...395)).map(position)
+        func reading(_ special: [Int: Double] = [:]) throws -> EnsembleForecast {
+            let data = answer(hours: 19 * 24, start: F.utc(2026, 12, 30)) { name, member, hour in
+                if name == "precipitation" { return 0.5 }
+                guard name == "temperature_2m" else { return calm(name, member, hour) }
+                return special[hour] ?? (foreign.contains(hour) ? (member % 2 == 0 ? 25 : -10) : 10)
+            }
+            return try OpenMeteoEnsemble.forecast(from: data, run: yesterday, requested: F.istanbul, horizonHours: 384,
+                                                  lastHour: 462, now: morning)
+        }
+        func lastDay(_ forecast: EnsembleForecast) throws -> EnsembleDay {
+            try XCTUnwrap(EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning).days.last)
+        }
+        let day = try lastDay(try reading())
+        XCTAssertEqual(day.dayNumber, 16)
+        XCTAssertEqual(day.maximumTemperature?.p90, 10)
+        XCTAssertEqual(day.minimumTemperature?.p10, 10)
+        XCTAssertEqual(day.precipitation?.amount.median, 12, "the rain of all 24 hours")
+        // What the second delivery brought itself counts: 390 and 396 h, and from there every hour.
+        XCTAssertEqual(try lastDay(try reading([position(390): 3])).minimumTemperature?.median, 3)
+        XCTAssertEqual(try lastDay(try reading([position(396): 14])).maximumTemperature?.median, 14)
+        XCTAssertEqual(try lastDay(try reading([position(399): 15])).maximumTemperature?.median, 15)
+        // 384 h is the end of the first delivery: part of its own window only.
+        let warm = try reading([position(384): 20])
+        XCTAssertEqual(try lastDay(warm).maximumTemperature?.median, 10)
+        XCTAssertEqual(warm.series[.temperature2mMax]?[63].values[0], 20)
+    }
+
+    /// Wind, humidity, pressure and temperature of 384 h are another run's than those after it, and in Istanbul that
+    /// hour is 03:00 of the 16th day.
+    func testTheInstantsAtTheJoinDoNotCountForTheSixteenthDay() throws {
+        let data = answer(hours: 19 * 24, start: F.utc(2026, 12, 30)) { name, member, hour in
+            guard hour == position(384) else { return calm(name, member, hour) }
+            switch name {
+            case "temperature_2m": return 20
+            case "wind_speed_10m": return 90
+            case "relative_humidity_2m": return 100
+            case "pressure_msl": return 980
+            default: return calm(name, member, hour)
+            }
+        }
+        func read(lastHour: Int?) throws -> EnsembleForecast {
+            try OpenMeteoEnsemble.forecast(from: data, run: yesterday, requested: F.istanbul, horizonHours: 384,
+                                           lastHour: lastHour, now: morning)
+        }
+        let instants: [ForecastVariable] = [.temperature2m, .relativeHumidity2m, .windU10m, .windV10m, .seaLevelPressure]
+        let join = yesterday.referenceTime.addingTimeInterval(384 * 3600)
+        let forecast = try read(lastHour: 462)
+        for variable in instants {
+            XCTAssertEqual(forecast.series[variable]?.count, 76, "77 windows, one instant less: \(variable)")
+            XCTAssertEqual(forecast.series[variable]?.contains { $0.validTime == join }, false, "\(variable)")
+        }
+        let day = try XCTUnwrap(EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning).days.last)
+        XCTAssertEqual(day.dayNumber, 16)
+        XCTAssertFalse(day.isPartial)
+        XCTAssertEqual(try XCTUnwrap(day.windSpeed).maximum, 5, accuracy: 1e-9, "18 km/h")
+        XCTAssertEqual(day.windSpeed?.count, 31)
+        XCTAssertEqual(day.humidity?.median, 50)
+        XCTAssertEqual(day.pressure?.median, 1015)
+        // The windows that end there are the first delivery's as a whole.
+        XCTAssertEqual(forecast.series[.temperature2mMax]?[63].validTime, join)
+        XCTAssertEqual(forecast.series[.temperature2mMax]?[63].values[0], 20)
+        XCTAssertEqual(forecast.series[.precipitation]?[63].values.count, 31)
+        // Without the later hours there is no join: the last instant stays.
+        let first = try read(lastHour: nil)
+        for variable in instants { XCTAssertEqual(first.series[variable]?.last?.validTime, join, "\(variable)") }
+        XCTAssertEqual(first.series[.seaLevelPressure]?.last?.values[0], 980)
+    }
+
+    func testBeyondTheHorizonNothingIsListedAsMissing() throws {
+        // The answer has no numbers after 400 h, and one member less in the window before that.
+        let data = answer(hours: 19 * 24, start: F.utc(2026, 12, 30)) { name, member, hour in
+            hour > position(400) || (member == 5 && hour > position(396)) ? nil : calm(name, member, hour)
+        }
+        func read(_ data: Data) throws -> EnsembleForecast {
+            try OpenMeteoEnsemble.forecast(from: data, run: yesterday, requested: F.istanbul, horizonHours: 384, lastHour: 462, now: morning)
+        }
+        let forecast = try read(data)
+        XCTAssertEqual(forecast.horizonHours, 396)
+        XCTAssertEqual(forecast.series[.precipitation]?.count, 66)
+        XCTAssertEqual(forecast.series[.temperature2m]?.last?.values.count, 31)
+        let days = EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning).days
+        XCTAssertEqual(days.last?.isPartial, true, "half of the 16th day is no 16th day")
+        // No later hours at all: as before.
+        let none = try read(answer(hours: position(384) + 1, start: F.utc(2026, 12, 30), calm))
+        XCTAssertEqual(none.horizonHours, 384)
+        XCTAssertEqual(none.series[.precipitation]?.count, 64)
+    }
+
+    /// The same run comes twice: a copy from its first delivery must not stand in for the second one.
+    func testACopyOfTheFirstDeliveryIsReplacedByTheSecond() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lr-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = metaFile(run: 1_798_502_400), second = metaFile(run: 1_798_502_400, dataEndAfter: 843)
+        let http = morningServer(status: { _ in first }, calm)
+        func ask(_ now: Date) async throws -> EnsembleForecast {
+            try await CachedEnsembleForecastRepository(provider: OpenMeteoEnsembleProvider(http: http), directory: directory)
+                .ensembleForecast(for: F.istanbul, horizonHours: 384, now: now)
+        }
+        func downloads() -> Int { http.requests.filter { $0.path.hasSuffix("ensemble") }.count }
+        func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: directory.path) }
+
+        let early = try await ask(F.utc(2026, 12, 29, 10))
+        XCTAssertEqual(early.horizonHours, 384)
+        XCTAssertEqual(try files().map { $0.hasSuffix("_2026122900.json") }, [true], "the name of the copies so far")
+        let answered = http.route
+        http.route = { url in
+            url.path.hasSuffix("meta.json") ? HTTPResponse(data: second, statusCode: 200) : try answered(url)
+        }
+        let late = try await ask(morning)
+        XCTAssertEqual(late.horizonHours, 462)
+        XCTAssertEqual(downloads(), 2)
+        XCTAssertEqual(try files().count, 1, "the first copy is gone")
+        _ = try await ask(morning)
+        XCTAssertEqual(downloads(), 2, "read from the copy")
+        http.route = { _ in throw WeatherError.network }
+        let offline = try await ask(morning)
+        XCTAssertTrue(offline.isCachedFallback)
+        XCTAssertEqual(offline.horizonHours, 462)
+    }
+
+    func testARunThatGrowsBetweenTheRequestsIsNotTrusted() async throws {
+        let first = metaFile(run: 1_798_502_400), second = metaFile(run: 1_798_502_400, dataEndAfter: 843)
+        let provider = OpenMeteoEnsembleProvider(http: morningServer(status: { $0 == 1 ? first : second }, calm))
+        let selection = try await provider.latestRun(horizonHours: 384, now: morning)
+        do {
+            _ = try await provider.forecast(for: F.istanbul, selection: selection, horizonHours: 384, now: morning)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? LongRangeError, .network)
+        }
+    }
+
     // MARK: - In the report
 
     /// Sixteen days of plain weather for the whole ensemble.
@@ -312,6 +564,9 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertNotNil(day.pressure)
         XCTAssertNil(day.snow, "no snow from this source")
         XCTAssertNil(day.temperature850, "no air mass from this source")
+        let last = try XCTUnwrap(report.days.first { $0.dayNumber == 16 })
+        XCTAssertFalse(last.isPartial)
+        XCTAssertNotNil(last.maximumTemperature, "the 16th day is whole")
     }
 
     /// The app's own sources with a place abroad: the published files answer 404 for its cell.

@@ -1,6 +1,6 @@
 # Club catalog (Maç Günü)
 
-Builds the club table the apps ship: club names, aliases and the ground (name, coordinates, time zone). The app never
+Builds the club table the apps ship: club names, aliases, colours and the ground (name, coordinates, time zone). The app never
 asks Wikidata or Nominatim; it only reads this table (see `MATCHDAY.md`). Plain Node 18+, no dependencies.
 
 ```powershell
@@ -14,9 +14,10 @@ cd tools\club-catalog; node --test                             # build.test.mjs
 | --- | --- |
 | `data/*.json` | Regional shards, the reviewed raw data: `{region, clubs:[{id, name, aliases, country, league, stadium:{name,lat,lon}, source, confidence, note}], unresolved}`. `id` is the club's Wikidata item. |
 | `overrides.json` | Manual decisions that win over the shards (below). |
-| `build.mjs` | Reads both, checks, writes the outputs. Exports its functions for the tests. |
-| `out/clubs.json` | The shipped JSON `{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`, compact, no trailing newline. |
-| `out/report.json` | Dropped aliases, merged duplicates, overrides applied, clubs per country. |
+| `colors.json` | The clubs' colours for Pofuduk's scarf on the match-day screen (below). |
+| `build.mjs` | Reads all of them, checks, writes the outputs. Exports its functions for the tests. |
+| `out/clubs.json` | The shipped JSON `{"clubs":[{"id","name","aliases","colors"?,"stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`, compact, no trailing newline. |
+| `out/report.json` | Dropped aliases, merged duplicates, overrides applied, clubs without colours, clubs per country. |
 | `PofudukCore/.../Data/FootballClubs.swift`, `<android>/core/.../data/FootballClubs.kt` | Generated. Both embed the identical JSON text (one club per source line) and define `ClubCatalog.bundled`. Never edit by hand; the next build overwrites them. |
 
 Order: the clubs pinned in `overrides.json` (`pinFirst`: Fenerbahçe, Galatasaray, Beşiktaş, Trabzonspor), the other Turkish
@@ -38,7 +39,10 @@ Every entry needs a `reason`; an entry whose club is gone fails the build, so a 
 - `stadiumNames`: `{names:{"<name in the shard>":"<shown name>"}, reason}`. The app says the ground aloud, so grounds in Turkey are shown by their Turkish name; the shard's name is shipped as `stadium.aliases` (UEFA fixtures use the English one). A name no club uses any more fails the build.
 - `pinFirst`: `{ids:[...], reason}`.
 
-After editing the shards or overrides: run the build, then `scripts\swift-core.cmd test --filter MatchDay` and, in the Android repo, `scripts\gradle.cmd :core:test --tests "*matchday*"`. The two platform tests (`MatchDayCatalogDataTests` / `MatchDayCatalogDataTest`) check the data again with the apps' own `fold`.
+## colors.json
+`{"_about":"...", "colors":{"<club id>":{"colors":["#RRGGBB", ...], "source":"..."}}}`: one to three colours of a club, the main one first (the wool of the scarf, its stripes, its fringe). The build stops on an id no club has, a colour that is not `#RRGGBB`, more than three, a missing `source`, and two colours of one club that look alike (`colorDistance` under `MIN_COLOR_DISTANCE`: the stripes would not show). A club without an entry ships without `"colors"` and Pofuduk wears no scarf for it; `out/report.json` lists them. Colours are facts, not a crest or a kit: never add those. The match-fixtures Worker reads only ids, names and aliases, so a colour change needs no `npm run keys` and no deploy.
+
+After editing the shards, overrides or colours: run the build, then `scripts\swift-core.cmd test --filter MatchDay` and, in the Android repo, `scripts\gradle.cmd :core:test --tests "*matchday*"`. The two platform tests (`MatchDayCatalogDataTests` / `MatchDayCatalogDataTest`) check the data again with the apps' own `fold`.
 
 ## Refreshing a shard from Wikidata
 1. Take the club list of the league from the current season page on Wikipedia and the Wikidata item (`Q...`) behind each club article.

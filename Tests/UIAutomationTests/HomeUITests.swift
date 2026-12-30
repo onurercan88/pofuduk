@@ -108,6 +108,7 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Örnek veri — gerçek maç değil"].exists)
         XCTAssertTrue(app.staticTexts["Stadın havası"].exists)
         XCTAssertTrue(app.staticTexts["Stadın çevresinde önümüzdeki günler"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Pofuduk, Beşiktaş renklerinde bir atkı takmış"].exists)
         // Leaves no club behind for the other tests.
         let change = app.buttons["Takımı değiştir"]
         for _ in 0..<6 where !change.isHittable { app.swipeUp() }
@@ -246,7 +247,19 @@ final class HomeUITests: XCTestCase {
         for title in ["Kar grafiği", "Kar kalınlığı grafiği (cm)"] {
             XCTAssertTrue(app.staticTexts[title].exists, "chart card \(title) is missing")
         }
+        // The row of days goes on with the days of the report.
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'eğilim, en yüksek yaklaşık'")).firstMatch.exists)
         if let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] {
+            // The row at its start, where the two kinds of days meet, and at its end.
+            let row = app.scrollViews["next-days-row"]
+            for _ in 0..<4 where row.exists && !row.isHittable { app.swipeUp() }
+            for page in 0..<4 where row.exists && row.isHittable {
+                let file = URL(fileURLWithPath: "\(artifacts)/longrange-days-\(page).png")
+                try? app.screenshot().pngRepresentation.write(to: file)
+                row.swipeLeft()
+                Thread.sleep(forTimeInterval: 1)
+            }
             // The charts share one card: its button brings the snow chart into view.
             let snow = app.buttons["Kar"]
             for _ in 0..<8 where !snow.isHittable { app.swipeUp() }
@@ -352,6 +365,39 @@ final class HomeUITests: XCTestCase {
             let isOffered = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch.exists
             print("AUDIT: share sheet | \(title) offered: \(isOffered)")
         }
+    }
+
+    /// Pictures of the two name fields of a video: while one is typed, and with a name that he refuses. Skipped where no video can be
+    /// made, as above.
+    func testNamesInAVideo() throws {
+        guard let artifacts = ProcessInfo.processInfo.environment["POFUDUK_SAMPLE_DIR"] else {
+            throw XCTSkip("Pictures only: no folder to save them in.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-pofuduk.manualPlate", "6", "-pofuduk.soundOn", "NO", "-pofuduk.openClips", "YES"]
+        app.launch()
+        func shoot(_ name: String) {
+            let file = URL(fileURLWithPath: "\(artifacts)/check-clip-names-\(name).png")
+            try? app.screenshot().pngRepresentation.write(to: file)
+        }
+        let receiver = app.textFields["Kimin adını söylesin?"]
+        guard receiver.waitForExistence(timeout: 60) else {
+            shoot("unavailable")
+            throw XCTSkip("No video on this runner.")
+        }
+        for _ in 0..<3 where !receiver.isHittable { app.swipeUp() }
+        guard receiver.isHittable else {
+            shoot("unreachable")
+            throw XCTSkip("The field is out of reach.")
+        }
+        receiver.tap()
+        receiver.typeText("ayşe")
+        let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Merhaba Ayşe, ben Pofuduk!")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "his words follow while typing")
+        shoot("typing")
+        receiver.typeText(" 1")
+        XCTAssertTrue(app.staticTexts["İsimde yalnızca harf olabilir."].waitForExistence(timeout: 8))
+        shoot("refused")
     }
 
     /// Sound is off here, so the whole narration is shown as text: the button on the long-range screen and the

@@ -200,7 +200,7 @@ class Stage1:                                      # port of SpeechTextNormalize
     RULES=[(r'\b([01]?[0-9]|2[0-3])\.([0-5][0-9])\b',lambda m:Stage1.clock(m)),(r'(?<=[0-9])\.(?=\s*$)',''),
      (rf'(?<=[0-9])\.(?=\s+[{CAP}])(?!\s+FC\b)',','),(r'\bUV\b','ultraviyole'),(r'\bMGM\b','Meteoroloji'),
      (r'\b[Kk]ar(?=\s+(?:ihtimali|bekleniyor|beklenen|beklendiği|var|başlaması|olabilir|ara|bilgisi|değerleri|ise|ve\s+rüzgâr)\b)',lambda m:m[0]+' yağışı'),
-     (r'\b[Kk]ar(?=\s+gösteriyor\b)',lambda m:m[0]+' örtüsü'),(r'\b[Kk]arlı\b',lambda m:m[0][:3]+' yağışlı'),
+     (r'\b[Kk]ar(?=\s+gösteriyor\b)',lambda m:m[0]+' örtüsü'),(r'\bkarlı\b|\bKarlı\b(?![^.,!?]*(?:, ben Pofuduk!|, merhaba!| selam gönderdi!| seni çok seviyor!))',lambda m:m[0][:3]+' yağışlı'),
      (r'−(?=[0-9])','eksi '),(r'−(?![0-9])','eksi'),(r'\bhPa\b','hektopaskal'),(r'\bJ/kg\b','jul bölü kilogram'),(r'\bm/s\b','metre bölü saniye'),
      (r'\bθe\b','teta e'),('⁻⁵',' üzeri eksi 5'),(r'\bs⁻¹','bölü saniye'),('×','çarpı'),('≈','yaklaşık'),('√','karekök '),('Δ','delta ')]
     def __init__(self,sentence):

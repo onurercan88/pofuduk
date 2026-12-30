@@ -74,6 +74,11 @@ Place height for the temperature correction: Open-Meteo elevation API (`/v1/elev
 - App: `PofudukCore/RainMap` (file checks, hours and periods, palette, the sentences about the 150 km around the place), `Features/RainMap` (MapKit overlays: areas, relief, shore, circle). Model output, **not radar**; the screen says so. No radar source is usable for Turkey (Apple gives none to apps, RainViewer's free tier is personal use only and has no forecast frames).
 - Limits: GitHub's scheduler has never fired in this repository (checked 2026-12-11, `event=schedule`: 0 runs), so an hourly Cloudflare cron starts the workflow: `tools/rain-map/trigger-worker` (setup in its README; needs a fine-grained GitHub token, which expires). `raw.githubusercontent.com` is not a CDN (24 frames per map open: about 1 MB on a dry day, measured 2026-12-17; several MB when rain is widespread). A public repository's schedule stops after 60 days without activity.
 
+## Newer version in the App Store ("Yeni sürüm var", 2026-12-30)
+- `https://itunes.apple.com/lookup?id=6835186263&country=tr` (public, no key): `AppStoreVersionSource` reads `version` and `minimumOsVersion` of our own `trackId` and nothing else. The card opens the page address built in `AppStorePage`, never `trackViewUrl`.
+- Rules in Core `UpdateNotice`: asked at most once in 24 hours (a failed question counts), number by number, "Sonra" hides the card for 7 days or until a still newer version. Silent when the phone's iOS is older than the minimum, anything is missing, or the installed version is newer (TestFlight).
+- Debug builds never ask; `-pofuduk.updateCard YES` shows the card.
+
 ## Geocoding
 - Apple `CLGeocoder` / MapKit search (no key) for manual city and destination selection (Phase 4/9).
 

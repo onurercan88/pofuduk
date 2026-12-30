@@ -161,6 +161,10 @@ struct HomeView: View {
                         }
                     }
 
+                    if viewModel.showsUpdate {
+                        UpdateCard { viewModel.update.putOff() }
+                    }
+
                     hero
 
                     // It stays through his laugh after "Hadi keşfedelim!", so the weather card does not flash back.
@@ -275,6 +279,7 @@ struct HomeView: View {
                         }
                     }
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: viewModel.showsUpdate)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }
@@ -342,7 +347,7 @@ struct HomeView: View {
                 .accessibilityElement(children: .combine)
             }
             CharacterView(appearance: viewModel.appearance, size: 230,
-                          isPaused: viewModel.showSkyWorld || viewModel.showQuiz)   // not redrawn behind a full screen
+                          isPaused: viewModel.showSkyWorld || viewModel.showQuiz || viewModel.showMatchDay)   // not redrawn behind a full screen
                 .padding(.top, 8)
                 .onTapGesture { viewModel.tapCharacter() }
                 .accessibilityAddTraits(.isButton)

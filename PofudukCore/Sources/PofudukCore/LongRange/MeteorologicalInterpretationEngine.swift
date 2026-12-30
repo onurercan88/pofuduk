@@ -92,6 +92,9 @@ public struct DayInterpretation: Codable, Equatable, Sendable {
     /// Median of the members' daily mean relative humidity (%) and sea level pressure (hPa).
     public var humidity: Double?
     public var pressure: Double?
+
+    /// So cold that precipitation may well be snow; asked when the model gave no snow for the day.
+    var isFreezing: Bool { (low ?? .infinity) <= 2 }
 }
 
 public struct PeriodInterpretation: Codable, Equatable, Sendable {
@@ -209,7 +212,7 @@ public struct MeteorologicalInterpretationEngine: Sendable {
         return kmh >= settings.moderateWindKmh ? .moderate : .light
     }
 
-    private func day(_ day: EnsembleDay, _ calendar: Calendar) -> DayInterpretation {
+    func day(_ day: EnsembleDay, _ calendar: Calendar) -> DayInterpretation {
         let rain = day.precipitation
         let signal: RainSignal
         switch rain?.significantProbability {

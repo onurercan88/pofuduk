@@ -13,7 +13,8 @@ import Foundation
 /// - wind as speed in km/h and direction instead of components;
 /// - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
 /// - no 850 hPa temperature in this request: the series is left empty, never made up;
-/// - no run time in the answer: the caller supplies it.
+/// - no run time in the answer: the caller supplies it;
+/// - a run of 00:00 arrives in two deliveries, which don't join smoothly (`lastHour`, `joinHours`).
 public enum OpenMeteoEnsemble {
     /// The API's name of the GFS ensemble at 0.5°: 31 members, up to 35 days.
     public static let modelName = "ncep_gefs05"
@@ -51,18 +52,54 @@ public enum OpenMeteoEnsemble {
         return components.url!
     }
 
-    /// Days of data from today 00:00 UTC needed to cover `horizonHours` after `run`.
+    /// Days of data from today 00:00 UTC needed to cover `horizonHours` after `run`, that hour itself included: a day
+    /// ends at 23:00, so a run of 00:00 needs one day more than its hours fill. Without it the last window was missing,
+    /// and with it the 16th day of every report made from the 00:00 run.
     static func forecastDays(run: ForecastRun, horizonHours: Int, now: Date) -> Int {
         let start = Calendar.utc.startOfDay(for: now)
         let end = run.referenceTime.addingTimeInterval(Double(horizonHours) * 3600)
-        return max(1, Int((end.timeIntervalSince(start) / 86_400).rounded(.up)))
+        return max(1, Int((end.timeIntervalSince(start) / 86_400).rounded(.down)) + 1)
     }
+
+    // MARK: - The run of 00:00
+
+    /// The last hour a report can need: its 16th day ends 16 days after a day that began at most
+    /// `LongRangeForecastService.maximumRunAge` after the run, and its last window up to one step later. Counted from
+    /// the run and not from now, because a copy is kept per run and still read the next day.
+    static let farthestHour = GEFS.maxHorizonHours + Int(LongRangeForecastService.maximumRunAge / 3600) + GEFS.stepHours
+
+    /// How far to read `run`, when Open-Meteo has it beyond the regular 384 hours; nil = the regular horizon.
+    ///
+    /// Only the run of 00:00 goes on (to 35 days), and it comes in two deliveries: 384 hours in the morning, the rest
+    /// almost a day later (2026-12-30: at 03:50 UTC for the run of the 29th). From then until the next run the status
+    /// file names yesterday's 00:00 run again, and 384 hours after that the 16th day isn't over anywhere in Europe.
+    /// Until the second delivery the later hours of an answer are those of an older run, so the end of the data in the
+    /// status file decides: run + 387 h after the first delivery, + 843 h after the second.
+    ///
+    /// After the second one the first 384 hours of the answer are no longer this run's: the runs since then have
+    /// replaced them, last the one of 18:00 (2026-12-30). The status file doesn't say so, and the report gives the run it
+    /// names: 18 hours too early.
+    static func lastHour(run: ForecastRun, dataEnd: Date?) -> Int? {
+        guard let dataEnd, Calendar.utc.component(.hour, from: run.referenceTime) == 0 else { return nil }
+        // The end itself is not covered any more.
+        let covered = Int((dataEnd.timeIntervalSince(run.referenceTime) / 3600).rounded(.up)) - 1
+        let last = min(covered, farthestHour) / GEFS.stepHours * GEFS.stepHours
+        return last > GEFS.maxHorizonHours ? last : nil
+    }
+
+    /// The ends of the first two windows of the second delivery. It brings the hours 390, 396, 402, …, and the API
+    /// fills the three-hourly steps between them, but not the first ones: at 387 and 393 h the temperature of another
+    /// run stays, with other members (real answer of 2026-12-30: single members jump by 7 °C and back). With those hours
+    /// the highs of the day were 1.4 °C too high and the lows 1.5 °C too low (Istanbul), so these two windows take
+    /// their temperatures from the delivered hours only. Rain needs nothing: both halves of a window are replaced.
+    static let joinHours = (GEFS.maxHorizonHours + 1)...(GEFS.maxHorizonHours + 2 * GEFS.stepHours)
 
     // MARK: - Reading the answer
 
     /// - Parameter run: the model run the hours belong to (the answer doesn't say).
+    /// - Parameter lastHour: read on to this hour of the run, as far as the answer has whole windows (`lastHour(run:dataEnd:)`).
     public static func forecast(from data: Data, run: ForecastRun, requested: Coordinate, horizonHours: Int,
-                                now: Date) throws -> EnsembleForecast {
+                                lastHour: Int? = nil, now: Date) throws -> EnsembleForecast {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let hourly = root["hourly"] as? [String: Any], let times = hourly["time"] as? [String],
               let latitude = number(root["latitude"]), let longitude = number(root["longitude"]) else {
@@ -88,7 +125,10 @@ public enum OpenMeteoEnsemble {
         }
         guard !(table["temperature_2m"] ?? [:]).isEmpty else { throw LongRangeError.invalidData("no temperature in the answer") }
 
-        let hours = GEFS.forecastHours(horizonHours: horizonHours)
+        var hours = GEFS.forecastHours(horizonHours: horizonHours)
+        if let lastHour, hours.last == GEFS.maxHorizonHours {
+            hours += stride(from: GEFS.maxHorizonHours + GEFS.stepHours, through: lastHour, by: GEFS.stepHours)
+        }
         func at(_ name: String, _ member: Int, _ time: Date) -> Double? {
             guard let i = index[time], let values = table[name]?[member] else { return nil }
             return values[i]
@@ -98,7 +138,15 @@ public enum OpenMeteoEnsemble {
             let values = (0..<count).map { at(name, member, end.addingTimeInterval(-Double($0) * 3600)) }
             return values.contains { $0 == nil } ? nil : values.compactMap { $0 }
         }
+        /// The temperatures a window's extremes are taken from: seven hours, to include the start.
+        func temperatures(_ member: Int, hour: Int, end: Date) -> [Double]? {
+            guard joinHours.contains(hour) else { return window("temperature_2m", member, end: end, count: 7) }
+            guard let last = at("temperature_2m", member, end) else { return nil }
+            guard joinHours.contains(hour - GEFS.stepHours) else { return [last] }
+            return at("temperature_2m", member, end.addingTimeInterval(-Double(GEFS.stepHours) * 3600)).map { [$0, last] }
+        }
 
+        var lastRead = hours.last ?? horizonHours
         var result: [ForecastVariable: [EnsembleStep]] = [:]
         for variable in ForecastVariable.allCases { result[variable] = [] }
         for hour in hours {
@@ -107,11 +155,11 @@ public enum OpenMeteoEnsemble {
             var instant: [ForecastVariable: [Int: Double]] = [:]
             var windowed: [ForecastVariable: [Int: Double]] = [:]
             for member in members {
-                // Windows: six hourly values ending at the step (7 for the extremes, to include the start).
+                // Windows: six hourly values ending at the step.
                 if let rain = window("precipitation", member, end: end, count: 6) {
                     windowed[.precipitation, default: [:]][member] = amount(rain.reduce(0, +))
                 }
-                if let temperatures = window("temperature_2m", member, end: end, count: 7) {
+                if let temperatures = temperatures(member, hour: hour, end: end) {
                     windowed[.temperature2mMax, default: [:]][member] = temperatures.max()!
                     windowed[.temperature2mMin, default: [:]][member] = temperatures.min()!
                 }
@@ -127,6 +175,21 @@ public enum OpenMeteoEnsemble {
                     instant[.windV10m, default: [:]][member] = -ms * cos(radians)
                 }
             }
+            // Beyond the regular horizon nothing is listed as missing: the first window that isn't whole ends the series.
+            if hour > GEFS.maxHorizonHours, ForecastVariable.allCases.contains(where: { variable in
+                guard !unavailable.contains(variable) else { return false }
+                let count = (variable.isWindowed ? windowed[variable] : instant[variable])?.count ?? 0
+                return count == 0 || count < result[variable]?.last?.values.count ?? 0
+            }) {
+                lastRead = hour - GEFS.stepHours
+                break
+            }
+            // The instants at 384 h are still another run's than the hours from here on, with other members, and in
+            // Turkey and Europe they are on the day after the join: its strongest wind was that of two scenarios
+            // (Istanbul, 2026-12-30: 20 instead of 14 km/h). The windows that end there are whole and stay.
+            if hour == GEFS.maxHorizonHours + GEFS.stepHours {
+                for variable in ForecastVariable.allCases where !variable.isWindowed { _ = result[variable]!.popLast() }
+            }
             for variable in ForecastVariable.allCases where !unavailable.contains(variable) {
                 let values = variable.isWindowed ? windowed[variable] : instant[variable]
                 for (member, value) in values ?? [:] where !variable.plausibleRange.contains(value) {
@@ -141,8 +204,8 @@ public enum OpenMeteoEnsemble {
         }
         let point = Coordinate(latitude: latitude, longitude: longitude)
         var forecast = EnsembleForecast(
-            model: .gfsEnsemble, selection: RunSelection(run: run), requested: requested, gridPoint: point,
-            gridSpacingDegrees: GEFS.gridSpacing, expectedMembers: members.count, horizonHours: hours.last ?? horizonHours,
+            model: .gfsEnsemble, selection: RunSelection(run: run, lastHour: lastHour), requested: requested, gridPoint: point,
+            gridSpacingDegrees: GEFS.gridSpacing, expectedMembers: members.count, horizonHours: lastRead,
             series: result, retrievedAt: now, modelElevation: number(root["elevation"]))
         forecast.provenance = .openMeteo
         return forecast

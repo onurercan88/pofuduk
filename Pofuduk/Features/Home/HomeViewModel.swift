@@ -95,6 +95,9 @@ final class HomeViewModel {
         guard !isDemoMode, let place = snapshot?.place else { return false }
         return traffic.isAvailable(for: place)
     }
+    let update: UpdateCardModel
+    /// The card "Pofuduk'un yeni sürümü var.": not over sample weather.
+    var showsUpdate: Bool { update.isSample || (update.isDue && !isDemoMode) }
     var showWarnings = false
     var showSettings = false
     /// The quiz covers the screen; the home voice stays quiet while it does.
@@ -185,6 +188,11 @@ final class HomeViewModel {
         self.matchDay = MatchDayViewModel()
         self.traffic = TrafficViewModel(defaults: defaults, now: container.now)
         self.adventure = container.makeWeatherAdventureViewModel(defaults: defaults)
+        self.update = container.makeUpdateCardModel(defaults: defaults)
+        #if DEBUG
+        // CI screenshots: `-pofuduk.updateCard YES`
+        if defaults.bool(forKey: "pofuduk.updateCard") { update.showSample() }
+        #endif
         adventure.isSoundOn = { [weak self] in self?.isSoundOn ?? false }
         container.speech.onEvent = { [weak self] event in self?.handle(event) }
         container.clips?.keepsVoice = { [weak self] in self?.preferences.realisticVoice ?? true }
@@ -200,7 +208,7 @@ final class HomeViewModel {
             return self.container.rainMapProvider(demo: self.demoScenario != nil)
         }
         longRange.place = { [weak self] in self?.longRangePlaceOverride ?? self?.currentPlace }
-        // The days after tomorrow come from the home place's forecast: not shown for another place.
+        // The first days come from the home place's forecast; another place has only the report's.
         longRange.snapshot = { [weak self] in self?.longRangePlaceOverride == nil ? self?.snapshot : nil }
         longRange.now = container.now
         longRange.service = { [weak self] in
@@ -472,6 +480,7 @@ final class HomeViewModel {
         isSoundOn = true
         defaults.removeObject(forKey: Self.soundKey)
         introduction.reset()
+        update.erase()
         conversation.clearHistory()
         longRange.reset()
         traffic.reset()
@@ -908,6 +917,7 @@ final class HomeViewModel {
                 isMorningBriefing = false
             }
             loadState = .loaded
+            lookForUpdate()
             if place.source == .lastKnown { scheduleLocationRetry() }
         } catch {
             guard count == loadCount else { return }
@@ -943,6 +953,7 @@ final class HomeViewModel {
     func sceneDidBecomeActive() async {
         if hasAppeared { Task { await matchDay.load() } }   // silent; "Yarın" may have become "Bugün"
         Task { await container.notifications.refreshPermission() }
+        lookForUpdate()
         clips?.renewIfOld()
         if hasAppeared, isSoundOn, !showClips { container.realisticVoice?.prepare() }   // a quiz or a game goes on with it, too
         // Nothing starts talking over a quiz, the mini game or a video, and the greeting is not used up behind the rain map.
@@ -965,6 +976,12 @@ final class HomeViewModel {
         } else if isLastKnownLocation {
             await retryLocation()   // the badge says the last fix failed: coming back is a good moment to try again
         }
+    }
+
+    /// Once the forecast is on screen, and quietly: the store is asked at most once a day (`UpdateNotice`), never with sample weather.
+    private func lookForUpdate() {
+        guard !isDemoMode, isOnScreen, loadState == .loaded else { return }
+        Task { await update.refresh() }
     }
 
     /// The forecast could have been tried again, but he was occupied: the monitor says only once that the connection is back.

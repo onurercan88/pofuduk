@@ -500,7 +500,7 @@ private struct ShareChartPage: View {
     let analysis: LongRangeAnalysis
     let title: String
     let share: KeyPath<LongRangeChartDay, Int?>
-    /// Completes "senaryoların yüzde N kadarı …" for VoiceOver.
+    /// "yağışlı" or "karlı": what the share is of, for VoiceOver (`DayTendency.spokenShare`).
     let spoken: String
     let caption: String
 
@@ -514,7 +514,7 @@ private struct ShareChartPage: View {
                                 width: .fixed(10))
                             .foregroundStyle(PofudukColor.accent.opacity(day.dayNumber > 7 ? 0.7 : 1))
                             .accessibilityLabel(LongRangeFormat.day(day.dayNumber, in: analysis))
-                            .accessibilityValue("senaryoların yüzde \(chance) kadarı \(spoken)")
+                            .accessibilityValue(DayTendency.spokenShare(chance, spoken))
                     }
                 }
             }
