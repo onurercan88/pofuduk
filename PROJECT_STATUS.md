@@ -429,5 +429,5 @@ _Last updated: 2026-12-30_
 - [x] "Pofuduk'tan Video Gönder": two optional names (whom he greets, who sends it), `ClipName` lets through letters only and no swear words; same lists on both platforms, change them together.
 - [x] Maç Günü: Pofuduk wears a scarf in the club's colours (`tools/club-catalog/colors.json`, 650 of 652 clubs; colours only, no crest).
 - [x] "Pofuduk'un yeni sürümü var." on the home screen (`UpdateNotice`, App Store lookup at most once a day, "Sonra" = 7 days). Seen for real only when a version after 1.0.28 is public.
-- [ ] Before the public release: rows on `docs/gizlilik.html` for the names and the question to the App Store (needs the owner's yes).
+- [x] `docs/gizlilik.html` names the names in the video and the question to the App Store (owner's yes, 2026-12-30; published on push).
 - [ ] On a phone: how his voice says names; the refusal sentence above the keyboard.
