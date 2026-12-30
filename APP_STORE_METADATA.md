@@ -37,7 +37,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.27 (build 97 submitted 2026-12-28 at 20:55 local, "Waiting for Review")
+## 1.0.27 (build 97, public since 2026-12-29 08:02 local; submitted 2026-12-28 at 20:55)
 Build 97 (`3ea584f`, TestFlight run 52339189574, all checks green in run 52319167266). The owner tried it on an iPhone and said "Denedim, gönder"; the text below was shown to them before. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, App Review note and App Privacy unchanged.
 
 What's New (Turkish):
