@@ -37,14 +37,14 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.28 (98) (on TestFlight since 2026-12-30, not submitted; waits for the owner's trial and word)
-The privacy page has its rows for the names in the video and for the question to the App Store (2026-12-30). App Privacy answers stay as they are (nothing new is collected).
+## 1.0.28 (98) (draft complete in App Store Connect since 2026-12-30, not submitted; waits for the owner's final word)
+The privacy page has its rows for the names in the video and for the question to the App Store (2026-12-30). App Privacy answers stay as they are (nothing new is collected). The owner tried it on an iPhone on 2026-12-30. Release settings as before (automatic, all users, rating kept); description, keywords and promo text unchanged. App Review note (3974 of 4000 bytes): the video line says "type one or two names if you like (new in 1.0.28; used only in the video)", and the line on "Hava Macerası" is shorter to make room.
 
-What's New (Turkish, draft):
+What's New (Turkish):
 • "Pofuduk'tan Video Gönder" artık isme özel: İstersen Pofuduk gönderdiğin kişiye adıyla seslenir ve selamın kimden geldiğini söyler.
 • "Önümüzdeki Günler" listesi 16 güne kadar uzuyor. İleri günler kesin tahmin değil; "eğilim" yazısıyla ayrılıyor.
 • Maç Günü sayfasında Pofuduk, seçtiğin takımın renklerinde atkı takıyor.
-• Yeni bir sürüm çıkınca Pofuduk sana haber veriyor.
+• Bundan sonra yeni bir sürüm çıkınca Pofuduk sana ana ekranda haber verecek.
 
 ## 1.0.27 (build 97, public since 2026-12-29 08:02 local; submitted 2026-12-28 at 20:55)
 Build 97 (`3ea584f`, TestFlight run 52339189574, all checks green in run 52319167266). The owner tried it on an iPhone and said "Denedim, gönder"; the text below was shown to them before. Release settings as before (automatic, all users, rating kept); description, keywords, promo text, App Review note and App Privacy unchanged.
