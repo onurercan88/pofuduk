@@ -42,17 +42,19 @@ struct ClipView: View {
         NavigationStack {
             ZStack {
                 PofudukGradient.background(for: .cloudy, scheme: colorScheme).ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 16) {
-                        content
-                        Text(WeatherClipTexts.note)
-                            .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                ScrollViewReader { scroller in
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            content(scroller)
+                            Text(WeatherClipTexts.note)
+                                .font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 16)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(WeatherClipTexts.cardTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -67,7 +69,7 @@ struct ClipView: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private func content(_ scroller: ScrollViewProxy) -> some View {
         if let file = studio.file {
             ClipPlayer(file: file, words: studio.clip?.sentences.joined(separator: " ") ?? "", playsAtOnce: playsAtOnce)
             // The message is the system's own field for the words of a mail or a chat, not a second thing to share: apps that
@@ -111,11 +113,13 @@ struct ClipView: View {
                 ClipChoice(recipient: studio.recipient, clip: clip) { studio.choose($0) }
                 // Under his words, so that they stay above the keyboard while a name is typed.
                 SoftCard {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 14 - ClipNameField.gap) {
                         if studio.recipient.takesName {
-                            ClipNameField(whose: .receiver, text: $studio.receiver, refusal: studio.receiverCheck.refusal, typing: $typing)
+                            ClipNameField(whose: .receiver, text: $studio.receiver, refusal: studio.receiverCheck.refusal, typing: $typing,
+                                          scroller: scroller)
                         }
-                        ClipNameField(whose: .sender, text: $studio.sender, refusal: studio.senderCheck.refusal, typing: $typing)
+                        ClipNameField(whose: .sender, text: $studio.sender, refusal: studio.senderCheck.refusal, typing: $typing,
+                                      scroller: scroller)
                     }
                 }
                 prominent(WeatherClipTexts.make, systemImage: "film") {
@@ -185,12 +189,16 @@ private struct ClipChoice: View {
 /// A name, and what he has against it. That waits for a pause in the typing: "Am" is on the way to "Ammar".
 private struct ClipNameField: View {
     enum Whose { case receiver, sender }
+    /// Between the field and the keyboard.
+    static let gap: CGFloat = 8
 
     let whose: Whose
     @Binding var text: String
     let refusal: ClipName.Refusal?
     var typing: FocusState<Whose?>.Binding
+    let scroller: ScrollViewProxy
     @State private var shown: ClipName.Refusal?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String { whose == .receiver ? WeatherClipTexts.receiverName : WeatherClipTexts.senderName }
     private var isTyping: Bool { typing.wrappedValue == whose }
@@ -216,7 +224,13 @@ private struct ClipNameField: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .task(id: [text, isTyping ? "typing" : ""]) {
+        .padding(.bottom, Self.gap)
+        .id(whose)
+        // By itself the system keeps only the typed line above the keyboard, not the edge of the field or what he says below it.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in reveal() }
+        .onChange(of: shown) { reveal() }
+        // The refusal is told apart from the text: it can come here one pass later.
+        .task(id: [text, refusal?.message ?? "", isTyping ? "typing" : ""]) {
             let found = refusal
             guard shown != found else { return }
             shown = nil
@@ -227,6 +241,11 @@ private struct ClipNameField: View {
             shown = found
             if let found { AccessibilityNotification.Announcement(found.message).post() }
         }
+    }
+
+    private func reveal() {
+        guard isTyping else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { scroller.scrollTo(whose, anchor: .bottom) }
     }
 }
 

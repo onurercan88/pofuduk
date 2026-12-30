@@ -41,9 +41,10 @@ jobs:
           set -o pipefail
           SIM_ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
           mkdir -p samples
+          again=(); if [ "$TIMES" -gt 1 ]; then again=(-test-iterations "$TIMES"); fi   # xcodebuild refuses 1
           TEST_RUNNER_POFUDUK_SAMPLE_DIR="$PWD/samples" xcodebuild test -project Pofuduk.xcodeproj -scheme Pofuduk -derivedDataPath build \
             -clonedSourcePackagesDirPath "$PWD/spm" -destination "id=$SIM_ID" -only-testing:"$TARGET/$TESTS" \
-            -test-iterations "$TIMES" CODE_SIGNING_ALLOWED=NO 2>&1 \
+            "${again[@]}" CODE_SIGNING_ALLOWED=NO 2>&1 \
             | grep --line-buffered -E "error:|warning: .*Pofuduk|Test Case .*(passed|failed|skipped)|Test skipped|\*\* (BUILD|TEST)|AUDIT:"
       - uses: actions/upload-artifact@v4
         if: success() || failure()

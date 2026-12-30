@@ -254,6 +254,7 @@ final class HomeUITests: XCTestCase {
             // The row at its start, where the two kinds of days meet, and at its end.
             let row = app.scrollViews["next-days-row"]
             for _ in 0..<4 where row.exists && !row.isHittable { app.swipeUp() }
+            app.swipeUp(velocity: .slow)   // down to the word "eğilim" under the columns
             for page in 0..<4 where row.exists && row.isHittable {
                 let file = URL(fileURLWithPath: "\(artifacts)/longrange-days-\(page).png")
                 try? app.screenshot().pngRepresentation.write(to: file)
@@ -396,8 +397,15 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(words.waitForExistence(timeout: 5), "his words follow while typing")
         shoot("typing")
         receiver.typeText(" 1")
-        XCTAssertTrue(app.staticTexts["İsimde yalnızca harf olabilir."].waitForExistence(timeout: 8))
+        let refusal = app.staticTexts["İsimde yalnızca harf olabilir."]
+        let isTold = refusal.waitForExistence(timeout: 8)
+        Thread.sleep(forTimeInterval: 1)   // it scrolls into view
         shoot("refused")
+        XCTAssertTrue(isTold)
+        let keyboard = app.keyboards.firstMatch
+        if isTold, keyboard.exists {
+            XCTAssertLessThanOrEqual(refusal.frame.maxY, keyboard.frame.minY, "he says it above the keyboard")
+        }
     }
 
     /// Sound is off here, so the whole narration is shown as text: the button on the long-range screen and the
