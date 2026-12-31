@@ -432,4 +432,4 @@ _Last updated: 2026-12-30_
 - [x] `docs/gizlilik.html` names the names in the video and the question to the App Store (owner's yes, 2026-12-30; published on push).
 - [x] CI run 52726847441 green (`75a979f`; `core` and `watch` got no macOS runner at first and ran again), 1.0.28 (98) uploaded to TestFlight on 2026-12-30 14:54 (run 52741812319).
 - [x] The owner tried 98 on an iPhone and said "Evet, gönder": 1.0.28 submitted to App Review on 2026-12-30 at 15:55 (automatic release).
-- [ ] Apple's answer on 1.0.28.
+- [x] 1.0.28 is public on the App Store since 2026-12-30 22:37 local (seen in the public App Store lookup on 2026-12-31).
