@@ -9,6 +9,7 @@ final class WidgetContentTests: XCTestCase {
         XCTAssertNil(c.condition, line: line)
         XCTAssertNil(c.range, line: line)
         XCTAssertNil(c.dataTime, line: line)
+        XCTAssertNil(c.smallDataLine, line: line)
         XCTAssertNil(c.forecastNote, line: line)
         XCTAssertEqual(c.conditionTitle, "", line: line)
         XCTAssertEqual(c.hours, [], line: line)
@@ -41,6 +42,7 @@ final class WidgetContentTests: XCTestCase {
         XCTAssertEqual(c.dataTime, "Cmt 11.00")
         XCTAssertNil(c.forecastNote)
         XCTAssertEqual(c.dataLine, "Veri: Cmt 11.00")
+        XCTAssertEqual(c.smallDataLine, "Veri 11.00")
         XCTAssertEqual(c.headerLine, "Kadıköy, İstanbul")
         XCTAssertEqual(c.hours.map(\.label), ["12.00", "13.00", "14.00", "15.00", "16.00"])
         XCTAssertEqual(c.hours.map(\.chance), [nil, nil, "%80", "%80", "%80"])
@@ -59,6 +61,7 @@ final class WidgetContentTests: XCTestCase {
         XCTAssertEqual(c.forecastNote, "14.00 tahmini")
         XCTAssertEqual(c.dataTime, "Cmt 11.00")
         XCTAssertEqual(c.dataLine, "14.00 tahmini · Veri: Cmt 11.00")
+        XCTAssertEqual(c.smallDataLine, "Veri 11.00")
         XCTAssertEqual(c.hours.first?.label, "15.00")
     }
 

@@ -213,4 +213,22 @@ public struct WeatherSnapshot: Equatable, Codable, Sendable {
     }
 
     public func isStale(at now: Date) -> Bool { now >= expiresAt }
+
+    /// From this age on, opening the app looks for a newer forecast, although this one is still current for a while.
+    public static let renewalAge: TimeInterval = 10 * 60
+
+    public func isWorthRenewing(at now: Date) -> Bool {
+        isStale(at: now) || now.timeIntervalSince(retrievedAt) >= Self.renewalAge
+    }
+
+    /// A renewal that failed brings the saved copy of this forecast, without the rain that a second forecast added to it: then
+    /// this one stays, at the place just found (a fix that failed this time does not count). Nil if `loaded` is newer or for
+    /// another place.
+    public func kept(insteadOf loaded: WeatherSnapshot) -> WeatherSnapshot? {
+        guard loaded.retrievedAt <= retrievedAt,
+              LocationPreference.coarsened(loaded.place.coordinate) == LocationPreference.coarsened(place.coordinate) else { return nil }
+        var kept = self
+        if loaded.place.source != .lastKnown { kept.place = loaded.place }
+        return kept
+    }
 }

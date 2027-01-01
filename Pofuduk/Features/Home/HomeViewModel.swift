@@ -599,6 +599,8 @@ final class HomeViewModel {
     var failureReason: String? { if case .failed(let reason) = loadState { return reason } else { return nil } }
     /// By now, not when it was loaded: the app may have been open, or waiting in the background, for hours.
     var isStale: Bool { snapshot?.isStale(at: container.now()) ?? false }
+    /// Not marked as old yet, but coming back to the app brings a newer one (`reloadIfStale`).
+    private var isWorthRenewing: Bool { snapshot?.isWorthRenewing(at: container.now()) ?? false }
     var needsLocation: Bool { loadState == .needsLocation }
     var isApproximateLocation: Bool { snapshot?.place.source == .ipApproximate }
     /// The device couldn't get a fix; the last GPS place (≤ 12 h) is shown. Pull to refresh tries again.
@@ -845,7 +847,8 @@ final class HomeViewModel {
     @ObservationIgnored private var loadCount = 0
 
     /// `isRetry`: nobody asked for it (`retryLocation`, `sceneDidBecomeActive`), so it does not cut off a match being told, and
-    /// a failure is shown without a word. `keepsForecast`: not even shown, the old forecast stays (`reloadIfStale`).
+    /// a failure is shown without a word. `keepsForecast`: not even shown, the old forecast stays, and so does the answer in the
+    /// bubble (`reloadIfStale`).
     private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false, isRetry: Bool = false,
                       keepsForecast: Bool = false) async {
         loadCount += 1
@@ -855,7 +858,7 @@ final class HomeViewModel {
         staleReloadWaits = false
         staleReloadFailed = false
         isWaking = false   // left by a load that this one overtakes
-        if !isRetry || spoken == nil || isAboutHome {
+        if !isRetry || spoken == nil || (isAboutHome && (autoSpeak || !keepsForecast)) {
             container.speech.stop()
             cancelNarration()
             spoken = nil
@@ -876,11 +879,15 @@ final class HomeViewModel {
                 place = resolved
                 locationPrompt = nil   // a sheet left from an earlier failure (see `sceneDidBecomeActive`)
             case .needsPermissionExplanation:
+                if keepsForecast, snapshot != nil, !isStale {
+                    keepOldForecast()
+                    return
+                }
                 enterNeedsLocation(.explanation)
                 return
             case .needsUserChoice(let issue):
-                // No fix right now. A missing permission is the user's to decide, so that is shown.
-                if keepsForecast, snapshot != nil, issue == .gpsUnavailable || issue == .ipUnavailable {
+                // No fix right now. A missing permission is the user's to decide, so that is shown once the forecast is old.
+                if keepsForecast, snapshot != nil, !isStale || issue == .gpsUnavailable || issue == .ipUnavailable {
                     keepOldForecast()
                     return
                 }
@@ -892,10 +899,14 @@ final class HomeViewModel {
 
         let repository = container.weatherRepository(demoScenario: demoScenario)
         do {
-            let snapshot = try await repository.snapshot(for: place, forceRefresh: forceRefresh)
+            let loaded = try await repository.renewedSnapshot(for: place, forceRefresh: forceRefresh, at: container.now(),
+                                                              patience: keepsForecast ? nil : 5)
             let now = container.now()
             let warnings = await container.alertRepository.warnings(for: place, at: now)
             guard count == loadCount else { return }
+            let kept = keepsForecast ? self.snapshot?.kept(insteadOf: loaded) : nil
+            staleReloadFailed = kept != nil
+            let snapshot = kept ?? loaded
             let analysis = container.summaryEngine.analyze(snapshot, now: now)
             self.snapshot = snapshot
             self.analysis = analysis
@@ -962,7 +973,7 @@ final class HomeViewModel {
         playOrReplay()
     }
 
-    /// The quiet reload brought nothing: the forecast of before stays, marked as old, and he says nothing.
+    /// The quiet reload brought nothing: the forecast of before stays, marked as old once it is, and he says nothing.
     private func keepOldForecast() {
         homePlace = snapshot?.place
         loadState = .loaded
@@ -999,10 +1010,10 @@ final class HomeViewModel {
             await retryIfFailed()   // the connection may be back
         } else if let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) {
             await load(autoSpeak: true, greetSleepily: false)
-        } else if isStale, !isOccupied {
+        } else if isWorthRenewing, !isTooBusyToRenew {
             await reloadIfStale()   // looks for the place again too, so it comes before the last known one
         } else {
-            staleReloadWaits = isStale
+            staleReloadWaits = isWorthRenewing
             if isLastKnownLocation {
                 await retryLocation()   // the badge says the last fix failed: coming back is a good moment to try again
             }
@@ -1014,12 +1025,12 @@ final class HomeViewModel {
     /// It was tried without success: once more when the connection is back.
     @ObservationIgnored private var staleReloadFailed = false
 
-    /// Kept in memory for hours: quietly a new forecast, as the widget's "Dokun, bakayım." promises. Only the greeting of the
-    /// morning is spoken, when it is still due (the app was opened behind the rain map, for example).
+    /// Opened again with the forecast of before: quietly a new one, as the widget's "Dokun, bakayım." promises. Only the greeting
+    /// of the morning is spoken, when it is still due (the app was opened behind the rain map, for example).
     private func reloadIfStale() async {
-        guard hasAppeared, isOnScreen, demoScenario == nil, loadState == .loaded, isStale,
+        guard hasAppeared, isOnScreen, demoScenario == nil, loadState == .loaded, isWorthRenewing,
               let tz = snapshot?.place.timeZone else { return }
-        staleReloadWaits = isOccupied
+        staleReloadWaits = isTooBusyToRenew
         guard !staleReloadWaits else { return }
         await load(autoSpeak: container.notifications.shouldGreet(timeZone: tz), greetSleepily: false, isRetry: true,
                    keepsForecast: true)
@@ -1039,11 +1050,15 @@ final class HomeViewModel {
     var isOccupied: Bool { isBusy || isPreparingSpeech }
 
     /// The same, apart from words that are about to begin.
-    private var isBusy: Bool {
+    private var isBusy: Bool { isBusyElsewhere || (spoken != nil && (track.isActive || !pendingParts.isEmpty)) }
+
+    private var isBusyElsewhere: Bool {
         loadState == .loading || isCovered || isOpeningSkyWorld || adventure.stage != .normalHome
-            || conversation.isListening || conversation.isThinking
-            || track.status == .speaking || (spoken != nil && (track.isActive || !pendingParts.isEmpty))
+            || conversation.isListening || conversation.isThinking || track.status == .speaking
     }
+
+    /// For the quiet reload: an answer that waits for "Devam et" does not hold it up, it stays in the bubble as it is.
+    private var isTooBusyToRenew: Bool { track.status == .paused ? isBusyElsewhere || isPreparingSpeech : isOccupied }
 
     /// What he is about to say about the weather, or why there is none, has not begun: something newer may take its place.
     private var isWeatherUnheard: Bool { (isPreparingSpeech || isWaking) && spoken == nil }

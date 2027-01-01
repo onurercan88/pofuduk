@@ -89,7 +89,7 @@ struct HomeWidgetSmallView: View {
                         .font(.system(size: size, weight: .bold, design: .rounded))
                         .foregroundStyle(PofudukColor.ink)
                         .minimumScaleFactor(0.7)
-                    Text(content.dataTime ?? "")
+                    Text(content.smallDataLine ?? "")
                         .font(WidgetFont.small)
                         .foregroundStyle(smallText)
                         .minimumScaleFactor(0.8)

@@ -76,6 +76,9 @@ public struct WidgetContent: Equatable, Sendable {
     public private(set) var hours: [WidgetHour] = []
     /// When the forecast was fetched, always with the day: "Cum 14.30".
     public private(set) var dataTime: String?
+    /// The same in the small widget: "Veri 14.30". Without the first word it was taken for a clock that stands still. The day
+    /// has no room, and nothing is shown for longer than `WidgetForecast.maxAge`, so the hour alone is clear.
+    public private(set) var smallDataLine: String?
     /// "16.00 tahmini", only in the forecast state.
     public private(set) var forecastNote: String?
     public private(set) var sources: [WidgetSource] = []
@@ -147,6 +150,7 @@ public struct WidgetContent: Equatable, Sendable {
                        chance: h.precipitationProbability.flatMap { $0 >= 20 ? "%\($0)" : nil })
         }
         dataTime = "\(Self.shortWeekday(snapshot.retrievedAt, timeZone: tz)) \(clock)"
+        smallDataLine = "Veri \(clock)"
         forecastNote = hourNote
         self.sources = sources
         accessibilityLabel = (["Pofuduk", place.displayName, note].compactMap { $0 }).joined(separator: ". ") + ". "

@@ -31,6 +31,19 @@ final class HomeViewModelTests: XCTestCase {
         }
     }
 
+    /// As the real one without a connection: no error, but the saved forecast once more, without what the second one had added.
+    @MainActor
+    final class SavedCopyRepository: WeatherRepository {
+        var now: Date
+        var isOffline = false
+        init(now: Date) { self.now = now }
+        func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+            var s = try await DemoLikeRepository(now: now).snapshot(for: place, forceRefresh: forceRefresh)
+            s.crossCheckSource = isOffline ? nil : .openMeteo
+            return s
+        }
+    }
+
     /// Counts how often it is asked; the forecast starts at the time the test says.
     @MainActor
     final class CountingRepository: WeatherRepository {
@@ -1440,6 +1453,81 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(speech.spokenHistory.count, 1, "without a word")
     }
 
+    /// The real repository does not fail without a connection, it brings its saved copy: what is on screen knows more.
+    func testAQuietReloadDoesNotTakeTheSavedCopy() async {
+        let loaded = Self.afternoon()
+        var now = loaded
+        let repository = SavedCopyRepository(now: loaded)
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)), repository: repository, now: { now })
+        await vm.onAppear()
+        vm.stop()
+        XCTAssertEqual(vm.snapshot?.crossCheckSource, .openMeteo)
+
+        now = loaded.addingTimeInterval(20 * 60)
+        repository.isOffline = true
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(vm.snapshot?.crossCheckSource, .openMeteo, "the rain of the second forecast stays")
+
+        repository.isOffline = false
+        repository.now = now
+        await vm.retryIfFailed()   // the connection is back
+        XCTAssertEqual(vm.snapshot?.retrievedAt, now)
+    }
+
+    /// Control Center was closed while the answer was being read, or the app was left in the middle of it.
+    func testAQuietReloadKeepsTheAnswer() async {
+        let loaded = Self.afternoon()
+        var now = loaded
+        let repository = CountingRepository(now: loaded)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        await vm.onAppear()
+        vm.stop()
+        await vm.conversation.ask("Yarın hava nasıl?")
+        let answer = vm.spoken?.sentences, sentences = vm.track.sentences
+        XCTAssertNotNil(answer)
+        speech.onEvent?(.started(sentence: 0))
+        speech.onEvent?(.paused)
+        XCTAssertEqual(vm.track.status, .paused)
+
+        now = loaded.addingTimeInterval(11 * 60)
+        repository.now = now
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.snapshot?.retrievedAt, now, "it waits for \"Devam et\", the forecast does not")
+        XCTAssertEqual(vm.track.status, .paused)
+        XCTAssertEqual(vm.spoken?.sentences, answer)
+
+        finishCurrentPart(speech, vm)
+        now = loaded.addingTimeInterval(22 * 60)
+        repository.now = now
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.snapshot?.retrievedAt, now)
+        XCTAssertEqual(vm.spoken?.sentences, answer)
+        XCTAssertEqual(vm.track.sentences, sentences)
+    }
+
+    /// Location was switched off to save the battery: the question waits until the forecast is old.
+    func testAQuietReloadWithoutLocationKeepsACurrentForecast() async {
+        let loaded = Self.afternoon()
+        var now = loaded
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        let vm = makeLiveViewModel(location: location, repository: DemoLikeRepository(now: loaded), now: { now })
+        await vm.onAppear()
+        vm.stop()
+        now = loaded.addingTimeInterval(12 * 60)
+        for resolution in [LocationResolution.needsUserChoice(.servicesDisabled), .needsPermissionExplanation] {
+            location.resolution = resolution
+            await vm.sceneDidBecomeActive()
+            XCTAssertEqual(vm.loadState, .loaded)
+            XCTAssertNotNil(vm.snapshot)
+        }
+        now = loaded.addingTimeInterval(31 * 60)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .needsLocation)
+    }
+
     /// The last known place is looked for again together with the forecast.
     func testComingBackWithAStaleForecastOfTheLastKnownPlace() async {
         var last = MockWeatherData.istanbul
@@ -1483,6 +1571,35 @@ final class HomeViewModelTests: XCTestCase {
 
         await container.deleteAllData()
         XCTAssertNil(SharedForecast.read(from: defaults))
+    }
+
+    /// The widget shows the time of its forecast: who opens the app because of it gets a newer one there and here, long before
+    /// the old one is marked as old.
+    func testComingBackAfterTenMinutesRenewsTheWidget() async {
+        let defaults = makeWidgetDefaults()
+        let loaded = Self.afternoon()
+        var now = loaded
+        let repository = CountingRepository(now: loaded)
+        let speech = PreviewSpeechService()
+        let container = DependencyContainer(speech: speech, location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                            liveRepository: repository, widgetDefaults: defaults, now: { now })
+        let vm = HomeViewModel(container: container, defaults: defaults)
+        await vm.onAppear()
+        vm.stop()
+
+        now = loaded.addingTimeInterval(9 * 60)
+        repository.now = now
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 1, "nine minutes are new enough")
+
+        now = loaded.addingTimeInterval(10 * 60)
+        repository.now = now
+        XCTAssertFalse(vm.isStale)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 2)
+        XCTAssertEqual(vm.snapshot?.retrievedAt, now)
+        XCTAssertEqual(SharedForecast.read(from: defaults)?.snapshot.retrievedAt, now)
+        XCTAssertEqual(speech.spokenHistory.count, 1, "without a word")
     }
 
     /// The second fix confirms the place: the note goes from the widget, too.

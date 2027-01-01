@@ -35,7 +35,7 @@ Precipitation second opinion (2026-11-30): an Apple Weather forecast is also che
 
 ## Fallback & cache
 - `WeatherProviderFallbackEngine`: providers are tried in order (WeatherAPI → Open-Meteo). If all fail it reports the most informative error (rate limit or bad response before a network or missing-key error).
-- `CachedWeatherRepository`: a cache entry younger than 30 minutes is returned without a network call. When every provider fails, a cached forecast up to 6 hours old is returned, still marked stale (the UI badge and the briefing say "güncel olmayabilir"). Older than that, the error is shown.
+- `CachedWeatherRepository`: a cache entry younger than 30 minutes is returned without a network call; only opening the app asks for a newer one from 10 minutes on (`renewedSnapshot`). When every provider fails, a cached forecast up to 6 hours old is returned, still marked stale (the UI badge and the briefing say "güncel olmayabilir"). Older than that, the error is shown.
 - Storage: JSON files in Caches/Weather (forecast + selected place only). SwiftData is reserved for user preferences and saved places, because a cache this simple doesn't need it.
 
 ## MGM (mgm.gov.tr) — official warnings

@@ -334,6 +334,83 @@ final class FallbackAndCacheTests: XCTestCase {
         XCTAssertEqual(http.requestedURLs.count, 1)
     }
 
+    /// The cache answers for half an hour, but opening the app asks for a newer forecast after ten minutes, and only once.
+    func testOpeningTheAppRenewsAForecastOfTenMinutes() async throws {
+        let cache = InMemoryWeatherCacheStore()
+        let start = now
+        func repository(_ http: StubHTTPClient, minutes: Double) -> (CachedWeatherRepository, Date) {
+            let later = start.addingTimeInterval(minutes * 60)
+            return (CachedWeatherRepository(engine: .init(providers: [openMeteo(http, now: later)]), cache: cache, now: { later }), later)
+        }
+        func opened(_ http: StubHTTPClient, minutes: Double, forceRefresh: Bool = false) async throws -> TimeInterval {
+            let (repo, later) = repository(http, minutes: minutes)
+            return try await repo.renewedSnapshot(for: place, forceRefresh: forceRefresh, at: later).retrievedAt.timeIntervalSince(start) / 60
+        }
+        let online = StubHTTPClient(json: Fixtures.openMeteo), offline = StubHTTPClient(error: WeatherError.network)
+        var fetched = try await opened(online, minutes: 0)
+        XCTAssertEqual(fetched, 0)
+        fetched = try await opened(online, minutes: 9)
+        XCTAssertEqual(fetched, 0)
+        XCTAssertEqual(online.requestedURLs.count, 1, "nine minutes are new enough")
+
+        fetched = try await opened(offline, minutes: 10)
+        XCTAssertEqual(fetched, 0, "no connection: the old one is still current")
+        let (question, _) = repository(online, minutes: 10)
+        fetched = try await question.snapshot(for: place, forceRefresh: false).retrievedAt.timeIntervalSince(start)
+        XCTAssertEqual(fetched, 0)
+        XCTAssertEqual(online.requestedURLs.count, 1, "a question is answered from the cache")
+        fetched = try await opened(online, minutes: 10)
+        XCTAssertEqual(fetched, 10)
+        XCTAssertEqual(online.requestedURLs.count, 2)
+        fetched = try await opened(online, minutes: 11, forceRefresh: true)
+        XCTAssertEqual(fetched, 11)
+        XCTAssertEqual(online.requestedURLs.count, 3)
+
+        let before = offline.requestedURLs.count
+        fetched = try await opened(offline, minutes: 50)
+        XCTAssertEqual(fetched, 11, "marked as old")
+        XCTAssertEqual(offline.requestedURLs.count, before + 1, "not asked twice")
+    }
+
+    /// Connected, but nothing answers: an empty screen shows the forecast of the cache after a moment.
+    func testARenewalThatDoesNotAnswerIsNotWaitedFor() async throws {
+        struct Silent: WeatherRepository {
+            let cached: WeatherSnapshot
+            func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+                // As a request: it does not react to being cancelled.
+                if forceRefresh { await withCheckedContinuation { done in DispatchQueue.global().asyncAfter(deadline: .now() + 3) { done.resume() } } }
+                return cached
+            }
+        }
+        let cached = MockWeatherData.snapshot(.sunny, now: now, place: place)
+        let started = Date()
+        let shown = try await Silent(cached: cached).renewedSnapshot(for: place, at: now.addingTimeInterval(12 * 60), patience: 0.05)
+        XCTAssertEqual(shown, cached)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+    }
+
+    /// The saved copy has none of the rain that the second forecast added to the one on screen.
+    func testAForecastIsKeptInsteadOfItsSavedCopy() {
+        var found = place
+        found.source = .gps
+        var shown = MockWeatherData.snapshot(.sunny, now: now, place: place)
+        shown.place.source = .lastKnown
+        shown.crossCheckSource = .openMeteo
+        var saved = shown
+        saved.crossCheckSource = nil
+        XCTAssertEqual(shown.kept(insteadOf: saved), shown)
+        saved.place = found
+        XCTAssertEqual(shown.kept(insteadOf: saved)?.crossCheckSource, .openMeteo)
+        XCTAssertEqual(shown.kept(insteadOf: saved)?.place, found, "the place was found this time")
+        shown.place = found
+        saved.place.source = .lastKnown
+        XCTAssertEqual(shown.kept(insteadOf: saved)?.place, found, "a fix that failed does not spoil it")
+
+        saved.place = TurkishProvinces.search("Bursa")[0].place
+        XCTAssertNil(shown.kept(insteadOf: saved), "another place")
+        XCTAssertNil(shown.kept(insteadOf: MockWeatherData.snapshot(.sunny, now: now.addingTimeInterval(1), place: found)), "newer")
+    }
+
     func testStaleCacheIsReturnedMarkedStaleWhenOffline() async throws {
         let cache = InMemoryWeatherCacheStore()
         let online = CachedWeatherRepository(engine: .init(providers: [openMeteo(StubHTTPClient(json: Fixtures.openMeteo), now: now)]),
