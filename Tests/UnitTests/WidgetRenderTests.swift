@@ -32,10 +32,10 @@ final class WidgetRenderTests: XCTestCase {
     }
 
     /// The longest place name with the longest sentence.
-    private func longest() throws -> WidgetContent {
+    private func longest(_ district: String = "Mustafakemalpaşa") throws -> WidgetContent {
         let from = date(16)
         return try content(.cloudy, date(10)) { snapshot in
-            snapshot.place = Place(name: "Bursa", district: "Mustafakemalpaşa", province: "Bursa",
+            snapshot.place = Place(name: "Bursa", district: district, province: "Bursa",
                                    coordinate: Coordinate(latitude: 40.04, longitude: 28.41),
                                    timeZoneIdentifier: "Europe/Istanbul", source: .lastKnown)
             for index in snapshot.hourly.indices where snapshot.hourly[index].time >= from {
@@ -70,10 +70,11 @@ final class WidgetRenderTests: XCTestCase {
         }
     }
 
-    /// The smallest and the largest iPhone.
+    /// The smallest (with Display Zoom) and the largest iPhone.
     func testRenderSizes() throws {
         let contents = [try content(.rainyAfternoon, date(11)), try content(.rainyAfternoon, date(14, 10)), try longest(),
-                        try content(.rainyAfternoon, date(11), at: date(23))]
+                        try longest("Gaziosmanpaşa"), try content(.stormy, date(13)),
+                        try content(.rainyAfternoon, date(11), at: date(14, 20)), try content(.rainyAfternoon, date(11), at: date(23))]
         for size in [CGSize(width: 292, height: 141), CGSize(width: 321, height: 148), CGSize(width: 364, height: 170)] {
             try write(WidgetSheet(contents: contents, phone: .light, medium: size), "height-\(Int(size.height))")
         }

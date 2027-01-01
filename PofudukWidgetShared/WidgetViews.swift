@@ -82,19 +82,21 @@ struct HomeWidgetSmallView: View {
     private func weather(_ temperature: String, size: CGFloat, figure: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                place
-                Text(temperature)
-                    .font(.system(size: size, weight: .bold, design: .rounded))
-                    .foregroundStyle(PofudukColor.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(content.dataTime ?? "")
-                    .font(WidgetFont.small)
-                    .foregroundStyle(smallText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                // Above his head there is room for "Kahramanmaraş"; beside him there is not.
+                place.padding(.trailing, figure - 28)
+                Group {
+                    Text(temperature)
+                        .font(.system(size: size, weight: .bold, design: .rounded))
+                        .foregroundStyle(PofudukColor.ink)
+                        .minimumScaleFactor(0.7)
+                    Text(content.dataTime ?? "")
+                        .font(WidgetFont.small)
+                        .foregroundStyle(smallText)
+                        .minimumScaleFactor(0.8)
+                }
+                .lineLimit(1)
+                .padding(.trailing, figure - 1)
             }
-            .padding(.trailing, figure - 1)
             .frame(maxWidth: .infinity, maxHeight: 74, alignment: .topLeading)
             .overlay(alignment: .bottomTrailing) {
                 WidgetPofuduk(picture: picture)
@@ -110,7 +112,7 @@ struct HomeWidgetSmallView: View {
                 .font(WidgetFont.small)
                 .foregroundStyle(smallText)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)   // never "Open-Meteo.c…"
                 .layoutPriority(2)
         }
     }
@@ -120,7 +122,7 @@ struct HomeWidgetSmallView: View {
             .font(WidgetFont.small.weight(.semibold))
             .foregroundStyle(PofudukColor.ink)
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.7)
     }
 
     /// No weather to show: he sleeps, or he waits for the first forecast.
@@ -160,11 +162,19 @@ struct HomeWidgetMediumView: View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 look.frame(width: hasWeather ? 100 : 130)
-                // Too little height: first the chance of rain goes, then the hours. Never the sentence.
+                // Too little room: the text gets smaller, then the chance of rain goes, then he says the short sentence,
+                // then the hours go. What he says is never cut off.
                 ViewThatFits(in: .vertical) {
-                    told(hasChance ? .withChance : .plain)
-                    told(.plain)
-                    told(.hidden)
+                    told(hasChance ? .withChance : .plain, content.longSentence)
+                    told(hasChance ? .withChance : .plain, content.longSentence, scale: 0.92)
+                    told(hasChance ? .withChance : .plain, content.longSentence, scale: 0.85)
+                    told(.plain, content.longSentence)
+                    told(.plain, content.longSentence, scale: 0.92)
+                    told(.plain, content.longSentence, scale: 0.85)
+                    told(.plain, content.sentence)
+                    told(.plain, content.sentence, scale: 0.85)
+                    told(.hidden, content.longSentence)
+                    told(.hidden, content.sentence)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -188,13 +198,13 @@ struct HomeWidgetMediumView: View {
                     .font(WidgetFont.small)
                     .foregroundStyle(smallText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.6)   // "Gök gürültülü sağanaklı"
                     .layoutPriority(1)
             }
         }
     }
 
-    private func told(_ hours: Hours) -> some View {
+    private func told(_ hours: Hours, _ sentence: String, scale: CGFloat = 1) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if content.state != .noData {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -213,7 +223,7 @@ struct HomeWidgetMediumView: View {
                 .lineLimit(1)
             }
             Spacer(minLength: 3)
-            WidgetBubble(text: content.longSentence, tip: .leading)
+            WidgetBubble(text: sentence, tip: .leading, lines: nil, scale: scale)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 3)
             if hours != .hidden, !content.hours.isEmpty { hourRow(showsChance: hours == .withChance) }
@@ -248,7 +258,7 @@ struct HomeWidgetMediumView: View {
         .font(WidgetFont.small)
         .foregroundStyle(smallText)
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .minimumScaleFactor(0.7)
     }
 }
 
@@ -284,7 +294,11 @@ private struct WidgetPofuduk: View {
 private struct WidgetBubble: View {
     let text: String
     let tip: WidgetBubbleShape.Tip
-    var lines = 2
+    /// nil: as many as it takes, for `ViewThatFits` to measure.
+    var lines: Int? = 2
+    var scale: CGFloat = 1
+    /// `WidgetFont.sentence` as a number that `scale` can make smaller.
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 13
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     /// Tinted and clear home screens paint everything in one colour: a full card would hide its own text.
@@ -292,7 +306,7 @@ private struct WidgetBubble: View {
 
     var body: some View {
         Text(text)
-            .font(WidgetFont.sentence)
+            .font(.system(size: size * scale, weight: .semibold, design: .rounded))
             .foregroundStyle(PofudukColor.ink)
             .lineLimit(lines)
             .minimumScaleFactor(0.85)
