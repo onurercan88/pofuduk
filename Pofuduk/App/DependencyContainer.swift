@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 import PofudukCore
 
 /// Composition root. Features receive protocols only.
@@ -33,6 +34,8 @@ final class DependencyContainer {
     private(set) var isClockFixed = false
     private let cacheStore: WeatherCacheStore
     private let watchSync = WatchSyncService.shared
+    /// Where the home screen widget reads its forecast (App Group).
+    private let widgetDefaults: UserDefaults
     private let longRange: LongRangeForecastService
     private let rainMap: RainMapProviding
     /// nil until the owner runs the fixtures Worker (`MatchDayServiceURL`).
@@ -77,6 +80,7 @@ final class DependencyContainer {
          initialDemoScenario: MockWeatherData.Scenario? = nil,
          searchPlaces: (@MainActor (String) async -> [Place])? = nil,
          storeVersions: StoreVersionSource? = nil,
+         widgetDefaults: UserDefaults? = nil,
          now: @escaping () -> Date = { Date() }) {
         // Created here (main actor) rather than as default arguments, which are evaluated nonisolated.
         let keychain = KeychainSecretStore()
@@ -105,6 +109,7 @@ final class DependencyContainer {
         self.initialDemoScenario = initialDemoScenario
         self.searchPlaces = searchPlaces ?? { await PlaceSearch.search($0, turkeyOnly: false) }
         self.now = now
+        self.widgetDefaults = widgetDefaults ?? SharedForecast.defaults
         let cache: WeatherCacheStore = liveRepository == nil
             ? FileWeatherCacheStore(directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Weather"))
             : InMemoryWeatherCacheStore()
@@ -145,6 +150,9 @@ final class DependencyContainer {
         guard initialDemoScenario == nil, planningNotifications || watchSync.isWatchAppInstalled,
               let place = location.backgroundPlace,
               let snapshot = try? await liveRepository.snapshot(for: place, forceRefresh: true) else { return }
+        // Another place was chosen meanwhile, or none is left ("Verilerimi sil").
+        guard location.backgroundPlace == place else { return }
+        publishToWidget(snapshot)
         await publishToWatch(snapshot)
         guard planningNotifications else { return }
         let warnings: [OfficialWarning]
@@ -163,6 +171,15 @@ final class DependencyContainer {
         let usesApple = snapshot.source == .appleWeather || snapshot.crossCheckSource == .appleWeather
         let attribution = usesApple ? await watchSync.appleAttribution() : nil
         watchSync.send(WatchGlanceBuilder.make(snapshot: snapshot, now: now(), attribution: attribution))
+    }
+
+    /// Stores a real forecast for the home screen widget, which then draws it. Never demo data, and of an older copy of
+    /// what it has only the place's label.
+    func publishToWidget(_ snapshot: WeatherSnapshot) {
+        guard initialDemoScenario == nil, let new = WidgetForecast(snapshot),
+              let forecast = WidgetForecast.toStore(stored: SharedForecast.read(from: widgetDefaults), new: new, now: now()),
+              SharedForecast.write(forecast, to: widgetDefaults) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: PofudukHomeWidgetKind.kind)
     }
 
     /// Production container: live data unless the launch argument `-pofuduk.demoScenario <name>` is given.
@@ -203,7 +220,7 @@ final class DependencyContainer {
     }
 
     /// "Verilerimi sil": cached forecasts (including long-range data and place heights), location choice and last place, notification + morning settings
-    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, the mini game's best score, the videos made to share, and the summary the Apple Watch stored.
+    /// and delivery log (pending notifications cancelled), personalization and sound preference, the quiz history and its voice switches, the mini game's best score, the videos made to share, the summary the Apple Watch stored, and the home screen widget's forecast.
     /// The developer API key in the Keychain is not user data and is kept.
     func deleteAllData() async {
         await cacheStore.removeAll()
@@ -212,6 +229,8 @@ final class DependencyContainer {
         clips?.erase()
         location.reset()
         watchSync.clear()
+        SharedForecast.clear(in: widgetDefaults)
+        WidgetCenter.shared.reloadTimelines(ofKind: PofudukHomeWidgetKind.kind)
         await notifications.reset()
         preferencesStore.clear()
         UserDefaults.standard.removeObject(forKey: "pofuduk.soundOn")

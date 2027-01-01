@@ -52,6 +52,13 @@ jobs:
           lipo -info "$RUNTIME/CLiteRT" || true
           # What Apple wants a reason for (PrivacyInfo.xcprivacy).
           nm -u "$RUNTIME/CLiteRT" | grep -E "_(stat|fstat|lstat|fstatat|getattrlist|mach_absolute_time|statfs|statvfs|fstatfs)(\$|$)" || true
+      - name: The home screen widget in the app
+        if: success() || failure()
+        run: |
+          WIDGET=build/Build/Products/Debug-iphonesimulator/Pofuduk.app/PlugIns/PofudukWidget.appex
+          test -d "$WIDGET" || { echo "::error::The home screen widget is missing from the app"; exit 1; }
+          if find "$WIDGET" -name "*.tflite" | grep .; then echo "::error::The widget carries the voice model"; exit 1; fi
+          du -sh "$WIDGET"
       - name: Screenshots (every demo scenario, light + dark)
         # Also after a failed test, to see what the failing screen looked like.
         if: success() || failure()

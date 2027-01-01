@@ -39,16 +39,22 @@ targets:
         buildPhase: resources
       # Apple Weather + device location, shared with the watch app (same forecast stack, same place rules).
       - PofudukAppleShared
+      # The home screen widget's stored forecast and views (the app stores the forecast; the unit tests draw the views).
+      - PofudukWidgetShared
     dependencies:
       - package: PofudukCore
       - package: LiteRT
         product: LiteRT
+      # The home screen widget (WidgetKit), embedded in the app.
+      - target: PofudukWidget
       # Apple Watch app (companion): embedded in the iPhone app. See ARCHITECTURE.md (Apple Watch).
       - target: PofudukWatch
     # WeatherKit: primary forecast + "now" cross-check (capability enabled on the App ID in the developer portal).
+    # App Group: the forecast for the home screen widget (same phone only).
     entitlements:
       path: Pofuduk/Resources/Pofuduk.entitlements
       properties:
+        com.apple.security.application-groups: [group.$(APP_BUNDLE_ID)]
         com.apple.developer.weatherkit: true
     info:
       path: Pofuduk/Resources/Info.plist
@@ -63,6 +69,7 @@ targets:
         # Only standard HTTPS (exempt) → no export-compliance question on each TestFlight build.
         ITSAppUsesNonExemptEncryption: false
         BGTaskSchedulerPermittedIdentifiers: [com.pofuduk.app.refresh]
+        PofudukAppGroup: group.$(APP_BUNDLE_ID)
         # Set ONLY after MGM grants written permission for an official CAP feed.
         MGMWarningFeedURL: ""
         # Address of the fixtures Worker (tools/match-fixtures-worker), "https://…" without a path. Empty = "Maç Günü" is hidden.
@@ -78,6 +85,41 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
+  # The home screen widget. It shows the forecast the app stored (App Group) and refreshes that one by itself, with the
+  # app's forecast stack; no location request. Never LiteRT: an extension gets little memory.
+  PofudukWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - PofudukWidget
+      - PofudukWidgetShared
+      # Pofuduk himself, and the app's colours and weather symbols.
+      - Pofuduk/Character
+      - Pofuduk/DesignSystem/Theme.swift
+      - path: PofudukAppleShared
+        excludes: [CoreLocationProvider.swift]
+    dependencies:
+      - package: PofudukCore
+    entitlements:
+      path: PofudukWidget/PofudukWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(APP_BUNDLE_ID)]
+        com.apple.developer.weatherkit: true
+    info:
+      path: PofudukWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Pofuduk
+        CFBundleDevelopmentRegion: tr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        PofudukAppGroup: group.$(APP_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   # Shows a short summary of the forecast: the one the iPhone last sent while it is fresh, otherwise one the watch
   # fetches itself (own location, same Apple Weather / Open-Meteo stack as the iPhone).
   PofudukWatch:

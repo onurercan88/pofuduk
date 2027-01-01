@@ -845,12 +845,15 @@ final class HomeViewModel {
     @ObservationIgnored private var loadCount = 0
 
     /// `isRetry`: nobody asked for it (`retryLocation`, `sceneDidBecomeActive`), so it does not cut off a match being told, and
-    /// a failure is shown without a word.
-    private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false, isRetry: Bool = false) async {
+    /// a failure is shown without a word. `keepsForecast`: not even shown, the old forecast stays (`reloadIfStale`).
+    private func load(autoSpeak: Bool, greetSleepily: Bool, forceRefresh: Bool = false, isRetry: Bool = false,
+                      keepsForecast: Bool = false) async {
         loadCount += 1
         let count = loadCount
         locationRetryTask?.cancel()
         retryWaits = false
+        staleReloadWaits = false
+        staleReloadFailed = false
         isWaking = false   // left by a load that this one overtakes
         if !isRetry || spoken == nil || isAboutHome {
             container.speech.stop()
@@ -876,6 +879,11 @@ final class HomeViewModel {
                 enterNeedsLocation(.explanation)
                 return
             case .needsUserChoice(let issue):
+                // No fix right now. A missing permission is the user's to decide, so that is shown.
+                if keepsForecast, snapshot != nil, issue == .gpsUnavailable || issue == .ipUnavailable {
+                    keepOldForecast()
+                    return
+                }
                 enterNeedsLocation(.issue(issue))
                 return
             }
@@ -896,6 +904,7 @@ final class HomeViewModel {
                 // Notifications are planned only from real forecasts, never demo data.
                 await container.notifications.refresh(snapshot: snapshot, warnings: activeWarnings)
                 guard count == loadCount else { return }
+                container.publishToWidget(snapshot)
                 // The Apple Watch app shows this forecast; sent on the side so the screen isn't kept waiting.
                 Task { await container.publishToWatch(snapshot) }
             }
@@ -921,6 +930,10 @@ final class HomeViewModel {
             if place.source == .lastKnown { scheduleLocationRetry() }
         } catch {
             guard count == loadCount else { return }
+            if keepsForecast, snapshot != nil {
+                keepOldForecast()
+                return
+            }
             snapshot = nil
             analysis = nil
             let reason = (error as? WeatherError)?.turkishExplanation ?? WeatherError.network.turkishExplanation
@@ -949,6 +962,16 @@ final class HomeViewModel {
         playOrReplay()
     }
 
+    /// The quiet reload brought nothing: the forecast of before stays, marked as old, and he says nothing.
+    private func keepOldForecast() {
+        homePlace = snapshot?.place
+        loadState = .loaded
+        staleReloadFailed = true
+        guard !narrationGoesOn(home: homePlace) else { return }
+        track.load(presentable(briefing?.sentences ?? []))
+        track.showBeginningWithoutAudio()
+    }
+
     /// Re-opening the app in the morning (from background) shows the daily greeting once.
     func sceneDidBecomeActive() async {
         if hasAppeared { Task { await matchDay.load() } }   // silent; "Yarın" may have become "Bugün"
@@ -957,7 +980,10 @@ final class HomeViewModel {
         clips?.renewIfOld()
         if hasAppeared, isSoundOn, !showClips { container.realisticVoice?.prepare() }   // a quiz or a game goes on with it, too
         // Nothing starts talking over a quiz, the mini game or a video, and the greeting is not used up behind the rain map.
-        guard !showQuiz, !showSkyWorld, !showClips, !showRainMap, !adventure.isPanelOpen else { return }
+        guard !showQuiz, !showSkyWorld, !showClips, !showRainMap, !adventure.isPanelOpen else {
+            await reloadIfStale()   // he is occupied: only remembered for `becameFree`
+            return
+        }
         // A better voice may have been downloaded in iOS Settings meanwhile: re-pick (cheap, no speech).
         if preferences.voiceIdentifier == nil, !track.isActive { container.speech.setVoice(nil) }
         // The location sheet shows a failure ("Konum izni verilmedi", "Şehir seç"): coming back to the app, e.g. from
@@ -973,9 +999,30 @@ final class HomeViewModel {
             await retryIfFailed()   // the connection may be back
         } else if let tz = snapshot?.place.timeZone, container.notifications.shouldGreet(timeZone: tz) {
             await load(autoSpeak: true, greetSleepily: false)
-        } else if isLastKnownLocation {
-            await retryLocation()   // the badge says the last fix failed: coming back is a good moment to try again
+        } else if isStale, !isOccupied {
+            await reloadIfStale()   // looks for the place again too, so it comes before the last known one
+        } else {
+            staleReloadWaits = isStale
+            if isLastKnownLocation {
+                await retryLocation()   // the badge says the last fix failed: coming back is a good moment to try again
+            }
         }
+    }
+
+    /// The old forecast could have been loaded again, but he was occupied: `becameFree` makes up for it.
+    @ObservationIgnored private var staleReloadWaits = false
+    /// It was tried without success: once more when the connection is back.
+    @ObservationIgnored private var staleReloadFailed = false
+
+    /// Kept in memory for hours: quietly a new forecast, as the widget's "Dokun, bakayım." promises. Only the greeting of the
+    /// morning is spoken, when it is still due (the app was opened behind the rain map, for example).
+    private func reloadIfStale() async {
+        guard hasAppeared, isOnScreen, demoScenario == nil, loadState == .loaded, isStale,
+              let tz = snapshot?.place.timeZone else { return }
+        staleReloadWaits = isOccupied
+        guard !staleReloadWaits else { return }
+        await load(autoSpeak: container.notifications.shouldGreet(timeZone: tz), greetSleepily: false, isRetry: true,
+                   keepsForecast: true)
     }
 
     /// Once the forecast is on screen, and quietly: the store is asked at most once a day (`UpdateNotice`), never with sample weather.
@@ -1004,6 +1051,7 @@ final class HomeViewModel {
     /// "Hava durumu alınamadı": loads again when the app is opened again (Control Center closing counts, too) and when the
     /// connection is back, which is often seconds later. While he `isOccupied` that waits.
     func retryIfFailed() async {
+        if staleReloadFailed { await reloadIfStale() }
         guard hasAppeared, demoScenario == nil, isFailed else { return }
         let isUnheard = isWeatherUnheard
         retryWaits = isUnheard ? isBusy : isOccupied
@@ -1013,7 +1061,11 @@ final class HomeViewModel {
 
     /// `isOccupied` is over: only for a retry that waited, so a server that is down is not asked forever.
     func becameFree() async {
-        if retryWaits { await retryIfFailed() }
+        if retryWaits {
+            await retryIfFailed()
+        } else if staleReloadWaits {
+            await reloadIfStale()
+        }
     }
 
     /// The badge "Son bilinen konum" means the device fix failed. After a long idle the first attempt often fails and
@@ -1028,8 +1080,8 @@ final class HomeViewModel {
         }
     }
 
-    /// A found place in the same district only drops the badge (no reload, so a briefing being spoken is not
-    /// interrupted); a different place loads its forecast. A failed attempt leaves everything as it is.
+    /// A found place in the same district only drops the badge, here and on the widget (no reload, so a briefing being
+    /// spoken is not interrupted); a different place loads its forecast. A failed attempt leaves everything as it is.
     private func retryLocation() async {
         guard demoScenario == nil, loadState == .loaded, isLastKnownLocation else { return }
         guard case .resolved(let found) = await container.location.resolve(), found.source == .gps else { return }
@@ -1037,6 +1089,7 @@ final class HomeViewModel {
         guard loadState == .loaded, let current = snapshot?.place, current.source == .lastKnown else { return }
         if found.name == current.name, found.district == current.district {
             snapshot?.place.source = .gps
+            if let snapshot { container.publishToWidget(snapshot) }
         } else {
             locationRetryTask = nil   // this may be running inside that task: the load must not cancel itself
             await load(autoSpeak: isWeatherUnheard, greetSleepily: false, isRetry: true)

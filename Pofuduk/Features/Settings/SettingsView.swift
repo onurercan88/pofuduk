@@ -27,6 +27,8 @@ struct SettingsView: View {
                     }
                 }
 
+                homeWidget
+
                 Section {
                     Toggle("Ses", isOn: Binding(get: { viewModel.isSoundOn }, set: { _ in viewModel.toggleSound() }))
                     if viewModel.usesPhoneVoice { phoneVoice }
@@ -121,6 +123,16 @@ struct SettingsView: View {
             } message: {
                 Text("Kayıtlı konum, önbellekteki tahminler ve yükseklik bilgisi, bildirim ve günaydın ayarları, kişiselleştirme\(viewModel.offersMatchDay ? ", seçtiğin takım" : ""), sohbet geçmişi, hazırladığın videolar, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. Bekleyen bildirimler iptal edilir.")
             }
+        }
+    }
+
+    /// How to put him on the home screen: iOS has no button for it.
+    private var homeWidget: some View {
+        Section {
+            Text("Pofuduk ana ekranında dursun: Ana ekranda boş bir yere basılı tut. Sol üstte Düzenle'ye, sonra Araç Takımı Ekle'ye dokun ve Pofuduk'u seç.")
+                .font(.footnote)
+        } header: { Text("Ana ekran widget'ı") } footer: {
+            Text("Widget, son kullandığın yerin havasını gösterir ve arka planda zaman zaman yeniler. Bunun için konumunu istemez; yerin yaklaşık 1 km'ye yuvarlanmış koordinatını hava durumu servislerine gönderir.")
         }
     }
 

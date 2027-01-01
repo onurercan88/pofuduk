@@ -65,6 +65,23 @@ final class ContrastTests: XCTestCase {
         }
     }
 
+    /// The home screen widget: its small lines sit on the sky too, and what he says on the strong card.
+    func testTheWidgetMeetsContrast() {
+        for theme in WeatherTheme.allCases {
+            for phone in [ColorScheme.light, .dark] {
+                let scheme = HomeWidgetLook.scheme(for: theme, phone: phone)
+                let style: UIUserInterfaceStyle = scheme == .dark ? .dark : .light
+                for background in PofudukGradient.colors(for: theme, scheme: scheme) {
+                    let sky = resolve(background, style)
+                    let small = resolve(HomeWidgetLook.smallText(on: theme, scheme: scheme), style)
+                    XCTAssertGreaterThanOrEqual(ratio(small, sky), 4.5, "small line, \(theme) \(scheme)")
+                    let card = resolve(PofudukColor.surfaceStrong, style).over(sky)
+                    XCTAssertGreaterThanOrEqual(ratio(resolve(PofudukColor.ink, style), card), 4.5, "bubble, \(theme) \(scheme)")
+                }
+            }
+        }
+    }
+
     /// The laugh bubble (0.92) and the thinking dots' bubble (0.9) are white in every look.
     func testAccentOnWhiteMeetsContrastOnTheWhiteBubbles() {
         for sky in skies {

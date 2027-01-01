@@ -73,31 +73,36 @@ jobs:
           [ "$ARCHS" = "arm64" ] || { echo "::error::The voice's runtime should be arm64 only, not: $ARCHS"; exit 1; }
 
       - name: Carry entitlements into the unsigned archive
-        # An unsigned app has no entitlements, so export would drop WeatherKit (and the watch's App Group). An ad-hoc
+        # An unsigned app has no entitlements, so export would drop WeatherKit and the App Groups. An ad-hoc
         # signature embeds them; export re-signs with the distribution profile and keeps them.
-        # Inside out: the complication, the watch app, the frameworks, then the iPhone app (each seals what it contains).
+        # Inside out: the complication, the watch app, the frameworks, the home screen widget, then the iPhone app (each seals what it contains).
         run: |
           APP=build/Pofuduk.xcarchive/Products/Applications/Pofuduk.app
           WATCH="$APP/Watch/PofudukWatch.app"
           WIDGET="$WATCH/PlugIns/PofudukWatchWidget.appex"
           [ -d "$WIDGET" ] || { echo "::error::Complication extension missing from the archive"; exit 1; }
+          HOME_WIDGET="$APP/PlugIns/PofudukWidget.appex"
+          [ -d "$HOME_WIDGET" ] || { echo "::error::Home screen widget missing from the archive"; exit 1; }
           # The entitlement files hold $(APP_BUNDLE_ID): fill it in like Xcode does when it signs.
-          for name in PofudukWatchWidget PofudukWatch; do
-            sed "s/\$(APP_BUNDLE_ID)/$BUNDLE_ID/g" "$name/$name.entitlements" > "build/$name.entitlements"
+          for file in PofudukWatchWidget/PofudukWatchWidget PofudukWatch/PofudukWatch PofudukWidget/PofudukWidget Pofuduk/Resources/Pofuduk; do
+            sed "s/\$(APP_BUNDLE_ID)/$BUNDLE_ID/g" "$file.entitlements" > "build/$(basename "$file").entitlements"
           done
           codesign --force --sign - --entitlements build/PofudukWatchWidget.entitlements "$WIDGET"
           codesign --force --sign - --entitlements build/PofudukWatch.entitlements "$WATCH"
           for framework in "$APP"/Frameworks/*.framework; do codesign --force --sign - "$framework"; done
-          codesign --force --sign - --entitlements Pofuduk/Resources/Pofuduk.entitlements "$APP"
+          codesign --force --sign - --entitlements build/PofudukWidget.entitlements "$HOME_WIDGET"
+          codesign --force --sign - --entitlements build/Pofuduk.entitlements "$APP"
           codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
             || { echo "::error::WeatherKit entitlement missing in archive"; exit 1; }
-          for bundle in "$WATCH" "$WIDGET"; do
+          for bundle in "$WATCH" "$WIDGET" "$APP" "$HOME_WIDGET"; do
             codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q "group.$BUNDLE_ID" \
               || { echo "::error::App Group missing in $bundle"; exit 1; }
           done
-          # The watch app asks Apple Weather itself.
-          codesign -d --entitlements - --xml "$WATCH" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
-            || { echo "::error::WeatherKit entitlement missing in the watch app"; exit 1; }
+          # The watch app and the home screen widget ask Apple Weather themselves.
+          for bundle in "$WATCH" "$HOME_WIDGET"; do
+            codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
+              || { echo "::error::WeatherKit entitlement missing in $bundle"; exit 1; }
+          done
 
       - name: Export IPA and verify entitlements
         run: |
@@ -124,16 +129,19 @@ jobs:
           else
             echo "::error::Signed IPA lacks the WeatherKit entitlement"; cat build/check/entitlements.plist; exit 1
           fi
-          # The watch app and its complication share the summary through the App Group.
+          # The watch app and its complication share the summary through the App Group, the app and its widget the forecast.
+          HOME_WIDGET_SIGNED=build/check/Payload/Pofuduk.app/PlugIns/PofudukWidget.appex
           WATCH_SIGNED=build/check/Payload/Pofuduk.app/Watch/PofudukWatch.app
-          for bundle in "$WATCH_SIGNED" "$WATCH_SIGNED/PlugIns/PofudukWatchWidget.appex"; do
+          for bundle in "$WATCH_SIGNED" "$WATCH_SIGNED/PlugIns/PofudukWatchWidget.appex" build/check/Payload/Pofuduk.app "$HOME_WIDGET_SIGNED"; do
             codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q "group.$BUNDLE_ID" \
               || { echo "::error::App Group missing in the signed $bundle"; exit 1; }
           done
-          echo "App Group present in the signed watch app and complication"
-          codesign -d --entitlements - --xml "$WATCH_SIGNED" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
-            || { echo "::error::WeatherKit entitlement missing in the signed watch app"; exit 1; }
-          echo "WeatherKit entitlement present in the signed watch app"
+          echo "App Group present in the signed app, its widget, the watch app and the complication"
+          for bundle in "$WATCH_SIGNED" "$HOME_WIDGET_SIGNED"; do
+            codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q "com.apple.developer.weatherkit" \
+              || { echo "::error::WeatherKit entitlement missing in the signed $bundle"; exit 1; }
+          done
+          echo "WeatherKit entitlement present in the signed watch app and home screen widget"
 
       - name: Upload to App Store Connect / TestFlight
         run: |

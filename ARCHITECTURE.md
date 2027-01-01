@@ -11,10 +11,13 @@ PofudukCore/          Swift Package: pure Foundation. Builds and tests on macOS,
   Mock/               Deterministic sample data — previews, tests, labelled demo mode only
   LongRange/          Ensemble long-range analysis (GRIB2, NOAA GEFS) — see LONG_RANGE_FORECAST.md
   Watch/              WatchGlance: the summary the Apple Watch shows (DTO, short Turkish sentence, freshness rule, source credits)
+  Widget/             The home screen widget: stored forecast, content per moment, sentences, timeline — see "Home screen widget"
   Quiz/               Meteorology quiz rules (bank, selection, countdown, scoring, joker, history) — see "Quiz"
 Pofuduk/              iOS app (SwiftUI, MVVM), generated Xcode project via XcodeGen (project.yml)
 PofudukWatch/         Apple Watch app (watchOS 10+, companion embedded in the iPhone app); shares Pofuduk/Character
-PofudukAppleShared/   Apple Weather provider, device location and the forecast stack, compiled into both the iPhone and the watch app
+PofudukAppleShared/   Apple Weather provider, device location and the forecast stack, compiled into the iPhone app, the watch app and (without the location) the home screen widget
+PofudukWidget/        Home screen widget of the iPhone (WidgetKit extension): timeline, its own fetch — see "Home screen widget"
+PofudukWidgetShared/  The widget's stored forecast (App Group), Pofuduk's still picture and the widget views, compiled into app and extension
   App/                PofudukApp, AppCoordinator, DependencyContainer
   Core/Speech/        AVSpeechSynthesizer adapter (SpeechService); RealisticSpeechService — the optional model voice (LiteRT)
   Data/Repositories/  Repository implementations (Demo now; WeatherAPI/Open-Meteo/MGM in Phase 3/10)
@@ -75,6 +78,20 @@ Watch:  WatchSessionReceiver ──► GlanceStore (UserDefaults) ──► Root
 - Bundle IDs: iPhone `$(APP_BUNDLE_ID)`, watch `$(APP_BUNDLE_ID).watchkitapp`; `testflight.yml` sets `APP_BUNDLE_ID` (not `PRODUCT_BUNDLE_IDENTIFIER`, which hits every target).
 - CI: job `watch` in `ios.yml` builds scheme `PofudukWatch` (simulator and the real watch, `arm64_32`: 32-bit `Int`) and saves a screenshot of every state (`-pofuduk.watchScenario`, DEBUG only) as artifact `watch-screenshots`.
 - **Complication** (WidgetKit, `PofudukWatchWidget`, embedded in the watch app, `.accessoryCircular/Rectangular/Inline/Corner`, decided 2026-12-03): reads the glance the watch app stored in the **App Group** `group.$(APP_BUNDLE_ID)` (`PofudukWatchShared/SharedGlance`; same device only), makes no request, no location. Content and the timeline are in Core (`WatchComplicationContent`, `WatchTimelinePlan`, tested): entries at "now", the end of the 30-minute window (shown as old: clock icon + "Eski veri · 11.40") and `expiredFrom` (6 h / new day: "Güncel veri yok"), so it never shows an old reading as current even if a reload is late. The watch app calls `WidgetCenter.reloadTimelines` after each stored/cleared glance and handles `.backgroundTask(.watchConnectivity)` so a summary sent while it was not running is stored. Tapping opens the watch app (Apple Weather mark + legal link + sources are there; a widget can't load the mark image). CI shows the views in a DEBUG gallery (`-pofuduk.watchScenario complications`); real faces are checked on a watch. Needs the App Group registered for the watch app and the extension (`<APP_BUNDLE_ID>.watchkitapp.widget`); `testflight.yml` signs the nested bundles ad hoc with their entitlements (inside out) and checks the group in the archive and in the signed IPA.
+
+## Home screen widget (2027-01-01)
+```
+App, after a live load or background refresh ─┐
+Widget extension, its own fetch when due ─────┴─► WidgetForecast (trimmed snapshot, place ~1 km) ─► shared store (App Group)
+Shared store + clock ─► WidgetContent (texts, look, hours) ─► one timeline entry per WidgetTimeline.entryDates
+```
+- Everything shown is worked out in Core (`Widget/`, tested, same texts on Android) from **one stored forecast and the clock**. Until `expiresAt` it is the reading; afterwards each full hour shows that hour of the stored forecast ("16.00 tahmini"). Only a reading may say "var" or "yağıyor". The day and time of the data always stand on the widget.
+- **Age limit 12 hours (`WidgetForecast.maxAge`), not the app's 6, on purpose:** `CachedWeatherRepository.maxStaleAge` (and the watch) judge an old *reading*; the widget shows the forecast made *for this hour*. With 6 hours a phone left alone at night would show him asleep at 07.00, the most important look of the day. After 12 hours, or when the stored hours end, he sleeps and no weather is shown.
+- Refresh: due after 110 minutes (`WidgetRefresh.interval`, the lever for the request limits), 30 minutes after a failure. The system decides when it really runs. The widget never asks for the location.
+- `WidgetForecast.toStore` / `shouldReplace`: another place (~1 km square) always, the same one only with newer data or with a second opinion the stored one lacks (an offline cache copy has none of its rain); otherwise only the place's label is taken over. `ownFetchMayReplace`: a late fetch of the extension undoes neither a new place nor "Verilerimi sil". Demo data is never stored.
+- iPhone: target `PofudukWidget` (`<APP_BUNDLE_ID>.widget`, systemSmall + systemMedium) compiles `PofudukWidgetShared`, `Pofuduk/Character`, `Theme.swift` and `PofudukAppleShared` without `CoreLocationProvider`; never LiteRT. `HomeWidgetProvider` works in a main-actor task (`ImageRenderer` needs it) and `WidgetFetcher` joins the fetches of the two sizes. Pofuduk is a still picture (`CharacterPicture`), because only an `Image` keeps his face in the tinted look (`.widgetAccentedRenderingMode(.desaturated)`, iOS 18).
+- The app stores through `DependencyContainer.publishToWidget`. Opened again with a stale forecast, it loads a new one quietly (`HomeViewModel.reloadIfStale`; behind an open screen once that is closed; on failure the old forecast stays): the sleeping widget promises "Dokun, bakayım."
+- CI: `WidgetRenderTests` writes `check-widget-*.png`; `testflight.yml` signs the extension before the app and checks App Group and WeatherKit. Needs the App Group `group.<APP_BUNDLE_ID>` on the app's and the widget's App ID, and WeatherKit on the widget's.
 
 ## Quiz ("Bilgi Yarışması", 2026-12-07)
 - Rules are values in `PofudukCore/Quiz` (`QuizSession` takes the time as an argument; the countdown is computed from timestamps). Screens, the ticker, voice and VoiceOver handling are in `Pofuduk/Features/Quiz/` (`QuizViewModel`).

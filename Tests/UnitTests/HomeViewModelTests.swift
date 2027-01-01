@@ -23,10 +23,22 @@ final class HomeViewModelTests: XCTestCase {
     @MainActor
     final class OfflineRepository: WeatherRepository {
         var isOffline = true
-        let now: Date
+        var now: Date
         init(now: Date) { self.now = now }
         func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
             if isOffline { throw WeatherError.network }
+            return try await DemoLikeRepository(now: now).snapshot(for: place, forceRefresh: forceRefresh)
+        }
+    }
+
+    /// Counts how often it is asked; the forecast starts at the time the test says.
+    @MainActor
+    final class CountingRepository: WeatherRepository {
+        var now: Date
+        private(set) var requests = 0
+        init(now: Date) { self.now = now }
+        func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+            requests += 1
             return try await DemoLikeRepository(now: now).snapshot(for: place, forceRefresh: forceRefresh)
         }
     }
@@ -935,7 +947,7 @@ final class HomeViewModelTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "HomeViewModelTests")!
         defaults.removePersistentDomain(forName: "HomeViewModelTests")
         let container = DependencyContainer(speech: speech ?? PreviewSpeechService(), location: location,
-                                            liveRepository: repository, now: now)
+                                            liveRepository: repository, widgetDefaults: defaults, now: now)
         return HomeViewModel(container: container, defaults: defaults)
     }
 
@@ -1346,6 +1358,194 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isStale)
         now = loaded.addingTimeInterval(31 * 60)
         XCTAssertTrue(vm.isStale)
+    }
+
+    /// Kept in memory for hours and opened again, for example by the widget's "Dokun, bakayım.": a new forecast, quietly.
+    func testComingBackWithAStaleForecastLoadsQuietly() async {
+        let loaded = Self.afternoon()
+        var now = loaded
+        let repository = CountingRepository(now: loaded)
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                   repository: repository, speech: speech, now: { now })
+        await vm.onAppear()
+        vm.stop()
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 1, "still fresh")
+
+        now = loaded.addingTimeInterval(31 * 60)
+        repository.now = now
+        vm.showSettings = true
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 1, "not behind an open screen")
+        await vm.becameFree()
+        XCTAssertEqual(repository.requests, 1, "it is still open")
+
+        vm.showSettings = false
+        await vm.becameFree()
+        XCTAssertEqual(repository.requests, 2, "made up for")
+        XCTAssertFalse(vm.isStale)
+        XCTAssertEqual(speech.spokenHistory.count, 1, "without a word")
+        await vm.becameFree()
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 2, "once")
+
+        now = loaded.addingTimeInterval(62 * 60)
+        repository.now = now
+        vm.showQuiz = true
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 2)
+        vm.showQuiz = false
+        await vm.becameFree()
+        XCTAssertEqual(repository.requests, 3, "the quiz, the games and the rain map, too")
+        XCTAssertEqual(speech.spokenHistory.count, 1)
+    }
+
+    /// Opened in the underground after hours: the old forecast stays, marked as old, and he says nothing, then or later.
+    func testAQuietReloadThatFailsKeepsTheForecast() async {
+        let loaded = Self.afternoon()
+        var now = loaded
+        let repository = OfflineRepository(now: loaded)
+        repository.isOffline = false
+        let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+        let speech = PreviewSpeechService()
+        let vm = makeLiveViewModel(location: location, repository: repository, speech: speech, now: { now })
+        await vm.onAppear()
+        vm.stop()
+        let sentences = vm.briefing?.sentences
+
+        now = loaded.addingTimeInterval(7 * 3600)
+        repository.isOffline = true
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .loaded)
+        XCTAssertEqual(vm.snapshot?.retrievedAt, loaded)
+        XCTAssertNotNil(vm.analysis)
+        XCTAssertEqual(vm.briefing?.sentences, sentences)
+        XCTAssertTrue(vm.isStale)
+
+        location.resolution = .needsUserChoice(.gpsUnavailable)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(vm.loadState, .loaded, "no fix either")
+        XCTAssertNil(vm.locationPrompt)
+        XCTAssertEqual(vm.snapshot?.retrievedAt, loaded)
+
+        location.resolution = .resolved(MockWeatherData.istanbul)
+        repository.isOffline = false
+        repository.now = now
+        await vm.becameFree()
+        XCTAssertTrue(vm.isStale, "nothing new was heard")
+        await vm.retryIfFailed()   // the connection is back
+        XCTAssertEqual(vm.snapshot?.retrievedAt, now)
+        XCTAssertFalse(vm.isStale)
+        XCTAssertEqual(speech.spokenHistory.count, 1, "without a word")
+    }
+
+    /// The last known place is looked for again together with the forecast.
+    func testComingBackWithAStaleForecastOfTheLastKnownPlace() async {
+        var last = MockWeatherData.istanbul
+        last.source = .lastKnown
+        let location = StubLocationService(.resolved(last))
+        let loaded = Self.afternoon()
+        var now = loaded
+        let repository = CountingRepository(now: loaded)
+        let vm = makeLiveViewModel(location: location, repository: repository, now: { now })
+        vm.locationRetryDelay = .seconds(60)
+        await vm.onAppear()
+        vm.stop()
+        now = loaded.addingTimeInterval(31 * 60)
+        repository.now = now
+        location.resolution = .resolved(MockWeatherData.istanbul)
+        await vm.sceneDidBecomeActive()
+        XCTAssertEqual(repository.requests, 2)
+        XCTAssertFalse(vm.isStale)
+        XCTAssertFalse(vm.isLastKnownLocation)
+    }
+
+    // MARK: Home screen widget
+
+    private func makeWidgetDefaults() -> UserDefaults {
+        let defaults = UserDefaults(suiteName: "HomeViewModelTests.widget")!
+        defaults.removePersistentDomain(forName: "HomeViewModelTests.widget")
+        return defaults
+    }
+
+    func testALoadedForecastReachesTheWidgetAndIsDeleted() async {
+        let defaults = makeWidgetDefaults()
+        let now = Self.afternoon()
+        let container = DependencyContainer(speech: PreviewSpeechService(),
+                                            location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                            liveRepository: DemoLikeRepository(now: now), widgetDefaults: defaults, now: { now })
+        let vm = HomeViewModel(container: container, defaults: defaults)
+        await vm.onAppear()
+        let stored = SharedForecast.read(from: defaults)
+        XCTAssertEqual(stored?.snapshot.retrievedAt, now)
+        XCTAssertEqual(WidgetContent(stored, at: now).state, .reading)
+
+        await container.deleteAllData()
+        XCTAssertNil(SharedForecast.read(from: defaults))
+    }
+
+    /// The second fix confirms the place: the note goes from the widget, too.
+    func testTheWidgetDropsTheNoteOfTheLastKnownPlace() async {
+        let defaults = makeWidgetDefaults()
+        let now = Self.afternoon()
+        var place = MockWeatherData.istanbul
+        place.source = .lastKnown
+        let location = StubLocationService(.resolved(place))
+        let container = DependencyContainer(speech: PreviewSpeechService(), location: location,
+                                            liveRepository: DemoLikeRepository(now: now), widgetDefaults: defaults, now: { now })
+        let vm = HomeViewModel(container: container, defaults: defaults)
+        vm.locationRetryDelay = .seconds(60)
+        await vm.onAppear()
+        XCTAssertEqual(SharedForecast.read(from: defaults)?.snapshot.place.source, .lastKnown)
+        place.source = .gps
+        location.resolution = .resolved(place)
+        await vm.sceneDidBecomeActive()
+        XCTAssertFalse(vm.isLastKnownLocation)
+        let stored = SharedForecast.read(from: defaults)
+        XCTAssertEqual(stored?.snapshot.place.source, .gps)
+        XCTAssertEqual(stored?.snapshot.retrievedAt, now)
+    }
+
+    /// The fetch of the background comes back after "Verilerimi sil": the deleted place must not return to the widget.
+    func testALateBackgroundRefreshDoesNotBringDeletedDataBack() async {
+        for isDeleted in [false, true] {
+            let defaults = makeWidgetDefaults()
+            let now = Self.afternoon()
+            let store = NotificationPreferenceStore(defaults: defaults)
+            var preferences = NotificationPreferences()
+            preferences.isEnabled = true   // without notifications there is no background refresh
+            store.save(preferences)
+            let notifications = NotificationCoordinator(scheduler: StubScheduler(status: .authorized), store: store,
+                                                        morningStore: MorningBriefingStore(defaults: defaults),
+                                                        log: InMemoryNotificationLog(), now: { now })
+            let location = StubLocationService(.resolved(MockWeatherData.istanbul))
+            location.selectManual(MockWeatherData.istanbul)
+            let repository = HeldRepository(heldPlace: MockWeatherData.istanbul.name, now: now)
+            let container = DependencyContainer(speech: PreviewSpeechService(), location: location, notifications: notifications,
+                                                liveRepository: repository, widgetDefaults: defaults, now: { now })
+            let refresh = Task { await container.backgroundRefresh() }
+            for _ in 0..<200 where !repository.isHolding { try? await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertTrue(repository.isHolding)
+            if isDeleted { await container.deleteAllData() }
+            repository.letGo()
+            await refresh.value
+            XCTAssertEqual(SharedForecast.read(from: defaults) == nil, isDeleted)
+        }
+    }
+
+    func testSampleWeatherNeverReachesTheWidget() async {
+        let defaults = makeWidgetDefaults()
+        let now = Self.afternoon()
+        let container = DependencyContainer(speech: PreviewSpeechService(),
+                                            location: StubLocationService(.resolved(MockWeatherData.istanbul)),
+                                            liveRepository: FailingRepository(), initialDemoScenario: .sunny,
+                                            widgetDefaults: defaults, now: { now })
+        let vm = HomeViewModel(container: container, defaults: defaults)
+        await vm.onAppear()
+        XCTAssertEqual(vm.loadState, .loaded)
+        container.publishToWidget(MockWeatherData.snapshot(.sunny, now: now))
+        XCTAssertNil(SharedForecast.read(from: defaults))
     }
 
     func testAllowLocationRequestsPermissionOnce() async {
