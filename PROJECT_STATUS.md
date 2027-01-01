@@ -433,3 +433,11 @@ _Last updated: 2026-12-30_
 - [x] CI run 52726847441 green (`75a979f`; `core` and `watch` got no macOS runner at first and ran again), 1.0.28 (98) uploaded to TestFlight on 2026-12-30 14:54 (run 52741812319).
 - [x] The owner tried 98 on an iPhone and said "Evet, gönder": 1.0.28 submitted to App Review on 2026-12-30 at 15:55 (automatic release).
 - [x] 1.0.28 is public on the App Store since 2026-12-30 22:37 local (seen in the public App Store lookup on 2026-12-31).
+
+## Home screen widget (2027-01-01, for 1.0.29; also on Android as 1.0.32)
+- [x] One widget "Pofuduk", small and medium: dressed for the weather, degrees, one sentence, in the medium size the next 5 hours. All of it from one stored forecast and the clock (ARCHITECTURE.md, "Home screen widget"). Left out for now: lock screen, large size, match day, a place per widget.
+- [x] Apple portal: App Group `group.com.pofuduk.app` on the app and the new App ID `com.pofuduk.app.widget`, WeatherKit on both (owner's yes, 2027-01-01).
+- [x] Privacy page and `PRIVACY.md` tell about its refresh in the background (owner's yes, 2027-01-01; published on push).
+- [x] CI run 53139586976 green (`20474b8`), 1.0.29 (99) uploaded to TestFlight on 2027-01-01 21:10 (run 53177112602, entitlements of app and widget checked there).
+- [ ] Small iPhones and large text: sentence, source line and district name were cut off in the pictures. Fixed after 99 (`38ec6e3`), for the next build.
+- [ ] On a phone: the tinted and clear looks, StandBy, whether Apple Weather answers the widget (else Open-Meteo), a night without opening the app.
