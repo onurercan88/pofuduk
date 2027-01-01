@@ -37,6 +37,15 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
+## 1.0.29 (build 100, submitted 2027-01-02 at 00:04 local)
+Build 100 (`497d6e4`, TestFlight run 53196990830, all checks green in run 53187678235). The owner tried it on an iPhone and said "İkisi de başarılı yayına alalım" on 2027-01-02. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy answers unchanged. App Review note (3983 of 4000 bytes): a new last line on the widget; the lines on the games, the quiz and the watch are shorter to make room.
+
+What's New (Turkish):
+• Pofuduk artık ana ekranında! Widget'ta havaya göre giyinir, dereceyi gösterir ve havayı tek cümleyle söyler. Geniş boyda önümüzdeki saatler de var.
+• Eklemek için ana ekranda boş bir yere uzun bas. Düzenle'ye, sonra Araç Takımı Ekle'ye dokun (iOS 17'de + simgesine) ve Pofuduk'u seç.
+• Widget'taki "Veri" saati, tahminin alındığı saattir. Tahmin arka planda zaman zaman yenilenir.
+• Uygulamayı açtığında tahmin 10 dakikadan eskiyse yenisi alınır, widget da onu gösterir. Bu sırada Pofuduk'un son cevabı ekranda kalır.
+
 ## 1.0.28 (build 98, submitted 2026-12-30 at 15:55 local, public since 2026-12-30 22:37)
 The privacy page has its rows for the names in the video and for the question to the App Store (2026-12-30). App Privacy answers stay as they are (nothing new is collected). The owner tried it on an iPhone on 2026-12-30, saw the text below and said "Evet, gönder". Release settings as before (automatic, all users, rating kept); description, keywords and promo text unchanged. App Review note (3974 of 4000 bytes): the video line says "type one or two names if you like (new in 1.0.28; used only in the video)", and the line on "Hava Macerası" is shorter to make room.
 
