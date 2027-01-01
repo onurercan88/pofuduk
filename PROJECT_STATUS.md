@@ -439,5 +439,6 @@ _Last updated: 2026-12-30_
 - [x] Apple portal: App Group `group.com.pofuduk.app` on the app and the new App ID `com.pofuduk.app.widget`, WeatherKit on both (owner's yes, 2027-01-01).
 - [x] Privacy page and `PRIVACY.md` tell about its refresh in the background (owner's yes, 2027-01-01; published on push).
 - [x] CI run 53139586976 green (`20474b8`), 1.0.29 (99) uploaded to TestFlight on 2027-01-01 21:10 (run 53177112602, entitlements of app and widget checked there).
-- [ ] Small iPhones and large text: sentence, source line and district name were cut off in the pictures. Fixed after 99 (`38ec6e3`), for the next build.
+- [x] Small iPhones and large text: sentence, source line and district name were cut off in the pictures of 99. Fixed (`38ec6e3`, CI green, pictures looked at).
+- [x] The owner took the time in the small widget for a clock that stands still: it now reads "Veri 21.26", and opening the app with a forecast of 10 minutes or more renews it and the widget (`497d6e4`; ARCHITECTURE.md). CI run 53187678235 green (second try: GitHub had no runner for the first), pictures looked at, 1.0.29 (100) uploaded to TestFlight on 2027-01-01 23:54 (run 53196990830).
 - [ ] On a phone: the tinted and clear looks, StandBy, whether Apple Weather answers the widget (else Open-Meteo), a night without opening the app.
