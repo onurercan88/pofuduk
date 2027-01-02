@@ -457,6 +457,6 @@ _Last updated: 2026-12-30_
 - [ ] The privacy pages lack what GDPR Art. 13 asks for: who is responsible, a private contact, legal basis, retention, rights, right to complain. Name and e-mail need the owner's yes. An EU representative (Art. 27) is the owner's decision.
 - [x] Warnings abroad: the card, the settings and the long-range sources no longer send people to MGM for a place outside Türkiye, but to the country's weather service and meteoalarm.org (`OfficialWarningSource`).
 - [x] "Konum seç" finds places all over the world below the results in Türkiye (`PlacesAbroad`), with their own time zone; abroad the city stands without its county (picker and device fix).
-- [x] iOS CI run 53312316652 green (`2f8828b`; picker with Augsburg and both cards looked at), TestFlight run 53318097936: 1.0.29 (102), 2027-01-02 18:50. App Review still has build 100.
+- [x] iOS CI run 53312316652 green (`2f8828b`; picker with Augsburg and both cards looked at), TestFlight run 53318097936: 1.0.29 (102), 2027-01-02 18:50. On the owner's word it took the place of build 100 in App Review (submitted 19:00, "Waiting for Review").
 - [ ] Small: "Konum seç" on the iPhone keeps an empty "İller" heading when no province fits the search (older; Android hides it).
 - [ ] Still only for Türkiye: "Yol Durumu" offers only Turkish provinces, the support page (docs/destek.html) and the storm game's safety card name only the Turkish weather service.

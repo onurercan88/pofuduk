@@ -37,7 +37,14 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 ## Keywords (100)
 hava durumu,yağmur,şemsiye,günaydın,kıyafet,seyahat,sesli,altyazı,bulut,tahmin,rüzgar,UV
 
-## 1.0.29 (build 100, submitted 2027-01-02 at 00:04 local)
+## 1.0.29 (build 102 submitted 2027-01-02 at 19:00 local; build 100, submitted 2027-01-02 at 00:04, removed from review for it)
+Build 102 (`2f8828b`, TestFlight run 53318097936, all checks green in run 53312316652). The owner said "Testler okey sıkıntı görünmüyor canlıya alabiliriz" on 2027-01-02. Release settings, description, keywords, promo text and App Privacy as for 100. What's New: the four points below and three more:
+• "Konum seç" artık dünyanın her yerinden şehirleri buluyor. Yurt dışında resmi uyarılar için o ülkenin meteoroloji kurumuna yönlendiriyor.
+• "Duraklat" ve "Durdur" düğmeleri artık Pofuduk'un konuştuğu ekranlarda da var, ana ekrana dönmen gerekmiyor.
+• "Önümüzdeki Günler"de uzak günlerin hava simgeleri daha net, altlarında kısa bir açıklama da var.
+
+App Review note (3992 of 4000 bytes): no longer says that the app is sold in Turkey only; any city can be picked; warnings abroad link to meteoalarm.org.
+
 Build 100 (`497d6e4`, TestFlight run 53196990830, all checks green in run 53187678235). The owner tried it on an iPhone and said "İkisi de başarılı yayına alalım" on 2027-01-02. Release settings as before (automatic, all users, rating kept); description, keywords, promo text and App Privacy answers unchanged. App Review note (3983 of 4000 bytes): a new last line on the widget; the lines on the games, the quiz and the watch are shorter to make room.
 
 What's New (Turkish):
