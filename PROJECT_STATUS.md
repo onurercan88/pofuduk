@@ -445,13 +445,14 @@ _Last updated: 2026-12-30_
 - [ ] Apple's answer on 1.0.29 (released by itself once approved).
 - [ ] On a phone: the tinted and clear looks, StandBy, whether Apple Weather answers the widget (else Open-Meteo), a night without opening the app.
 
-## Two comments and a question about the widget (owner, 2027-01-02, both platforms; not released)
+## Two comments and a question about the widget (owner, 2027-01-02, both platforms; iPhone 1.0.29 (101) sent to TestFlight, Android not released)
 - [x] "≈" on the far days was taken for fog. Now the sky symbol from the ensemble's cloud cover (LONG_RANGE_FORECAST.md), a thermometer without cloud data, and one word under every symbol. A regular day the source calls foggy keeps the fog only when half of 06–18 is foggy, tomorrow's card included.
 - [x] `SpeechBar` (sentence, "Duraklat", "Durdur") under every screen he speaks about. "Pofuduk anlatsın" leaves the screen open while he is heard; it closes when he is not (sound off, no voice), because the words are on the home screen.
 - [x] "Widget said rain, after the tap no rain": normally a newer forecast. Flips without a changed forecast closed: a dry reading in an hour named rain below 30 % says "Bu saatte yağmur olabilir." like the forecast does, and before such an hour he does not say "beklemiyorum"; from 13.00 on "Günün kalanında yağış beklemiyorum."; rain only Open-Meteo saw stays for up to 3 h when it does not answer (in memory, so not for the widget's own fetch).
+- [x] iOS CI run 53295896193 green (pictures looked at: Maç Günü while he speaks, the long-range row, the widgets), TestFlight run 53305939173: 1.0.29 (101), `9e7368a`. App Review still has build 100. Android CI green on `00d25c4`, no package yet (next: 1.0.34, code 39, on the owner's word).
 
 ## Open in Europe (owner, 2027-01-02: "ticari değil, bireysel")
-- [x] App Store: 39 countries added on 2027-01-02 about 15:15 (all 27 of the EU, Iceland, Norway, the UK, Switzerland, Ukraine, Moldova, the Balkans; not Russia or Belarus), "Processing to Available", effective within 24 h. 1.0.29 stayed in "Waiting for Review".
+- [x] App Store: 39 countries added on 2027-01-02 (all 27 of the EU, Iceland, Norway, the UK, Switzerland, Ukraine, Moldova, the Balkans; not Russia or Belarus). Apple's store lookup answers with 1.0.28 in all 39 since 15:47 the same day. 1.0.29 stayed in "Waiting for Review". Google Play has 42, public the same day (Android repository).
 - [x] Trader status was already declared in both consoles: non-trader (DSA).
 - [ ] The privacy pages lack what GDPR Art. 13 asks for: who is responsible, a private contact, legal basis, retention, rights, right to complain. Name and e-mail need the owner's yes. An EU representative (Art. 27) is the owner's decision.
 - [ ] Abroad the app still sends people to MGM for official warnings, "Konum seç" finds only Türkiye and a fixed list of cities, "Yol Durumu" offers only Turkish provinces, the header can name a county, and the Play text promises the rain map without saying that it covers only Türkiye and its surroundings.
