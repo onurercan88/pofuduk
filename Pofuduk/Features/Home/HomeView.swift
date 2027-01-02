@@ -248,8 +248,8 @@ struct HomeView: View {
                     if let advice = viewModel.briefing?.advice, !advice.isEmpty {
                         AdviceSection(items: advice)
                     }
-                    if viewModel.snapshot != nil {
-                        MGMStatusCard(availability: viewModel.warningAvailability)
+                    if let place = viewModel.snapshot?.place {
+                        MGMStatusCard(availability: viewModel.warningAvailability, source: OfficialWarningSource(for: place))
                     }
 
                     if viewModel.needsLocation {

@@ -55,6 +55,8 @@ Precipitation second opinion (2026-11-30): an Apple Weather forecast is also che
 - `WeatherAlertMatcher`: active, yellow or higher, province matched ignoring Turkish letters, district-specific warnings only if the district matches.
 - Forecasts are never turned into official warnings (no code path does this).
 
+- Places abroad (2027-01-02, `OfficialWarningSource`): MGM is not asked; card, settings and the long-range sources name the country's weather service and link https://meteoalarm.org/en/live/ (a link only, no data; Europe only; its Turkish page shows raw labels). `Place.isInTurkey` decides: a box around Türkiye plus a province name or Europe/Istanbul.
+
 **To enable:** write to MGM (or buy through MEVBİS) asking for written permission to show official warnings in a mobile app, plus a machine-readable (CAP or the `meteoalarm` JSON above) feed and the access method it expects. Once permission is granted, set `MGMWarningFeedURL` in `project.yml` (`today` only so far; `tomorrow` would need a second URL).
 
 Draft request (Turkish):
@@ -81,6 +83,7 @@ Place height for the temperature correction: Open-Meteo elevation API (`/v1/elev
 
 ## Geocoding
 - Apple `CLGeocoder` / MapKit search (no key) for manual city and destination selection (Phase 4/9).
+- "Konum seç" (2027-01-02, `PlacesAbroad`): first Türkiye, then the whole world below it unless the typed name is there already. A result abroad without a time zone is left out.
 
 ## Traffic times to nearby districts (research 2026-12-06, prototype on branch `claude/traffic-eta-prototype`, not released)
 Idea (user feedback): from the current district show drive times with traffic to 3 near and 3 farther districts ("Küçükçekmece → Bakırköy yoğun, 45 dk"). Sources checked from official pages:

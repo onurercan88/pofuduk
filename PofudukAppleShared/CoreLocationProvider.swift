@@ -104,7 +104,7 @@ final class CoreLocationProvider: NSObject {
         return Place(name: city ?? province ?? district ?? PlaceMention.unnamedHere, district: district, province: province,
                      coordinate: coordinate,
                      timeZoneIdentifier: placemark?.timeZone?.identifier ?? TimeZone.current.identifier,
-                     source: .gps)
+                     source: .gps).withoutCountyAbroad
     }
 
     /// ~1 km is enough for the name, too, and shares less location. On the shore the rounded point can lie in the sea, which has no

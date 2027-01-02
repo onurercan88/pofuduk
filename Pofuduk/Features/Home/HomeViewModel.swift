@@ -661,6 +661,8 @@ final class HomeViewModel {
         // CI screenshots: `-pofuduk.openClothing YES`
         if defaults.bool(forKey: "pofuduk.openClothing"), clothingToday != nil { showClothing = true }
         if defaults.bool(forKey: "pofuduk.openSettings") { showSettings = true }
+        // `-pofuduk.locationQuery Augsburg` types that into it (`LocationPickerView`).
+        if defaults.bool(forKey: "pofuduk.openLocationPicker") { showLocationPicker = true }
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
         if defaults.bool(forKey: "pofuduk.openMatchDay"), offersMatchDay {

@@ -145,6 +145,11 @@ jobs:
           xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.manualPlate 6
           sleep 40
           xcrun simctl io "$SIM_ID" screenshot "screenshots/live-ankara-light.png"
+          # "Konum seç" with a place abroad that no offline list knows (real search, sample weather behind it)
+          xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+          xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.soundOn NO -pofuduk.openLocationPicker YES -pofuduk.locationQuery Augsburg
+          sleep 15
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/check-picker-abroad.png"
           # "Pofuduk'tan Video Gönder": the choice, and then a real video with his voice (live forecast, like the one above).
           # The launches above were ended in the middle of its work, which the voice counts as crashes: it starts afresh.
           xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true

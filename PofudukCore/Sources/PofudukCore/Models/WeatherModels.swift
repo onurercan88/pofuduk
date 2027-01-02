@@ -41,6 +41,22 @@ public struct Place: Equatable, Hashable, Codable, Sendable {
         return name
     }
 
+    /// No country is stored with a place. The box around Turkey also holds Greek islands, Batumi and Aleppo, so the name of a
+    /// province or the time zone has to fit, too.
+    public var isInTurkey: Bool {
+        guard (35.7...42.3).contains(coordinate.latitude), (25.5...45.0).contains(coordinate.longitude) else { return false }
+        return timeZoneIdentifier == "Europe/Istanbul" || [province, name].contains { $0.map(TurkishProvinces.isProvince) == true }
+    }
+
+    /// Abroad the geocoder's district is a county ("Augsburg, Schwaben"), so the city stands alone. Where the name is the province
+    /// (no city known, or a city state) the county stays.
+    public var withoutCountyAbroad: Place {
+        guard !isInTurkey, name != province else { return self }
+        var place = self
+        place.district = nil
+        return place
+    }
+
     /// A search result as a list row: in Turkey the district, with its province under it. Abroad `district` is a county, so the city
     /// is the title, and the county only tells apart what has the name of its province.
     public var searchRow: (title: String, detail: String?) {

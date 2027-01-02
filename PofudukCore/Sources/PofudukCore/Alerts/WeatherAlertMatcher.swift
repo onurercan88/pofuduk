@@ -64,6 +64,9 @@ public struct MGMAlertRepository: WeatherAlertRepository {
     }
 
     public func warnings(for place: Place, at date: Date) async -> WarningAvailability {
+        // MGM warns for Turkey only: "no warning" from it would be wrong abroad.
+        let source = OfficialWarningSource(for: place)
+        guard source == .mgm else { return .unavailable(reason: source.reason, officialPage: source.page) }
         switch await provider.warnings() {
         case .available(let all): return .available(matcher.matching(all, place: place, at: date))
         case .unavailable(let reason, let page): return .unavailable(reason: reason, officialPage: page)

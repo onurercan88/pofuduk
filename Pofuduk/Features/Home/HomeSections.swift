@@ -270,20 +270,22 @@ struct AdviceSection: View {
     }
 }
 
-/// Official MGM status. Never shows a warning unless it came from an authorized official source.
+/// Official MGM status; abroad, where the official warnings are. Never shows a warning unless it came from an authorized
+/// official source.
 struct MGMStatusCard: View {
     let availability: WarningAvailability?
+    let source: OfficialWarningSource
 
     var body: some View {
         SoftCard {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Resmi MGM uyarıları", systemImage: "checkmark.shield")
+                Label(source.title, systemImage: "checkmark.shield")
                     .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
                 switch availability {
                 case .unavailable(let reason, let page)?:
                     Text(reason).font(PofudukFont.caption).foregroundStyle(PofudukColor.inkSecondary)
                     Link(destination: page) {
-                        Label("Resmi uyarıları mgm.gov.tr'de kontrol et", systemImage: "arrow.up.right.square")
+                        Label(source.linkTitle, systemImage: "arrow.up.right.square")
                             .font(PofudukFont.caption.weight(.semibold))
                             .foregroundStyle(PofudukColor.accent)
                     }

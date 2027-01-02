@@ -26,6 +26,11 @@ public enum TurkishProvinces {
         return all.filter { normalize($0.name).contains(q) || String($0.plate) == q }
     }
 
+    private static let normalizedNames = Set(all.map { normalize($0.name) })
+
+    /// Whether this is the name of one of the 81 provinces, also as others write it ("Hakkâri", "Istanbul").
+    public static func isProvince(_ name: String) -> Bool { normalizedNames.contains(normalize(name)) }
+
     public static func normalize(_ s: String) -> String {
         let map: [Character: Character] = ["ı": "i", "İ": "i", "I": "i", "ş": "s", "Ş": "s", "ğ": "g", "Ğ": "g",
                                            "ü": "u", "Ü": "u", "ö": "o", "Ö": "o", "ç": "c", "Ç": "c", "â": "a", "î": "i", "û": "u"]

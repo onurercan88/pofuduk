@@ -793,6 +793,16 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(page, MGMOfficialPage.warnings)
     }
 
+    func testAPlaceAbroadIsSentToItsOwnOfficialWarnings() async {
+        let augsburg = Place(name: "Augsburg", province: "Bavyera", coordinate: Coordinate(latitude: 48.37, longitude: 10.90),
+                             timeZoneIdentifier: "Europe/Berlin", source: .manual)
+        let vm = makeLiveViewModel(location: StubLocationService(.resolved(MockWeatherData.istanbul)))
+        await vm.selectPlace(augsburg)
+        XCTAssertEqual(vm.snapshot?.place.name, "Augsburg")
+        XCTAssertEqual(vm.warningAvailability, .unavailable(reason: OfficialWarningSource.abroad.reason,
+                                                            officialPage: OfficialWarningSource.abroad.page))
+    }
+
     // MARK: - Travel
 
     func testTravelQuestionAnswersForDestination() async {

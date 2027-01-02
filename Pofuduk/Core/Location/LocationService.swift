@@ -87,9 +87,9 @@ final class LocationService: LocationServicing {
     }
 }
 
-/// District/city search via Apple's geocoding (no API key), limited to Turkey.
+/// District/city search via Apple's geocoding (no API key), limited to Turkey unless asked otherwise.
 enum PlaceSearch {
-    /// `turkeyOnly: false` is used for travel destinations abroad.
+    /// `turkeyOnly: false`: the whole world, for travel destinations and for "Konum seç" abroad.
     static func search(_ text: String, turkeyOnly: Bool = true) async -> [Place] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
@@ -101,14 +101,18 @@ enum PlaceSearch {
         guard let response = try? await MKLocalSearch(request: request).start() else { return [] }
         return response.mapItems.compactMap { item in
             let pm = item.placemark
-            guard !turkeyOnly || pm.isoCountryCode == "TR" else { return nil }
+            let isInTurkey = pm.isoCountryCode == "TR"
+            guard !turkeyOnly || isInTurkey else { return nil }
+            // With a wrong time zone the hours and days of the forecast are wrong: abroad a place without one is left out.
+            let fallbackZone = isInTurkey ? "Europe/Istanbul" : pm.timeZone?.identifier
+            guard let timeZone = item.timeZone?.identifier ?? fallbackZone else { return nil }
             let province = pm.administrativeArea
             let district = pm.subAdministrativeArea ?? pm.locality ?? item.name
             // Abroad, the city (locality) is the natural name; in Turkey the province.
-            let name = pm.isoCountryCode == "TR" ? (province ?? district) : (pm.locality ?? province)
+            let name = isInTurkey ? (province ?? district) : (pm.locality ?? province)
             return Place(name: name ?? "Seçilen konum", district: district, province: province,
                          coordinate: Coordinate(latitude: pm.coordinate.latitude, longitude: pm.coordinate.longitude),
-                         timeZoneIdentifier: item.timeZone?.identifier ?? "Europe/Istanbul", source: .manual)
+                         timeZoneIdentifier: timeZone, source: .manual)
         }
     }
 }

@@ -98,7 +98,8 @@ struct SettingsView: View {
                     Text(OpenMeteoElevationProvider.copernicusDisclaimer).font(.caption2).foregroundStyle(.secondary)
                     Link("Yağış haritası: DWD ICON-EU (CC BY 4.0)", destination: URL(string: "https://www.dwd.de/")!)
                     Link("Yağış haritasının kıyı çizgisi: © OpenStreetMap katkıda bulunanlar", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                    Link("Resmi uyarılar: MGM (mgm.gov.tr)", destination: MGMOfficialPage.warnings)
+                    Link("Türkiye'nin resmi uyarıları: MGM (mgm.gov.tr)", destination: OfficialWarningSource.mgm.page)
+                    Link("Avrupa'nın resmi uyarıları: MeteoAlarm (meteoalarm.org)", destination: OfficialWarningSource.abroad.page)
                     Text("Pofuduk'un hava tahminleri resmi uyarı değildir.").font(.footnote).foregroundStyle(.secondary)
                 }
 

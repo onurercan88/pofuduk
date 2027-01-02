@@ -32,7 +32,9 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         self.confidenceEngine = confidenceEngine
     }
 
-    public func summarize(_ report: EnsembleReport, placeName: String) -> LongRangeSummary {
+    /// `warningSource`: whose official warnings the sources point to.
+    public func summarize(_ report: EnsembleReport, placeName: String,
+                          warningSource: OfficialWarningSource = .mgm) -> LongRangeSummary {
         let meaning = interpreter.interpret(report)
         let confidence = confidenceEngine.assess(report)
         let zone = report.timeZone
@@ -56,7 +58,7 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
                 ["\(placeName) için güvenilir bir değerlendirme yapacak kadar veri yok."])
         }
         add(.reliability, "Tahmin güvenilirliği", reliability(report, meaning, confidence))
-        add(.sources, "Veri kaynağı", sources(report))
+        add(.sources, "Veri kaynağı", sources(report, warningSource))
         return LongRangeSummary(sections: sections)
     }
 
@@ -571,7 +573,7 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         return lines
     }
 
-    private func sources(_ report: EnsembleReport) -> [String] {
+    private func sources(_ report: EnsembleReport, _ warningSource: OfficialWarningSource) -> [String] {
         let zone = report.timeZone
         let kilometres = Int((report.gridSpacingDegrees * 111).rounded())
         var lines: [String] = [report.attribution]
@@ -592,7 +594,8 @@ public struct LongRangeWeatherSummaryEngine: Sendable {
         } else {
             lines += height(report.elevationCorrection)
         }
-        lines.append("Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.")
+        let authority = warningSource == .mgm ? "MGM'yi" : "bu ülkenin meteoroloji kurumunu"
+        lines.append("Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için \(authority) takip et.")
         return lines.filter { !$0.isEmpty }
     }
 

@@ -390,6 +390,18 @@ final class LongRangeForecastServiceTests: XCTestCase {
         XCTAssertFalse(analysis.outlookDays.isEmpty, "questions about snow and sun use these days")
     }
 
+    func testTheSourcesNameWhoWarnsAtThePlace() async throws {
+        func lastSource(_ place: Place) async throws -> String? {
+            let analysis = try await service(primary: RunProvider(run: published), backup: nil, at: later).analysis(for: place)
+            XCTAssertFalse(LongRangeNarration(analysis).parts.flatMap(\.sentences).contains { $0.contains("MGM") })
+            return analysis.summary.section(.sources)?.sentences.last
+        }
+        let home = try await lastSource(MockWeatherData.istanbul)
+        XCTAssertEqual(home, "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.")
+        let away = try await lastSource(abroad)
+        XCTAssertEqual(away, "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için bu ülkenin meteoroloji kurumunu takip et.")
+    }
+
     /// The refusal is for the case that no source covers the place; a backup that fails says why itself.
     func testThePlaceOutsideTheCoverageIsRefusedOnlyWithoutABackup() async {
         func reason(_ backup: RunProvider?) async -> LongRangeError? {

@@ -82,7 +82,7 @@ struct LocationPermissionSheet: View {
     }
 }
 
-/// Province and world city lists (offline) + district/city search in Turkey (Apple geocoding).
+/// Province and world city lists (offline) + search (Apple geocoding): districts and cities in Turkey, then places abroad.
 struct LocationPickerView: View {
     let isIPAvailable: Bool
     let onSelect: (Place) -> Void
@@ -91,7 +91,12 @@ struct LocationPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var searchResults: [Place] = []
-    @State private var isSearching = false
+    /// Added below `searchResults` once the worldwide search has answered, so no row above moves under the finger.
+    @State private var placesAbroad: [Place] = []
+    /// The text whose search is over. Any other text in the field is still being searched for.
+    @State private var searchedText: String?
+
+    private var isSearching: Bool { searchedText != query }
 
     var body: some View {
         NavigationStack {
@@ -107,21 +112,14 @@ struct LocationPickerView: View {
                         }
                     }
                 }
-                // Nothing to add when the text is a city abroad and Turkey has no such place.
-                if query.count >= 2, isSearching || !searchResults.isEmpty || !matchesWorldCity {
+                // Nothing to add when only the lists below know the text.
+                if query.count >= 2, isSearching || hasResults || !PlacesAbroad.isListed(query) {
                     Section("İlçe ve şehir sonuçları") {
-                        if isSearching { ProgressView() }
-                        ForEach(searchResults, id: \.self) { place in
-                            Button { onSelect(place) } label: {
-                                VStack(alignment: .leading) {
-                                    Text(place.district ?? place.name).foregroundStyle(PofudukColor.ink)
-                                    if let province = place.province, province != place.district {
-                                        Text(province).font(.caption).foregroundStyle(PofudukColor.inkSecondary)
-                                    }
-                                }
-                            }
-                        }
-                        if !isSearching && searchResults.isEmpty {
+                        ForEach(searchResults, id: \.self) { resultRow($0) }
+                        ForEach(placesAbroad, id: \.self) { resultRow($0) }
+                        if isSearching {
+                            ProgressView()
+                        } else if !hasResults {
                             Text("Sonuç bulunamadı").foregroundStyle(.secondary)
                         }
                     }
@@ -161,18 +159,44 @@ struct LocationPickerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Kapat") { dismiss() } } }
         }
+        #if DEBUG
+        // CI screenshots: `-pofuduk.openLocationPicker YES -pofuduk.locationQuery Augsburg`
+        .onAppear { query = UserDefaults.standard.string(forKey: "pofuduk.locationQuery") ?? query }
+        #endif
     }
 
-    private var matchesWorldCity: Bool {
-        WorldCities.Region.allCases.contains { !WorldCities.search(query, in: $0).isEmpty }
+    private var hasResults: Bool { !searchResults.isEmpty || !placesAbroad.isEmpty }
+
+    private func resultRow(_ place: Place) -> some View {
+        let row = place.searchRow
+        return Button { onSelect(place) } label: {
+            VStack(alignment: .leading) {
+                Text(row.title).foregroundStyle(PofudukColor.ink)
+                if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(PofudukColor.inkSecondary) }
+            }
+        }
     }
 
+    /// Cancelled when the query changes: a late answer must not replace the results of a newer text.
     private func search() async {
-        guard query.count >= 2 else { searchResults = []; return }
-        isSearching = true
-        try? await Task.sleep(for: .milliseconds(350)) // debounce; cancelled when query changes
+        searchedText = nil
+        let text = query
+        guard text.count >= 2 else {
+            searchResults = []
+            placesAbroad = []
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(350)) // debounce
         guard !Task.isCancelled else { return }
-        searchResults = await PlaceSearch.search(query)
-        isSearching = false
+        let inTurkey = await PlaceSearch.search(text)
+        guard !Task.isCancelled else { return }
+        searchResults = inTurkey
+        placesAbroad = []
+        if PlacesAbroad.isSearchNeeded(for: text, inTurkey: inTurkey) {
+            let worldwide = await PlaceSearch.search(text, turkeyOnly: false)
+            guard !Task.isCancelled else { return }
+            placesAbroad = PlacesAbroad.additions(from: worldwide, for: text)
+        }
+        searchedText = text
     }
 }

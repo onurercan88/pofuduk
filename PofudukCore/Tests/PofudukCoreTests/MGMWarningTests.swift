@@ -49,6 +49,46 @@ final class MGMWarningTests: XCTestCase {
         XCTAssertTrue(reason.contains("MGM'nin sayfasından"), reason)
     }
 
+    // MARK: - Abroad
+
+    private let augsburg = Place(name: "Augsburg", province: "Bavyera", coordinate: Coordinate(latitude: 48.37, longitude: 10.90),
+                                 timeZoneIdentifier: "Europe/Berlin", source: .gps)
+
+    func testTheSourceOfWarningsFollowsThePlace() {
+        XCTAssertEqual(OfficialWarningSource(for: istanbul), .mgm)
+        XCTAssertEqual(OfficialWarningSource(for: augsburg), .abroad)
+        XCTAssertEqual(OfficialWarningSource.mgm.title, "Resmi MGM uyarıları")
+        XCTAssertEqual(OfficialWarningSource.mgm.reason, ConfiguredMGMWarningProvider.unavailableReason)
+        XCTAssertEqual(OfficialWarningSource.mgm.linkTitle, "Resmi uyarıları mgm.gov.tr'de kontrol et")
+        XCTAssertEqual(OfficialWarningSource.mgm.page, MGMOfficialPage.warnings)
+        XCTAssertEqual(OfficialWarningSource.abroad.title, "Resmi hava uyarıları")
+        XCTAssertEqual(OfficialWarningSource.abroad.reason,
+                       "Pofuduk resmi hava uyarılarını gösteremiyor. Buradaki güncel uyarılar için bu ülkenin meteoroloji kurumuna bakabilirsin.")
+        XCTAssertEqual(OfficialWarningSource.abroad.linkTitle, "Avrupa'nın resmi uyarıları: meteoalarm.org (İngilizce)")
+        XCTAssertEqual(OfficialWarningSource.abroad.page.absoluteString, "https://meteoalarm.org/en/live/")
+    }
+
+    private actor CountingProvider: MGMWarningProvider {
+        private(set) var requests = 0
+        func warnings() async -> WarningAvailability {
+            requests += 1
+            return .available([])
+        }
+    }
+
+    func testMGMIsNotAskedForAPlaceAbroad() async {
+        let provider = CountingProvider()
+        let repo = MGMAlertRepository(provider: provider)
+        let abroad = await repo.warnings(for: augsburg, at: now)
+        XCTAssertEqual(abroad, .unavailable(reason: OfficialWarningSource.abroad.reason, officialPage: OfficialWarningSource.abroad.page))
+        var requests = await provider.requests
+        XCTAssertEqual(requests, 0)
+        let home = await repo.warnings(for: istanbul, at: now)
+        XCTAssertEqual(home, .available([]))
+        requests = await provider.requests
+        XCTAssertEqual(requests, 1)
+    }
+
     func testFeedFailureIsUnavailableNotEmpty() async {
         let provider = ConfiguredMGMWarningProvider(feedURL: URL(string: "https://example.invalid/cap")!, http: StubHTTPClient(status: 503))
         guard case .unavailable = await provider.warnings() else { return XCTFail("A failed feed must not look like 'no warnings'") }

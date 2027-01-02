@@ -226,7 +226,7 @@ public struct LongRangeForecastService: LongRangeForecasting {
                                                  for: place, at: date)
         let report = addingComparisonModels(await others, to: withSecond, for: place, at: date)
         let engine = LongRangeWeatherSummaryEngine()
-        var summary = engine.summarize(report, placeName: place.displayName)
+        var summary = engine.summarize(report, placeName: place.displayName, warningSource: OfficialWarningSource(for: place))
         if isDemo {
             summary.sections = summary.sections.map { section in
                 var section = section
