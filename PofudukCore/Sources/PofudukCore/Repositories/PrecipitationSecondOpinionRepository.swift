@@ -102,7 +102,9 @@ public enum PrecipitationMerger {
 
 /// Checks an Apple Weather forecast against a second provider for missed precipitation.
 /// Best effort: failures, timeouts, demo, stale and fallback forecasts leave the snapshot unchanged.
-/// The second forecast is reused for `ttl` per ~1 km cell to limit calls.
+/// The second forecast is reused for `ttl` per ~1 km cell to limit calls. When a new one cannot be had, the last one counts
+/// for up to `maxReuseAge`: rain that only it saw is not gone because it did not answer. In memory only, so not for the
+/// widget extension, which makes a new repository for every fetch.
 public struct PrecipitationSecondOpinionRepository: WeatherRepository {
     private let base: WeatherRepository
     private let second: WeatherProvider
@@ -110,6 +112,7 @@ public struct PrecipitationSecondOpinionRepository: WeatherRepository {
     private let now: @Sendable () -> Date
     public var timeout: TimeInterval
     public var ttl: TimeInterval
+    public var maxReuseAge: TimeInterval = 3 * 3600
 
     public init(base: WeatherRepository, second: WeatherProvider, timeout: TimeInterval = 5,
                 ttl: TimeInterval = 15 * 60, now: @escaping @Sendable () -> Date = { Date() }) {
@@ -123,14 +126,20 @@ public struct PrecipitationSecondOpinionRepository: WeatherRepository {
     public func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
         let snapshot = try await base.snapshot(for: place, forceRefresh: forceRefresh)
         let date = now()
-        guard snapshot.source == .appleWeather, !snapshot.isStale(at: date),
-              let other = await secondForecast(for: place, at: date) else { return snapshot }
+        guard snapshot.source == .appleWeather, !snapshot.isStale(at: date) else {
+            // A newer forecast of the second source came in as the main one: its older answer must not bring rain back.
+            if snapshot.source == second.source {
+                await cache.forget(CachedWeatherRepository.key(for: place), before: snapshot.retrievedAt)
+            }
+            return snapshot
+        }
+        guard let other = await secondForecast(for: place, at: date) else { return snapshot }
         return PrecipitationMerger.merge(snapshot, with: other, now: date)
     }
 
     private func secondForecast(for place: Place, at date: Date) async -> WeatherSnapshot? {
         let key = CachedWeatherRepository.key(for: place)
-        if let cached = await cache.value(for: key, at: date, ttl: ttl) { return cached }
+        if let cached = await cache.value(for: key, at: date, maxAge: ttl) { return cached }
         // ~1 km is enough for a forecast and shares less location.
         var coarse = place
         coarse.coordinate.latitude = (place.coordinate.latitude * 100).rounded() / 100
@@ -138,7 +147,7 @@ public struct PrecipitationSecondOpinionRepository: WeatherRepository {
         let provider = second
         let request = coarse
         let timeout = self.timeout
-        let fetched = await withTaskGroup(of: WeatherSnapshot?.self) { group in
+        let fetched = await withTaskGroup(of: WeatherSnapshot?.self) { group -> WeatherSnapshot? in
             group.addTask { try? await provider.fetchSnapshot(for: request) }
             group.addTask {
                 try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
@@ -146,9 +155,12 @@ public struct PrecipitationSecondOpinionRepository: WeatherRepository {
             }
             let first = await group.next() ?? nil
             group.cancelAll()
-            return first
+            if let first { return first }
+            // The group waits for a request that does not react to being cancelled: its late answer counts, too.
+            return await group.next() ?? nil
         }
-        if let fetched { await cache.store(fetched, for: key, at: date) }
+        guard let fetched else { return await cache.value(for: key, at: date, maxAge: maxReuseAge) }
+        await cache.store(fetched, for: key, at: date)
         return fetched
     }
 }
@@ -156,12 +168,16 @@ public struct PrecipitationSecondOpinionRepository: WeatherRepository {
 private actor SecondForecastCache {
     private var entries: [String: (snapshot: WeatherSnapshot, storedAt: Date)] = [:]
 
-    func value(for key: String, at date: Date, ttl: TimeInterval) -> WeatherSnapshot? {
-        guard let entry = entries[key], date.timeIntervalSince(entry.storedAt) < ttl else { return nil }
+    func value(for key: String, at date: Date, maxAge: TimeInterval) -> WeatherSnapshot? {
+        guard let entry = entries[key], date.timeIntervalSince(entry.storedAt) < maxAge else { return nil }
         return entry.snapshot
     }
 
     func store(_ snapshot: WeatherSnapshot, for key: String, at date: Date) {
         entries[key] = (snapshot, date)
+    }
+
+    func forget(_ key: String, before date: Date) {
+        if let entry = entries[key], entry.storedAt < date { entries[key] = nil }
     }
 }

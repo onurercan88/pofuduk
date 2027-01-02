@@ -5,6 +5,8 @@ import Foundation
 public actor CachedEnsembleForecastRepository: ForecastRepository {
     private let provider: EnsembleForecastProvider
     private let directory: URL?
+    /// What a copy holds, as part of its name: a copy made before this last changed is not read any more.
+    private static let contents = "t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow-cloud"
     private var memory: [String: EnsembleForecast] = [:]
     private var inFlight: [String: Task<EnsembleForecast, Error>] = [:]
 
@@ -17,7 +19,7 @@ public actor CachedEnsembleForecastRepository: ForecastRepository {
     public func ensembleForecast(for coordinate: Coordinate, horizonHours: Int, now: Date) async throws -> EnsembleForecast {
         let cell = provider.gridPoint(for: coordinate)
         let position = String(format: "%.2f_%.2f", cell.latitude, cell.longitude)
-        let prefix = "\(provider.descriptor.id.rawValue)_t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow_\(position)_\(horizonHours)_"
+        let prefix = "\(provider.descriptor.id.rawValue)_\(Self.contents)_\(position)_\(horizonHours)_"
         do {
             let selection = try await provider.latestRun(horizonHours: horizonHours, now: now)
             // A run that has grown since (`RunSelection.lastHour`) is another entry: the first copy ends too early.
@@ -80,7 +82,12 @@ public actor CachedEnsembleForecastRepository: ForecastRepository {
         memory[key] = forecast
         guard let directory else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for file in files(prefix) { try? FileManager.default.removeItem(at: file) }
+        // The older copies of this place, and those of any place from before `contents` last changed.
+        let model = provider.descriptor.id.rawValue + "_"
+        for file in files(model) where file.lastPathComponent.hasPrefix(prefix)
+            || !file.lastPathComponent.hasPrefix(model + Self.contents + "_") {
+            try? FileManager.default.removeItem(at: file)
+        }
         if let data = try? JSONEncoder().encode(forecast) {
             try? data.write(to: directory.appendingPathComponent(key + ".json"), options: .atomic)
         }

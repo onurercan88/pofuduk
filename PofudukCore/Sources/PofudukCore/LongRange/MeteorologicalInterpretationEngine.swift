@@ -30,6 +30,10 @@ public struct InterpretationSettings: Equatable, Sendable {
     /// Mean relative humidity (%) from which the air counts as humid, and up to which it counts as dry.
     public var humidHumidity = 85.0
     public var dryHumidity = 40.0
+    /// Median cloud cover of the daytime (%) below which a day counts as clear, and above which as cloudy. Observers
+    /// count the sky in eighths: up to two of them covered it is mostly clear, from six on mostly cloudy.
+    public var clearCloudCover = 30.0
+    public var cloudyCloudCover = 70.0
 
     public init() {}
 }
@@ -43,6 +47,9 @@ public enum RainAmount: String, Codable, Sendable { case none, light, moderate, 
 
 /// Snow is read like rain: from the share of members that have it on a day.
 public typealias SnowSignal = RainSignal
+
+/// From the median of the members' mean cloud cover of the daytime; `.unknown` when the source gave none.
+public enum SkySignal: String, Codable, Sendable { case clear, partlyCloudy, cloudy, unknown }
 
 /// From the median of the members' daily highest 10 m wind speed. Six-hourly values: not a gust.
 public enum WindStrength: String, Codable, Sendable { case light, moderate, strong, veryStrong }
@@ -92,6 +99,7 @@ public struct DayInterpretation: Codable, Equatable, Sendable {
     /// Median of the members' daily mean relative humidity (%) and sea level pressure (hPa).
     public var humidity: Double?
     public var pressure: Double?
+    public var sky: SkySignal = .unknown
 
     /// So cold that precipitation may well be snow; asked when the model gave no snow for the day.
     var isFreezing: Bool { (low ?? .infinity) <= 2 }
@@ -206,6 +214,12 @@ public struct MeteorologicalInterpretationEngine: Sendable {
         return fall >= 0.7 * total
     }
 
+    private func sky(_ cloudCover: EnsembleStatistics?) -> SkySignal {
+        guard let median = cloudCover?.median else { return .unknown }
+        if median < settings.clearCloudCover { return .clear }
+        return median > settings.cloudyCloudCover ? .cloudy : .partlyCloudy
+    }
+
     private func windStrength(_ kmh: Double) -> WindStrength {
         if kmh >= settings.veryStrongWindKmh { return .veryStrong }
         if kmh >= settings.strongWindKmh { return .strong }
@@ -248,7 +262,8 @@ public struct MeteorologicalInterpretationEngine: Sendable {
             wind: windKmh.map(windStrength),
             windFrom: day.windFromDegrees.map { CompassPoint(degrees: $0) },
             humidity: day.humidity?.median,
-            pressure: day.pressure?.median)
+            pressure: day.pressure?.median,
+            sky: sky(day.cloudCover))
     }
 
     private func part(of window: EnsembleWindow, _ calendar: Calendar) -> ForecastDayPart {

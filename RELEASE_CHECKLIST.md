@@ -39,7 +39,7 @@ Status as of 2026-11-19. ✅ done · ⛔ blocker · ☐ to do.
 - ✅ App Store metadata draft and screenshot plan: APP_STORE_METADATA.md.
 - ✅ Store screenshots (6.9", demo data via `store-screenshots.yml`); submitted 2026-11-19.
 - ✅ Support URL https://onurercan88.github.io/pofuduk/destek.html and privacy policy URL https://onurercan88.github.io/pofuduk/gizlilik.html (GitHub Pages from `docs/`; enable Pages once).
-- ✅ Release decisions (2026-11-19): version 1.0.0, free, available in Turkey only (no EU → no DSA trader declaration needed).
+- ✅ Release decisions (2026-11-19): version 1.0.0, free, available in Turkey only. Since 2027-01-02 also in 39 other European countries (DSA status: non-trader).
 
 ## Long-range screen (before the release that contains it)
 - ✅ Open-Meteo answered positively (owner, 2026-12-02): a free, ad-free app is non-commercial use, also for the long-range data (ensemble API, twice per report since 2026-12-02: NOAA GEFS and, for snow, ECMWF IFS). Kept as is: if the free limits (per IP: 600/min, 5,000/h, 10,000/day) are ever hit, the owner buys the paid plan; the ensemble API needs "Professional" (about 99 €/month, third-party figures, not verified on the official page). Its key must not ship in the binary: a small proxy would be needed. Scheduled publishing was cancelled (it never ran, see PROJECT_STATUS.md).

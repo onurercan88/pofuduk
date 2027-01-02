@@ -24,6 +24,9 @@ final class HomeViewModel {
         }
     }
 
+    /// The screens with "Pofuduk anlatsın".
+    enum TellingScreen { case matchDay, longRange, travel, clothing }
+
     private(set) var loadState: LoadState = .idle
     private(set) var snapshot: WeatherSnapshot?
     /// The place of the home screen, known before its forecast and also when that cannot be loaded.
@@ -41,15 +44,20 @@ final class HomeViewModel {
     @ObservationIgnored private var locationRetryTask: Task<Void, Never>?
     @ObservationIgnored private var speechStartWatchdog: Task<Void, Never>?
     /// A long answer is told in parts: the parts still to come, and the task that starts the next one after
-    /// a short pause (cancelled by stopping, a new answer, reloading or turning the sound off).
-    @ObservationIgnored private var pendingParts: [Briefing] = []
+    /// a short pause (cancelled by stopping, a new answer, reloading or turning the sound off). Observed, for `isTelling`.
+    private var pendingParts: [Briefing] = []
     @ObservationIgnored private var nextPartTask: Task<Void, Never>?
+    /// The screen whose "Pofuduk anlatsın" started what he tells; nil when it was started anywhere else.
+    @ObservationIgnored private var toldFrom: TellingScreen?
     var pauseBetweenParts: Duration = .seconds(1)
     private(set) var warningAvailability: WarningAvailability?
     private(set) var isWaking = false
     private(set) var voiceMissing = false
     /// From asking him to speak until the first sentence starts ("Gerçekçi ses" may take a moment).
     private(set) var isPreparingSpeech = false
+    /// He is about to speak, speaks, is paused, or takes a breath between two parts: the screens over the home screen have the
+    /// `SpeechBar` then.
+    var isTelling: Bool { isPreparingSpeech || track.isActive || (track.status == .finished && !pendingParts.isEmpty) }
     /// "Gerçekçi ses" is on but cannot be used: the phone's own voice speaks.
     private(set) var realisticVoiceFailed = false
     /// nil = live data. Non-nil only in labelled demo mode.
@@ -219,7 +227,7 @@ final class HomeViewModel {
             guard let self else { return nil }
             return self.container.matchDayService(demoScenario: self.demoScenario)
         }
-        matchDay.onNarrate = { [weak self] briefing in self?.present(briefing, aboutHome: false) }
+        matchDay.onNarrate = { [weak self] briefing in self?.present(briefing, aboutHome: false, from: .matchDay) }
         if offersMatchDay {
             if let clubId = prefs.favouriteClubId { matchDay.show(ClubCatalog.bundled.club(byId: clubId)) }
             #if DEBUG
@@ -228,7 +236,7 @@ final class HomeViewModel {
             #endif
         }
         travel.demoScenario = { [weak self] in self?.demoScenario }
-        travel.onSpeak = { [weak self] briefing in self?.present(briefing) }
+        travel.onSpeak = { [weak self] briefing in self?.present(briefing, from: .travel) }
         conversation.currentPlace = { [weak self] in self?.currentPlace }
         conversation.isFindingPlace = { [weak self] in
             guard let self else { return false }
@@ -241,7 +249,7 @@ final class HomeViewModel {
             self?.toldHome = home   // another one may have been chosen while he was thinking
         }
         conversation.willListen = { [weak self] in self?.stop() }
-        longRange.onNarrate = { [weak self] briefing in self?.present(briefing) }
+        longRange.onNarrate = { [weak self] briefing in self?.present(briefing, from: .longRange) }
     }
 
     // MARK: - Derived state
@@ -314,7 +322,7 @@ final class HomeViewModel {
     }
 
     func speakClothing(_ rec: ClothingRecommendation) {
-        present(Briefing(sentences: rec.sentences, restingMood: .happy, theme: briefing?.theme ?? .cloudy))
+        present(Briefing(sentences: rec.sentences, restingMood: .happy, theme: briefing?.theme ?? .cloudy), from: .clothing)
     }
 
     // MARK: - Personalization
@@ -500,7 +508,8 @@ final class HomeViewModel {
     /// Turkish voice its whole text is shown at once, like any other answer.
     /// `aboutHome`: false when it does not depend on the home place (a match and a named city have a place of their own).
     /// `question`: what was asked, shown above the answer.
-    func present(_ answer: Briefing, aboutHome: Bool = true, question: String? = nil) {
+    /// `screen`: it asked for this. It stays open while he is heard, and closes when he is not (`showTextAtHome`).
+    func present(_ answer: Briefing, aboutHome: Bool = true, question: String? = nil, from screen: TellingScreen? = nil) {
         container.speech.stop()
         cancelNarration()
         adventure.decline()   // anything else said takes the invitation's place
@@ -517,6 +526,7 @@ final class HomeViewModel {
         self.question = question
         isAboutHome = aboutHome
         toldHome = currentPlace
+        toldFrom = screen
         playOrReplay()
     }
 
@@ -534,6 +544,7 @@ final class HomeViewModel {
         nextPartTask?.cancel()
         nextPartTask = nil
         pendingParts = []
+        toldFrom = nil
     }
 
     /// The part just finished, so after a short pause the next one is told (unless the narration was cancelled
@@ -547,6 +558,8 @@ final class HomeViewModel {
             try? await Task.sleep(for: self.pauseBetweenParts)
             guard !Task.isCancelled, !self.pendingParts.isEmpty,
                   self.track.status == .finished, self.track.sentences == sentences else { return }
+            // The app was left meanwhile: the rest is only shown, and the screen he was telling it on stays open.
+            guard self.isOnScreen else { return self.showEverythingWithoutAudio() }
             self.spoken = self.pendingParts.removeFirst()
             self.playOrReplay()
         }
@@ -562,6 +575,19 @@ final class HomeViewModel {
             if var current = spoken { current.sentences = track.sentences; spoken = current }
         }
         track.showAllWithoutAudio()
+    }
+
+    /// He cannot be heard, or not any more: the words are on the home screen, so the screen that asked for them closes.
+    private func showTextAtHome() {
+        let screen = toldFrom   // forgotten by the next line
+        showEverythingWithoutAudio()
+        switch screen {
+        case .matchDay?: showMatchDay = false
+        case .longRange?: showLongRange = false
+        case .travel?: showTravel = false
+        case .clothing?: showClothing = false
+        case nil: break
+        }
     }
 
     /// Heard saying who he is: not with the sound off or behind another screen, then it waits for the next time.
@@ -637,7 +663,14 @@ final class HomeViewModel {
         if defaults.bool(forKey: "pofuduk.openSettings") { showSettings = true }
         if defaults.bool(forKey: "pofuduk.openLongRange"), snapshot != nil { showLongRange = true }
         if defaults.bool(forKey: "pofuduk.openQuiz") { openQuiz() }
-        if defaults.bool(forKey: "pofuduk.openMatchDay"), offersMatchDay { showMatchDay = true }
+        if defaults.bool(forKey: "pofuduk.openMatchDay"), offersMatchDay {
+            showMatchDay = true
+            // `-pofuduk.tellMatchDay YES` presses "Pofuduk anlatsın", too: with the sound on, the speech bar shows.
+            if defaults.bool(forKey: "pofuduk.tellMatchDay") {
+                await matchDay.load()
+                matchDay.narrate()
+            }
+        }
         if defaults.bool(forKey: "pofuduk.openClips"), offersClips, let clips {
             openClips()
             // `-pofuduk.makeClip YES` makes the video, too.
@@ -797,7 +830,7 @@ final class HomeViewModel {
             startSpeechWatchdog()
         } else {
             voiceMissing = !container.speech.hasTurkishVoice
-            track.showAllWithoutAudio()
+            showTextAtHome()
         }
     }
 
@@ -814,7 +847,7 @@ final class HomeViewModel {
             try? await Task.sleep(for: timeout)
             guard let self, !Task.isCancelled, self.track.status == .idle, self.track.sentences == sentences else { return }
             self.container.speech.stop()
-            self.showEverythingWithoutAudio()
+            self.showTextAtHome()
         }
     }
 
@@ -1181,7 +1214,7 @@ final class HomeViewModel {
             speechCue = nil
         case .voiceUnavailable:
             voiceMissing = true
-            showEverythingWithoutAudio()
+            showTextAtHome()
         }
     }
 

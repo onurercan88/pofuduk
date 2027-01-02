@@ -200,6 +200,71 @@ final class DayOutlookTests: XCTestCase {
         XCTAssertEqual(long.spokenTitle, "30 Kasım ile 3 Aralık arası")
     }
 
+    // MARK: Fog and words
+
+    /// 8 December, called foggy by the source, with fog in the given hours and `sky` in the others.
+    private func column(fog: Set<Int>, hours: Range<Int> = 0..<24, sky: @escaping (Int) -> WeatherCondition = { _ in .clear },
+                        day: WeatherCondition = .fog) throws -> DayOutlook {
+        let now = local(12, 6, hour: 9)
+        let hourly = hours.map { hour in
+            HourlyForecast(time: local(12, 8, hour: hour), temperature: 8, condition: fog.contains(hour) ? .fog : sky(hour))
+        }
+        let s = TestClock.snapshot(hourly: hourly, now: now, daily: (6...9).map { daily(12, $0, condition: $0 == 8 ? day : .cloudy) })
+        return try XCTUnwrap(engine.daysAfterTomorrow(in: s, now: now)?.days.first)
+    }
+
+    /// The same day keeps its word when it moves from the columns to tomorrow's card.
+    func testTomorrowIsNotFoggyForItsDawn() throws {
+        let now = local(12, 7, hour: 9)
+        func tomorrow(fog: ClosedRange<Int>) throws -> DayOutlook {
+            let hourly = (0..<24).map { hour in
+                HourlyForecast(time: local(12, 8, hour: hour), temperature: 8, condition: fog.contains(hour) ? .fog : .clear)
+            }
+            let s = TestClock.snapshot(hourly: hourly, now: now, daily: (7...9).map { daily(12, $0, condition: $0 == 8 ? .fog : .cloudy) })
+            return try XCTUnwrap(engine.tomorrow(in: s, now: now))
+        }
+        let dawn = try tomorrow(fog: 4...7)
+        XCTAssertEqual(dawn.headline, "Güneşli")
+        XCTAssertFalse(dawn.parts.contains { $0.condition == .fog })
+        XCTAssertEqual(try tomorrow(fog: 6...12).headline, "Sisli")
+    }
+
+    func testAFoggyDawnDoesNotMakeAFoggyDay() throws {
+        let dawn = try column(fog: [4, 5, 6, 7, 8])
+        XCTAssertEqual(dawn.condition, .clear)
+        XCTAssertEqual(dawn.shortName, "Güneşli")
+        XCTAssertTrue(dawn.accessibilityLabel(title: "").contains("güneşli"), dawn.accessibilityLabel(title: ""))
+        XCTAssertEqual(try column(fog: [6, 7], sky: { $0 < 12 ? .partlyCloudy : .cloudy }).condition, .cloudy, "what most hours have")
+        XCTAssertEqual(try column(fog: [6, 7, 8, 9, 10], sky: { $0 < 15 ? .partlyCloudy : .clear }).condition, .partlyCloudy,
+                       "five hours of fog are the most of any sky, but not half of the daytime")
+        XCTAssertEqual(try column(fog: [6, 7], sky: { $0 == 16 ? .drizzle : .clear }).condition, .drizzle, "what falls goes first")
+        XCTAssertEqual(try column(fog: Set(0..<6).union(18..<24)).condition, .clear, "the night has no part in it")
+    }
+
+    func testARealFogStays() throws {
+        XCTAssertEqual(try column(fog: Set(6..<12)).condition, .fog, "half of the daytime")
+        XCTAssertEqual(try column(fog: Set(0..<24)).condition, .fog)
+        XCTAssertEqual(try column(fog: Set(6..<12)).shortName, "Sisli")
+        // No hours, or not all of them: the source's word.
+        XCTAssertEqual(try column(fog: [], hours: 0..<0).condition, .fog)
+        XCTAssertEqual(try column(fog: [6], hours: 0..<10).condition, .fog)
+    }
+
+    func testOnlyAFoggyDayIsLookedAtByItsHours() throws {
+        XCTAssertEqual(try column(fog: [], day: .rain).condition, .rain)
+        XCTAssertEqual(try column(fog: Set(0..<24), day: .clear).condition, .clear)
+    }
+
+    func testEveryRegularDayHasItsWord() {
+        let words: [(WeatherCondition, String)] = [
+            (.clear, "Güneşli"), (.partlyCloudy, "Parçalı"), (.cloudy, "Bulutlu"), (.fog, "Sisli"), (.rain, "Yağmurlu"),
+            (.snow, "Karlı"), (.thunderstorm, "Gök gürültülü"),
+        ]
+        for (condition, word) in words {
+            XCTAssertEqual(engine.outlook(for: daily(12, 8, condition: condition), timeZone: zone).shortName, word)
+        }
+    }
+
     func testLateEveningStillCountsFromTodaysDate() throws {
         let now = local(12, 6, hour: 23)
         let s = snapshot((6...10).map { daily(12, $0) }, now: now)

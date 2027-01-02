@@ -82,7 +82,7 @@ final class ExtraVariableDecodingTests: XCTestCase {
             .forecast(for: F.istanbul, selection: RunSelection(run: run), horizonHours: 24, now: F.utc(2026, 11, 30, 13))
 
         XCTAssertEqual(http.requests.count, 31 * 4 + 1, "every member and step plus the height: no extra requests")
-        for variable in ForecastVariable.allCases {
+        for variable in ForecastVariable.allCases where variable != .cloudCover {
             let steps = try XCTUnwrap(forecast.series[variable])
             XCTAssertEqual(steps.count, 4, "\(variable)")
             XCTAssertEqual(steps[0].values.count, 31, "\(variable)")
@@ -90,6 +90,9 @@ final class ExtraVariableDecodingTests: XCTestCase {
         XCTAssertEqual(forecast.series[.seaLevelPressure]![0].values[5]!, 1013, accuracy: 0.001)
         XCTAssertEqual(forecast.series[.snowFraction]![0].windowStart, runDate, "a window starts six hours earlier")
         XCTAssertNil(forecast.series[.snowDepth]![0].windowStart)
+        XCTAssertTrue(forecast.series[.cloudCover]!.allSatisfy { $0.values.isEmpty }, "not in these files")
+        XCTAssertFalse(ForecastModelDescriptor.gfsEnsemble.variables.contains(.cloudCover))
+        XCTAssertNil(PublishedForecast.cell(from: forecast).values["cloudCover"])
     }
 }
 
@@ -162,6 +165,6 @@ final class ExtraVariablePublishTests: XCTestCase {
         for variable in ForecastVariable.allCases {
             XCTAssertLessThan(variable.plausibleRange.lowerBound, variable.plausibleRange.upperBound, "\(variable)")
         }
-        XCTAssertEqual(ForecastVariable.allCases.filter(\.isWindowed).count, 4)
+        XCTAssertEqual(ForecastVariable.allCases.filter(\.isWindowed).count, 5)
     }
 }

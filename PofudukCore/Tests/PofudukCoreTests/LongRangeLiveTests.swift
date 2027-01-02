@@ -35,6 +35,10 @@ final class OpenMeteoLiveTests: XCTestCase {
             let low = day.low.map { String(format: "%.1f", $0) } ?? "-"
             print("LIVE: day \(day.dayNumber) partial=\(day.isPartial) high=\(high) low=\(low) rain=\(day.rainChance.map(String.init) ?? "-")%")
         }
+        for day in analysis.report.days {
+            let clouds = day.cloudCover.map { String(format: "%.0f", $0.median) } ?? "-"
+            print("LIVE: day \(day.dayNumber) clouds=\(clouds)% of \(day.cloudCover?.count ?? 0) members")
+        }
         print("LIVE: sections \(analysis.summary.sections.map { $0.kind.rawValue })")
 
         XCTAssertEqual(analysis.report.provenance, .openMeteo)
@@ -43,6 +47,9 @@ final class OpenMeteoLiveTests: XCTestCase {
                        ["/data/ncep_gefs05/static/meta.json", "/v1/ensemble", "/data/ncep_gefs05/static/meta.json"])
         let full = analysis.days.filter { !$0.isPartial }
         XCTAssertGreaterThanOrEqual(full.count, 14, "the far days must have values too")
+        for day in analysis.report.days where !day.isPartial {
+            XCTAssertEqual(day.cloudCover?.count, 31, "day \(day.dayNumber)")
+        }
         for day in full {
             XCTAssertNotNil(day.high, "day \(day.dayNumber)")
             XCTAssertNotNil(day.low, "day \(day.dayNumber)")

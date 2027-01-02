@@ -20,7 +20,7 @@ final class DayTendencyTests: XCTestCase {
     }
 
     /// 16 days from 6 December, 03:00 in Istanbul: the 21st is the 16th day and the last whole one. By default member
-    /// `i` has highs of 10 + i/10 and lows of 2 + i/10, wind of 8 m/s, and it is dry.
+    /// `i` has highs of 10 + i/10 and lows of 2 + i/10, wind of 8 m/s, and it is dry; there is no cloud cover.
     private func report(run: Date = F.utc(2026, 12, 6), zone: TimeZone? = nil,
                         _ value: @escaping (ForecastVariable, Int, Int) -> Double? = { _, _, _ in nil }) -> EnsembleReport {
         let forecast = F.forecast(run: run, days: 16) { variable, step, member in
@@ -33,6 +33,7 @@ final class DayTendencyTests: XCTestCase {
             case .temperature2m, .temperature850hPa: return 5
             case .relativeHumidity2m: return 70
             case .seaLevelPressure: return 1015
+            case .cloudCover: return nil
             }
         }
         return EnsembleAnalysisEngine().analyze(forecast, timeZone: zone ?? self.zone, now: now)
@@ -180,9 +181,11 @@ final class DayTendencyTests: XCTestCase {
     }
 
     /// The first day of a report in which `wet` of 31 scenarios have `mm` in every window, `snowy` of them as snow.
-    private func day(wet: Int, mm: Double = 1, snowy: Int? = 0, share: Double = 1, low: Double = 4) throws -> DayTendency {
+    private func day(wet: Int, mm: Double = 1, snowy: Int? = 0, share: Double = 1, low: Double = 4,
+                     clouds: @escaping (Int) -> Double? = { _ in nil }) throws -> DayTendency {
         var made = report { variable, _, member in
             switch variable {
+            case .cloudCover: return clouds(member)
             case .precipitation: return member < wet ? mm : 0
             case .snowFraction: return member < (snowy ?? 0) ? share : 0
             case .temperature2mMin: return low
@@ -222,6 +225,59 @@ final class DayTendencyTests: XCTestCase {
         XCTAssertTrue(try day(wet: 25, snowy: 12).accessibilityLabel(title: "").contains("yağmur ya da kar ihtimali yüksek"))
     }
 
+    // MARK: The sky
+
+    func testWhenNothingIsLikelyToFallTheMedianScenarioGivesTheSky() throws {
+        func symbol(_ percent: Double) throws -> DayTendency.Symbol { try day(wet: 0, clouds: { _ in percent }).symbol }
+        XCTAssertEqual(try symbol(0), .clear)
+        XCTAssertEqual(try symbol(29), .clear)
+        XCTAssertEqual(try symbol(30), .partlyCloudy)
+        XCTAssertEqual(try symbol(70), .partlyCloudy)
+        XCTAssertEqual(try symbol(71), .cloudy)
+        XCTAssertEqual(try symbol(100), .cloudy)
+        // The scenario in the middle, not the mean: 16 of 31 have next to no clouds, the others are overcast.
+        XCTAssertEqual(try day(wet: 0, clouds: { $0 < 16 ? 5 : 100 }).symbol, .clear)
+        XCTAssertEqual(try day(wet: 0).symbol, .neutral, "no cloud cover: no sky is made up")
+        XCTAssertEqual(try day(wet: 0, clouds: { $0 < 9 ? 10 : nil }).symbol, .neutral, "nine scenarios are too few")
+    }
+
+    func testWhatIsLikelyToFallGoesBeforeTheSky() throws {
+        XCTAssertEqual(try day(wet: 19, clouds: { _ in 10 }).symbol, .rain)
+        XCTAssertEqual(try day(wet: 25, snowy: 22, clouds: { _ in 100 }).symbol, .snow)
+        XCTAssertEqual(try day(wet: 25, snowy: 12, clouds: { _ in 100 }).symbol, .rainOrSnow)
+        let possible = try day(wet: 18, clouds: { _ in 90 })
+        XCTAssertEqual(possible.symbol, .cloudy, "58 % is not likely")
+        XCTAssertEqual(possible.chance, 58, "the chance of rain stays under the cloud")
+    }
+
+    func testEverySymbolHasItsWordOnTheScreenAndForVoiceOver() throws {
+        let clear = try day(wet: 0, clouds: { _ in 10 })
+        XCTAssertEqual(clear.accessibilityLabel(title: "8 Aralık Salı"),
+                       "8 Aralık Salı, eğilim, en yüksek yaklaşık 12 derece, en düşük yaklaşık 4 derece, çoğunlukla güneşli, "
+                       + "senaryoların hiçbiri yağışlı değil, rüzgâr orta, saatte yaklaşık 29 kilometre")
+        let words: [(DayTendency.Symbol, String, String?)] = [
+            (.rain, "Yağmurlu", "yağmur ihtimali yüksek"), (.snow, "Karlı", "kar ihtimali yüksek"),
+            (.rainOrSnow, "Yağmur/kar", "yağmur ya da kar ihtimali yüksek"), (.clear, "Güneşli", "çoğunlukla güneşli"),
+            (.partlyCloudy, "Parçalı", ", parçalı bulutlu"), (.cloudy, "Bulutlu", "çoğunlukla bulutlu"), (.neutral, "Sıcaklık", nil),
+        ]
+        for (symbol, word, spoken) in words {
+            var day = clear
+            day.symbol = symbol
+            XCTAssertEqual(day.shortName, word)
+            if let spoken { XCTAssertTrue(day.accessibilityLabel(title: "").contains(spoken), word) }
+        }
+    }
+
+    /// Reports written before the cloud cover existed have no such key.
+    func testAReportWithoutCloudCoverIsStillDecoded() throws {
+        let old = report()
+        let data = try JSONEncoder().encode(old)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("cloudCover"))
+        XCTAssertEqual(try JSONDecoder().decode(EnsembleReport.self, from: data), old)
+        let new = report { variable, _, member in variable == .cloudCover ? Double(member) : nil }
+        XCTAssertEqual(try JSONDecoder().decode(EnsembleReport.self, from: JSONEncoder().encode(new)).days[1].cloudCover?.median, 15)
+    }
+
     // MARK: Together
 
     func testOneScaleForAllColumns() throws {
@@ -254,5 +310,12 @@ final class DayTendencyTests: XCTestCase {
         XCTAssertEqual(series.days.count, 8)
         XCTAssertGreaterThanOrEqual(series.tendencies.count, 5)
         XCTAssertLessThanOrEqual(series.days.count + series.tendencies.count, 14)
+        // The screenshots show every kind of sky, whatever the hour they are made at.
+        for hour in [0, 5, 9, 15, 21] {
+            let now = TestClock.date(hour: hour)
+            let report = try await LongRangeForecastService.demo(now: { now }).analysis(for: MockWeatherData.istanbul).report
+            let row = try XCTUnwrap(engine.daysAfterTomorrow(in: MockWeatherData.snapshot(.sunny, now: now), goingOnWith: report, now: now))
+            XCTAssertEqual(Set(row.tendencies.map(\.symbol)), [.clear, .partlyCloudy, .cloudy], "\(hour):00")
+        }
     }
 }

@@ -1,17 +1,20 @@
 import Foundation
 
 /// A day the regular forecast doesn't reach, read from the scenarios of the long-range report: a tendency, never a
-/// daily forecast, and always named so. A type of its own, so that it cannot be taken for a `DayOutlook`: the scenarios
-/// say nothing about clouds, so there is no condition here and no view can draw a sun for it.
+/// daily forecast, and always named so. A type of its own, so that it cannot be taken for a `DayOutlook`: what most
+/// scenarios have is no condition the day will have.
 public struct DayTendency: DayColumnFacts, Equatable, Identifiable {
     /// What is likely to fall, by the rule the report's sentences use: at least 60 % of the scenarios have it
-    /// (`InterpretationSettings.likelyProbability`; rain from 1 mm, snow from about 2 mm of snow). Below that nothing
-    /// is drawn: at this distance most days have some scenario with rain.
+    /// (`InterpretationSettings.likelyProbability`; rain from 1 mm, snow from about 2 mm of snow). Below that it is the
+    /// sky of the daytime, by the median of the scenarios (`InterpretationSettings.clearCloudCover`): at this distance
+    /// most days have some scenario with rain.
     public enum Symbol: Sendable {
         case rain, snow
         /// Precipitation is likely, its kind is not clear: the scenarios have both, or the model gave no snow for a
         /// day cold enough for it.
         case rainOrSnow
+        case clear, partlyCloudy, cloudy
+        /// Nothing is likely to fall and the source gave no cloud cover: only the temperature is known.
         case neutral
     }
 
@@ -38,6 +41,18 @@ public struct DayTendency: DayColumnFacts, Equatable, Identifiable {
     public var windKmh: Double?
     public var wind: WindLevel?
 
+    public var shortName: String {
+        switch symbol {
+        case .rain: return "Yağmurlu"
+        case .snow: return "Karlı"
+        case .rainOrSnow: return "Yağmur/kar"
+        case .clear: return "Güneşli"
+        case .partlyCloudy: return "Parçalı"
+        case .cloudy: return "Bulutlu"
+        case .neutral: return "Sıcaklık"
+        }
+    }
+
     /// One combined label for VoiceOver, e.g. "16 Aralık Çarşamba, eğilim, en yüksek yaklaşık 9 derece, …".
     public func accessibilityLabel(title: String) -> String {
         var said = [title, Self.word, "en yüksek yaklaşık \(TurkishFormatting.temperature(high))",
@@ -46,6 +61,9 @@ public struct DayTendency: DayColumnFacts, Equatable, Identifiable {
         case .rain: said.append("yağmur ihtimali yüksek")
         case .snow: said.append("kar ihtimali yüksek")
         case .rainOrSnow: said.append("yağmur ya da kar ihtimali yüksek")
+        case .clear: said.append("çoğunlukla güneşli")
+        case .partlyCloudy: said.append("parçalı bulutlu")
+        case .cloudy: said.append("çoğunlukla bulutlu")
         case .neutral: break
         }
         if let chance { said.append(Self.spokenShare(chance, symbol == .snow ? "karlı" : "yağışlı")) }
@@ -91,7 +109,14 @@ extension DayOutlookEngine {
     private static func symbol(_ day: DayInterpretation) -> DayTendency.Symbol {
         // Light snow stays below the 1 mm of the rain figure, so snow can be likely on its own.
         if day.snow == .likely, day.snowMostly || day.rain != .likely { return .snow }
-        guard day.rain == .likely else { return .neutral }
+        guard day.rain == .likely else {
+            switch day.sky {
+            case .clear: return .clear
+            case .partlyCloudy: return .partlyCloudy
+            case .cloudy: return .cloudy
+            case .unknown: return .neutral
+            }
+        }
         switch day.snow {
         case .likely, .possible: return .rainOrSnow
         case .unlikely: return .rain

@@ -7,7 +7,7 @@
 | Category | Weather (secondary: Lifestyle) |
 | Age rating | 4+ |
 | Price | Free (no ads, no account) |
-| Availability | Turkey only |
+| Availability | Turkey and 39 other European countries (since 2027-01-02; not Russia, Belarus). DSA status: non-trader |
 | Version | 1.0.26 (build 94) is live since 2026-12-28 03:17 (App Store lookup and store page); before it 1.0.25 (87) since 2026-12-25 23:21 and 1.0.23 (77); 1.0.24 never went public |
 | Languages | Turkish |
 | Support URL | https://onurercan88.github.io/pofuduk/destek.html |
@@ -208,7 +208,7 @@ What's New (Turkish, owner-approved 2026-12-07, saved in App Store Connect):
 
 Description: the line starting `"Bugün Ne Giysem?"` now reads `• "Ne Giysem?" ile bugün ve yarın için kıyafet önerir ve nedenini açıklar`. With "Yol Durumu": description bullet `• "Yol Durumu" ile gideceğin yere şu anki trafikte ne kadar sürede varacağını gösterir`; keyword `trafik` (95 of 100).
 
-App Review note (add): `"Yol Durumu" shows Apple Maps drive times between places in Turkey (the app is sold in Turkey only). From outside Turkey, first tap the place name at the top of the home screen and choose İstanbul, then open the "Yol Durumu" card.`
+App Review note (add): `"Yol Durumu" shows Apple Maps drive times between places in Turkey (the app is made for Turkey). From outside Turkey, first tap the place name at the top of the home screen and choose İstanbul, then open the "Yol Durumu" card.`
 
 App Privacy: no change (Coarse Location). Apple's app privacy page: "You are not responsible for disclosing data collected by Apple" (MapKit). `docs/gizlilik.html` has the traffic row (date set to 7 Aralık; goes live on push).
 

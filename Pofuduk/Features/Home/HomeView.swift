@@ -75,6 +75,8 @@ struct HomeView: View {
         }
         .sheet(isPresented: $viewModel.showTranscript) {
             TranscriptSheet(sentences: viewModel.track.sentences, size: viewModel.preferences.subtitleSize)
+                .speechBar(viewModel)
+                .presentationDetents([.medium, .large])
         }
         .fullScreenCover(isPresented: $viewModel.showQuiz) {
             if let quiz = viewModel.quiz { QuizView(viewModel: quiz) }
@@ -103,18 +105,22 @@ struct HomeView: View {
             Color.clear
                 .sheet(isPresented: $viewModel.showWarnings) {
                     WarningDetailView(warnings: viewModel.activeWarnings)
+                        .speechBar(viewModel)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showTravel) {
                     TravelWeatherView(viewModel: viewModel.travel)
+                        .speechBar(viewModel)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showTraffic) {
                     TrafficView(viewModel: viewModel.traffic)
+                        .speechBar(viewModel)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showLongRange) {
                     LongRangeForecastView(viewModel: viewModel.longRange)
+                        .speechBar(viewModel)
                 }
             Color.clear
                 .fullScreenCover(isPresented: $viewModel.showRainMap) {
@@ -123,6 +129,7 @@ struct HomeView: View {
             Color.clear
                 .sheet(isPresented: $viewModel.showMatchDay) {
                     MatchDayView(viewModel: viewModel.matchDay) { viewModel.chooseClub($0) }
+                        .speechBar(viewModel)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showClips, onDismiss: { viewModel.clips?.close() }) {
@@ -133,6 +140,7 @@ struct HomeView: View {
                     ClothingDetailView(theme: viewModel.appearance.theme, initialDayOffset: viewModel.clothingSheetDay,
                                        recommendationFor: { viewModel.clothing(dayOffset: $0) },
                                        onSpeak: { viewModel.speakClothing($0) })
+                        .speechBar(viewModel)
                 }
             Color.clear
                 .sheet(isPresented: $viewModel.showLocationPicker) {
@@ -347,7 +355,9 @@ struct HomeView: View {
                 .accessibilityElement(children: .combine)
             }
             CharacterView(appearance: viewModel.appearance, size: 230,
-                          isPaused: viewModel.showSkyWorld || viewModel.showQuiz || viewModel.showMatchDay)   // not redrawn behind a full screen
+                          // Not redrawn behind a full screen; where he is told to speak, he talks in the speech bar.
+                          isPaused: viewModel.showSkyWorld || viewModel.showQuiz || viewModel.showMatchDay
+                              || viewModel.showLongRange || viewModel.showTravel || viewModel.showClothing)
                 .padding(.top, 8)
                 .onTapGesture { viewModel.tapCharacter() }
                 .accessibilityAddTraits(.isButton)

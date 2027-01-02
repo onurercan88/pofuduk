@@ -103,12 +103,13 @@ struct ClothingDetailView: View {
                             }
                         }
 
-                        Button { onSpeak(rec); dismiss() } label: {
+                        Button { onSpeak(rec) } label: {
                             Label("Pofuduk anlatsın", systemImage: "speaker.wave.2.fill")
                                 .foregroundStyle(PofudukColor.inkInverse)
                                 .frame(maxWidth: .infinity).padding(.vertical, 12)
                         }
                         .buttonStyle(.borderedProminent).tint(PofudukColor.accent).clipShape(Capsule())
+                        .accessibilityHint(SpeechBar.hint)
                     } else {
                         Text("Bu gün için saatlik tahmin henüz yok, bu yüzden kıyafet önerisi veremiyorum.")
                             .font(PofudukFont.body).foregroundStyle(PofudukColor.inkSecondary)

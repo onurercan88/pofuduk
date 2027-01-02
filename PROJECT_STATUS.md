@@ -424,7 +424,7 @@ _Last updated: 2026-12-30_
 - [x] A question without a place name while only the forecast is missing no longer gets "Önce bir konum seçmen gerekiyor.", both apps (owner, 2026-12-28; on TestFlight since 20:47 as 1.0.27 (97) = `3ea584f`, run 52339189574; CI green, run 52319167266). The home place is remembered before its forecast (`homePlace`), so he tries that place again, else "Üzgünüm, … ulaşamadım", which makes room once the weather is there. While the place is still being looked for, the question waits up to 10 s. A failed request looks once more for a forecast saved meanwhile. "Verilerimi sil" also empties the home screen at once.
 
 ## Four wishes of the owner's friends (2026-12-30, for 1.0.28; both platforms)
-- [x] "Önümüzdeki Günler": the row of days goes on to day 16 with the report's days (`DayTendency`: median, "eğilim", paler bar, never a sun or cloud). It used to end with the regular forecast (10 days). From about midnight to the early morning it can end at day 15: say "16 güne kadar", never "16 günlük".
+- [x] "Önümüzdeki Günler": the row of days goes on to day 16 with the report's days (`DayTendency`: median, "eğilim", paler bar; since 2027-01-02 with a sky symbol). It used to end with the regular forecast (10 days). From about midnight to the early morning it can end at day 15: say "16 güne kadar", never "16 günlük".
 - [x] Yesterday's 00Z run of Open-Meteo is read past 384 h once its second delivery is there (LONG_RANGE_FORECAST.md 4f).
 - [x] "Pofuduk'tan Video Gönder": two optional names (whom he greets, who sends it), `ClipName` lets through letters only and no swear words; same lists on both platforms, change them together.
 - [x] Maç Günü: Pofuduk wears a scarf in the club's colours (`tools/club-catalog/colors.json`, 650 of 652 clubs; colours only, no crest).
@@ -444,3 +444,14 @@ _Last updated: 2026-12-30_
 - [x] The owner tried 100 on an iPhone; submitted to App Review on 2027-01-02 at 00:04 (texts in APP_STORE_METADATA.md).
 - [ ] Apple's answer on 1.0.29 (released by itself once approved).
 - [ ] On a phone: the tinted and clear looks, StandBy, whether Apple Weather answers the widget (else Open-Meteo), a night without opening the app.
+
+## Two comments and a question about the widget (owner, 2027-01-02, both platforms; not released)
+- [x] "≈" on the far days was taken for fog. Now the sky symbol from the ensemble's cloud cover (LONG_RANGE_FORECAST.md), a thermometer without cloud data, and one word under every symbol. A regular day the source calls foggy keeps the fog only when half of 06–18 is foggy, tomorrow's card included.
+- [x] `SpeechBar` (sentence, "Duraklat", "Durdur") under every screen he speaks about. "Pofuduk anlatsın" leaves the screen open while he is heard; it closes when he is not (sound off, no voice), because the words are on the home screen.
+- [x] "Widget said rain, after the tap no rain": normally a newer forecast. Flips without a changed forecast closed: a dry reading in an hour named rain below 30 % says "Bu saatte yağmur olabilir." like the forecast does, and before such an hour he does not say "beklemiyorum"; from 13.00 on "Günün kalanında yağış beklemiyorum."; rain only Open-Meteo saw stays for up to 3 h when it does not answer (in memory, so not for the widget's own fetch).
+
+## Open in Europe (owner, 2027-01-02: "ticari değil, bireysel")
+- [x] App Store: 39 countries added on 2027-01-02 about 15:15 (all 27 of the EU, Iceland, Norway, the UK, Switzerland, Ukraine, Moldova, the Balkans; not Russia or Belarus), "Processing to Available", effective within 24 h. 1.0.29 stayed in "Waiting for Review".
+- [x] Trader status was already declared in both consoles: non-trader (DSA).
+- [ ] The privacy pages lack what GDPR Art. 13 asks for: who is responsible, a private contact, legal basis, retention, rights, right to complain. Name and e-mail need the owner's yes. An EU representative (Art. 27) is the owner's decision.
+- [ ] Abroad the app still sends people to MGM for official warnings, "Konum seç" finds only Türkiye and a fixed list of cities, "Yol Durumu" offers only Turkish provinces, the header can name a county, and the Play text promises the rain map without saying that it covers only Türkiye and its surroundings.

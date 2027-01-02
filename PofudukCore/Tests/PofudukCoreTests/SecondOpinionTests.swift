@@ -6,11 +6,71 @@ private struct FixedForecast: WeatherRepository {
     func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot { value }
 }
 
+/// The same hours, fetched just now.
+private struct RenewedForecast: WeatherRepository {
+    let value: WeatherSnapshot
+    let now: @Sendable () -> Date
+    func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+        var renewed = value
+        renewed.retrievedAt = now()
+        renewed.expiresAt = renewed.retrievedAt.addingTimeInterval(1800)
+        return renewed
+    }
+}
+
+/// Like `RenewedForecast`, with a forecast that can be replaced by another source's.
+private actor ChangingForecast: WeatherRepository {
+    private var value: WeatherSnapshot
+    private let now: @Sendable () -> Date
+
+    init(_ value: WeatherSnapshot, now: @escaping @Sendable () -> Date) {
+        self.value = value
+        self.now = now
+    }
+
+    func set(_ value: WeatherSnapshot) { self.value = value }
+
+    func snapshot(for place: Place, forceRefresh: Bool) async throws -> WeatherSnapshot {
+        var renewed = value
+        renewed.retrievedAt = now()
+        renewed.expiresAt = renewed.retrievedAt.addingTimeInterval(1800)
+        return renewed
+    }
+}
+
 private struct StubProvider: WeatherProvider {
     var source: WeatherDataSource { .openMeteo }
     var maxForecastDays: Int { 5 }
     let result: Result<WeatherSnapshot, Error>
     func fetchSnapshot(for place: Place) async throws -> WeatherSnapshot { try result.get() }
+}
+
+/// Gives its answers one after the other, each after `delay`; like `URLSessionHTTPClient` it does not react to being cancelled.
+private actor ScriptedProvider: WeatherProvider {
+    nonisolated var source: WeatherDataSource { .openMeteo }
+    nonisolated var maxForecastDays: Int { 5 }
+    private var answers: [WeatherSnapshot?]
+    private let delay: TimeInterval
+
+    init(_ answers: [WeatherSnapshot?], delay: TimeInterval = 0) {
+        self.answers = answers
+        self.delay = delay
+    }
+
+    func fetchSnapshot(for place: Place) async throws -> WeatherSnapshot {
+        let answer = answers.removeFirst()
+        let delay = self.delay
+        await withCheckedContinuation { done in
+            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { done.resume() }
+        }
+        guard let answer else { throw WeatherError.network }
+        return answer
+    }
+}
+
+private final class SettableClock: @unchecked Sendable {
+    var time: Date
+    init(_ time: Date) { self.time = time }
 }
 
 final class SecondOpinionTests: XCTestCase {
@@ -164,6 +224,56 @@ final class SecondOpinionTests: XCTestCase {
         let fallback = forecast(.weatherAPI)
         let untouched = try await result(fallback, .success(wet))
         XCTAssertEqual(untouched, fallback)
+    }
+
+    /// Rain only the second source saw does not vanish because it did not answer this time, but it does when it takes it back.
+    func testRainStaysWhenTheSecondSourceDoesNotAnswer() async throws {
+        let apple = forecast(.appleWeather), wet = forecast(.openMeteo, wet: [15: 2]), dry = forecast(.openMeteo)
+        let clock = SettableClock(now)
+        func repository(_ answers: [WeatherSnapshot?]) -> PrecipitationSecondOpinionRepository {
+            PrecipitationSecondOpinionRepository(base: RenewedForecast(value: apple, now: { clock.time }),
+                                                 second: ScriptedProvider(answers), now: { clock.time })
+        }
+        func rain(_ repository: PrecipitationSecondOpinionRepository, after hours: Double) async throws -> Bool {
+            clock.time = now.addingTimeInterval(hours * 3600)
+            let snapshot = try await repository.snapshot(for: apple.place, forceRefresh: true)
+            XCTAssertEqual(snapshot.crossCheckSource != nil, snapshot.hourly[15].condition == .rain)
+            return snapshot.hourly[15].condition == .rain
+        }
+        let silent = repository([wet, nil, nil])
+        for (hours, expected) in [(0, true), (2.9, true), (3, false)] {
+            let seen = try await rain(silent, after: hours)
+            XCTAssertEqual(seen, expected, "\(hours) hours after its only answer")
+        }
+        let changed = repository([wet, dry])
+        let before = try await rain(changed, after: 0), after = try await rain(changed, after: 1)
+        XCTAssertTrue(before)
+        XCTAssertFalse(after, "its newest answer counts")
+    }
+
+    /// The second source, once the main one for want of Apple's, took the rain back: its older answer must not return it.
+    func testANewerMainForecastOfTheSecondSourceReplacesItsOlderAnswer() async throws {
+        let apple = forecast(.appleWeather), wet = forecast(.openMeteo, wet: [15: 2]), dry = forecast(.openMeteo)
+        let clock = SettableClock(now), base = ChangingForecast(apple, now: { clock.time })
+        let repository = PrecipitationSecondOpinionRepository(base: base, second: ScriptedProvider([wet, nil]), now: { clock.time })
+        func condition(after hours: Double, main: WeatherSnapshot) async throws -> WeatherCondition {
+            clock.time = now.addingTimeInterval(hours * 3600)
+            await base.set(main)
+            return try await repository.snapshot(for: apple.place, forceRefresh: true).hourly[15].condition
+        }
+        let first = try await condition(after: 0, main: apple)
+        let fallback = try await condition(after: 1, main: dry)
+        let last = try await condition(after: 2, main: apple)
+        XCTAssertEqual([first, fallback, last], [.rain, .windy, .windy])
+    }
+
+    func testALateSecondAnswerCounts() async throws {
+        let apple = forecast(.appleWeather), fixed = now
+        let repository = PrecipitationSecondOpinionRepository(
+            base: FixedForecast(value: apple), second: ScriptedProvider([forecast(.openMeteo, wet: [10: 2])], delay: 0.3),
+            timeout: 0.05, now: { fixed })
+        let snapshot = try await repository.snapshot(for: apple.place, forceRefresh: false)
+        XCTAssertEqual(snapshot.hourly[10].condition, .rain)
     }
 
     func testWindyAppleHourWithRainShowsRain() {

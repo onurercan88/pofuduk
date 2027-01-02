@@ -209,4 +209,37 @@ final class GFSEnsembleProviderTests: XCTestCase {
         XCTAssertTrue(stale.isCachedFallback)
         XCTAssertEqual(stale.series, first.series)
     }
+
+    /// Copies made before the cloud cover was asked for: never read again, and gone with the next download.
+    func testCopiesWithoutTheCloudCoverAreNotReused() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lr-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted() }
+        func ask(_ provider: EnsembleForecastProvider, _ place: Coordinate = F.istanbul) async throws -> EnsembleForecast {
+            try await CachedEnsembleForecastRepository(provider: provider, directory: directory)
+                .ensembleForecast(for: place, horizonHours: 24, now: now)
+        }
+        _ = try await ask(DemoEnsembleProvider())
+        let name = try XCTUnwrap(try files().first)
+        XCTAssertTrue(name.hasPrefix("gfsEnsemble_t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow-cloud_41.00_29.00_24_"), name)
+        // The same copy under the name of before, for this place and for another one.
+        func old(_ position: String) -> String {
+            name.replacingOccurrences(of: "-cloud_", with: "_").replacingOccurrences(of: "41.00_29.00", with: position)
+        }
+        try FileManager.default.moveItem(at: directory.appendingPathComponent(name), to: directory.appendingPathComponent(old("41.00_29.00")))
+        try FileManager.default.copyItem(at: directory.appendingPathComponent(old("41.00_29.00")),
+                                         to: directory.appendingPathComponent(old("40.00_33.00")))
+        try Data("{}".utf8).write(to: directory.appendingPathComponent("elevations.json"))
+        do {
+            _ = try await ask(GFSEnsembleProvider(http: RoutedHTTPClient { _ in throw WeatherError.network }, requestsPerMinute: 0))
+            XCTFail("an old copy was read")
+        } catch { XCTAssertEqual(error as? LongRangeError, .network) }
+
+        _ = try await ask(DemoEnsembleProvider(), Coordinate(latitude: 36.9, longitude: 30.7))
+        _ = try await ask(DemoEnsembleProvider())
+        let left = try files()
+        XCTAssertEqual(left.count, 3, "two places and the heights: \(left)")
+        XCTAssertTrue(left.contains(name))
+        XCTAssertTrue(left.contains("elevations.json"))
+    }
 }

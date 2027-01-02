@@ -404,6 +404,8 @@ public struct DemoEnsembleProvider: EnsembleForecastProvider {
         case .seaLevelPressure: return 1015 - 0.4 * day
         case .snowFraction: return hasSnow ? 1 : 0
         case .snowDepth: return hasSnow ? min(0.3, 0.03 * max(0, day - 2)) : 0
+        // From clear to overcast and back in about five days, so that the far days show every kind of sky.
+        case .cloudCover: return min(100, max(0, 50 + 60 * sin(1.2 * day) + 8 * sin(Double(member) * 1.1)))
         }
     }
 }

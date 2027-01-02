@@ -158,6 +158,46 @@ final class WidgetSentenceTests: XCTestCase {
                "Bu saatte yağmur bekliyorum.", "Bu saatte yağmur bekliyorum. Şemsiyeni yanına al.")
     }
 
+    /// The same hours told from a fresh reading under a dry sky and, half an hour later, from the forecast: opening the app
+    /// must not turn "olabilir" into "beklemiyorum".
+    func testAReadingAndTheForecastAgreeOnAnHourWithALowProbability() {
+        // `now` nil: the running hour is dry, and the named rain is still to come.
+        func at(_ minute: Int, later: Int = 0, now: Int? = 20) -> WidgetContent {
+            let fetched = TestClock.date(hour: 14, minute: 2)
+            let hourly = TestClock.hours(48) { i, t in
+                let rainy = (i == 14 && now != nil) || (i == 17 && later > 0)
+                return HourlyForecast(time: t, temperature: 18, condition: rainy ? .rain : .cloudy,
+                                      precipitationProbability: i == 14 ? now ?? 0 : i == 17 ? later : 0, windSpeedKmh: 5)
+            }
+            let current = CurrentWeather(time: fetched, temperature: 18, feelsLike: 18, condition: .cloudy, humidity: 60, windSpeedKmh: 5)
+            let s = TestClock.snapshot(hourly: hourly, current: current, now: fetched, source: .appleWeather)
+            return WidgetContent(WidgetForecast(s), at: TestClock.date(hour: 14, minute: minute))
+        }
+        XCTAssertEqual(at(5).state, .reading)
+        XCTAssertEqual(at(45).state, .forecast)
+        for minute in [5, 45] { assert(at(minute), "Bu saatte yağmur olabilir.", "Bu saatte yağmur olabilir.") }
+        XCTAssertEqual(at(5, later: 80).sentence, "17.00 gibi yağmur bekliyorum.", "a likely rain later comes first under a dry sky")
+        XCTAssertEqual(at(5, later: 20).sentence, "Bu saatte yağmur olabilir.")
+        assert(at(5, later: 20, now: nil), "Hava bulutlu.", "Hava bulutlu.")
+    }
+
+    /// After an hour of rain "Bugün yağış beklemiyorum" would deny it.
+    func testFromOneOClockOnTheDrySentenceIsAboutTheRestOfTheDay() {
+        func at(_ hour: Int, _ minute: Int = 0) -> WidgetContent {
+            let hourly = TestClock.hours(48) { i, t in
+                HourlyForecast(time: t, temperature: 18, condition: i == 13 ? .rain : .clear, precipitationProbability: i == 13 ? 80 : 0,
+                               windSpeedKmh: 5)
+            }
+            return WidgetContent(WidgetForecast(TestClock.snapshot(hourly: hourly, now: TestClock.date(hour: 12), source: .appleWeather)),
+                                 at: TestClock.date(hour: hour, minute: minute))
+        }
+        XCTAssertEqual(at(13, 59).sentence, "Bu saatte yağmur bekliyorum.")
+        XCTAssertEqual(at(14).sentence, "Günün kalanında yağış beklemiyorum.")
+        XCTAssertLessThanOrEqual(at(14).longSentence.count, 60)
+        XCTAssertEqual(content(.cloudy, hour: 12).sentence, "Bugün yağış beklemiyorum.")
+        XCTAssertEqual(content(.cloudy, hour: 13).sentence, "Günün kalanında yağış beklemiyorum.")
+    }
+
     /// He holds the umbrella now: a wetter period later does not make the rain something that only comes then.
     func testRainInThisHourComesBeforeALaterPeriod() {
         for hours in [[(WeatherCondition.rain, 40), (.cloudy, 0), (.rain, 80)], [(.rain, 20), (.cloudy, 0), (.cloudy, 0), (.rain, 35)]] {
@@ -188,7 +228,7 @@ final class WidgetSentenceTests: XCTestCase {
                "Güneş güçlü, şapkanı unutma! Güneş kremi de iyi olur.")
         // The day's maximum does not count, and neither does the sun at night.
         assert(content(.clear, uv: 5.9) { _, h in h.uvIndex = 9 }, "Bugün yağış beklemiyorum.",
-               "Bugün yağış beklemiyorum. Hadi biraz dışarı çıkalım!")
+               "Bugün yağış beklemiyorum. Hadi dışarı çıkalım!")
         assert(content(.clear, temperature: 34, uv: 9, isDay: false), "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum.")
     }
 
@@ -201,8 +241,8 @@ final class WidgetSentenceTests: XCTestCase {
         assert(evening(.cloudy, 30), "Yarın yağış olabilir: -3° / 8°.", "Yarın yağış olabilir. En düşük -3°, en yüksek 8°.")
         assert(evening(.cloudy, 29, hour: 21), "Yarın yağış beklemiyorum: -3° / 8°.", "Yarın yağış beklemiyorum. En düşük -3°, en yüksek 8°.")
         assert(evening(.cloudy, nil), "Yarın -3° / 8° bekliyorum.", "Yarın en düşük -3°, en yüksek 8° bekliyorum.")
-        XCTAssertEqual(evening(.rain, 60, hour: 16).sentence, "Bugün yağış beklemiyorum.")
-        XCTAssertEqual(content(.cloudy, hour: 18).sentence, "Bugün yağış beklemiyorum.", "no tomorrow in the data")
+        XCTAssertEqual(evening(.rain, 60, hour: 16).sentence, "Günün kalanında yağış beklemiyorum.")
+        XCTAssertEqual(content(.cloudy, hour: 18).sentence, "Günün kalanında yağış beklemiyorum.", "no tomorrow in the data")
     }
 
     func testTheNightEndsAtSeven() {
@@ -220,7 +260,7 @@ final class WidgetSentenceTests: XCTestCase {
         XCTAssertEqual(night(6), "Bugün yağış beklemiyorum.")
         XCTAssertEqual(night(22), "Bu gece en düşük -4°. İyi geceler!")
         XCTAssertEqual(night(22, count: 31), "Bu gece en düşük -4°. İyi geceler!")
-        XCTAssertEqual(night(22, count: 30), "Bugün yağış beklemiyorum.", "the hours end before 07.00")
+        XCTAssertEqual(night(22, count: 30), "Günün kalanında yağış beklemiyorum.", "the hours end before 07.00")
     }
 
     /// Summer: the sun is up before six, and he smiles.
@@ -238,7 +278,7 @@ final class WidgetSentenceTests: XCTestCase {
         }
         XCTAssertEqual(early(0).sentence, "Bu gece en düşük 15°. İyi geceler!")
         XCTAssertEqual(early(30).theme, .sunny)
-        assert(early(30), "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum. Hadi biraz dışarı çıkalım!")
+        assert(early(30), "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum. Hadi dışarı çıkalım!")
     }
 
     /// The kite is up for the wind of the afternoon; a calm night still gets its good night.

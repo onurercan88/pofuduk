@@ -105,6 +105,11 @@ jobs:
             xcrun simctl io "$SIM_ID" screenshot "screenshots/matchday-$look.png"
           done
           xcrun simctl ui "$SIM_ID" appearance light
+          # He tells the match (with sound): the screen stays, with the speech bar at its bottom
+          xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
+          xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario rainyAfternoon -pofuduk.matchDayClub fenerbahce -pofuduk.openMatchDay YES -pofuduk.tellMatchDay YES -pofuduk.soundOn YES
+          sleep 12
+          xcrun simctl io "$SIM_ID" screenshot "screenshots/matchday-telling.png"
           xcrun simctl terminate "$SIM_ID" com.pofuduk.app 2>/dev/null || true
           xcrun simctl launch "$SIM_ID" com.pofuduk.app -pofuduk.demoScenario sunny -pofuduk.openMatchDay YES -pofuduk.soundOn NO
           sleep 8

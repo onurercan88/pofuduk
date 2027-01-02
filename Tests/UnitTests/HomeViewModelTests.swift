@@ -1,4 +1,5 @@
 import XCTest
+import Observation
 import UserNotifications
 import PofudukCore
 @testable import Pofuduk
@@ -2086,6 +2087,217 @@ final class HomeViewModelTests: XCTestCase {
         vm.longRange.narrate()
         XCTAssertEqual(speech.spokenHistory.count, before + 1)
         XCTAssertEqual(speech.spokenHistory.last?.first, LongRangeForecastService.demoNotice)
+    }
+
+    // MARK: - "Pofuduk anlatsın" on a screen of its own, and the speech bar
+
+    private struct TellingScreen {
+        let name: String
+        let open: @MainActor () -> Void
+        let isOpen: @MainActor () -> Bool
+        let tell: @MainActor () -> Void
+    }
+
+    /// Every screen with that button, with something to tell.
+    private func tellingScreens(of vm: HomeViewModel) async throws -> [TellingScreen] {
+        vm.matchDay.show(ClubCatalog.bundled.match("Beşiktaş"))
+        await vm.matchDay.load()
+        XCTAssertNotNil(vm.matchDay.report)
+        await vm.longRange.load()
+        vm.travel.select(TurkishProvinces.search("Antalya")[0].place)
+        await vm.travel.show()
+        XCTAssertNotNil(vm.travel.summary)
+        let clothing = try XCTUnwrap(vm.clothingToday)
+        return [
+            TellingScreen(name: "match day", open: { vm.showMatchDay = true }, isOpen: { vm.showMatchDay },
+                          tell: { vm.matchDay.narrate() }),
+            TellingScreen(name: "long range", open: { vm.showLongRange = true }, isOpen: { vm.showLongRange },
+                          tell: { vm.longRange.narrate() }),
+            TellingScreen(name: "travel", open: { vm.showTravel = true }, isOpen: { vm.showTravel },
+                          tell: { vm.travel.speak() }),
+            TellingScreen(name: "clothing", open: { vm.showClothing = true }, isOpen: { vm.showClothing },
+                          tell: { vm.speakClothing(clothing) })
+        ]
+    }
+
+    func testAScreenStaysOpenWhileHeIsHeard() async throws {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech, now: Self.afternoon)
+        await vm.onAppear()
+        for screen in try await tellingScreens(of: vm) {
+            let before = speech.spokenHistory.count
+            screen.open()
+            screen.tell()
+            XCTAssertTrue(screen.isOpen(), screen.name)
+            XCTAssertTrue(vm.isTelling, screen.name)
+            XCTAssertEqual(speech.spokenHistory.count, before + 1, screen.name)
+            screen.tell()   // again: from the beginning
+            XCTAssertEqual(speech.spokenHistory.count, before + 2, screen.name)
+            XCTAssertEqual(speech.spokenHistory.last, speech.spokenHistory[before], screen.name)
+            vm.stop()
+            XCTAssertFalse(vm.isTelling, screen.name)
+            XCTAssertTrue(screen.isOpen(), "\(screen.name): \"Durdur\" only ends the telling")
+            vm.showMatchDay = false; vm.showLongRange = false; vm.showTravel = false; vm.showClothing = false
+        }
+    }
+
+    /// The text is on the home screen then.
+    func testAScreenClosesWhenHeIsNotHeard() async throws {
+        for isMuted in [true, false] {
+            let speech = PreviewSpeechService(hasTurkishVoice: isMuted)   // muted, or without a voice
+            let vm = makeDemoViewModel(speech: speech, now: Self.afternoon)
+            await vm.onAppear()
+            if isMuted { vm.toggleSound() }
+            let before = speech.spokenHistory.count
+            for screen in try await tellingScreens(of: vm) {
+                screen.open()
+                screen.tell()
+                XCTAssertFalse(screen.isOpen(), screen.name)
+                XCTAssertFalse(vm.isTelling, screen.name)
+                XCTAssertEqual(vm.track.status, .finished, screen.name)
+            }
+            XCTAssertEqual(speech.spokenHistory.count, before)
+        }
+    }
+
+    func testAScreenClosesWhenTheVoiceFails() async throws {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech, now: Self.afternoon)
+        vm.speechStartTimeout = .milliseconds(50)
+        await vm.onAppear()
+        for screen in try await tellingScreens(of: vm) {
+            speech.dropsUtterances = false
+            screen.open()
+            screen.tell()
+            speech.onEvent?(.voiceUnavailable)
+            XCTAssertFalse(screen.isOpen(), "\(screen.name): no voice after all")
+            XCTAssertFalse(vm.isTelling, screen.name)
+
+            speech.dropsUtterances = true
+            screen.open()
+            screen.tell()
+            XCTAssertTrue(screen.isOpen(), "\(screen.name): he may still begin")
+            XCTAssertTrue(vm.isTelling, screen.name)
+            await eventually { !screen.isOpen() }
+            XCTAssertFalse(screen.isOpen(), "\(screen.name): he never began")
+            XCTAssertFalse(vm.isTelling, screen.name)
+            XCTAssertEqual(vm.track.status, .finished, screen.name)
+        }
+    }
+
+    /// A later part of the long report that cannot be said: what is left of it is on the home screen.
+    func testTheLongRangeScreenClosesWhenALaterPartFails() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(1)
+        vm.speechStartTimeout = .milliseconds(50)
+        await vm.onAppear()
+        await vm.longRange.load()
+        vm.showLongRange = true
+        vm.longRange.narrate()
+        speech.dropsUtterances = true
+        finishCurrentPart(speech, vm)
+        await eventually { !vm.showLongRange }
+        XCTAssertFalse(vm.showLongRange)
+        XCTAssertFalse(vm.isTelling)
+        XCTAssertTrue(vm.track.sentences.contains("Sana öneriler."))
+    }
+
+    func testAnOpenScreenStaysWhenSomethingElseGoesSilent() async throws {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech, now: Self.afternoon)
+        await vm.onAppear()
+        let other = Briefing(sentences: ["Merhaba."], restingMood: .happy, theme: .cloudy)
+        for screen in try await tellingScreens(of: vm) {
+            screen.open()
+            vm.present(other)
+            speech.onEvent?(.voiceUnavailable)
+            XCTAssertTrue(screen.isOpen(), "\(screen.name): not started there")
+
+            screen.tell()
+            vm.present(other)
+            speech.onEvent?(.voiceUnavailable)
+            XCTAssertTrue(screen.isOpen(), "\(screen.name): something else took its place")
+
+            screen.tell()
+            vm.toggleSound()
+            XCTAssertTrue(screen.isOpen(), "\(screen.name): the user turned the sound off")
+            XCTAssertFalse(vm.isTelling, screen.name)
+            vm.toggleSound()
+        }
+    }
+
+    func testTheSpeechBarFollowsTheTelling() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .seconds(60)
+        XCTAssertFalse(vm.isTelling)
+        await vm.onAppear()
+        vm.stop()
+        await vm.longRange.load()
+        XCTAssertFalse(vm.isTelling, "stopped")
+
+        speech.dropsUtterances = true
+        vm.longRange.narrate()
+        XCTAssertTrue(vm.isPreparingSpeech)
+        XCTAssertTrue(vm.isTelling, "about to begin")
+        vm.stop()
+        XCTAssertFalse(vm.isTelling, "stopped before the first word")
+
+        speech.dropsUtterances = false
+        vm.longRange.narrate()
+        XCTAssertEqual(vm.track.status, .speaking)
+        XCTAssertTrue(vm.isTelling)
+        vm.togglePause()
+        XCTAssertEqual(vm.track.status, .paused)
+        XCTAssertTrue(vm.isTelling, "paused")
+        vm.togglePause()
+        XCTAssertEqual(vm.track.status, .speaking)
+        finishCurrentPart(speech, vm)
+        XCTAssertEqual(vm.track.status, .finished)
+        XCTAssertTrue(vm.isTelling, "a breath before the next part")
+        vm.stop()
+        XCTAssertFalse(vm.isTelling, "no further part")
+
+        vm.present(Briefing(sentences: ["Merhaba.", "Ben Pofuduk."], restingMood: .happy, theme: .cloudy))
+        XCTAssertTrue(vm.isTelling)
+        finishCurrentPart(speech, vm)
+        XCTAssertFalse(vm.isTelling, "told to the end")
+    }
+
+    /// Nothing is being said between two parts, so the voice reports nothing: the bar has to hear of the stop all the same.
+    func testStoppingBetweenTwoPartsTakesTheSpeechBarAway() async {
+        let speech = PreviewSpeechService(autoFinish: true)
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .seconds(60)
+        await vm.onAppear()
+        await vm.longRange.load()
+        vm.longRange.narrate()
+        XCTAssertTrue(vm.isTelling)
+        let change = expectation(description: "the bar is drawn again")
+        withObservationTracking { _ = vm.isTelling } onChange: { change.fulfill() }
+        vm.stop()
+        await fulfillment(of: [change], timeout: 1)
+        XCTAssertFalse(vm.isTelling)
+    }
+
+    /// The app was left between two parts: the rest is shown, and the speech bar does not wait for a voice for ever.
+    func testThePartsLeftAreShownWhenTheAppIsLeft() async {
+        let speech = PreviewSpeechService()
+        let vm = makeDemoViewModel(speech: speech)
+        vm.pauseBetweenParts = .milliseconds(1)
+        await vm.onAppear()
+        await vm.longRange.load()
+        vm.showLongRange = true
+        vm.longRange.narrate()
+        let told = speech.spokenHistory.count
+        vm.isOnScreen = false
+        finishCurrentPart(speech, vm)
+        await eventually { !vm.isTelling }
+        XCTAssertFalse(vm.isTelling)
+        XCTAssertEqual(speech.spokenHistory.count, told)
+        XCTAssertTrue(vm.track.sentences.contains("Sana öneriler."))
+        XCTAssertTrue(vm.showLongRange, "the screen does not close behind the user's back")
     }
 
     func testSpokenWordIsExtractedFromUTF16Range() {

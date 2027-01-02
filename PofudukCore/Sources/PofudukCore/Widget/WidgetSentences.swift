@@ -29,8 +29,10 @@ enum WidgetSentences {
             return ((isNow ? "Bu saatlerde" : "\(clock) sonrası") + " \(shortNoun(kind)) \(chance)",
                     (isNow ? "Bu saatlerde" : "Saat \(clock) sonrası") + " \(longNoun(kind)) \(chance)\(unsure)")
         }
-        // The forecast names rain with a low probability: in step with his umbrella.
-        if let named {
+        // The forecast names rain with a low probability: in step with his umbrella. A dry reading says the same about its
+        // hour, otherwise a tap alone, with nothing new in the forecast, would turn "olabilir" into "beklemiyorum".
+        let runningHour = hourly.last { $0.time <= a.analyzedAt && a.analyzedAt.timeIntervalSince($0.time) < 3600 }
+        if let named = named ?? runningHour.flatMap({ kind(of: $0.condition) }) {
             return ("Bu saatte \(shortNoun(named)) olabilir.", "Bu saatte \(longNoun(named)) olabilir.")
         }
         // Not by the clock alone: in summer the sun is up before six.
@@ -48,14 +50,19 @@ enum WidgetSentences {
         if isNight, let low = nightLow(a, hourly: hourly, calendar: calendar) {
             return same("Bu gece en düşük \(TurkishFormatting.shortTemperature(low)). İyi geceler!")
         }
-        let isDry = a.hasHourlyCoverage   // `precipitation` is nil from here on
+        // `precipitation` is nil from here on. An hour to come that is named rain with a low probability is not denied either:
+        // the widget shows it with its symbol, and he says "olabilir" once it runs.
+        let isDry = a.hasHourlyCoverage && !hourly.contains {
+            $0.time > a.analyzedAt && calendar.isDate($0.time, inSameDayAs: a.analyzedAt) && kind(of: $0.condition) != nil
+        }
         if a.current.feelsLike < ClothingRules.default.cool {
             return ("Hava soğuk, sıkı giyin.",
                     isDry ? "Yağış beklemiyorum ama hava soğuk, sıkı giyin." : "Hava soğuk, sıkı giyin.")
         }
         if isDry {
-            let dry = "Bugün yağış beklemiyorum."
-            return a.theme == .sunny ? adding(" Hadi biraz dışarı çıkalım!", to: dry) : same(dry)
+            // Only what is still to come is known to be dry: it may have rained until just now.
+            let dry = hour < 13 ? "Bugün yağış beklemiyorum." : "Günün kalanında yağış beklemiyorum."
+            return a.theme == .sunny ? adding(" Hadi dışarı çıkalım!", to: dry) : same(dry)
         }
         return same("Hava \(TurkishFormatting.conditionName(condition, isDay: a.current.isDay)).")
     }

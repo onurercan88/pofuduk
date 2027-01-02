@@ -96,6 +96,33 @@ final class EnsembleAnalysisTests: XCTestCase {
         XCTAssertEqual(day.temperature850?.median, -5)
     }
 
+    /// In Istanbul the windows of a day are 03–09, 09–15, 15–21 and 21–03: half, all, half and nothing of 06 to 18.
+    func testCloudCoverIsTheMeanOfTheDaytime() throws {
+        func clouds(zone: TimeZone = F.istanbulZone, now: Date? = nil, _ value: @escaping (Int, Int) -> Double?) -> [EnsembleDay] {
+            report(now: now, zone: zone) { variable, index, member in
+                variable == .cloudCover ? value(index, member) : variable == .precipitation ? 0 : 10
+            }.days
+        }
+        func windows(_ index: Int, _ member: Int) -> Double? { [100, 40, 0, 90][index % 4] }
+        XCTAssertEqual(try XCTUnwrap(clouds(windows)[1].cloudCover).median, 45, accuracy: 1e-9, "(3 x 100 + 6 x 40 + 3 x 0) / 12")
+        // In New York they are 01–07, 07–13, 13–19 and 19–01: one hour, six and five.
+        let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        XCTAssertEqual(try XCTUnwrap(clouds(zone: newYork, windows)[2].cloudCover).median, (40 * 1 + 0 * 6 + 90 * 5) / 12, accuracy: 1e-9)
+
+        // A member without one of these windows is left out; without the night it stays.
+        let gaps = clouds { index, member in (member == 3 && index == 5) || (member == 4 && index == 7) ? nil : Double(member) }
+        XCTAssertEqual(gaps[1].cloudCover?.count, 30)
+        XCTAssertEqual(gaps[1].cloudCover?.maximum, 30)
+        XCTAssertEqual(gaps[0].cloudCover?.count, 31)
+        XCTAssertEqual(gaps[1].missingMembers, [], "clouds are no member's gap")
+
+        // The morning is over: what is left is not the sky of the day. The last day ends with the run.
+        let late = clouds(now: F.utc(2026, 11, 30, 7), windows)
+        XCTAssertNil(late[0].cloudCover)
+        XCTAssertNotNil(late[1].cloudCover)
+        XCTAssertTrue(clouds { _, _ in nil }.allSatisfy { $0.cloudCover == nil })
+    }
+
     func testMissingPrecipitationAndMembersAreStated() {
         let result = report { variable, index, member in
             if variable == .precipitation && index / 4 == 1 { return nil }

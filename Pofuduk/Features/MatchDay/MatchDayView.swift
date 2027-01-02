@@ -111,7 +111,7 @@ struct MatchDayView: View {
                     case .failed(let reason):
                         RetryCard(title: MatchDayTexts.failureTitle, reason: reason) { Task { await viewModel.load() } }
                     case .loaded(let report):
-                        MatchDayReportView(report: report) { viewModel.narrate(); dismiss() }
+                        MatchDayReportView(report: report) { viewModel.narrate() }
                     }
                     Button(MatchDayTexts.changeClub) { isChoosingClub = true }
                         .font(PofudukFont.headline).foregroundStyle(PofudukColor.accent)
@@ -157,14 +157,14 @@ private struct MatchDayReportView: View {
 
     var body: some View {
         header
-        // The subtitles are on the home screen, so this closes the sheet, like the long-range screen does.
+        // The screen stays while he is heard, with the speech bar under it; otherwise the home screen closes it.
         Button(action: onTell) {
             Label(MatchDayTexts.tell, systemImage: "speaker.wave.2.fill")
                 .foregroundStyle(PofudukColor.inkInverse)
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
-        .accessibilityHint("Altyazı ana ekranda görünür.")
+        .accessibilityHint(SpeechBar.hint)
         if !overview.hours.isEmpty { hours }
         card(MatchDayTexts.commentTitle) {
             Text(report.briefing.sentences.joined(separator: " "))

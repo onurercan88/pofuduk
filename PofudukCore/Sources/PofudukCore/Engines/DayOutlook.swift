@@ -88,6 +88,8 @@ public protocol DayColumnFacts: Sendable {
     var high: Double { get }
     var windKmh: Double? { get }
     var wind: WindLevel? { get }
+    /// One or two words under the icon, so that the icon alone never has to be understood.
+    var shortName: String { get }
 }
 
 extension DayColumnFacts {
@@ -118,6 +120,8 @@ public struct DayOutlook: DayColumnFacts, Equatable, Identifiable {
     public var wind: WindLevel?
     /// Morning, afternoon, evening and the night after; only for tomorrow, and empty unless the hours cover all four.
     public var parts: [DayQuarter] = []
+
+    public var shortName: String { DayQuarter.shortName(condition, isDay: true) }
 
     /// The line under "Yarın": when something falls, not only that it does ("Sabah kar", "Gün boyu yağmur"),
     /// and "ihtimali" when it is only possible.
@@ -213,6 +217,15 @@ public struct DayOutlookSeries: Equatable, Sendable {
     }
 }
 
+extension Calendar {
+    /// 06 to 18 of a day: the hours whose sky stands for the day in its column.
+    func daytime(of day: Date) -> DateInterval? {
+        guard let start = date(bySettingHour: 6, minute: 0, second: 0, of: day),
+              let end = date(bySettingHour: 18, minute: 0, second: 0, of: day), start < end else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+}
+
 /// Turns the regular daily forecast into `DayOutlook`s, and the long-range report's days after it into
 /// `DayTendency`s. Facts only; the views decide how to draw them.
 public struct DayOutlookEngine: Sendable {
@@ -250,6 +263,7 @@ public struct DayOutlookEngine: Sendable {
               let forecast = snapshot.daily.first(where: { calendar.isDate($0.date, inSameDayAs: target) })
         else { return nil }
         var day = outlook(for: forecast, timeZone: snapshot.place.timeZone)
+        day.condition = columnCondition(of: forecast, hourly: snapshot.hourly, calendar: calendar)
         day.parts = parts(of: forecast, hourly: snapshot.hourly, calendar: calendar)
         // The hours before tomorrow's morning are tonight and not on the card: when only they are wet, the day's
         // own "rain" must not become the headline.
@@ -297,6 +311,17 @@ public struct DayOutlookEngine: Sendable {
         return best
     }
 
+    /// The condition a day's column shows. Some sources name a day after its worst hour, so an hour of fog at dawn makes it
+    /// a foggy day: when less than half of the daytime is foggy, the column takes what its other hours have. Without all of
+    /// these hours the source's word stays.
+    private func columnCondition(of day: DailyForecast, hourly: [HourlyForecast], calendar: Calendar) -> WeatherCondition {
+        guard day.condition == .fog, let daytime = calendar.daytime(of: day.date) else { return day.condition }
+        let hours = hourly.filter { $0.time >= daytime.start && $0.time < daytime.end }.map(\.condition)
+        let foggy = hours.filter { $0 == .fog }.count
+        guard Double(hours.count) * 3600 >= daytime.duration, foggy * 2 < hours.count else { return day.condition }
+        return Self.condition(of: hours.filter { $0 != .fog })
+    }
+
     /// The days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık …), as far as the forecast goes unless `count`
     /// says less. Only days the forecast really has: a source with a shorter forecast gives fewer.
     ///
@@ -316,7 +341,9 @@ public struct DayOutlookEngine: Sendable {
         var later = targets
         for (index, target) in targets.enumerated() {
             guard let day = snapshot?.daily.first(where: { calendar.isDate($0.date, inSameDayAs: target) }) else { continue }
-            days.append(outlook(for: day, timeZone: timeZone))
+            var column = outlook(for: day, timeZone: timeZone)
+            column.condition = columnCondition(of: day, hourly: snapshot?.hourly ?? [], calendar: calendar)
+            days.append(column)
             later = Array(targets.dropFirst(index + 1))
         }
         var tendencies: [DayTendency] = []

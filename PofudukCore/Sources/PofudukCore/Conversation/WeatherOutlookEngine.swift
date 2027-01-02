@@ -162,7 +162,7 @@ public struct WeatherOutlookEngine: Sendable {
                                  + "\(when(day.date)) yağışsız ama \(TurkishFormatting.conditionName(day.condition)) görünüyor.")
             } else if let day = far.first(where: { ($0.rainChance ?? 100) <= Self.dryChance }) {
                 sentences.append("Yağış ihtimalinin düşük olduğu ilk gün \(when(day.date)) civarında.")
-                sentences.append("Güneş mi bulut mu olacağını o kadar uzaktan söyleyemem.")
+                sentences.append("Güneş mi bulut mu olacağı o kadar uzak günler için kesin değil.")
             } else if window > 0 {
                 sentences.append("Önümüzdeki \(window) günde belirgin bir güneşli gün görünmüyor.")
                 sentences.append(far.isEmpty ? beyond : uncertain)

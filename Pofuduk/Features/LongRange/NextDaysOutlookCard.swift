@@ -4,9 +4,8 @@ import PofudukCore
 /// "Yarından Sonraki Günler": every day after tomorrow the regular daily forecast has, then the days the long-range
 /// report has after it (up to day 16), one column each, side by side; the row scrolls sideways, so more days never make
 /// the screen longer.
-/// Each column: date, condition icon, a low…high temperature bar on one shared scale, rain chance and wind. A day of
-/// the report is only a tendency and looks like one: a pale bar, the word "eğilim", and a symbol only for likely rain
-/// or snow, never a sun or a cloud.
+/// Each column: date, condition icon with a word under it, a low…high temperature bar on one shared scale, rain chance
+/// and wind. A day of the report is only a tendency and looks like one: a pale bar and the word "eğilim".
 /// The columns widen with the text size. VoiceOver reads one sentence per day.
 struct NextDaysOutlookCard: View {
     let series: DayOutlookSeries
@@ -88,20 +87,20 @@ private struct CompactLabelStyle: LabelStyle {
     }
 }
 
-/// What takes the place of the weather icon on a day of the report. No cloud data exists for it, so no symbol here has a
-/// cloud: a drop, a snowflake, both, or "≈" when nothing is likely to fall.
+/// What takes the place of the weather icon on a day of the report: a drop, a snowflake or both when that is likely,
+/// otherwise the sky like everywhere else, or a thermometer when the report has no clouds for the day.
 private struct TendencyIcon: View {
     let symbol: DayTendency.Symbol
 
     var body: some View {
-        // As tall as a weather icon, so the bars of all columns stand side by side.
-        WeatherIcon(condition: .rain).hidden().overlay {
-            switch symbol {
-            case .rain: drop
-            case .snow: flake
-            case .rainOrSnow: HStack(spacing: 2) { drop; flake }.imageScale(.small).fixedSize()
-            case .neutral: Text(verbatim: "≈").foregroundStyle(PofudukColor.inkSecondary).fixedSize()
-            }
+        switch symbol {
+        case .rain: drop
+        case .snow: flake
+        case .rainOrSnow: HStack(spacing: 2) { drop; flake }.imageScale(.small).fixedSize()
+        case .clear: WeatherIcon(condition: .clear)
+        case .partlyCloudy: WeatherIcon(condition: .partlyCloudy)
+        case .cloudy: WeatherIcon(condition: .cloudy)
+        case .neutral: Image(systemName: "thermometer.medium").foregroundStyle(PofudukColor.inkSecondary)
         }
     }
 
@@ -129,9 +128,15 @@ private struct DayColumn<Icon: View>: View {
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            icon()
+            // The same height for every icon and one line for every word (a long one shrinks), so that the bars of all
+            // columns stand side by side.
+            WeatherIcon(condition: .rain).hidden().overlay { icon() }
                 .font(.title)
                 .padding(.vertical, 2)
+            Text(verbatim: " ")
+                .frame(maxWidth: .infinity)
+                .overlay { Text(day.shortName).lineLimit(1).minimumScaleFactor(0.7) }
+                .font(PofudukFont.caption).foregroundStyle(PofudukColor.ink)
             Text(TurkishFormatting.shortTemperature(day.high))
                 .font(PofudukFont.headline).foregroundStyle(PofudukColor.ink)
             TemperatureBar(bar: bar, height: barHeight, isPale: isTendency)

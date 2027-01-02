@@ -11,6 +11,7 @@ import Foundation
 ///   (Istanbul), which would make nearly every member "snowy". The series stay empty, so the report says it has no
 ///   snow information instead of inventing some. Snow comes from another model instead (`OpenMeteoECMWF`);
 /// - wind as speed in km/h and direction instead of components;
+/// - cloud cover in %, which our own files don't have: the mean of each window, and only an extra (`extras`);
 /// - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
 /// - no 850 hPa temperature in this request: the series is left empty, never made up;
 /// - no run time in the answer: the caller supplies it;
@@ -27,6 +28,11 @@ public enum OpenMeteoEnsemble {
         ("temperature_2m", "°C"), ("precipitation", "mm"), ("wind_speed_10m", "km/h"), ("wind_direction_10m", "°"),
         ("relative_humidity_2m", "%"), ("pressure_msl", "hPa"),
     ]
+
+    /// Asked for as well, but no report depends on it: the cloud cover only gives the far days their sky
+    /// (`DayTendency`). Missing, in another unit or with holes, it is left out and the report is the same as without it.
+    static let extraUnits: [(name: String, unit: String)] = [("cloud_cover", "%")]
+    static let extras: Set<ForecastVariable> = [.cloudCover]
 
     /// The API interpolates the model's 3 hourly steps to hours, and next to a peak the hours can dip a little below
     /// zero: real answers of 2026-12-02 had windows of -0.03 mm (GEFS) and, in the ECMWF answer, six hours in a row
@@ -45,7 +51,7 @@ public enum OpenMeteoEnsemble {
         components.queryItems = [
             URLQueryItem(name: "latitude", value: String(format: "%.2f", coordinate.latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.2f", coordinate.longitude)),
-            URLQueryItem(name: "hourly", value: units.map(\.name).joined(separator: ",")),
+            URLQueryItem(name: "hourly", value: (units + extraUnits).map(\.name).joined(separator: ",")),
             URLQueryItem(name: "models", value: modelName),
             URLQueryItem(name: "forecast_days", value: String(min(35, max(1, forecastDays)))),
         ]
@@ -91,7 +97,8 @@ public enum OpenMeteoEnsemble {
     /// fills the three-hourly steps between them, but not the first ones: at 387 and 393 h the temperature of another
     /// run stays, with other members (real answer of 2026-12-30: single members jump by 7 °C and back). With those hours
     /// the highs of the day were 1.4 °C too high and the lows 1.5 °C too low (Istanbul), so these two windows take
-    /// their temperatures from the delivered hours only. Rain needs nothing: both halves of a window are replaced.
+    /// their temperatures from the delivered hours only, and their cloud cover, so that no member mixes two runs.
+    /// Rain needs nothing: both halves of a window are replaced.
     static let joinHours = (GEFS.maxHorizonHours + 1)...(GEFS.maxHorizonHours + 2 * GEFS.stepHours)
 
     // MARK: - Reading the answer
@@ -120,7 +127,7 @@ public enum OpenMeteoEnsemble {
             return raw.map { number($0) }
         }
         var table: [String: [Int: [Double?]]] = [:]
-        for (name, _) in units {
+        for (name, _) in units + extraUnits.filter({ declared[$0.name] as? String == $0.unit }) {
             for member in members { if let values = series(name, member: member) { table[name, default: [:]][member] = values } }
         }
         guard !(table["temperature_2m"] ?? [:]).isEmpty else { throw LongRangeError.invalidData("no temperature in the answer") }
@@ -138,12 +145,12 @@ public enum OpenMeteoEnsemble {
             let values = (0..<count).map { at(name, member, end.addingTimeInterval(-Double($0) * 3600)) }
             return values.contains { $0 == nil } ? nil : values.compactMap { $0 }
         }
-        /// The temperatures a window's extremes are taken from: seven hours, to include the start.
-        func temperatures(_ member: Int, hour: Int, end: Date) -> [Double]? {
-            guard joinHours.contains(hour) else { return window("temperature_2m", member, end: end, count: 7) }
-            guard let last = at("temperature_2m", member, end) else { return nil }
+        /// The values of a window that ends at `hour` of the run: its hours as above, at the join only the delivered ones.
+        func windowValues(_ name: String, _ member: Int, hour: Int, end: Date, count: Int) -> [Double]? {
+            guard joinHours.contains(hour) else { return window(name, member, end: end, count: count) }
+            guard let last = at(name, member, end) else { return nil }
             guard joinHours.contains(hour - GEFS.stepHours) else { return [last] }
-            return at("temperature_2m", member, end.addingTimeInterval(-Double(GEFS.stepHours) * 3600)).map { [$0, last] }
+            return at(name, member, end.addingTimeInterval(-Double(GEFS.stepHours) * 3600)).map { [$0, last] }
         }
 
         var lastRead = hours.last ?? horizonHours
@@ -159,9 +166,13 @@ public enum OpenMeteoEnsemble {
                 if let rain = window("precipitation", member, end: end, count: 6) {
                     windowed[.precipitation, default: [:]][member] = amount(rain.reduce(0, +))
                 }
-                if let temperatures = temperatures(member, hour: hour, end: end) {
+                // The extremes: seven hours, to include the start.
+                if let temperatures = windowValues("temperature_2m", member, hour: hour, end: end, count: 7) {
                     windowed[.temperature2mMax, default: [:]][member] = temperatures.max()!
                     windowed[.temperature2mMin, default: [:]][member] = temperatures.min()!
+                }
+                if let clouds = windowValues("cloud_cover", member, hour: hour, end: end, count: 6) {
+                    windowed[.cloudCover, default: [:]][member] = min(100, max(0, clouds.reduce(0, +) / Double(clouds.count)))
                 }
                 if let value = at("temperature_2m", member, end) { instant[.temperature2m, default: [:]][member] = value }
                 if let value = at("relative_humidity_2m", member, end) {
@@ -175,9 +186,10 @@ public enum OpenMeteoEnsemble {
                     instant[.windV10m, default: [:]][member] = -ms * cos(radians)
                 }
             }
-            // Beyond the regular horizon nothing is listed as missing: the first window that isn't whole ends the series.
+            // Beyond the regular horizon nothing is listed as missing: the first window that isn't whole ends the series
+            // (an extra may be missing there too).
             if hour > GEFS.maxHorizonHours, ForecastVariable.allCases.contains(where: { variable in
-                guard !unavailable.contains(variable) else { return false }
+                guard !unavailable.contains(variable), !extras.contains(variable) else { return false }
                 let count = (variable.isWindowed ? windowed[variable] : instant[variable])?.count ?? 0
                 return count == 0 || count < result[variable]?.last?.values.count ?? 0
             }) {

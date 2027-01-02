@@ -87,9 +87,10 @@ struct TravelWeatherView: View {
                             Text(summary.briefing.fullText).font(PofudukFont.body).foregroundStyle(PofudukColor.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Button { viewModel.speak(); dismiss() } label: {
+                        Button { viewModel.speak() } label: {
                             Label("Pofuduk anlatsın", systemImage: "speaker.wave.2.fill")
                         }
+                        .accessibilityHint(SpeechBar.hint)
                     }
 
                     if !summary.days.isEmpty {

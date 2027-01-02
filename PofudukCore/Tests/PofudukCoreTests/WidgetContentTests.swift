@@ -177,7 +177,7 @@ final class WidgetContentTests: XCTestCase {
         }
         XCTAssertEqual(c.theme, .sunny)
         XCTAssertEqual(c.sentence, "Bugün yağış beklemiyorum.")
-        XCTAssertEqual(c.longSentence, "Bugün yağış beklemiyorum. Hadi biraz dışarı çıkalım!")
+        XCTAssertEqual(c.longSentence, "Bugün yağış beklemiyorum. Hadi dışarı çıkalım!")
     }
 
     /// The source gives no day: the stored hours of today have to do.

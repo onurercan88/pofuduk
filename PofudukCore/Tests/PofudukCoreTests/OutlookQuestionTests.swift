@@ -224,8 +224,8 @@ final class OutlookQuestionTests: XCTestCase {
         let answer = briefing("Ne zaman güneşli günler olacak?", snapshot(days: days), longRange: longRange)
         let joined = answer.sentences.joined(separator: " ")
         XCTAssertTrue(joined.contains("Yağış ihtimalinin düşük olduğu ilk gün 25 Kasım Çarşamba civarında."), joined)
-        XCTAssertTrue(joined.contains("Güneş mi bulut mu olacağını o kadar uzaktan söyleyemem."), joined)
-        XCTAssertFalse(joined.contains("güneşli"), "the long range knows no sky: " + joined)
+        XCTAssertTrue(joined.contains("Güneş mi bulut mu olacağı o kadar uzak günler için kesin değil."), joined)
+        XCTAssertFalse(joined.contains("güneşli"), "a dry day is not called sunny: " + joined)
         XCTAssertEqual(answer.action, .openLongRange(nil))
     }
 

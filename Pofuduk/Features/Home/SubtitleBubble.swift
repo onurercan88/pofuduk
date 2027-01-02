@@ -40,7 +40,7 @@ struct SubtitleBubble: View {
             }
             Group {
                 if let sentence = track.shownSentence {
-                    Text(highlighted(sentence))
+                    Text(Self.highlighted(sentence, in: track))
                         .id(sentence)   // not its number: the first one stays where it is when he starts to say it
                         .transition(reduceMotion ? .opacity : .asymmetric(
                             insertion: .offset(y: 10).combined(with: .opacity),
@@ -129,7 +129,8 @@ struct SubtitleBubble: View {
         .accessibilityHidden(true)
     }
 
-    private func highlighted(_ sentence: String) -> AttributedString {
+    /// The sentence with the word being spoken marked; also for the speech bar.
+    static func highlighted(_ sentence: String, in track: SubtitleTrack) -> AttributedString {
         var attributed = AttributedString(sentence)
         guard track.status == .speaking, let range = track.wordRange,
               range.location + range.length <= sentence.utf16.count else { return attributed }
@@ -176,6 +177,5 @@ struct TranscriptSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }

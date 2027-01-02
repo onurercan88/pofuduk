@@ -50,16 +50,16 @@ struct LongRangeForecastView: View {
                         case .failed(let message):
                             RetryCard(reason: message) { Task { await viewModel.load() } }
                         case .loaded(let analysis):
-                            // The subtitles are on the home screen, so this closes the sheet, like the clothing and
-                            // travel screens do.
-                            Button { viewModel.narrate(); dismiss() } label: {
+                            // The screen stays while he is heard, with the speech bar under it; otherwise the home
+                            // screen closes it.
+                            Button { viewModel.narrate() } label: {
                                 Label("Pofuduk anlatsın", systemImage: "speaker.wave.2.fill")
                                     .foregroundStyle(PofudukColor.inkInverse)
                                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                             }
                             // A border shape, not a clip: at large text sizes a clip cuts the label's corners.
                             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(PofudukColor.accent)
-                            .accessibilityHint("Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür.")
+                            .accessibilityHint("Raporu bölüm bölüm anlatır. \(SpeechBar.hint)")
                             LongRangeReportView(analysis: analysis, nextDays: viewModel.nextDays)
                         }
                     }

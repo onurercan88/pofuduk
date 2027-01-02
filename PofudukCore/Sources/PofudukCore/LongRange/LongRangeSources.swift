@@ -100,7 +100,9 @@ public struct DefaultForecastModelRegistry: ForecastModelRegistry {
 extension ForecastModelDescriptor {
     public static let gfsEnsemble = ForecastModelDescriptor(
         id: .gfsEnsemble, name: "GFS Ensemble (GEFS)", kind: .ensemble, source: "NOAA/NCEP NOMADS",
-        gridSpacingDegrees: 0.5, variables: ForecastVariable.allCases, memberCount: 31, maxHorizonHours: 384,
+        gridSpacingDegrees: 0.5,
+        // The cloud cover comes from Open-Meteo only (`OpenMeteoEnsemble`): it is not read from NOAA's files.
+        variables: ForecastVariable.allCases.filter { $0 != .cloudCover }, memberCount: 31, maxHorizonHours: 384,
         license: DataLicense(name: "NOAA/NWS kamu malı",
                              attribution: "Veri: NOAA/NCEP GEFS. NOAA bu uygulamayı onaylamaz; değerler Pofuduk tarafından işlenmiştir.",
                              url: "https://www.weather.gov/disclaimer", reuseVerified: true),

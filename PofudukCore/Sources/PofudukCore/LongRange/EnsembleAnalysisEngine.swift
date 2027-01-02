@@ -175,6 +175,8 @@ public struct EnsembleDay: Codable, Equatable, Sendable {
     /// Daily mean sea level pressure per member (hPa).
     public var pressure: EnsembleStatistics?
     public var snow: EnsembleSnow?
+    /// Mean cloud cover of the daytime (06 to 18 local time) per member (%). nil when the source gave none for all of it.
+    public var cloudCover: EnsembleStatistics? = nil
 }
 
 public enum ForecastPeriod: String, Codable, Sendable, CaseIterable {
@@ -340,6 +342,24 @@ public struct EnsembleAnalysisEngine: Sendable {
             return (degrees + 360).truncatingRemainder(dividingBy: 360)
         }
 
+        /// Cloud cover of the daytime per member, each window weighted by the time it shares with it: in Istanbul 03 to 09
+        /// half, 09 to 15 whole, 15 to 21 half. Only members with every window, and only when these fill the daytime.
+        func daytimeClouds(_ date: Date) -> [Int: Double] {
+            guard let daytime = calendar.daytime(of: date) else { return [:] }
+            let shares = (forecast.series[.cloudCover] ?? []).compactMap { step -> (values: [Int: Double], seconds: Double)? in
+                guard step.validTime > now, let start = step.windowStart else { return nil }
+                let seconds = min(step.validTime, daytime.end).timeIntervalSince(max(start, daytime.start))
+                return seconds > 0 ? (step.values, seconds) : nil
+            }
+            guard !shares.isEmpty, shares.reduce(0, { $0 + $1.seconds }) >= daytime.duration else { return [:] }
+            var result: [Int: Double] = [:]
+            for member in members {
+                let parts = shares.compactMap { share in share.values[member].map { $0 * share.seconds } }
+                if parts.count == shares.count { result[member] = parts.reduce(0, +) / daytime.duration }
+            }
+            return result
+        }
+
         let days: [EnsembleDay] = (byDay[.precipitation]?.keys.sorted() ?? []).compactMap { date in
             guard date >= today, let offset = calendar.dateComponents([.day], from: today, to: date).day,
                   offset < ForecastPeriod.longRange.dayNumbers.upperBound else { return nil }
@@ -380,7 +400,8 @@ public struct EnsembleAnalysisEngine: Sendable {
                 humidity: EnsembleStatistics(Array(humidityMeans.values), settings: settings),
                 pressure: EnsembleStatistics(Array(pressureMeans.values), settings: settings),
                 snow: EnsembleSnow(falls: Array(fall.values), depths: depths,
-                                   precipitationMedian: precipitation?.amount.median, settings: settings))
+                                   precipitationMedian: precipitation?.amount.median, settings: settings),
+                cloudCover: EnsembleStatistics(Array(daytimeClouds(date).values), settings: settings))
         }
 
         // Gaps are judged on the variables every report needs. The newer ones may be missing altogether (files

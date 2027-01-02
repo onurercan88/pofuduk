@@ -424,9 +424,9 @@ enum GEFSNormalizer {
         case .precipitation:
             guard raw > -0.01, raw < 2000 else { throw invalid("precipitation out of range") }
             return max(0, raw)
-        case .relativeHumidity2m:
-            // The model may overshoot 100 % a little.
-            guard raw > -1, raw < 105 else { throw invalid("humidity out of range") }
+        case .relativeHumidity2m, .cloudCover:
+            // The model may overshoot 100 % a little. (No cloud cover is read from these files: `variable(of:)`.)
+            guard raw > -1, raw < 105 else { throw invalid("percentage out of range") }
             return min(100, max(0, raw))
         case .windU10m, .windV10m:
             guard abs(raw) < 150 else { throw invalid("wind out of range") }

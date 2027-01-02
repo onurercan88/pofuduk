@@ -13,9 +13,10 @@ final class OpenMeteoEnsembleTests: XCTestCase {
                                        horizonHours: horizonHours, now: now)
     }
 
-    /// An answer in the real format. `values(variable, member, hourIndex)`; nil = null.
+    /// An answer in the real format. `values(variable, member, hourIndex)`; nil = null. The cloud cover is only in it
+    /// when asked for.
     private func answer(members: Int = 31, hours: Int = 24, start: Date = F.utc(2026, 12, 1), offset: Int = 0,
-                        units: [String: String] = [:], skipHour: Int? = nil,
+                        units: [String: String] = [:], skipHour: Int? = nil, clouds: Bool = false,
                         _ values: (String, Int, Int) -> Double?) -> Data {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -25,7 +26,7 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         if let skipHour { times.remove(at: skipHour) }
         var hourly: [String: Any] = ["time": times]
         var declared: [String: Any] = ["time": "iso8601"]
-        for (name, unit) in OpenMeteoEnsemble.units {
+        for (name, unit) in OpenMeteoEnsemble.units + (clouds ? OpenMeteoEnsemble.extraUnits : []) {
             declared[name] = units[name] ?? unit
             for member in 0..<members {
                 let key = member == 0 ? name : String(format: "\(name)_member%02d", member)
@@ -64,7 +65,8 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertEqual(forecast.horizonHours, 24)
         for variable in ForecastVariable.allCases where !OpenMeteoEnsemble.unavailable.contains(variable) {
             XCTAssertEqual(forecast.series[variable]?.count, 4, "\(variable)")
-            XCTAssertEqual(forecast.series[variable]?[0].values.count, 4, "control and three members: \(variable)")
+            XCTAssertEqual(forecast.series[variable]?[0].values.count, variable == .cloudCover ? 0 : 4,
+                           "control and three members, and an answer from before the clouds: \(variable)")
         }
         // The window of the fourth step ends on 2 December 00.00, which the answer doesn't reach.
         XCTAssertEqual(forecast.series[.precipitation]?[3].values.count, 0)
@@ -150,6 +152,75 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertEqual(forecast.series[.precipitation]?[1].values.count, 31, "the next window is whole")
     }
 
+    // MARK: - Cloud cover, an extra
+
+    func testCloudCoverIsTheMeanOfTheSixHours() throws {
+        let forecast = try read(answer(clouds: true) { name, member, hour in
+            guard name == "cloud_cover" else { return calm(name, member, hour) }
+            if member == 1 { return 101 }
+            if member == 2 { return -0.5 }
+            if member == 3 && hour == 9 { return nil }
+            return Double(hour)
+        })
+        let clouds = try XCTUnwrap(forecast.series[.cloudCover])
+        XCTAssertEqual(clouds.count, 4)
+        XCTAssertEqual(clouds[0].windowStart, F.utc(2026, 12, 1))
+        XCTAssertEqual(clouds[0].validTime, F.utc(2026, 12, 1, 6))
+        XCTAssertEqual(try XCTUnwrap(clouds[0].values[0]), 3.5, accuracy: 1e-9, "the hours 01 to 06")
+        XCTAssertEqual(try XCTUnwrap(clouds[1].values[0]), 9.5, accuracy: 1e-9)
+        XCTAssertEqual(clouds[0].values[1], 100)
+        XCTAssertEqual(clouds[0].values[2], 0)
+        XCTAssertNotNil(clouds[0].values[3])
+        XCTAssertNil(clouds[1].values[3], "an hour is missing")
+    }
+
+    /// Without clouds, in another unit or with holes: the same report as ever, whole and of the same length.
+    func testAnAnswerWithoutUsableCloudsIsReadAsBefore() throws {
+        func read(_ data: Data) throws -> EnsembleForecast {
+            try OpenMeteoEnsemble.forecast(from: data, run: yesterday, requested: F.istanbul, horizonHours: 384, lastHour: 462, now: morning)
+        }
+        func answer(units: [String: String] = [:], clouds: Bool = true, _ cover: @escaping (Int, Int) -> Double?) -> Data {
+            self.answer(hours: 19 * 24, start: F.utc(2026, 12, 30), units: units, clouds: clouds) { name, member, hour in
+                name == "cloud_cover" ? cover(member, hour) : calm(name, member, hour)
+            }
+        }
+        func report(_ forecast: EnsembleForecast) -> EnsembleReport {
+            EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning)
+        }
+        let without = try read(answer(clouds: false) { _, _ in nil })
+        XCTAssertEqual(without.horizonHours, 462)
+        XCTAssertTrue(report(without).days.allSatisfy { $0.cloudCover == nil })
+        XCTAssertEqual(try read(answer(units: ["cloud_cover": "okta"]) { _, _ in 4 }), without, "another unit is no reason to refuse the rest")
+        XCTAssertEqual(try read(answer { _, _ in nil }), without)
+
+        // Nothing after 400 h, and one member with a hole before it.
+        let end = position(400), hole = position(100)
+        let holes = try read(answer { member, hour in hour > end || (member == 5 && hour == hole) ? nil : 80 })
+        XCTAssertEqual(holes.horizonHours, 462)
+        XCTAssertEqual(holes.series[.cloudCover]?.count, holes.series[.precipitation]?.count)
+        for (variable, steps) in without.series where variable != .cloudCover { XCTAssertEqual(holes.series[variable], steps, "\(variable)") }
+        var made = report(holes)
+        XCTAssertEqual(made.days.first { $0.dayNumber == 2 }?.cloudCover?.median, 80)
+        XCTAssertTrue(made.days.contains { $0.cloudCover?.count == 30 })
+        XCTAssertNil(made.days.last?.cloudCover)
+        XCTAssertTrue(made.incompleteMembers.isEmpty && made.missingMembers.isEmpty)
+        for index in made.days.indices { made.days[index].cloudCover = nil }
+        XCTAssertEqual(made, report(without))
+    }
+
+    /// At the join the cloud cover of another run stays at the same hours as its temperature.
+    func testTheCloudCoverOfTheJoinIsThatOfTheDeliveredHours() throws {
+        let foreign = Set(Array(385...389) + Array(391...395)).map(position)
+        let data = answer(hours: 19 * 24, start: F.utc(2026, 12, 30), clouds: true) { name, member, hour in
+            name == "cloud_cover" ? (foreign.contains(hour) ? 100 : 10) : calm(name, member, hour)
+        }
+        let forecast = try OpenMeteoEnsemble.forecast(from: data, run: yesterday, requested: F.istanbul, horizonHours: 384,
+                                                      lastHour: 462, now: morning)
+        let day = try XCTUnwrap(EnsembleAnalysisEngine().analyze(forecast, timeZone: F.istanbulZone, now: morning).days.last)
+        XCTAssertEqual(day.dayNumber, 16)
+        XCTAssertEqual(try XCTUnwrap(day.cloudCover).maximum, 10, accuracy: 1e-9)
+    }
+
     // MARK: - Refusals
 
     func testAnAnswerInOtherUnitsOrTimesIsRefused() {
@@ -196,7 +267,8 @@ final class OpenMeteoEnsembleTests: XCTestCase {
         XCTAssertTrue(url.contains("latitude=41.01&longitude=28.98"), "two decimals of a degree: about a kilometre")
         XCTAssertTrue(url.contains("models=ncep_gefs05"))
         XCTAssertTrue(url.contains("forecast_days=17"))
-        for name in ["temperature_2m", "precipitation", "wind_speed_10m", "wind_direction_10m", "relative_humidity_2m", "pressure_msl"] {
+        for name in ["temperature_2m", "precipitation", "wind_speed_10m", "wind_direction_10m", "relative_humidity_2m", "pressure_msl",
+                     "cloud_cover"] {
             XCTAssertTrue(url.contains(name), name)
         }
         XCTAssertFalse(url.contains("snow"))

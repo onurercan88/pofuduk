@@ -1,7 +1,7 @@
 import Foundation
 
 /// Normalised forecast variables. Units are fixed per variable: temperatures in °C, precipitation in mm,
-/// wind in m/s, pressure in hPa, humidity in %, snow depth in m.
+/// wind in m/s, pressure in hPa, humidity and cloud cover in %, snow depth in m.
 public enum ForecastVariable: String, Codable, Sendable, CaseIterable {
     /// Instantaneous 2 m air temperature (°C): daily-life temperature.
     case temperature2m
@@ -23,11 +23,13 @@ public enum ForecastVariable: String, Codable, Sendable, CaseIterable {
     case snowFraction
     /// Instantaneous snow depth on the ground (m). A value of the model's land surface on a coarse grid.
     case snowDepth
+    /// Mean cloud cover of the whole sky inside a window (%, 0...100).
+    case cloudCover
 
     /// Windowed variables cover a period; the others are values at one instant.
     public var isWindowed: Bool {
         switch self {
-        case .temperature2mMax, .temperature2mMin, .precipitation, .snowFraction: return true
+        case .temperature2mMax, .temperature2mMin, .precipitation, .snowFraction, .cloudCover: return true
         case .temperature2m, .temperature850hPa, .relativeHumidity2m, .windU10m, .windV10m, .seaLevelPressure,
              .snowDepth: return false
         }
@@ -37,7 +39,7 @@ public enum ForecastVariable: String, Codable, Sendable, CaseIterable {
     public var isOptional: Bool {
         switch self {
         case .temperature2m, .temperature2mMax, .temperature2mMin, .temperature850hPa, .precipitation: return false
-        case .relativeHumidity2m, .windU10m, .windV10m, .seaLevelPressure, .snowFraction, .snowDepth: return true
+        case .relativeHumidity2m, .windU10m, .windV10m, .seaLevelPressure, .snowFraction, .snowDepth, .cloudCover: return true
         }
     }
 
@@ -46,7 +48,7 @@ public enum ForecastVariable: String, Codable, Sendable, CaseIterable {
         switch self {
         case .temperature2m, .temperature2mMax, .temperature2mMin, .temperature850hPa: return -120...80
         case .precipitation: return 0...2000
-        case .relativeHumidity2m: return 0...100
+        case .relativeHumidity2m, .cloudCover: return 0...100
         case .windU10m, .windV10m: return -150...150
         case .seaLevelPressure: return 850...1100
         case .snowFraction: return 0...1
